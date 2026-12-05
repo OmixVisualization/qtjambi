@@ -61,6 +61,7 @@ Bugfixes:
 * Crash or hang when a Java `QFuture` was converted to a native-typed future while another thread finished it.
 * Crash when the thread engine of a `QtConcurrent.ThreadEngineStarter` (e.g. from `startFilteredReduced`) finished before `startAsynchronously()` returned.
 * QML debugging with Qt 6.11 and higher: the process aborted at exit ("Qml debugging framework was cleaned up from wrong thread") because Qt deleted the debug services in the thread exiting the process. They are now deleted when `QCoreApplication` is destroyed.
+* Lifetime of layout items: Java objects of layout items created by Qt (e.g. by `QLayout.addWidget()`, `QBoxLayout.addSpacing()` or `addStretch()`, or by `QToolBar` for its actions) are invalidated when Qt deletes the item, e.g. together with the layout, by `removeWidget()` or `QToolBar.removeAction()`. Before, they could refer to deleted memory. `itemAt()` returns the same Java object for the same item. An item removed by `takeAt()` stays valid when the layout is deleted afterwards. Layouts subclassed in Java delete their remaining items when they are destroyed.
 
 Build system:
 * The native libraries are built with CMake and Ninja by default.
