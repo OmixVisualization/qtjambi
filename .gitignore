@@ -10,6 +10,6 @@ TestResults
 8.*
 **/*.pro.user*
 **/.qmake.stash
-cross.properties
+maven-deployments.properties
 maven.properties
 platform.properties
