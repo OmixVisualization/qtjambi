@@ -16,18 +16,20 @@ Here, exchange `$VERSION` either by `6.8.13` or `6.12.1` or any other published 
 Alternatively, you can download corresponding QtJambi modules as JAR file from [Maven Central Repository](https://search.maven.org/search?q=io.qtjambi).
 
 All *QtJambi* modules consist of a Java part (minimum java version: JDK8) and a native component. 
-Native components are avaiable for Windows, Linux and macOS (x64 and arm64) as well as for Android (x86, x86_64, and arm64-v8a). 
-Debug info for native debugging is avaiable for Windows, Linux and macOS.
+Native components are avaiable for Windows, Linux and macOS (x64 and arm64) as well as for Android (x86_64 and arm64-v8a). 
+For Windows x64, native components are also available for Qt built with MinGW and LLVM-MinGW. 
+Debug info for native debugging (Windows, Linux, macOS and Android) is only available on demand.
 
 ## Requirements and Compatibility
 
-**The native components for Windows available on Maven require Qt binaries for MSVC (msvc2022_64). Qt builds based on Mingw pr LLVM-Mingw are not compatible with Maven-published QtJambi binaries `windows-x64`.**
+**The native components `windows-x64` and `windows-arm64` available on Maven require Qt binaries for MSVC (msvc2022_64, msvc2022_arm64). Qt builds based on MinGW or LLVM-MinGW are not compatible with them.**
+**For Qt binaries built with MinGW (mingw_64) use the native components `windows-mingw-x64`, for LLVM-MinGW (llvm-mingw_64) use `windows-llvm-mingw-x64`.**
 **The native components for Linux and macOS (Homebrew) might be incompatible with distribution-specific Qt. Maven-published binaries have been compiled with Qt available from Qt installer.**
 
 Search for qtjambi modules by name in Maven repository. Each java module requires the corresponding platform bundle. Therefore search for either 
 **<module>-native-windows**, **<module>-native-linux**, **<module>-native-macos** or **<module>-native-android**. 
-Info files for native debugging can be found in **<module>-debuginfo-windows**, **<module>-debuginfo-linux** and **<module>-debuginfo-macos**.
-**By default, the native components of only essential modules are made available on Maven. Please make a request via [issues](/../../issues) if you require native components not yet available.**
+Info files for native debugging are provided on demand as **<module>-debuginfo-windows**, **<module>-debuginfo-linux**, **<module>-debuginfo-macos** and **<module>-debuginfo-android**.
+**By default, the native components of only essential modules are made available on Maven. Please make a request via [issues](/../../issues) if you require native components or debug info not yet available.**
 
 QtJambi 6.12.1 requires Qt 6.12.x whereas x can be any patch version greater or equals 0.
 QtJambi 6.12.1 release has been built with Qt 6.12.1. Compatibility to higher versions is unknown.
@@ -41,18 +43,13 @@ Following Qt modules are provided by QtJambi:
 * [QtCore](https://doc.qt.io/qt-6/qtcore-index.html), [QtGui](https://doc.qt.io/qt-6/qtgui-index.html) and [QtWidgets](https://doc.qt.io/qt-6/qtwidgets-index.html) in module **qtjambi**:
     * [**qtjambi-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi/6.12.1/jar)
     * [**qtjambi-native-windows-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-windows-x64/6.12.1/jar)
-    * [**qtjambi-debuginfo-windows-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-debuginfo-windows-x64/6.12.1/jar)
     * [**qtjambi-native-windows-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-windows-arm64/6.12.1/jar)
-    * [**qtjambi-debuginfo-windows-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-debuginfo-windows-arm64/6.12.1/jar)
+    * [**qtjambi-native-windows-mingw-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-windows-mingw-x64/6.12.1/jar)
+    * [**qtjambi-native-windows-llvm-mingw-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-windows-llvm-mingw-x64/6.12.1/jar)
     * [**qtjambi-native-linux-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-linux-x64/6.12.1/jar)
-    * [**qtjambi-debuginfo-linux-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-debuginfo-linux-x64/6.12.1/jar)
     * [**qtjambi-native-linux-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-linux-arm64/6.12.1/jar)
-    * [**qtjambi-debuginfo-linux-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-debuginfo-linux-arm64/6.12.1/jar)
     * [**qtjambi-native-macos-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-macos/6.12.1/jar)
-    * [**qtjambi-debuginfo-macos-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-debuginfo-macos/6.12.1/jar)
-    * [**qtjambi-native-android-x86-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-android-x86/6.12.1/jar)
     * [**qtjambi-native-android-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-android-x64/6.12.1/jar)
-    * [**qtjambi-native-android-arm-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-android-arm/6.12.1/jar)
     * [**qtjambi-native-android-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-native-android-arm64/6.12.1/jar)
 * [QtDBus](https://doc.qt.io/qt-6/qtdbus-index.html) in module **qtjambi-dbus**:
 * [QtNetwork](https://doc.qt.io/qt-6/qtnetwork-index.html) in module **qtjambi-network**:
@@ -134,15 +131,15 @@ Following Qt modules are provided by QtJambi:
 ## QtJambi Plugins
 
 * JDBC Sql Plugin:
-    * [**qtjambi-plugin-qsqljdbc-windows-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-windows-x64/6.12.1/jar)
-    * [**qtjambi-plugin-qsqljdbc-windows-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-windows-arm64/6.12.1/jar)
-    * [**qtjambi-plugin-qsqljdbc-linux-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-linux-x64/6.12.1/jar)
-    * [**qtjambi-plugin-qsqljdbc-linux-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-linux-arm64/6.12.1/jar)
-    * [**qtjambi-plugin-qsqljdbc-macos-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-macos/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-windows-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-windows-x64/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-windows-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-windows-arm64/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-windows-mingw-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-windows-mingw-x64/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-windows-llvm-mingw-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-windows-llvm-mingw-x64/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-linux-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-linux-x64/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-linux-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-linux-arm64/6.12.1/jar)
+    * [**qtjambi-plugin-qsqljdbc-native-macos-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-macos/6.12.1/jar)
     * [**qtjambi-plugin-qsqljdbc-native-android-common-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-android-common/6.12.1/jar)
-    * [**qtjambi-plugin-qsqljdbc-native-android-x86-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-android-x86/6.12.1/jar)
     * [**qtjambi-plugin-qsqljdbc-native-android-x64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-android-x64/6.12.1/jar)
-    * [**qtjambi-plugin-qsqljdbc-native-android-arm-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-android-arm/6.12.1/jar)
     * [**qtjambi-plugin-qsqljdbc-native-android-arm64-6.12.1.jar**](https://search.maven.org/artifact/io.qtjambi/qtjambi-plugin-qsqljdbc-native-android-arm64/6.12.1/jar)
 
 ## QtJambi Tools
