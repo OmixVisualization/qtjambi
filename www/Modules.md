@@ -1,6 +1,6 @@
 # QtJambi Modules
 
-[![Maven Central](https://maven-badges.sml.io/sonatype-central/io.qtjambi/qtjambi/badge.svg?version=6.11.2)](https://central.sonatype.com/artifact/io.qtjambi/qtjambi/6.11.2)
+[![Maven Central](https://maven-badges.sml.io/sonatype-central/io.qtjambi/qtjambi/badge.svg?version=6.12.1)](https://central.sonatype.com/artifact/io.qtjambi/qtjambi/6.12.1)
 
 QtJambi is available for Qt6. All modules are published as Maven Artifact. Add them to your software development project by specifying as follows:
 
@@ -15,7 +15,7 @@ Here, exchange `$VERSION` either by `6.8.13` or `6.12.1` or any other published 
 
 Alternatively, you can download corresponding QtJambi modules as JAR file from [Maven Central Repository](https://search.maven.org/search?q=io.qtjambi).
 
-All *QtJambi* modules consist of a Java part (minimum java version: JDK8) and a native component. 
+All *QtJambi* modules consist of a Java part (minimum java version: JDK11) and a native component. 
 Native components are avaiable for Windows, Linux and macOS (x64 and arm64) as well as for Android (x86_64 and arm64-v8a). 
 For Windows x64, native components are also available for Qt built with MinGW and LLVM-MinGW. 
 Debug info for native debugging (Windows, Linux, macOS and Android) is only available on demand.
