@@ -78,62 +78,22 @@ inline bool operator==(const QChannel &lhs, const QChannel &rhs) Q_DECL_NOTHROW
 #ifndef QTJAMBI_GENERATOR_RUNNING
 inline size_t qHash(const QKeyFrame &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.coordinates());
-    seed = hash(seed, value.interpolationType());
-    seed = hash(seed, value.leftControlPoint());
-    seed = hash(seed, value.rightControlPoint());
-    return seed;
+    return qHashMulti(seed, value.coordinates(), value.interpolationType(), value.leftControlPoint(), value.rightControlPoint());
 }
 
 inline size_t qHash(const QChannelComponent &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.keyFrameCount());
-    for(const QKeyFrame & f : value){
-        seed = hash(seed, f);
-    }
-    return seed;
+    return qHashRangeCommutative(value.begin(), value.end(), qHashMultiCommutative(seed, value.name(), value.keyFrameCount()));
 }
 
 inline size_t qHash(const QChannel &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    size_t hashCode = seed;
-    seed = hash(seed, value.name());
-    hashCode = hashCode * 31 + ::qHash(value.channelComponentCount());
-    for(const QChannelComponent & c : value){
-        seed = hash(seed, c);
-    }
-    return hashCode;
+    return qHashRange(value.begin(), value.end(), qHashMulti(seed, value.name(), value.channelComponentCount()));
 }
 
 inline size_t qHash(const QAnimationClipData &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.channelCount());
-    for(const QChannel & c : value){
-        seed = hash(seed, c);
-    }
-    return seed;
+    return qHashRangeCommutative(value.begin(), value.end(), qHashMultiCommutative(seed, value.name(), value.channelCount()));
 }
 
 #endif
@@ -147,4 +107,4 @@ size_t qHash(const Qt3DAnimation::QChannel &value, size_t seed = 0);
 size_t qHash(const Qt3DAnimation::QAnimationClipData &value, size_t seed = 0);
 #endif
 
-#endif // HASHES_H
+#endif // QTJAMBI3DANIMATION_HASHES_H

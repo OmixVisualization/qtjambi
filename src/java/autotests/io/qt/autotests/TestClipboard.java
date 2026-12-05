@@ -47,8 +47,10 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.util.Date;
 
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
@@ -61,18 +63,17 @@ import io.qt.widgets.QMainWindow;
 
 public class TestClipboard extends ApplicationInitializer {
 	
-	@org.junit.BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeFalse("Cannot run in AWT headless mode.", Boolean.getBoolean("java.awt.headless"));
-		Assume.assumeFalse("Cannot run on Android.",
-				io.qt.core.QOperatingSystemVersion.current().isAnyOfType(io.qt.core.QOperatingSystemVersion.OSType.Android));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		testInitializeWithWidgets();
+		Assumptions.assumeFalse(Boolean.getBoolean("java.awt.headless"), "Cannot run in AWT headless mode.");
+		assumeNotAndroid("TestClipboard");
 	}
 	
     static class Foo implements ClipboardOwner {
     	
 	    private void grabClipboard() throws Exception {
-	        System.out.println("Clipboard updated");
+//	        System.out.println("Clipboard updated");
 	        try {
 	            Thread.sleep(100);
 	        } catch(InterruptedException eat) {
@@ -83,15 +84,15 @@ public class TestClipboard extends ApplicationInitializer {
 	        Transferable t = clipboard.getContents(null);
 	
 	        if(t.isDataFlavorSupported(DataFlavor.stringFlavor)) {
-	            System.out.println("\t text: " + t.getTransferData(DataFlavor.stringFlavor).toString());
+//	            System.out.println("\t text: " + t.getTransferData(DataFlavor.stringFlavor).toString());
 	        }
 	
 	        if(t.isDataFlavorSupported(DataFlavor.imageFlavor)) {
-	            System.out.println("\t image");
+//	            System.out.println("\t image");
 	        }
 	
 	        if(t.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-	            System.out.println("\t file");
+//	            System.out.println("\t file");
 	        }
 	    }
 	
@@ -128,9 +129,9 @@ public class TestClipboard extends ApplicationInitializer {
 	        }
 	
 	        public void run() {
-	            System.out.println("TestRunnable run() start");
+//	            System.out.println("TestRunnable run() start");
 	
-	            System.out.println("TestRunnable run() finished");
+//	            System.out.println("TestRunnable run() finished");
 	            synchronized(TestClipboard.class) {
 	                threadCount--;
 	            }
@@ -165,21 +166,21 @@ public class TestClipboard extends ApplicationInitializer {
 	            @Override
 	            protected void keyPressEvent(final QKeyEvent event) {
 	                int key = event.key();
-	                System.out.println("keyPressEvent() event.key()="+key);
+//	                System.out.println("keyPressEvent() event.key()="+key);
 	                if(key == Qt.Key.Key_G.value()) {
-	                    System.out.println("keyPressEvent(): GC");
+//	                    System.out.println("keyPressEvent(): GC");
 	                    ApplicationInitializer.runGC();
 	                }
 	                if(key == Qt.Key.Key_T.value()) {
-	                    System.out.println("keyPressEvent(): THREAD");
+//	                    System.out.println("keyPressEvent(): THREAD");
 	                    runQThread();
 	                }
 	                if(key == Qt.Key.Key_U.value()) {
-	                    System.out.println("keyPressEvent(): updateClipboard();");
+//	                    System.out.println("keyPressEvent(): updateClipboard();");
 	                    updateClipboard("QtJambi clipboard test at " + new Date().toString());
 	                }
 	                if(key == Qt.Key.Key_Q.value()) {
-	                    System.out.println("keyPressEvent(): QUIT");
+//	                    System.out.println("keyPressEvent(): QUIT");
 	                    QApplication.quit();
 	                    synchronized(TestClipboard.class) {
 	                        quitFlag = true;
@@ -224,13 +225,8 @@ public class TestClipboard extends ApplicationInitializer {
 	    }
     }
 
-    // FIXME This crashes on windows, so disable for eclEMMA testing
     @Test
     public void testClipboardCrash() {
         new Foo().testClipboardCrash();
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestClipboard.class.getName());
     }
 }

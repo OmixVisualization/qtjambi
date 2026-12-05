@@ -27,44 +27,13 @@
 **
 ****************************************************************************/
 
-#include <QtCore/QThreadStorage>
-#include <QtWidgets/qwidget.h>
-#include <QtTest/qtesttouch.h>
-#include <QtTest/QSignalSpy>
+
+#include <QtTest/qtestcase.h>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/RegistryAPI>
-
-#include <QtJambi/Cast>
-#include <QtGui/QPointingDevice>
 
 namespace QTest{
 void addColumn(const char* name, int id){
     QTest::addColumnInternal(id, name);
 }
-}
-
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_test_QTest_touchEvent
-(JNIEnv *env,
- jclass,
- jobject window0,
- jobject device1,
- jboolean autoCommit2){
-    struct QTouchEventWidgetSequence{
-        QTouchEventWidgetSequence(QWidget *widget, QPointingDevice *aDevice, bool autoCommit)
-            : sequence(QTest::touchEvent(widget, aDevice, autoCommit))
-        {
-        }
-        QTest::QTouchEventWidgetSequence sequence;
-    };
-
-    jobject _result{nullptr};
-    QTJAMBI_TRY{
-        QWidget *widget = QtJambiAPI::convertJavaObjectToQObject<QWidget>(env, window0);
-        QPointingDevice *device = QtJambiAPI::convertJavaInterfaceToNative<QPointingDevice>(env, device1);
-        QTest::QTouchEventWidgetSequence* result = &(new QTouchEventWidgetSequence(widget, device, autoCommit2))->sequence;
-        _result = qtjambi_cast<jobject>(env, result);
-    }QTJAMBI_CATCH(const JavaException& exn){
-        exn.raiseInJava(env);
-    }QTJAMBI_TRY_END
-    return _result;
 }

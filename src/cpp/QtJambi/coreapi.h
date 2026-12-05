@@ -134,15 +134,12 @@ QTJAMBI_EXPORT jobject invokeFunctionPointer(JNIEnv * __jni_env, QFunctionPointe
 
 QTJAMBI_EXPORT jobject castFunctionPointer(JNIEnv * __jni_env, jobject function, jclass functionalInterface);
 
-QTJAMBI_EXPORT jclass getFunctionPointerReturnType(JNIEnv * __jni_env, jobject returnType);
+// QFunctionPointer.of(): creates the native closure calling handler (a QFunctionPointerUtil.CppToJavaInvocationHandler)
+// owned by functionPointer (the new Java QFunctionPointer object)
+QTJAMBI_EXPORT void initializeFunctionPointer(JNIEnv * __jni_env, jobject functionPointer, jclass functionalInterface, jobject handler);
 
-QTJAMBI_EXPORT void getFunctionPointerParameterTypes(JNIEnv * __jni_env, jobjectArray argumentTypes, jobjectArray parameterTypes, jboolean isVarArgs);
-
-QTJAMBI_EXPORT jobject convertFunctionPointerReturn(JNIEnv * __jni_env, jobject returnType, jobject result);
-
-QTJAMBI_EXPORT void convertFunctionPointerParameters(JNIEnv * __jni_env, jobjectArray argumentTypes, jobjectArray args, jobjectArray convertedArgs, jboolean isVarArgs, jboolean forward);
-
-QTJAMBI_EXPORT void disposeFunctionPointer(JNIEnv * __jni_env, jlong peer);
+// QFunctionPointer.clone(): links the new Java object copy to the address of function
+QTJAMBI_EXPORT void cloneFunctionPointer(JNIEnv * __jni_env, jobject function, jobject copy);
 
 QTJAMBI_EXPORT void preExit();
 
@@ -205,6 +202,32 @@ QTJAMBI_EXPORT void registerDependentObject(QtJambiNativeID dependent, QtJambiNa
 QTJAMBI_EXPORT void unregisterDependentInterface(JNIEnv *env, jobject dependentObject, jobject owner);
 
 QTJAMBI_EXPORT void unregisterDependentObject(JNIEnv *env, jobject dependentObject, jobject owner);
+
+/**
+ * Invalidates all Java wrappers of the non-QObject native object at pointer that are registered as dependent objects of owner.
+ * Used when owner releases or deletes the native object (e.g. a layout taking a layout item).
+ * A Java-owned wrapper (e.g. the one just returned to Java) is only released from the dependency.
+ * Does nothing (and does not attach a JNI environment) if there is no such wrapper.
+ */
+QTJAMBI_EXPORT void invalidateDependentObject(const QObject* owner, const void* pointer);
+
+/**
+ * Declares that the non-QObject native object at pointer reports its deletion by reportDeletion(pointer).
+ * Java wrappers created for it are registered for lookup by pointer, i.e. converting the pointer to Java again yields the same wrapper.
+ */
+QTJAMBI_EXPORT void registerDeletionReportingObject(const void* pointer);
+
+/**
+ * Reports the deletion of a native object declared by registerDeletionReportingObject(pointer).
+ * All its Java wrappers are invalidated. To be called by the object's destructor.
+ */
+QTJAMBI_EXPORT void reportDeletion(const void* pointer);
+
+/**
+ * Withdraws registerDeletionReportingObject(pointer) without invalidating the Java wrappers,
+ * e.g. when the object is handed over to Java and is going to be deleted by its wrapper.
+ */
+QTJAMBI_EXPORT void unregisterDeletionReportingObject(const void* pointer);
 
 QTJAMBI_EXPORT void initializeIterator(JNIEnv * env, jobject _this, jobject other, jboolean targetConst);
 

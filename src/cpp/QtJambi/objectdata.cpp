@@ -45,12 +45,12 @@ public:
     ObjectDataContainer();
     ObjectDataContainer(const std::type_info& id, QtJambiObjectData* data);
     ObjectDataContainer(const ObjectDataContainer& other);
-    ObjectDataContainer(ObjectDataContainer&& other);
+    ObjectDataContainer(ObjectDataContainer&& other) noexcept;
     ~ObjectDataContainer();
     ObjectDataContainer& operator=(const ObjectDataContainer& other);
-    ObjectDataContainer& operator=(ObjectDataContainer&& other);
+    ObjectDataContainer& operator=(ObjectDataContainer&& other) noexcept;
     bool operator==(const ObjectDataContainer& other);
-    void swap(ObjectDataContainer& other);
+    void swap(ObjectDataContainer& other) noexcept;
     QtJambiObjectData* setUserData(const std::type_info& id, QtJambiObjectData* data);
     QtJambiObjectData* userData(const std::type_info& id) const;
     bool isEmpty() const;
@@ -62,7 +62,7 @@ private:
 
 Q_DECLARE_METATYPE(QtJambiPrivate::ObjectDataContainer)
 
-void swap(QtJambiPrivate::ObjectDataContainer& a, QtJambiPrivate::ObjectDataContainer& b){
+void swap(QtJambiPrivate::ObjectDataContainer& a, QtJambiPrivate::ObjectDataContainer& b) noexcept {
     a.swap(b);
 }
 
@@ -94,7 +94,7 @@ ObjectDataContainer::ObjectDataContainer(const ObjectDataContainer& other)
     : p(other.p)
 {}
 
-ObjectDataContainer::ObjectDataContainer(ObjectDataContainer&& other)
+ObjectDataContainer::ObjectDataContainer(ObjectDataContainer&& other) noexcept
     : p(std::move(other.p))
 {}
 
@@ -111,7 +111,7 @@ ObjectDataContainer& ObjectDataContainer::operator=(const ObjectDataContainer& o
     return *this;
 }
 
-ObjectDataContainer& ObjectDataContainer::operator=(ObjectDataContainer&& other){
+ObjectDataContainer& ObjectDataContainer::operator=(ObjectDataContainer&& other) noexcept {
     p = std::move(other.p);
     return *this;
 }
@@ -120,7 +120,7 @@ bool ObjectDataContainer::operator==(const ObjectDataContainer& other){
     return p==other.p;
 }
 
-void ObjectDataContainer::swap(ObjectDataContainer& other){
+void ObjectDataContainer::swap(ObjectDataContainer& other) noexcept {
     p.swap(other.p);
 }
 

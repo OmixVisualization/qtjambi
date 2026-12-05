@@ -30,7 +30,7 @@
 ================================================================================================-->
 <project name="autotests">
 
-    <target name="load-properties">
+    <target name="-tests.properties">
         <property environment="env"/>
         <tstamp/>
         <condition property="test.includes" value="${test}" else="*">
@@ -41,6 +41,38 @@
                 </not>
             </and>
         </condition>
+        <!-- -Dtest: one or more class name patterns without the prefix Test, separated by comma or blank
+             (e.g. -Dtest=Meta*,Connections), each one an Ant pattern; converted into the include patterns
+             of the test sources. With run.init (test.initialization=only) the prefix is TestInitialization
+             (e.g. -Dtest=Core,Sql* run.init). A JDK version the target does not reach gets a pattern matching nothing.
+             Per configuration (-Dtest="android-*:QThread;Meta*" or test@<spec>) qtjambi-initialize-build
+             sets test.includes for this configuration (TestSelection); the condition above is the fallback. -->
+        <condition property="test.class.prefix" value="TestInitialization" else="Test">
+            <equals arg1="${test.initialization}" arg2="only"/>
+        </condition>
+        <macrodef name="test-include-patterns">
+            <attribute name="property"/>
+            <attribute name="prefix"/>
+            <sequential>
+                <loadresource property="@{property}">
+                    <string value="${test.includes}"/>
+                    <filterchain>
+                        <tokenfilter>
+                            <replaceregex pattern="[\s,]+" replace="," flags="g"/>
+                            <replaceregex pattern="^,|,$" replace="" flags="g"/>
+                            <replaceregex pattern="([^,]+)" replace="io/qt/**/@{prefix}\1.java" flags="g"/>
+                        </tokenfilter>
+                    </filterchain>
+                </loadresource>
+            </sequential>
+        </macrodef>
+        <test-include-patterns property="test.include.patterns" prefix="${test.class.prefix}"/>
+        <condition property="test.include.patterns.jdk17" value="io/qt/**/-no-test-"><less arg1="${target.java.version}" arg2="17"/></condition>
+        <condition property="test.include.patterns.jdk19" value="io/qt/**/-no-test-"><less arg1="${target.java.version}" arg2="19"/></condition>
+        <condition property="test.include.patterns.jdk21" value="io/qt/**/-no-test-"><less arg1="${target.java.version}" arg2="21"/></condition>
+        <test-include-patterns property="test.include.patterns.jdk17" prefix="TestJDK17"/>
+        <test-include-patterns property="test.include.patterns.jdk19" prefix="TestJDK19"/>
+        <test-include-patterns property="test.include.patterns.jdk21" prefix="TestJDK21"/>
         <condition property="geq.qt61" value="true">
 			<or>
 				<greater arg1="${qtjambi.soname.version.major}" arg2="6"/>
@@ -140,6 +172,42 @@
 				</and>
 			</or>
         </condition>
+        <condition property="geq.qt612" value="true">
+			<or>
+				<greater arg1="${qtjambi.soname.version.major}" arg2="6"/>
+				<and>
+					<equals arg1="${qtjambi.soname.version.major}" arg2="6"/>
+					<greater-or-equals arg1="${qtjambi.soname.version.minor}" arg2="12"/>
+				</and>
+			</or>
+        </condition>
+        <condition property="geq.qt613" value="true">
+			<or>
+				<greater arg1="${qtjambi.soname.version.major}" arg2="6"/>
+				<and>
+					<equals arg1="${qtjambi.soname.version.major}" arg2="6"/>
+					<greater-or-equals arg1="${qtjambi.soname.version.minor}" arg2="13"/>
+				</and>
+			</or>
+        </condition>
+        <condition property="geq.qt614" value="true">
+			<or>
+				<greater arg1="${qtjambi.soname.version.major}" arg2="6"/>
+				<and>
+					<equals arg1="${qtjambi.soname.version.major}" arg2="6"/>
+					<greater-or-equals arg1="${qtjambi.soname.version.minor}" arg2="14"/>
+				</and>
+			</or>
+        </condition>
+        <condition property="geq.qt615" value="true">
+			<or>
+				<greater arg1="${qtjambi.soname.version.major}" arg2="6"/>
+				<and>
+					<equals arg1="${qtjambi.soname.version.major}" arg2="6"/>
+					<greater-or-equals arg1="${qtjambi.soname.version.minor}" arg2="15"/>
+				</and>
+			</or>
+        </condition>
         <condition property="less.jdk17" value="true">
 			<less arg1="${target.java.version}" arg2="17"/>
         </condition>
@@ -153,8 +221,9 @@
 			<less arg1="${target.java.version}" arg2="24"/>
         </condition>
 		<property name="qtjambi.isqt${qtjambi.soname.version.major}" value="true"/>
-        <fileset id="qtjambi.autotest.classes" dir="${java.srcdir}/autotests">
-            <include name="io/qt/**/Test${test.includes}.java"/>
+        <!-- test classes that do not apply to this configuration; the filesets below add the includes:
+             qtjambi.autotest.all.classes is compiled into the autotests jar, qtjambi.autotest.classes (-Dtest) is run -->
+        <patternset id="qtjambi.autotest.filter">
             <exclude name="io/qt/**/TestJDK*.java"/>
             <exclude name="io/qt/**/Test*Qt6.java" unless="${qtjambi.isqt6}"/>
             <exclude name="io/qt/**/Test*Qt61.java" unless="${geq.qt61}"/>
@@ -177,11 +246,9 @@
             <exclude name="io/qt/**/Test*Auth.java" unless="${qtjambi.networkauth.any.true}"/>
             <exclude name="io/qt/**/Test*DBus.java" unless="${qtjambi.dbus.any.true}"/>
             <exclude name="io/qt/**/Test*Bluetooth.java" unless="${qtjambi.bluetooth.any.true}"/>
-            <exclude name="io/qt/**/Test*WebEngine.java" unless="${qtjambi.webengine.any.true}"/>
             <exclude name="io/qt/**/Test*Concurrent.java" unless="${qtjambi.concurrent.any.true}"/>
             <exclude name="io/qt/**/Test*Network.java" unless="${qtjambi.network.any.true}"/>
             <exclude name="io/qt/**/Test*Designer.java" unless="${qtjambi.designer.any.true}"/>
-            <exclude name="io/qt/**/Test*Gamepad.java" unless="${qtjambi.gamepad.any.true}"/>
             <exclude name="io/qt/**/Test*UiTools.java" unless="${qtjambi.uitools.any.true}"/>
             <exclude name="io/qt/**/Test*Xml.java" unless="${qtjambi.xml.any.true}"/>
             <exclude name="io/qt/**/Test*Help.java" unless="${qtjambi.help.any.true}"/>
@@ -193,15 +260,22 @@
             <exclude name="io/qt/**/Test*MultimediaWidgets.java" unless="${qtjambi.multimediawidgets.any.true}"/>
             <exclude name="io/qt/**/Test*StateMachine.java" unless="${qtjambi.statemachine.any.true}"/>
             <exclude name="io/qt/**/TestStateMachine*.java" unless="${qtjambi.statemachine.any.true}"/>
-            <exclude name="io/qt/**/Test*MacExtras.java" unless="${qtjambi.macextras.any.true}"/>
-            <exclude name="io/qt/**/Test*X11Extras.java" unless="${qtjambi.x11extras.any.true}"/>
-            <exclude name="io/qt/**/Test*WinExtras.java" unless="${qtjambi.winextras.any.true}"/>
+            <!-- initialization tests whose names do not match the module patterns (case or module name) -->
+            <exclude name="io/qt/**/TestInitializationStatemachine.java" unless="${qtjambi.statemachine.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationQuickTest.java" unless="${qtjambi.quicktest.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationTest.java" unless="${qtjambi.test.any.true}"/>
+            <!-- additional native libraries of a module (NativeLibrary): QtJambiSqlWidgets, QtJambiTestGui, QtJambiTestWidgets -->
+            <exclude name="io/qt/**/TestInitializationOpcUaX509.java" unless="${qtjambi.opcua.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationSqlWidgets.java" unless="${qtjambi.sql.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationSqlWidgets.java" unless="${qtjambi.widgets.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationTestGui.java" unless="${qtjambi.test.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationTestWidgets.java" unless="${qtjambi.test.any.true}"/>
+            <exclude name="io/qt/**/TestInitializationTestWidgets.java" unless="${qtjambi.widgets.any.true}"/>
             <exclude name="io/qt/**/Test*Nfc.java" unless="${qtjambi.nfc.any.true}"/>
             <exclude name="io/qt/**/Test*OpenGL.java" unless="${qtjambi.opengl.any.true}"/>
             <exclude name="io/qt/**/Test*OpenGLWidgets.java" unless="${qtjambi.openglwidgets.any.true}"/>
             <exclude name="io/qt/**/Test*Positioning.java" unless="${qtjambi.positioning.any.true}"/>
             <exclude name="io/qt/**/Test*PrintSupport.java" unless="${qtjambi.printsupport.any.true}"/>
-            <exclude name="io/qt/**/Test*Purchasing.java" unless="${qtjambi.purchsing.any.true}"/>
             <exclude name="io/qt/**/Test*Qt3DAnimation.java" unless="${qtjambi.qt3danimation.any.true}"/>
             <exclude name="io/qt/**/Test*Qt3DCore.java" unless="${qtjambi.qt3dcore.any.true}"/>
             <exclude name="io/qt/**/Test*Qt3DExtras.java" unless="${qtjambi.qt3dextras.any.true}"/>
@@ -211,8 +285,6 @@
             <exclude name="io/qt/**/Test*Qt3DQuickExtras.java" unless="${qtjambi.qt3dquickextras.any.true}"/>
             <exclude name="io/qt/**/Test*Qt3DQuickScene2D.java" unless="${qtjambi.qt3dquickscene2d.any.true}"/>
             <exclude name="io/qt/**/Test*Qt3DRender.java" unless="${qtjambi.qt3drender.any.true}"/>
-            <exclude name="io/qt/**/Test*Xmlpatterns.java" unless="${qtjambi.xmlpatterns.any.true}"/>
-            <exclude name="io/qt/**/Test*XmlPatterns.java" unless="${qtjambi.xmlpatterns.any.true}"/>
             <exclude name="io/qt/**/Test*Charts.java" unless="${qtjambi.charts.any.true}"/>
             <exclude name="io/qt/**/Test*Graphs.java" unless="${qtjambi.graphs.any.true}"/>
             <exclude name="io/qt/**/Test*GraphsWidgets.java" unless="${qtjambi.graphswidgets.any.true}"/>
@@ -227,7 +299,7 @@
             <exclude name="io/qt/**/Test*Nfc.java" unless="${qtjambi.nfc.any.true}"/>
             <exclude name="io/qt/**/Test*Sql.java" unless="${qtjambi.sql.any.true}"/>
             <exclude name="io/qt/**/Test*SQL.java" unless="${qtjambi.sql.any.true}"/>
-            <exclude name="io/qt/**/Test*3DCore.java" unless="${qtjambi.3dcore.any.true}"/>
+            <exclude name="io/qt/**/Test*3DCore.java" unless="${qtjambi.qt3dcore.any.true}"/>
             <exclude name="io/qt/**/Test*Quick3D.java" unless="${qtjambi.quick3d.any.true}"/>
             <exclude name="io/qt/**/Test*VirtualKeyboard.java" unless="${qtjambi.virtualkeyboard.any.true}"/>
             <exclude name="io/qt/**/Test*TestQ.java" unless="${qtjambi.test.any.true}"/>
@@ -235,10 +307,9 @@
             <exclude name="io/qt/**/Test*Qml.java" unless="${qtjambi.qml.any.true}"/>
             <exclude name="io/qt/**/Test*Sensors.java" unless="${qtjambi.sensors.any.true}"/>
             <exclude name="io/qt/**/Test*Scxml.java" unless="${qtjambi.scxml.any.true}"/>
-            <exclude name="io/qt/**/Test*WinExtras.java" unless="${qtjambi.winextras.any.true}"/>
             <exclude name="io/qt/**/Test*Quick.java" unless="${qtjambi.quick.any.true}"/>
             <exclude name="io/qt/**/Test*QuickControls.java" unless="${qtjambi.quickcontrols.any.true}"/>
-            <exclude name="io/qt/**/Test*QuickWidgets.java" unless="${qtjambi.quickwidgets.any.true}"/>
+            <exclude name="io/qt/**/Test*QuickWidgets*.java" unless="${qtjambi.quickwidgets.any.true}"/>
             <exclude name="io/qt/**/Test*Location.java" unless="${qtjambi.location.any.true}"/>
             <exclude name="io/qt/**/Test*RemoteObjects.java" unless="${qtjambi.remoteobjects.any.true}"/>
             <exclude name="io/qt/**/Test*SerialBus.java" unless="${qtjambi.serialbus.any.true}"/>
@@ -252,7 +323,6 @@
             <exclude name="io/qt/**/TestWebChannelOnEngine.java" unless="${qtjambi.webchannelquick.any.true}"/>
             <exclude name="io/qt/**/TestWebChannelOnEngine.java" unless="${qtjambi.webenginequick.any.true}"/>
             <exclude name="io/qt/**/TestWebChannelOnView.java" unless="${qtjambi.webview.any.true}"/>
-            <exclude name="io/qt/**/Test*WebEngine.java" unless="${qtjambi.webengine.any.true}"/>
             <exclude name="io/qt/**/Test*WebEngineCore.java" unless="${qtjambi.webenginecore.any.true}"/>
             <exclude name="io/qt/**/Test*WebEngineQuick.java" unless="${qtjambi.webenginequick.any.true}"/>
             <exclude name="io/qt/**/Test*WebEngineWidgets.java" unless="${qtjambi.webenginewidgets.any.true}"/>
@@ -262,7 +332,6 @@
             <exclude name="io/qt/**/TestWebSocketsOnEngine.java" unless="${qtjambi.webenginequick.any.true}"/>
             <exclude name="io/qt/**/Test*WebView.java" unless="${qtjambi.webview.any.true}"/>
             <exclude name="io/qt/**/Test*WebView.java" unless="${qtjambi.quick.any.true}"/>
-            <exclude name="io/qt/**/Test*XmlPatterns.java" unless="${qtjambi.xmlpatterns.any.true}"/>
             <exclude name="io/qt/**/Test*Pdf.java" unless="${qtjambi.pdf.any.true}"/>
             <exclude name="io/qt/**/Test*PdfWidgets.java" unless="${qtjambi.pdfwidgets.any.true}"/>
             <exclude name="io/qt/**/TestActiveX*.java" unless="${qtjambi.activex.any.true}"/>
@@ -273,9 +342,6 @@
             <exclude name="io/qt/**/QtDBus*.java" unless="${qtjambi.dbus.any.true}"/>
             <exclude name="io/qt/**/TestDBus*.java" unless="${qtjambi.dbus.any.true}"/>
             <exclude name="io/qt/**/TestBluetooth*.java" unless="${qtjambi.bluetooth.any.true}"/>
-            <exclude name="io/qt/**/TestScript*.java" unless="${qtjambi.script.any.true}"/>
-            <exclude name="io/qt/**/TestQScript*.java" unless="${qtjambi.script.any.true}"/>
-            <exclude name="io/qt/**/TestWebEngineQuickQt5.java" unless="${qtjambi.webengine.any.true}"/>
             <exclude name="io/qt/**/TestWebEngineQ*.java" unless="${qtjambi.webenginequick.any.true}"/>
             <exclude name="io/qt/**/TestWebSockets*.java" unless="${qtjambi.webenginequick.any.true}"/>
             <exclude name="io/qt/**/TestWebSockets*.java" unless="${qtjambi.websockets.any.true}"/>
@@ -288,15 +354,14 @@
             <exclude name="io/qt/**/TestNetwork*.java" unless="${qtjambi.network.any.true}"/>
             <exclude name="io/qt/**/TestQSsl*.java" unless="${qtjambi.network.any.true}"/>
             <exclude name="io/qt/**/TestDesigner*.java" unless="${qtjambi.designer.any.true}"/>
+            <exclude name="io/qt/**/TestDesignerQuick*.java" unless="${qtjambi.quickwidgets.any.true}"/>
             <exclude name="io/qt/**/TestUiTools*.java" unless="${qtjambi.uitools.any.true}"/>
             <exclude name="io/qt/**/TestXml*.java" unless="${qtjambi.xml.any.true}"/>
             <exclude name="io/qt/**/TestHelp*.java" unless="${qtjambi.help.any.true}"/>
             <exclude name="io/qt/**/TestMultimedia*.java" unless="${qtjambi.multimedia.any.true}"/>
-            <exclude name="io/qt/**/TestXmlpatterns*.java" unless="${qtjambi.xmlpatterns.any.true}"/>
-            <exclude name="io/qt/**/TestXmlPatterns*.java" unless="${qtjambi.xmlpatterns.any.true}"/>
             <exclude name="io/qt/**/TestSql*.java" unless="${qtjambi.sql.any.true}"/>
             <exclude name="io/qt/**/TestSQL*.java" unless="${qtjambi.sql.any.true}"/>
-            <exclude name="io/qt/**/Test3DCore*.java" unless="${qtjambi.3dcore.any.true}"/>
+            <exclude name="io/qt/**/Test3DCore*.java" unless="${qtjambi.qt3dcore.any.true}"/>
             <exclude name="io/qt/**/TestVirtualKeyboard*.java" unless="${qtjambi.virtualkeyboard.any.true}"/>
             <exclude name="io/qt/**/TestSpatialAudio*.java" unless="${qtjambi.spatialaudio.any.true}"/>
             <exclude name="io/qt/**/TestCharts*.java" unless="${qtjambi.charts.any.true}"/>
@@ -308,12 +373,10 @@
             <exclude name="io/qt/**/TestQml*.java" unless="${qtjambi.qml.any.true}"/>
             <exclude name="io/qt/**/TestSensors*.java" unless="${qtjambi.sensors.any.true}"/>
             <exclude name="io/qt/**/TestScxml*.java" unless="${qtjambi.scxml.any.true}"/>
-            <exclude name="io/qt/**/TestWinExtras*.java" unless="${qtjambi.winextras.any.true}"/>
             <exclude name="io/qt/**/TestQuick*.java" unless="${qtjambi.quick.any.true}"/>
             <exclude name="io/qt/**/TestLocation*.java" unless="${qtjambi.location.any.true}"/>
 			<exclude name="io/qt/**/TestPrintSupport*.java" unless="${qtjambi.printsupport.any.true}"/>
             <exclude name="io/qt/**/TestRemoteObjects*.java" unless="${qtjambi.remoteobjects.any.true}"/>
-            <exclude name="io/qt/**/TestRemoteObjectsInjectedCodeQt5.java" unless="${qtjambi.remoteobjects.privateheaders.true}"/>
             <exclude name="io/qt/**/TestQmlVariant.java" unless="${qtjambi.qml.any.true}"/>
             <exclude name="io/qt/**/TestQmlVariant.java" unless="${qtjambi.location.any.true}"/>
             <exclude name="io/qt/**/TestQtjambiCast*.java" unless="${qtjambi.qml.any.true}"/>
@@ -335,54 +398,119 @@
             <exclude name="io/qt/**/TestBluetoothDiscovery.java" unless="${qtjambi.uic.any.true}"/>
             <exclude name="io/qt/**/TestBluetoothDiscovery.java"/>
             <exclude name="io/qt/**/TestQuickTextureMetalQt6.java"/>
+            <!-- dependencies on modules that neither the test's named modules nor their requirements cover -->
+            <exclude name="io/qt/**/TestWebChannelOnEngine.java" unless="${qtjambi.quick.any.true}"/>
+            <exclude name="io/qt/**/TestWebSockets*.java" unless="${qtjambi.quick.any.true}"/>
+            <exclude name="io/qt/**/TestQt3DCore.java" unless="${qtjambi.qt3dextras.any.true}"/>
+            <exclude name="io/qt/**/TestQt3DCore.java" unless="${qtjambi.qt3drender.any.true}"/>
+            <exclude name="io/qt/**/TestQml3DCore.java" unless="${qtjambi.qt3dquick.any.true}"/>
+        </patternset>
+        <fileset id="qtjambi.autotest.classes" dir="${java.srcdir}/autotests" includes="${test.include.patterns}">
+            <patternset refid="qtjambi.autotest.filter"/>
         </fileset>
-		<fileset id="qtjambi.autotest.jdkextended.classes" dir="${java.srcdir}/autotests">
-            <include name="io/qt/**/TestJDK17${test.includes}.java" unless="${less.jdk17}"/>
-            <include name="io/qt/**/TestJDK19${test.includes}.java" unless="${less.jdk19}"/>
+        <fileset id="qtjambi.autotest.all.classes" dir="${java.srcdir}/autotests">
+            <include name="io/qt/**/Test*.java"/>
+            <patternset refid="qtjambi.autotest.filter"/>
+        </fileset>
+		<fileset id="qtjambi.autotest.jdkextended.classes" dir="${java.srcdir}/autotests"
+                includes="${test.include.patterns.jdk17},${test.include.patterns.jdk19},${test.include.patterns.jdk21}"/>
+		<fileset id="qtjambi.autotest.jdkextended.all.classes" dir="${java.srcdir}/autotests">
+            <include name="io/qt/**/TestJDK17*.java" unless="${less.jdk17}"/>
+            <include name="io/qt/**/TestJDK19*.java" unless="${less.jdk19}"/>
+            <include name="io/qt/**/TestJDK21*.java" unless="${less.jdk21}"/>
+        </fileset>
+        <!-- sources besides the tests (-tests.java.compile; the IntelliJ IDEA project excludes everything else) -->
+        <fileset id="qtjambi.autotest.sources" dir="${java.srcdir}/autotests">
+            <include name="io/qt/**/*"/>
+            <exclude name="io/qt/**/QtDBus*.java" unless="${qtjambi.dbus.any.true}"/>
+            <exclude name="io/qt/**/QtRemoteObjects*.java" unless="${qtjambi.remoteobjects.any.true}"/>
+            <exclude name="io/qt/qml*/**" unless="${qtjambi.qml.any.true}"/>
+            <exclude name="io/qt/**/DeploymentSql.java" unless="${qtjambi.sql.any.true}"/>
+            <exclude name="io/qt/**/qmlreg/*.java" unless="${qtjambi.qml.any.true}"/>
+            <exclude name="io/qt/**/qmltypes/*.java" unless="${qtjambi.qml.any.true}"/>
+            <exclude name="io/qt/**/Test*.java"/>
+        </fileset>
+        <fileset id="qtjambi.autotest.generated.sources" dir="${test.generator.outputdir}/java/autotests" includes="*.java,io/qt/**/*.java" erroronmissingdir="false">
+            <exclude name="io/qt/**/AbstractSocketSubclass.java" unless="${qtjambi.network.any.true}"/>
+            <exclude name="io/qt/**/SqlTableModelSubclass.java" unless="${qtjambi.sql.any.true}"/>
+            <exclude name="io/qt/**/Xml*Subclass.java" unless="${qtjambi.xml.any.true}"/>
         </fileset>
     </target>
     <property file="tests.properties"/>
-    <property name="junit.exists" value="tests.junit.exists" />
+    <!-- the tests use JUnit Jupiter (JUnit 5): the JUnit Platform jars (resources/junit-platform), to compile the tests
+         the Jupiter API with its dependencies (includes junit-jupiter-api-*.jar, junit-platform-commons-*.jar,
+         opentest4j-*.jar, apiguardian-api-*.jar) -->
+    <target name="-tests.check.junit" depends="-tests.platform.download"/>
 
-    <target name="tests.clean-impl" depends="load-properties">
-        <delete dir="${test.generator.outputdir}"/>
-        <delete dir="${qtjambi.test.builddir}/autotests"/>
-        <delete dir="${qtjambi.test.builddir}/auto"/>
-        <delete dir="${outputDir}/tests"/>
-        <delete dir="${qtjambi.test.builddir}"/>
-        <delete dir="${testdir}"/>
+    <!-- JUnit Platform jars (tests.properties) in resources/junit-platform and the test launcher (src/java/testlauncher,
+         started in every test JVM by the task qtjambi-test) as resources/qtjambi-testlauncher.jar -->
+    <target name="-tests.check.platform" depends="-tests.platform.download">
+        <!-- without a Vintage engine downloaded before the end of JUnit 4: it fails to load without junit.jar -->
+        <path id="junit.platform.classpath">
+            <fileset dir="${junit.platform.dir}" includes="*.jar" excludes="junit-vintage-engine-*.jar"/>
+        </path>
+        <property name="testlauncher.classes" location="${resourcesdir}/testlauncher"/>
+        <mkdir dir="${testlauncher.classes}"/>
+        <javac debug="true" deprecation="true" release="${minimum.java.version}" includeantruntime="false"
+               destdir="${testlauncher.classes}" encoding="UTF-8">
+            <compilerarg value="-Xlint:deprecation"/>
+            <compilerarg value="-Xlint:-options"/>
+            <src path="${java.srcdir}/testlauncher"/>
+            <classpath refid="junit.platform.classpath"/>
+        </javac>
+        <property name="testlauncher.jar" location="${resourcesdir}/qtjambi-testlauncher.jar"/>
+        <jar destfile="${testlauncher.jar}" basedir="${testlauncher.classes}"/>
     </target>
 
-    <target name="reports.clean" depends="load-properties" description="Cleans the Unit Test results">
-        <delete dir="${testdir}/${qtjambi.osname}/junitxml-*"/>
+    <!-- the JUnit Platform jars of tests.properties in resources/junit-platform (only missing ones are downloaded) -->
+    <target name="-tests.platform.download">
+        <property name="junit.platform.dir" location="${resourcesdir}/junit-platform"/>
+        <mkdir dir="${junit.platform.dir}"/>
+        <macrodef name="download-platform-jar">
+            <attribute name="url"/>
+            <sequential>
+                <basename property="platform.jar.@{url}" file="@{url}"/>
+                <if>
+                    <not><available type="file" file="${junit.platform.dir}/${platform.jar.@{url}}"/></not>
+                    <then>
+                        <download src="@{url}" dest="${junit.platform.dir}/${platform.jar.@{url}}"/>
+                    </then>
+                </if>
+            </sequential>
+        </macrodef>
+        <download-platform-jar url="${junit.platform.launcher.url}"/>
+        <download-platform-jar url="${junit.platform.engine.url}"/>
+        <download-platform-jar url="${junit.platform.commons.url}"/>
+        <download-platform-jar url="${junit.jupiter.api.url}"/>
+        <download-platform-jar url="${junit.jupiter.engine.url}"/>
+        <download-platform-jar url="${opentest4j.url}"/>
+        <download-platform-jar url="${apiguardian.api.url}"/>
     </target>
 
-    <target name="check.junit">
-		<if>
-			<not>
-				<available type="file" file="${resourcesdir}/junit.jar"/>
-			</not>
-			<then>
-				<mkdir dir="${resourcesdir}"/>
-				<get src="${junit.url}" dest="${resourcesdir}/junit.jar" verbose="true"/>
-				<get src="${hamcrest.url}" dest="${resourcesdir}/hamcrest.jar" verbose="true"/>
-			</then>
-		</if>
-        <available property="junit.path" type="file" file="${resourcesdir}/junit.jar"/>
-        <fail message="Path to JUnit is required to build the Unit Tests. Specify the path in tests.properties">
-            <condition>
-                <not>
-                    <isset property="junit.path"/>
-                </not>
-            </condition>
-        </fail>
+    <!-- Called by run, run.debug and run.all before the configurations are distributed: all jars the tests need
+         (the JUnit Platform, the JDBC driver) are in resources here.
+         RemoteAnt copies them to the test hosts, which therefore need no internet access. -->
+    <target name="-tests.download" depends="-tests.check.junit">
+        <if>
+            <not><available type="file" file="${resourcesdir}/sqlite-jdbc.jar"/></not>
+            <then>
+                <trycatch>
+                    <try>
+                        <download src="${sqlite.jdbc.download.url}" dest="${resourcesdir}/sqlite-jdbc.jar"/>
+                    </try>
+                    <catch>
+                        <echo>Unable to download ${sqlite.jdbc.download.url}</echo>
+                    </catch>
+                </trycatch>
+            </then>
+        </if>
     </target>
-    
-    <target name="check.ssl">
+
+    <target name="-tests.check.ssl">
         <available property="qtjambi.ssl" type="file" file="${qtjambi.generator.outputdir}/java/io/qt/network/QSslSocket.java"/>
     </target>
 
-    <target name="compile.native.generator" unless="${skip-generate}" depends="load-properties">
+    <target name="-tests.generator.run" unless="${skip-generate}" depends="-tests.properties">
         <mkdir dir="${test.generator.outputdir}"/>
         <generator dir="${generator.builddir}/bin"
                 importdirectories="generator/${psep}${basedir}/src/cpp/autotests"
@@ -392,13 +520,13 @@
                 qtlibdirectory="${generator.builddir}/lib${psep}${tools.qt.libdir}"
                 qtbindirectory="${generator.builddir}/bin${psep}${tools.qt.bindir}"
 				qtjambiVersion="${qtjambi.patchversion}"
-                includeDirectories="${qtjambi.qt.includedir};${basedir}/src/cpp/QtJambiGenerator/targets;${basedir}/src/cpp/autotests${psep}${generator.includepaths}"
+                includeDirectories="${generator.qt.includedir};${basedir}/src/cpp/QtJambiGenerator/targets;${basedir}/src/cpp/autotests${psep}${generator.includepaths}"
                 typesystem="${basedir}/src/cpp/autotests/autotests.qml"
                 header="${basedir}/src/cpp/autotests/autotests.h"
             />
     </target>
 
-    <target name="generate.uic">
+    <target name="-tests.uic">
         <if>
             <istrue value="${qtjambi.uic.any.true}"/>
             <then>
@@ -425,8 +553,21 @@
             </then>
         </if>
     </target>
-	<target name="compile.native.make">
-        <make dir="${qtjambi.test.builddir}/autotests" target="${qtjambi.qmake.target.default}"/>
+	<!-- qtjambi.native.buildsystem=cmake (default, see CMakeTask.resolveBuildSystem): src/cpp/CMakeLists.txt with
+	     QTJAMBI_AUTOTESTS_ONLY in ${qtjambi.test.builddir}/cmake-autotests-*, linked against ${qtjambi.builddir}/lib -->
+	<target name="-tests.native.build">
+        <if>
+            <equals arg1="${qtjambi.native.buildsystem}" arg2="cmake"/>
+            <then>
+                <cmake action="build"
+                        dir="${qtjambi.test.builddir}"
+                        source="${basedir}/src/cpp"
+                        autotests="${qtjambi.builddir}/lib"/>
+            </then>
+            <else>
+                <make dir="${qtjambi.test.builddir}/autotests" target="${qtjambi.qmake.target.default}"/>
+            </else>
+        </if>
         <if>
             <os family="mac"/>
             <then>
@@ -434,6 +575,34 @@
                 <install-name-tool dir="${qtjambi.test.builddir}/lib/" libname="autotests" debug="true" suffix="jnilib"/>
             </then>
         </if>
+    </target>
+	<target name="-tests.native.configure">
+        <if>
+            <equals arg1="${qtjambi.native.buildsystem}" arg2="cmake"/>
+            <then>
+                <mkdir dir="${qtjambi.test.builddir}"/>
+                <cmake action="configure"
+                        dir="${qtjambi.test.builddir}"
+                        source="${basedir}/src/cpp"
+                        autotests="${qtjambi.builddir}/lib"/>
+            </then>
+            <else>
+                <mkdir dir="${qtjambi.test.builddir}/autotests"/>
+                <qmake  dir="${qtjambi.test.builddir}/autotests"
+                        pro="${basedir}/src/cpp/autotests/autotests.pro"
+                        config="${qtjambi.configuration}"
+                        qmakebinary="${qtjambi.qt.qmake.abspath}"/>
+            </else>
+        </if>
+    </target>
+    <target name="-tests.native.compile">
+        <antcall inheritrefs="true" target="-tests.native.configure">
+        </antcall>
+        <antcall inheritrefs="true" target="-tests.native.build">
+        </antcall>
+    </target>
+	<!-- the native jars of the test library: one per ABI on Android, iOS, the desktop platforms -->
+	<target name="-tests.native.bundle">
 		<if>
 			<or>
 				<equals arg1="${qtjambi.osname}" arg2="android"/>
@@ -443,19 +612,19 @@
 				<equals arg1="${qtjambi.osname}" arg2="android-x64"/>
 			</or>
 			<then>
-				<antcall inheritrefs="true" target="create-android-bundles">
+				<antcall inheritrefs="true" target="-tests.native.bundle.android">
 					<param name="qtjambi.android.abi" value="armeabi-v7a"/>
 					<param name="qtjambi.android.osname" value="android-arm"/>
 				</antcall>
-				<antcall inheritrefs="true" target="create-android-bundles">
+				<antcall inheritrefs="true" target="-tests.native.bundle.android">
 					<param name="qtjambi.android.abi" value="arm64-v8a"/>
 					<param name="qtjambi.android.osname" value="android-arm64"/>
 				</antcall>
-				<antcall inheritrefs="true" target="create-android-bundles">
+				<antcall inheritrefs="true" target="-tests.native.bundle.android">
 					<param name="qtjambi.android.abi" value="x86"/>
 					<param name="qtjambi.android.osname" value="android-x86"/>
 				</antcall>
-				<antcall inheritrefs="true" target="create-android-bundles">
+				<antcall inheritrefs="true" target="-tests.native.bundle.android">
 					<param name="qtjambi.android.abi" value="x86_64"/>
 					<param name="qtjambi.android.osname" value="android-x64"/>
 				</antcall>
@@ -464,11 +633,11 @@
 				<if>
 					<equals arg1="${qtjambi.osname}" arg2="ios"/>
 					<then>
-						<antcall inheritrefs="true" target="create-ios-bundles">
+						<antcall inheritrefs="true" target="-tests.native.bundle.ios">
 						</antcall>
 					</then>
 					<else>
-						<antcall inheritrefs="true" target="create-bundle">
+						<antcall inheritrefs="true" target="-tests.native.bundle.jar">
 							<param name="qtjambi.builddir" location="${qtjambi.test.builddir}"/>
 						</antcall>
 					</else>
@@ -476,20 +645,8 @@
 			</else>
 		</if>
     </target>
-	<target name="compile.native.qmake">
-        <mkdir dir="${qtjambi.test.builddir}/autotests"/>
-        <qmake  dir="${qtjambi.test.builddir}/autotests"
-                pro="${basedir}/src/cpp/autotests/autotests.pro"
-                config="${qtjambi.configuration}"
-                qmakebinary="${qtjambi.qt.qmake.abspath}"/>
-    </target>
-    <target name="compile.native">
-        <antcall inheritrefs="true" target="compile.native.qmake">
-        </antcall>
-        <antcall inheritrefs="true" target="compile.native.make">
-        </antcall>
-    </target>
-	<target name="create-bundle">
+	<!-- the native jar of the test library (desktop platforms) -->
+	<target name="-tests.native.bundle.jar">
 		<condition property="qtjambi-native-bundle-path" value="${platformBuildDir}/debug" else="${platformBuildDir}/release">
 			<istrue value="${platformjar.debug}"/>
 		</condition>
@@ -516,15 +673,19 @@
 						<attribute name="Bundle-ManifestVersion" value="2"/>
 					</manifest>
 					<fileset dir="${qtjambi.test.builddir}" includes="${library.includes}"/>
-					<fileset dir="${qtjambi.test.builddir}" includes="META-INF/*"/>
+					<!-- the deployment descriptor (META-INF/qtjambi-deployment.xml) is written to the tempDirectory of
+					     create-native-deployment, as in modules.xml; without it the jar is no deployment (not extracted) -->
+					<fileset dir="${qtjambi-native-bundle-module-path}" includes="META-INF/*"/>
 				</jar>
 			</then>
         </if>
 		<delete dir="${qtjambi-native-bundle-module-path}" failonerror="false"/>
 		<if>
-			<and>
+			<or>
 				<istrue value="${qtjambi.force.debug.info}"/>
-			</and>
+				<!-- Android: the debug info split off the stripped release library (android.strip) -->
+				<istrue value="${qtjambi.android.debuginfo}"/>
+			</or>
 			<then>
 				<mkdir dir="${qtjambi-native-bundle-module-path}"/>
 				<create-native-deployment outputDirectory="${qtjambi-native-bundle-path}" 
@@ -548,7 +709,7 @@
 								<attribute name="Bundle-ManifestVersion" value="2"/>
 							</manifest>
 							<fileset dir="${qtjambi.test.builddir}" includes="${library.includes}"/>
-							<fileset dir="${qtjambi.test.builddir}" includes="META-INF/*"/>
+							<fileset dir="${qtjambi-native-bundle-module-path}" includes="META-INF/*"/>
 						</jar>
 					</then>
 				</if>
@@ -556,7 +717,7 @@
 			</then>
 		</if>
 	</target>
-	<target name="create-android-bundles">
+	<target name="-tests.native.bundle.android">
 		<if>
 			<available file="${qtjambi.test.builddir}/lib/libautotests_${qtjambi.android.abi}.so"/>
 			<then>
@@ -588,7 +749,7 @@
 			</then>
 		</if>
     </target>
-	<target name="create-ios-bundles">
+	<target name="-tests.native.bundle.ios">
 		<if>
 			<available file="${qtjambi.test.builddir}/lib/libautotests.a"/>
 			<then>
@@ -619,10 +780,7 @@
 		</if>
     </target>
 
-    <target name="compile.deps">
-    </target>
-    
-    <target name="copy-resources">
+    <target name="-tests.resources">
         <copy todir="${test.java.outdir}" includeemptydirs="false">
             <fileset dir="${src}">
                 <include name="**/*"/>
@@ -635,8 +793,8 @@
         </copy>
     </target>
 
-    <target name="compile.java">
-        <ant inheritrefs="true" target="compile.java.impl">
+    <target name="-tests.java">
+        <ant inheritrefs="true" target="-tests.java.compile">
             <property name="module.suffix" value=""/>
             <property name="test.javaext.outdir" location="${commonBuildDir}/java/autotests/ext"/>
             <property name="test.javaext.srcoutdir" location="${commonBuildDir}/java-src/autotests/ext"/>
@@ -646,8 +804,8 @@
             <property name="test.java.srcoutdir" location="${commonBuildDir}/java-src/autotests/base"/>
         </ant>
     </target>
-    <target name="compile.plugins.java">
-        <ant inheritrefs="true" target="compile.java.plugins.impl">
+    <target name="-tests.plugins">
+        <ant inheritrefs="true" target="-tests.plugins.compile">
             <property name="module.suffix" value=""/>
             <property name="test.javaext.outdir" location="${commonBuildDir}/java/autotests/ext"/>
             <property name="test.javaext.srcoutdir" location="${commonBuildDir}/java-src/autotests/ext"/>
@@ -655,41 +813,33 @@
             <property name="test.java.srcoutdir" location="${commonBuildDir}/java-src/autotests/base"/>
         </ant>
     </target>
-    <target name="compile.java.impl" depends="load-properties" unless="${skip-java-build}">
-        <antcall target="generate.uic"/>
-        <delete dir="${test.java.outdir}" failonerror="no"/>
+    <target name="-tests.java.compile" depends="-tests.properties" unless="${skip-java-build}">
+        <antcall target="-tests.uic"/>
+        <!-- The class directories (common to all configurations) are not deleted: each configuration compiles only
+             the tests of its modules (e.g. Android without DBus and without TestJDK*), and the autotests jar built
+             last must still contain the tests of the configurations built before. Classes of removed tests vanish with clean. -->
         <mkdir dir="${test.java.outdir}"/>
+        <!-- except module-info.class: in the destination directory it would turn the classpath compilation below into a
+             module compilation ("module not found: qtjambi"); the module compilation creates it again -->
+        <delete file="${test.java.outdir}/module-info.class" failonerror="false"/>
         <delete dir="${test.java.srcoutdir}" failonerror="false"/>
         <mkdir dir="${test.java.srcoutdir}"/>
+        <!-- always all tests: -Dtest only selects the tests to run, the autotests jar stays complete -->
         <copy todir="${test.java.srcoutdir}">
-            <fileset refid="qtjambi.autotest.classes"/>
+            <fileset refid="qtjambi.autotest.all.classes"/>
         </copy>
         <copy todir="${test.java.srcoutdir}">
-            <fileset dir="src/java/autotests">
-                <include name="io/qt/**/*"/>
-				<exclude name="io/qt/**/QtDBus*.java" unless="${qtjambi.dbus.any.true}"/>
-				<exclude name="io/qt/**/QtRemoteObjects*.java" unless="${qtjambi.remoteobjects.any.true}"/>
-				<exclude name="io/qt/qml*/**" unless="${qtjambi.qml.any.true}"/>
-				<exclude name="io/qt/**/DeploymentSql.java" unless="${qtjambi.sql.any.true}"/>
-				<exclude name="io/qt/**/qmlreg/*.java" unless="${qtjambi.qml.any.true}"/>
-				<exclude name="io/qt/**/qmltypes/*.java" unless="${qtjambi.qml.any.true}"/>
-                <exclude name="io/qt/**/Test*.java"/>
-            </fileset>
+            <fileset refid="qtjambi.autotest.sources"/>
         </copy>
 		<echo>copying ${test.generator.outputdir}/java/autotests/*</echo>
         <copy todir="${test.java.srcoutdir}">
-            <fileset dir="${test.generator.outputdir}/java/autotests" includes="*.java,io/qt/**/*.java">
-				<exclude name="io/qt/**/AbstractSocketSubclass.java" unless="${qtjambi.network.any.true}"/>
-				<exclude name="io/qt/**/SqlTableModelSubclass.java" unless="${qtjambi.sql.any.true}"/>
-				<exclude name="io/qt/**/Xml*Subclass.java" unless="${qtjambi.xml.any.true}"/>
-			</fileset>
+            <fileset refid="qtjambi.autotest.generated.sources"/>
         </copy>
-        <delete dir="${test.javaext.outdir}" failonerror="no"/>
         <mkdir dir="${test.javaext.outdir}"/>
         <delete dir="${test.javaext.srcoutdir}" failonerror="false"/>
         <mkdir dir="${test.javaext.srcoutdir}"/>
         <copy todir="${test.javaext.srcoutdir}">
-            <fileset refid="qtjambi.autotest.jdkextended.classes"/>
+            <fileset refid="qtjambi.autotest.jdkextended.all.classes"/>
         </copy>
         <delete dir="${test.javamd.srcoutdir}" failonerror="false"/>
         <mkdir dir="${test.javamd.srcoutdir}"/>
@@ -710,8 +860,7 @@
 							<include name="qtjambi*-${qtjambi.jar.version}.jar"/>
 							<exclude name="qtjambi-*native-*.jar"/>
 						</fileset>
-						<pathelement location="${resourcesdir}/junit.jar" />
-						<pathelement location="${resourcesdir}/hamcrest.jar" />
+						<fileset dir="${resourcesdir}/junit-platform" includes="junit-jupiter-api-*.jar,junit-platform-commons-*.jar,opentest4j-*.jar,apiguardian-api-*.jar" erroronmissingdir="false"/>
 						<pathelement location="${resourcesdir}/jsr305.jar"/>
 						<pathelement location="${resourcesdir}/kotlin-annotations-jvm.jar"/>
 					</classpath>
@@ -738,8 +887,7 @@
 							<include name="qtjambi*-${qtjambi.jar.version}.jar"/>
 							<exclude name="qtjambi-*native-*.jar"/>
 						</fileset>
-						<pathelement location="${resourcesdir}/junit.jar" />
-						<pathelement location="${resourcesdir}/hamcrest.jar" />
+						<fileset dir="${resourcesdir}/junit-platform" includes="junit-jupiter-api-*.jar,junit-platform-commons-*.jar,opentest4j-*.jar,apiguardian-api-*.jar" erroronmissingdir="false"/>
 						<pathelement location="${resourcesdir}/jsr305.jar"/>
 						<pathelement location="${resourcesdir}/kotlin-annotations-jvm.jar"/>
 					</classpath>
@@ -787,8 +935,7 @@
 							<include name="qtjambi*-${qtjambi.jar.version}.jar"/>
 							<exclude name="qtjambi-*native-*.jar"/>
 						</fileset>
-						<pathelement location="${resourcesdir}/junit.jar" />
-						<pathelement location="${resourcesdir}/hamcrest.jar" />
+						<fileset dir="${resourcesdir}/junit-platform" includes="junit-jupiter-api-*.jar,junit-platform-commons-*.jar,opentest4j-*.jar,apiguardian-api-*.jar" erroronmissingdir="false"/>
 						<pathelement location="${resourcesdir}/jsr305.jar"/>
 						<pathelement location="${resourcesdir}/kotlin-annotations-jvm.jar"/>
 						<pathelement location="${test.java.outdir}" />
@@ -796,7 +943,7 @@
 				</javac>
 			</then>
 		</if>
-        <antcall inheritrefs="true" target="copy-resources">
+        <antcall inheritrefs="true" target="-tests.resources">
             <param name="src" value="${basedir}/src/java/autotests"/>
         </antcall>
 		<jar destfile="${deploymentdir}/qtjambi-autotests-${qtjambi.jar.version}.jar">
@@ -822,7 +969,7 @@
 			<fileset dir="${test.javaext.srcoutdir}" excludes="**/*.class"/>
 		</jar>
     </target>
-    <target name="compile.java.plugins.impl">
+    <target name="-tests.plugins.compile">
         <if>
             <istrue value="${qtjambi.qml.any.true}"/>
             <then>
@@ -891,15 +1038,54 @@
         </if>
     </target>
 
-    <target name="run.test" depends="check.junit, load-properties">
+    <target name="-tests.junit" depends="-tests.check.junit, -tests.properties">
+		<!-- the part of the tests (TestScope): exclude the initialization tests (run, run.debug; default), only (run.init),
+		     include (run.all); set by the internal targets -run* below -->
+		<property name="test.initialization" value="exclude"/>
+		<!-- directory of this test configuration (TestDirs): test/<spec> with spec = osname, on a Mac with the
+		     architecture (macos-arm64, macos-x64), for debug with the suffix -debug (windows-x64-debug);
+		     in it results (JUnit XML, events, run-*.json), work (working directory of the test JVMs) and tmp -->
+
+		<condition property="test.spec" value="${jdk-exec-os}-debug" else="${jdk-exec-os}">
+			<equals arg1="${kind}" arg2="debug"/>
+		</condition>
+		<property name="test.results.dir" location="${testdir}/${test.spec}/results"/>
 		<if>
+			<and>
+				<equals arg1="${test.initialization}" arg2="only"/>
+				<or>
+					<equals arg1="${qtjambi.osname}" arg2="android-x86"/>
+					<equals arg1="${qtjambi.osname}" arg2="android-x64"/>
+					<equals arg1="${qtjambi.osname}" arg2="android-arm"/>
+					<equals arg1="${qtjambi.osname}" arg2="android-arm64"/>
+					<equals arg1="${qtjambi.osname}" arg2="ios"/>
+					<equals arg1="${qtjambi.osname}" arg2="android"/>
+				</or>
+			</and>
+			<then>
+				<!-- the initialization tests test the extraction of desktop deployments: none on Android and iOS -->
+				<echo>${qtjambi.osname}: no initialization tests (run.init)</echo>
+			</then>
+			<elseif>
 			<or>
-				<equals arg1="${qtjambi.osname}" arg2="ios"/>
-				<equals arg1="${qtjambi.osname}" arg2="android"/>
 				<equals arg1="${qtjambi.osname}" arg2="android-x86"/>
 				<equals arg1="${qtjambi.osname}" arg2="android-x64"/>
 				<equals arg1="${qtjambi.osname}" arg2="android-arm"/>
 				<equals arg1="${qtjambi.osname}" arg2="android-arm64"/>
+			</or>
+			<then>
+				<!-- test app on a device or emulator, one app start per test class (see AndroidTestTask), with the JUnit
+				     Platform in the app (jars and test launcher of -tests.check.platform) -->
+				<antcall target="-tests.check.platform"/>
+				<android-test osname="${qtjambi.osname}" kind="${kind}" version="${qtjambi.jar.version}"
+					deploymentdir="${deploymentdir}" testdir="${testdir}" builddir="${platformBuildDir}"
+					templatedir="${java.srcdir}/autotests/android" classes="${toString:qtjambi.autotest.classes}"/>
+			</then>
+			</elseif>
+			<elseif>
+			<or>
+				<equals arg1="${qtjambi.osname}" arg2="ios"/>
+				<equals arg1="${qtjambi.osname}" arg2="android"/>
 			</or>
 			<then>
 				<property name="classes" value="${toString:qtjambi.autotest.classes}"/>
@@ -909,8 +1095,8 @@
 				<echo>Test in ${qtjambi.osname} externally:</echo>
 				<echo>&quot;${classes}&quot;</echo>
 			</then>
+			</elseif>
 			<else>
-				<qtjambi-resolve-path var="absOutputDir"     path="${outputDir}" />
 				<property name="jambiLib"      location="${platformBuildDir}/${kind}/lib"/>
 				<property name="jambiBin"      location="${platformBuildDir}/${kind}/bin"/>
 				<if>
@@ -921,75 +1107,60 @@
 					<then>
 						<echo>test.jvm: ${test.jvm}
 						</echo>
-						<if>
-							<equals arg1="${jdk-exec-version}" arg2="8"/>
-							<then>
-								<path id="qtjambi.autotest.classes.junit">
-									<fileset refid="qtjambi.autotest.classes"/>
-								</path>
-							</then>
-							<else>
-								<path id="qtjambi.autotest.classes.junit">
-									<fileset refid="qtjambi.autotest.classes"/>
-									<fileset refid="qtjambi.autotest.jdkextended.classes"/>
-								</path>
-							</else>
-						</if>
+						<path id="qtjambi.autotest.classes.junit">
+							<fileset refid="qtjambi.autotest.classes"/>
+							<fileset refid="qtjambi.autotest.jdkextended.classes"/>
+						</path>
 					</then>
 					<else>
+						<path id="qtjambi.autotest.classes.junit">
+							<fileset refid="qtjambi.autotest.classes"/>
+							<fileset refid="qtjambi.autotest.jdkextended.classes"/>
+						</path>
 						<if>
-							<equals arg1="${jdk-exec-version}" arg2="8"/>
+							<equals arg1="${jdk-exec-version}" arg2="arm64"/>
 							<then>
-								<path id="qtjambi.autotest.classes.junit">
-									<fileset refid="qtjambi.autotest.classes"/>
-								</path>
-								<property name="qtjambi.autotest.extended" value="qtjambi.autotest.empty"/>
-								<if>
-									<os family="windows"/>
-									<then>
-										<property name="test.jvm" location="${java8.home.target}/bin/java.exe"/>
-									</then>
-									<else>
-										<property name="test.jvm" location="${java8.home.target}/bin/java"/>
-									</else>
-								</if>
-								<if>
-									<and>
-										<not>
-											<available file="${test.jvm}" type="file"/>
-										</not>
-										<istrue value="${check.jdk8}"/>
-									</and>
-									<then>
-										<fail message="No jdk8 available. Please specify JAVA8_HOME_TARGET environment variable."/>
-									</then>
-								</if>
+								<property name="test.jvm" location="${java.arm64.home.target}/bin/java"/>
 							</then>
 							<else>
-								<path id="qtjambi.autotest.classes.junit">
-									<fileset refid="qtjambi.autotest.classes"/>
-									<fileset refid="qtjambi.autotest.jdkextended.classes"/>
-								</path>
 								<if>
-									<equals arg1="${jdk-exec-version}" arg2="arm64"/>
+									<equals arg1="${jdk-exec-version}" arg2="x64"/>
 									<then>
-										<property name="test.jvm" location="${java.arm64.home.target}/bin/java"/>
+										<property name="test.jvm" location="${java.x64.home.target}/bin/java"/>
+									</then>
+								</if>
+							</else>
+						</if>
+						<if>
+							<os family="windows"/>
+							<then>
+								<property name="test.jvm" location="${java.home.target}/bin/java.exe"/>
+								<if>
+									<equals arg1="${qtjambi.osname}" arg2="windows-arm64"/>
+									<then>
+										<loadproperties srcFile="${java.home.target}/release" prefix="fork-jvm">
+											<filterchain>
+												<linecontains>
+													<contains value="OS_ARCH"/>
+												</linecontains>
+											</filterchain>
+										</loadproperties>
+										<if>
+											<not>
+												<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;aarch64&quot;"/>
+											</not>
+											<then>
+												<property name="skip-unittests" value="true"/>
+											</then>
+										</if>
 									</then>
 									<else>
 										<if>
-											<equals arg1="${jdk-exec-version}" arg2="x64"/>
-											<then>
-												<property name="test.jvm" location="${java.x64.home.target}/bin/java"/>
-											</then>
-										</if>
-									</else>
-								</if>
-								<if>
-									<os family="windows"/>
-									<then>
-										<property name="test.jvm" location="${java.home.target}/bin/java.exe"/>
-										<if>
-											<equals arg1="${qtjambi.osname}" arg2="windows-arm64"/>
+											<or>
+												<equals arg1="${qtjambi.osname}" arg2="windows-x64"/>
+												<equals arg1="${qtjambi.osname}" arg2="windows-llvm-mingw-x64"/>
+												<equals arg1="${qtjambi.osname}" arg2="windows-mingw-x64"/>
+											</or>
 											<then>
 												<loadproperties srcFile="${java.home.target}/release" prefix="fork-jvm">
 													<filterchain>
@@ -1000,7 +1171,7 @@
 												</loadproperties>
 												<if>
 													<not>
-														<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;aarch64&quot;"/>
+														<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;x86_64&quot;"/>
 													</not>
 													<then>
 														<property name="skip-unittests" value="true"/>
@@ -1008,38 +1179,45 @@
 												</if>
 											</then>
 											<else>
+											</else>
+										</if>
+									</else>
+								</if>
+							</then>
+							<else>
+								<if>
+									<equals arg1="${qtjambi.osname}" arg2="linux-arm64"/>
+									<then>
+										<loadproperties srcFile="${java.home.target}/release" prefix="fork-jvm">
+											<filterchain>
+												<linecontains>
+													<contains value="OS_ARCH"/>
+												</linecontains>
+											</filterchain>
+										</loadproperties>
+										<if>
+											<not>
+												<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;aarch64&quot;"/>
+											</not>
+											<then>
+												<property name="test.jvm" location="${java.arm64.home.target}/bin/java"/>
 												<if>
-													<or>
-														<equals arg1="${qtjambi.osname}" arg2="windows-x64"/>
-														<equals arg1="${qtjambi.osname}" arg2="windows-llvm-mingw-x64"/>
-														<equals arg1="${qtjambi.osname}" arg2="windows-mingw-x64"/>
-													</or>
+													<not>
+														<available file="${test.jvm}" type="file"/>
+													</not>
 													<then>
-														<loadproperties srcFile="${java.home.target}/release" prefix="fork-jvm">
-															<filterchain>
-																<linecontains>
-																	<contains value="OS_ARCH"/>
-																</linecontains>
-															</filterchain>
-														</loadproperties>
-														<if>
-															<not>
-																<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;x86_64&quot;"/>
-															</not>
-															<then>
-																<property name="skip-unittests" value="true"/>
-															</then>
-														</if>
+														<property name="skip-unittests" value="true"/>
 													</then>
-													<else>
-													</else>
 												</if>
+											</then>
+											<else>
+												<property name="test.jvm" location="${java.home.target}/bin/java"/>
 											</else>
 										</if>
 									</then>
 									<else>
 										<if>
-											<equals arg1="${qtjambi.osname}" arg2="linux-arm64"/>
+											<equals arg1="${qtjambi.osname}" arg2="linux-x64"/>
 											<then>
 												<loadproperties srcFile="${java.home.target}/release" prefix="fork-jvm">
 													<filterchain>
@@ -1050,10 +1228,10 @@
 												</loadproperties>
 												<if>
 													<not>
-														<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;aarch64&quot;"/>
+														<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;x86_64&quot;"/>
 													</not>
 													<then>
-														<property name="test.jvm" location="${java.arm64.home.target}/bin/java"/>
+														<property name="test.jvm" location="${java.x64.home.target}/bin/java"/>
 														<if>
 															<not>
 																<available file="${test.jvm}" type="file"/>
@@ -1069,53 +1247,20 @@
 												</if>
 											</then>
 											<else>
-												<if>
-													<equals arg1="${qtjambi.osname}" arg2="linux-x64"/>
-													<then>
-														<loadproperties srcFile="${java.home.target}/release" prefix="fork-jvm">
-															<filterchain>
-																<linecontains>
-																	<contains value="OS_ARCH"/>
-																</linecontains>
-															</filterchain>
-														</loadproperties>
-														<if>
-															<not>
-																<equals arg1="${fork-jvm.OS_ARCH}" arg2="&quot;x86_64&quot;"/>
-															</not>
-															<then>
-																<property name="test.jvm" location="${java.x64.home.target}/bin/java"/>
-																<if>
-																	<not>
-																		<available file="${test.jvm}" type="file"/>
-																	</not>
-																	<then>
-																		<property name="skip-unittests" value="true"/>
-																	</then>
-																</if>
-															</then>
-															<else>
-																<property name="test.jvm" location="${java.home.target}/bin/java"/>
-															</else>
-														</if>
-													</then>
-													<else>
-														<property name="test.jvm" location="${java.home.target}/bin/java"/>
-													</else>
-												</if>
+												<property name="test.jvm" location="${java.home.target}/bin/java"/>
 											</else>
 										</if>
 									</else>
 								</if>
-								<if>
-									<not>
-										<available file="${test.jvm}" type="file"/>
-									</not>
-									<then>
-										<property name="test.jvm" location="java"/>
-									</then>
-								</if>
 							</else>
+						</if>
+						<if>
+							<not>
+								<available file="${test.jvm}" type="file"/>
+							</not>
+							<then>
+								<property name="test.jvm" location="java"/>
+							</then>
 						</if>
 					</else>
 				</if>
@@ -1157,9 +1302,10 @@
 								<property name="testLibPath"       location="${qtjambi.test.builddir}/lib" />
 							</else>
 						</if>
-						<property name="testDeploymentDir" location="${testdir}/${qtjambi.osname}/${kind}" />
-						<property name="testFormatterDir" location="${testdir}/formatter/${qtjambi.osname}/${kind}" />
-						<property name="testTempDir"       location="${testdir}/tmp/${qtjambi.osname}/${kind}" />
+						<!-- working and temporary directory of the test JVMs, per test configuration like the results
+						     (TestDirs: test/<spec>/work and tmp; a Mac's architectures do not share them) -->
+						<property name="testDeploymentDir" location="${testdir}/${test.spec}/work" />
+						<property name="testTempDir"       location="${testdir}/${test.spec}/tmp" />
 						<trycatch>
 							<try>
 								<if>
@@ -1250,7 +1396,7 @@
 										<mkdir dir="${resourcesdir}"/>
 										<trycatch>
 											<try>
-												<get src="${sqlite.jdbc.download.url}" dest="${resourcesdir}/sqlite-jdbc.jar" verbose="true"/>
+												<download src="${sqlite.jdbc.download.url}" dest="${resourcesdir}/sqlite-jdbc.jar"/>
 											</try>
 											<catch>
 												<echo>Unable to download ${sqlite.jdbc.download.url}</echo>
@@ -1259,22 +1405,6 @@
 									</else>
 								</if>
 								<property name="testJdbcPath"   location="${resourcesdir}/sqlite-jdbc.jar" />
-								<if>
-									<available type="file" file="${resourcesdir}/jna.jar"/>
-									<then>
-									</then>
-									<else>
-										<mkdir dir="${resourcesdir}"/>
-										<trycatch>
-											<try>
-												<get src="${jna.lib.download.url}" dest="${resourcesdir}/jna.jar" verbose="true"/>
-											</try>
-											<catch>
-												<echo>Unable to download ${jna.lib.download.url}</echo>
-											</catch>
-										</trycatch>
-									</else>
-								</if>
 								<if>
 									<os family="mac"/>
 									<then>
@@ -1312,12 +1442,34 @@
 										<property name="SYSTEM_VERSION_COMPAT" value="_" />
 									</else>
 								</if>
+								<!-- test.partial: -Dtest selects a part of this configuration's tests (TestSelection) -->
 								<if>
 									<not>
-										<isset property="test"/>
+										<istrue value="${test.partial}"/>
 									</not>
 									<then>
-										<delete dir="${testdir}/${qtjambi.osname}/junitxml-${kind}${jdk-exec-version}" failonerror="false"/>
+										<!-- only the results of this run's part (test.initialization, TestScope): run keeps those of
+										     run.init and vice versa, they share the result directory -->
+										<property name="results.dir" location="${test.results.dir}"/>
+										<if>
+											<equals arg1="${test.initialization}" arg2="include"/>
+											<then>
+												<delete dir="${results.dir}" failonerror="false"/>
+											</then>
+											<elseif>
+												<equals arg1="${test.initialization}" arg2="only"/>
+												<then>
+													<delete failonerror="false">
+														<fileset dir="${results.dir}" includes="**/*TestInitialization*,run-initialization.json" erroronmissingdir="false"/>
+													</delete>
+												</then>
+											</elseif>
+											<else>
+												<delete failonerror="false">
+													<fileset dir="${results.dir}" excludes="**/*TestInitialization*,run-initialization.json" erroronmissingdir="false"/>
+												</delete>
+											</else>
+										</if>
 									</then>
 								</if>
 								<condition property="Xcheck_jni" value="-Xcheck:jni" else="-Dx">
@@ -1332,9 +1484,10 @@
 								<condition property="Dattach" value="-Dtest.attach=${test.attach}" else="-Dx">
 									<isset property="test.attach"/>
 								</condition>
-								<condition property="enablepreview" value="-Dx" else="--enable-preview">
-									<equals arg1="${jdk-exec-version}" arg2="8"/>
+								<condition property="Dtest.enable.criticals" value="-Dtest.enable.criticals=${test.enable.criticals}" else="-Dx">
+									<isset property="test.enable.criticals"/>
 								</condition>
+								<property name="enablepreview" value="--enable-preview"/>
 								<condition property="Dqtjambi.log-level" value="-Dqtjambi.log-level=${qtjambi.log-level}" else="-Dx">
 									<isset property="qtjambi.log-level"/>
 								</condition>
@@ -1362,13 +1515,29 @@
 								<condition property="Dio.qt.internal.disable-metalambdas" value="-Dio.qt.internal.disable-metalambdas=${io.qt.internal.disable-metalambdas}" else="-Dx">
 									<isset property="io.qt.internal.disable-metalambdas"/>
 								</condition>
+								<!-- -Dio.qt.no-crt-dialogs=false lets the CRT show its assertion/abort dialogs (default: true, no dialogs) -->
+								<property name="io.qt.no-crt-dialogs" value="true"/>
+								<!-- -Dio.qt.legacy-function-pointers=true runs the tests with the legacy compiled
+									function pointers and function pointer libraries (default: false, allocated thunks) -->
+								<property name="io.qt.legacy-function-pointers" value="false"/>
 								<condition property="Dtermination.mode" value="-Dtermination.mode=${termination.mode}" else="-Dx">
 									<isset property="termination.mode"/>
 								</condition>
+								<!-- AOT cache (JDK 24+, JEP 483/514):
+									-Dqtjambi.aotcache=<file>.aot         use an existing cache (-XX:AOTCache)
+									-Dqtjambi.aotcache.output=<file>.aot  create a cache (-XX:AOTCacheOutput); every forked test JVM
+									                                      writes this file, so train with a single test (-Dtest=...)
+									The JDK, the classpath and the relevant JVM options must match between training and use,
+									otherwise the JVM silently ignores the cache. Not used for JRE 8. -->
+								<condition property="XAOTCache" value="-XX:AOTCache=${qtjambi.aotcache}" else="-Dx">
+									<isset property="qtjambi.aotcache"/>
+								</condition>
+								<condition property="XAOTCacheOutput" value="-XX:AOTCacheOutput=${qtjambi.aotcache.output}" else="-Dx">
+									<isset property="qtjambi.aotcache.output"/>
+								</condition>
 								<mkdir dir="${testdir}/${qtjambi.osname}"/>
-								<mkdir dir="${testdir}/${qtjambi.osname}/junitxml-${kind}${jdk-exec-version}"/>
+								<mkdir dir="${test.results.dir}"/>
 								<mkdir dir="${testDeploymentDir}"/>
-								<mkdir dir="${testFormatterDir}"/>
 								<mkdir dir="${testTempDir}"/>
 								<delete failonerror="false">
 									<dirset dir="${testTempDir}" includes="QtJambi_QDirTest_*"/>
@@ -1376,111 +1545,7 @@
 								<delete failonerror="false">
 									<fileset dir="${testTempDir}" includes="*.properties"/>
 								</delete>
-								<if>
-									<not>
-										<available file="${testFormatterDir}/Formatter.class" type="file"/>
-									</not>
-									<then>
-										<echo file="${testFormatterDir}/Formatter.java">
-										import java.io.*;
-										import org.apache.tools.ant.*;
-										import org.apache.tools.ant.taskdefs.optional.junit.*;
-										public class Formatter extends XMLJUnitResultFormatter {
-											private static final String version = "${qtjambi.jar.version}".replace(".", "\u00b7");
-											private static final String mode = "${kind}";
-											private static final String os = "${jdk-exec-os}";
-											private static final String nbsp = "\u00a0";
-											private static final String suffix = String.format("%1$s%1$s(%2$s,%1$s%3$s,%1$s%4$s)", nbsp, version, mode, os);
-											@Override
-											public void startTestSuite(JUnitTest suite) {
-												suite.setName(suite.getName()+suffix);
-												super.startTestSuite(suite);
-											}
-										}
-										</echo>
-										<javac debug="true" 
-												deprecation="true" 
-												source="1.8" target="1.8"
-												verbose="false"
-												includeantruntime="true"
-												destdir="${testFormatterDir}"
-												includes="Formatter.java">
-											<compilerarg value="-Xlint:deprecation" />
-											<compilerarg value="-Xlint:unchecked" />
-											<compilerarg value="-Xlint:-module,-options" />
-											<classpath>
-												<pathelement location="${resourcesdir}/junit.jar" />
-											</classpath>
-											<src path="${testFormatterDir}"/>
-										</javac>
-									</then>
-								</if>
-								<trycatch>
-									<try>
-										<junit fork="yes" jvm="${test.jvm}" printsummary="true" 
-												dir="${testDeploymentDir}" 
-												tempdir="${testTempDir}" 
-												haltonfailure="no" timeout="${qtjambi.junit.timeout}" 
-												showoutput="yes" logfailedtests="yes" threads="${qtjambi.junit.threads}">
-											<classpath>
-												<fileset dir="${deploymentdir}">
-													<include name="qtjambi*-${qtjambi.jar.version}.jar"/>
-													<exclude name="qtjambi-*native-*.jar"/>
-												</fileset>
-												<pathelement location="${testFormatterDir}" />
-												<pathelement location="${resourcesdir}/junit.jar" />
-												<pathelement location="${resourcesdir}/hamcrest.jar" />
-												<pathelement location="${resourcesdir}/sqlite-jdbc.jar" />
-												<pathelement location="${resourcesdir}/jna.jar" />
-												<pathelement path="${deploymentdir}/qtjambi-autotests-${qtjambi.jar.version}.jar" />
-											</classpath>
-											<jvmarg value="${Dio.qt.library-path-override}"/>
-											<jvmarg value="-Dio.qt.debug=${kind}"/><!-- This should not be needed now, it loads default from MANIFEST.MF -->
-											<jvmarg value="-Dqtjambi.osname=${qtjambi.osname}"/>
-											<jvmarg value="-Dio.qt.log-messages=ALL"/>
-											<jvmarg value="${Dio.qt.deploymentdir}"/>
-											<jvmarg value="${Dqtjambi.log-level}"/>
-											<jvmarg value="${Dio.qt.no-deployment-spec}"/>
-											<jvmarg value="${Dio.qt.enable-dangling-pointer-check}"/>
-											<jvmarg value="${Dio.qt.enable-thread-affinity-check}"/>
-											<jvmarg value="${Dio.qt.enable-event-thread-affinity-check}"/>
-											<jvmarg value="${Dio.qt.enable-method-logs}"/>
-											<jvmarg value="${Dio.qt.enable-cleanup-logs}"/>
-											<jvmarg value="${Dio.qt.enable-event-logs}"/>
-											<jvmarg value="${Dio.qt.enable-metaobject-logs}"/>
-											<jvmarg value="${Dio.qt.internal.disable-metalambdas}"/>
-											<jvmarg value="${Dtermination.mode}"/>
-											<jvmarg value="-Dio.qt.qml-imports=${testQmlPath}"/>
-											<jvmarg value="-Dio.qt.pluginpath=${qtjambiPluginPath}${psep}${testPluginPath}"/>
-											<jvmarg value="${XstartOnFirstThread}"/>
-											<jvmarg value="${JVMArg.enable.native.access}"/>
-											<jvmarg value="-Dqtjambi.deployer.test.jdbc=${testJdbcPath}"/>
-											<!--jvmarg value="-Xrs"/-->
-											<!-- This stops JVM intercepting SIGSEGV
-											from native code (so we can see where/why it crashed) otherwise
-											the JVM may promote SIGSEGV to NullPointerException, which is
-											not that useful for debugging. -->
-											<jvmarg value="${Xcheck_jni}"/>
-											<jvmarg value="${Dskip-deletion}"/>
-											<jvmarg value="${Ddelay}"/>
-											<jvmarg value="${Dattach}"/>
-											<jvmarg value="${Dkeep-temp-deployment}"/>
-											<jvmarg value="${enablepreview}"/>
-											<jvmarg value="-Dx-verbose:class"/>
-											<env key="${SYSTEM_VERSION_COMPAT}" value="0"/>
-											<env key="QT_MULTIMEDIA_PREFERRED_PLUGINS" value="Test"/>
-											<env key="QT_VERSION" value="${qtjambi.qtversion.bundle}"/>
-											<!--env key="QML_IMPORT_PATH" value="${absQtPath}/../qml"/-->
-								<!--            <jvmarg value="-verbose"/> -->
-											<batchtest fork="yes" todir="${testdir}/${qtjambi.osname}/junitxml-${kind}${jdk-exec-version}">
-												<formatter type="xml" classname="Formatter" usefile="yes" />
-												<path refid="qtjambi.autotest.classes.junit"/>
-											</batchtest>
-										</junit>
-									</try>
-									<catch throwable="java.lang.Throwable" print="true">
-									</catch>
-								</trycatch>
+								<!-- JUnit Platform (JUnit Jupiter): task qtjambi-test, one JVM per test class (-tests.platform) --> 								<antcall target="-tests.platform" inheritrefs="true"/>
 							</try>
 							<finally>
 								<delete dir="${testTempDir}/QtJambi/${qtjambi.jar.version}" failonerror="false"/>
@@ -1502,30 +1567,10 @@
         </if>
     </target>
 
-    <target name="test-impl">
-		<if>
-			<and>
-				<available file="${qtjambi.qt.bindir}" type="dir"/>
-				<available file="${platformBuildDir}/debug" type="dir"/>
-			</and>
-            <then>
-                <antcall target="debug.run"/>
-            </then>
-            <else>
-                <if>
-                    <available file="${deploymentdir}/native/qtjambi-native-${qtjambi.osname}-${qtjambi.jar.version}.jar" type="file"/>
-                    <then>
-                        <antcall target="release.run"/>
-                    </then>
-                    <else>
-                        <fail message="No QtJambi ${qtjambi.jar.version} build available for ${qtjambi.osname}."/>
-                    </else>
-                </if>
-            </else>
-        </if>
-    </target>
-    
-    <target name="release.run">
+    <target name="-tests.run.release">
+        <!-- architectures tested on a Mac (universal build): all by default; -Dplatform=macos-arm64 / macos-x64 or a
+             separate test host of an architecture (test.host@macos-x64) restrict them (ForeachVersionTask, RemoteAnt) -->
+        <property name="qtjambi.test.archs" value="arm64,x64"/>
         <if>
             <available file="${deploymentdir}/native/qtjambi-native-${qtjambi.osname}-${qtjambi.jar.version}.jar" type="file"/>
             <then>
@@ -1533,9 +1578,12 @@
                     <os family="mac"/>
                     <then>
                         <if>
-                            <isset property="java.arm64.home.target"/>
+                            <and>
+                                <isset property="java.arm64.home.target"/>
+                                <contains string=",${qtjambi.test.archs}," substring=",arm64,"/>
+                            </and>
                             <then>
-                                <antcall target="run.test">
+                                <antcall target="-tests.junit">
                                     <param name="jdk-exec-version" value="arm64"/>
                                     <param name="jdk-exec-os" value="${qtjambi.osname}-arm64"/>
                                     <param name="kind"          value="release"/>
@@ -1544,9 +1592,12 @@
                             </then>
                         </if>
                         <if>
-                            <isset property="java.x64.home.target"/>
+                            <and>
+                                <isset property="java.x64.home.target"/>
+                                <contains string=",${qtjambi.test.archs}," substring=",x64,"/>
+                            </and>
                             <then>
-                                <antcall target="run.test">
+                                <antcall target="-tests.junit">
                                     <param name="jdk-exec-version" value="x64"/>
                                     <param name="jdk-exec-os" value="${qtjambi.osname}-x64"/>
                                     <param name="kind"          value="release"/>
@@ -1556,7 +1607,7 @@
                         </if>
                     </then>
                     <else>
-                        <antcall target="run.test">
+                        <antcall target="-tests.junit">
                             <param name="jdk-exec-version" value=""/>
                             <param name="jdk-exec-os" value="${qtjambi.osname}"/>
                             <param name="kind"          value="release"/>
@@ -1571,8 +1622,28 @@
         </if>
     </target>
     
-    <target name="debug.run">
+    <target name="-tests.run.debug">
+        <!-- architectures tested on a Mac, see -tests.run.release -->
+        <property name="qtjambi.test.archs" value="arm64,x64"/>
         <if>
+			<!-- debug tests only for Windows/MSVC: only there a debug Qt is installed (native.debug builds debug QtJambi
+			     only for it); the other configurations of e.g. -Dplatform=all are left out without failing -->
+			<!-- MSVC configurations are windows-<arch>; MinGW and LLVM-MinGW are windows-mingw-* and windows-llvm-mingw-* -->
+			<not>
+				<matches string="${qtjambi.osname}" pattern="^windows-(x64|x86|arm64)$"/>
+			</not>
+            <then>
+                <echo message="Skipping the debug tests of ${qtjambi.osname}: debug tests run only for Windows/MSVC"/>
+            </then>
+        <elseif>
+			<!-- on an ssh test host (qtjambi.test.remote) only the release tests from the jars of distribute: the host
+			     needs neither Qt nor a compiler (debug Qt, debug QtJambi and the MSVC debug runtime are not deployed) -->
+			<istrue value="${qtjambi.test.remote}"/>
+            <then>
+                <echo level="warning" message="Skipping the debug tests of ${qtjambi.osname}: not run on an ssh test host"/>
+            </then>
+        </elseif>
+        <elseif>
 			<and>
 				<available file="${qtjambi.qt.bindir}" type="dir"/>
 				<available file="${platformBuildDir}/debug" type="dir"/>
@@ -1582,9 +1653,12 @@
                     <os family="mac"/>
                     <then>
                         <if>
-                            <isset property="java.arm64.home.target"/>
+                            <and>
+                                <isset property="java.arm64.home.target"/>
+                                <contains string=",${qtjambi.test.archs}," substring=",arm64,"/>
+                            </and>
                             <then>
-                                <antcall target="run.test">
+                                <antcall target="-tests.junit">
                                     <param name="jdk-exec-version" value="arm64"/>
 									<param name="jdk-exec-os" value="${qtjambi.osname}-arm64"/>
                                     <param name="kind"          value="debug"/>
@@ -1593,9 +1667,12 @@
                             </then>
                         </if>
                         <if>
-                            <isset property="java.x64.home.target"/>
+                            <and>
+                                <isset property="java.x64.home.target"/>
+                                <contains string=",${qtjambi.test.archs}," substring=",x64,"/>
+                            </and>
                             <then>
-                                <antcall target="run.test">
+                                <antcall target="-tests.junit">
                                     <param name="jdk-exec-version" value="x64"/>
                                     <param name="jdk-exec-os" value="${qtjambi.osname}-x64"/>
                                     <param name="kind"          value="debug"/>
@@ -1605,7 +1682,7 @@
                         </if>
                     </then>
                     <else>
-                        <antcall target="run.test">
+                        <antcall target="-tests.junit">
                             <param name="jdk-exec-version" value=""/>
                             <param name="jdk-exec-os" value="${qtjambi.osname}"/>
                             <param name="kind"          value="debug"/>
@@ -1614,119 +1691,199 @@
                     </else>
                 </if>
             </then>
+        </elseif>
             <else>
                 <fail message="No QtJambi ${qtjambi.jar.version} debug build available for ${qtjambi.osname}."/>
             </else>
         </if>
     </target>
     
-    <target name="release.run8">
-        <if>
-			<and>
-				<available file="${qtjambi.qt.bindir}" type="dir"/>
-				<available file="${platformBuildDir}/release" type="dir"/>
-			</and>
-            <then>
-                <antcall target="run.test">
-                    <param name="jdk-exec-version" value="8"/>
-					<param name="jdk-exec-os" value="${qtjambi.osname}-JRE8"/>
-                    <param name="kind"             value="release"/>
-					<param name="dbgsuffix"          value=""/>
-                </antcall>
-            </then>
-            <else>
-                <fail message="No QtJambi ${qtjambi.jar.version} release build available for ${qtjambi.osname}."/>
-            </else>
-        </if>
+    <!-- Test run with the JUnit Platform (JUnit Jupiter), called by -tests.junit with its properties and references:
+         one JVM per test class (task qtjambi-test, io.qt.tools.ant.QtJambiTestTask, main class
+         io.qt.tools.testlauncher.ForkMain). Results: TEST-<class>.xml (JUnit XML, the configuration as properties),
+         events/<class>.jsonl and run-main.json / run-initialization.json in the same directory. -->
+    <target name="-tests.platform" depends="-tests.check.platform">
+        <property name="platform.todir" location="${test.results.dir}"/>
+        <path id="tests.platform.classpath">
+            <fileset dir="${deploymentdir}">
+                <include name="qtjambi*-${qtjambi.jar.version}.jar"/>
+                <exclude name="qtjambi-*native-*.jar"/>
+            </fileset>
+            <pathelement location="${testlauncher.jar}"/>
+            <path refid="junit.platform.classpath"/>
+            <pathelement location="${resourcesdir}/sqlite-jdbc.jar"/>
+            <pathelement path="${deploymentdir}/qtjambi-autotests-${qtjambi.jar.version}.jar"/>
+        </path>
+        <trycatch>
+            <try>
+                <!-- test.initialization: exclude (run, run.debug), only (run.init), include (run.all) -->
+                <if>
+                    <not><equals arg1="${test.initialization}" arg2="only"/></not>
+                    <then>
+                <qtjambi-test jvm="${test.jvm}" dir="${testDeploymentDir}" todir="${platform.todir}" label="main"
+                        timeout="${qtjambi.junit.timeout}" threads="${qtjambi.junit.threads}" showoutput="true">
+                    <classpath refid="tests.platform.classpath"/>
+                    <jvmarg value="${Dio.qt.library-path-override}"/>
+                    <jvmarg value="-Dio.qt.debug=${kind}"/>
+                    <jvmarg value="-Dqtjambi.osname=${qtjambi.osname}"/>
+                    <jvmarg value="-Dio.qt.log-messages=ALL"/>
+                    <jvmarg value="-Dio.qt.no-crt-dialogs=${io.qt.no-crt-dialogs}"/>
+                    <jvmarg value="-Dio.qt.legacy-function-pointers=${io.qt.legacy-function-pointers}"/>
+                    <jvmarg value="${Dio.qt.deploymentdir}"/>
+                    <jvmarg value="${Dqtjambi.log-level}"/>
+                    <jvmarg value="${Dio.qt.no-deployment-spec}"/>
+                    <jvmarg value="${Dio.qt.enable-dangling-pointer-check}"/>
+                    <jvmarg value="${Dio.qt.enable-thread-affinity-check}"/>
+                    <jvmarg value="${Dio.qt.enable-event-thread-affinity-check}"/>
+                    <jvmarg value="${Dio.qt.enable-method-logs}"/>
+                    <jvmarg value="${Dio.qt.enable-cleanup-logs}"/>
+                    <jvmarg value="${Dio.qt.enable-event-logs}"/>
+                    <jvmarg value="${Dio.qt.enable-metaobject-logs}"/>
+                    <jvmarg value="${Dio.qt.internal.disable-metalambdas}"/>
+                    <jvmarg value="${Dtermination.mode}"/>
+                    <jvmarg value="-Dio.qt.qml-imports=${testQmlPath}"/>
+                    <jvmarg value="-Dio.qt.pluginpath=${qtjambiPluginPath}${psep}${testPluginPath}"/>
+                    <jvmarg value="${XstartOnFirstThread}"/>
+                    <jvmarg value="${JVMArg.enable.native.access}"/>
+                    <jvmarg value="-Dqtjambi.deployer.test.jdbc=${testJdbcPath}"/>
+                    <jvmarg value="${Xcheck_jni}"/>
+                    <jvmarg value="${Dskip-deletion}"/>
+                    <jvmarg value="${Ddelay}"/>
+                    <jvmarg value="${Dattach}"/>
+                    <jvmarg value="${Dtest.enable.criticals}"/>
+                    <jvmarg value="${Dkeep-temp-deployment}"/>
+                    <jvmarg value="${enablepreview}"/>
+                    <jvmarg value="${XAOTCache}"/>
+                    <jvmarg value="${XAOTCacheOutput}"/>
+                    <env key="${SYSTEM_VERSION_COMPAT}" value="0"/>
+                    <env key="QT_MULTIMEDIA_PREFERRED_PLUGINS" value="Test"/>
+                    <env key="QT_VERSION" value="${qtjambi.qtversion.bundle}"/>
+                    <config name="qtjambi.version" value="${qtjambi.jar.version}"/>
+                    <config name="qtjambi.qtversion.bundle" value="${qtjambi.qtversion.bundle}"/>
+                    <config name="qtjambi.osname" value="${qtjambi.osname}"/>
+                    <config name="test.os" value="${jdk-exec-os}"/>
+                    <config name="kind" value="${kind}"/>
+                    <config name="arch" value="${jdk-exec-version}"/>
+                    <config name="qtjambi.compiler" value="${qtjambi.compiler}"/>
+                    <tests>
+                        <restrict>
+                            <path refid="qtjambi.autotest.classes.junit"/>
+                            <rsel:not xmlns:rsel="antlib:org.apache.tools.ant.types.resources.selectors">
+                                <rsel:name name="**/TestInitialization*.java" handledirsep="true"/>
+                            </rsel:not>
+                        </restrict>
+                    </tests>
+                </qtjambi-test>
+                    </then>
+                </if>
+                <if>
+                    <and>
+                        <not><equals arg1="${test.initialization}" arg2="exclude"/></not>
+                        <not><equals arg1="${kind}" arg2="debug"/></not>
+                    </and>
+                    <then>
+                <!-- initialization tests (release only): every test JVM takes the default way of an application, without the
+                         libraries of the build tree (empty io.qt.library-path-override), a deployment specification,
+                         a deployment directory or a kept deployment, without plugin and QML paths, so each JVM extracts
+                         QtJambi and Qt from the jars into its own directory below java.io.tmpdir -->
+
+                <property name="initTempDir" location="${testTempDir}/initialization"/>
+                <delete dir="${initTempDir}" failonerror="false"/>
+                <mkdir dir="${initTempDir}"/>
+                <qtjambi-test jvm="${test.jvm}" dir="${testDeploymentDir}" todir="${platform.todir}" label="initialization"
+                        timeout="${qtjambi.junit.timeout}" threads="${qtjambi.junit.threads}" showoutput="true">
+                    <classpath>
+                        <fileset dir="${deploymentdir}">
+                            <include name="qtjambi*-${qtjambi.jar.version}.jar"/>
+                            <exclude name="qtjambi-*native-*.jar"/>
+                        </fileset>
+                        <pathelement location="${testlauncher.jar}"/>
+                        <path refid="junit.platform.classpath"/>
+                        <pathelement path="${deploymentdir}/qtjambi-autotests-${qtjambi.jar.version}.jar"/>
+                    </classpath>
+                    <jvmarg value="-Dio.qt.library-path-override="/>
+                    <jvmarg value="-Djava.io.tmpdir=${initTempDir}"/>
+                    <jvmarg value="-Dio.qt.debug=${kind}"/>
+                    <jvmarg value="-Dqtjambi.osname=${qtjambi.osname}"/>
+                    <jvmarg value="-Dio.qt.log-messages=ALL"/>
+                    <jvmarg value="-Dio.qt.no-crt-dialogs=${io.qt.no-crt-dialogs}"/>
+                    <jvmarg value="-Dio.qt.legacy-function-pointers=${io.qt.legacy-function-pointers}"/>
+                    <jvmarg value="${Dqtjambi.log-level}"/>
+                    <jvmarg value="${Dtermination.mode}"/>
+                    <jvmarg value="${XstartOnFirstThread}"/>
+                    <jvmarg value="${JVMArg.enable.native.access}"/>
+                    <jvmarg value="${Xcheck_jni}"/>
+                    <jvmarg value="${enablepreview}"/>
+                    <env key="${SYSTEM_VERSION_COMPAT}" value="0"/>
+                    <env key="QT_VERSION" value="${qtjambi.qtversion.bundle}"/>
+                    <config name="qtjambi.version" value="${qtjambi.jar.version}"/>
+                    <config name="qtjambi.qtversion.bundle" value="${qtjambi.qtversion.bundle}"/>
+                    <config name="qtjambi.osname" value="${qtjambi.osname}"/>
+                    <config name="test.os" value="${jdk-exec-os}"/>
+                    <config name="kind" value="${kind}"/>
+                    <config name="arch" value="${jdk-exec-version}"/>
+                    <config name="qtjambi.compiler" value="${qtjambi.compiler}"/>
+                    <tests>
+                        <restrict>
+                            <path refid="qtjambi.autotest.classes.junit"/>
+                            <rsel:name xmlns:rsel="antlib:org.apache.tools.ant.types.resources.selectors" name="**/TestInitialization*.java" handledirsep="true"/>
+                        </restrict>
+                    </tests>
+                </qtjambi-test>
+                <!-- left behind only by a crashed JVM -->
+                <delete dir="${initTempDir}" failonerror="false"/>
+                    </then>
+                </if>
+            </try>
+            <catch throwable="java.lang.Throwable" print="true">
+            </catch>
+        </trycatch>
     </target>
-    
-    <target name="debug.run8">
-        <if>
-			<and>
-				<available file="${qtjambi.qt.bindir}" type="dir"/>
-				<available file="${platformBuildDir}/debug" type="dir"/>
-			</and>
-            <then>
-                <antcall target="run.test">
-                    <param name="jdk-exec-version" value="8"/>
-					<param name="jdk-exec-os" value="${qtjambi.osname}-JRE8"/>
-                    <param name="kind"          value="debug"/>
-					<param name="dbgsuffix"          value="_debug"/>
-                </antcall>
-            </then>
-            <else>
-                <fail message="No QtJambi ${qtjambi.jar.version} debug build available for ${qtjambi.osname}."/>
-            </else>
-        </if>
-    </target>
-    
-    <target name="tests.report.impl">
+
+    <!-- TestResults/index.html: matrix report over all configurations (test-report, io.qt.tools.ant.TestReportTask),
+         known failures from tests.known-issues; -Dtest.report.logs=all|none changes which class logs are copied.
+         History: one snapshot per run and configuration in <version>/test/history (kept by clean.reports), the report
+         shows the changes since the previous run and the course of each problem; -Dtest.report.history=false: none. -->
+    <target name="-tests.report">
         <delete dir="${basedir}/TestResults" failonerror="false"/>
         <mkdir dir="${basedir}/TestResults"/>
-        <junitreport todir="${basedir}/TestResults">
+        <property name="test.report.logs" value="failed"/>
+        <property name="test.report.history" value="true"/>
+        <test-report todir="${basedir}/TestResults" knownissues="${basedir}/tests.known-issues" logs="${test.report.logs}"
+                     history="${test.report.history}">
             <fileset dir="${basedir}">
-                <include name="*/test/*/junitxml-*/TEST-*.xml" />
+                <include name="*/test/*/results/TEST-*.xml" />
             </fileset>
-            <report format="frames" todir="${basedir}/TestResults" />
-        </junitreport>
-    </target>
-    
-    <target name="tests.generate-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.native.generator, compile.native, compile.java, compile.plugins.java"/>
-
-    <target name="tests.generate.only-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.native.generator"/>
-
-    <target name="tests.compile-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.native, compile.java, compile.plugins.java"/>
-            
-    <target name="tests.compile.native-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.native"/>
-            
-    <target name="tests.compile.native.make-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.native.make"/>
-            
-    <target name="tests.compile.native.qmake-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.native.qmake"/>
-            
-    <target name="tests.compile.java-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.java"/>
-
-    <target name="tests.compile.plugins-impl"
-            depends="compile.deps, check.junit, check.ssl, compile.plugins.java"/>
-
-    <target name="tests.run-impl">
-        <trycatch>
-            <try>
-                <antcall target="test-impl"/>
-            </try>
-            <finally>
-                <if>
-                    <not>
-                        <istrue value="${skip.report}"/>
-                    </not>
-                    <then>
-                        <antcall target="tests.report.impl"/>
-                    </then>
-                </if>
-                <antcall target="finished"/>
-            </finally>
-        </trycatch>
+        </test-report>
     </target>
 
-    <target name="tests.run.all-impl">
+    <!-- internal targets of run, run.debug, run.init and run.all (build.xml), one call per configuration:
+         the tests and, unless skip.report (ForeachVersionTask makes the report once at the end), the report.
+         test.initialization (TestScope): run and run.debug leave out the initialization tests (TestInitialization*),
+         run.init runs only them (release), run.all runs all tests. -->
+
+    <target name="-run.all" depends="-init.configuration">
+        <property name="test.initialization" value="include"/>
         <trycatch>
             <try>
+				<!-- the existing builds, the same conditions as -tests.run.release and -tests.run.debug (release from the
+				     jars of distribute, so also without build directory, e.g. on an ssh test host) -->
 				<if>
-					<available file="${platformBuildDir}/release" type="dir"/>
+					<available file="${deploymentdir}/native/qtjambi-native-${qtjambi.osname}-${qtjambi.jar.version}.jar" type="file"/>
 					<then>
-						<antcall target="release.run"/>
+						<antcall target="-tests.run.release"/>
 					</then>
 				</if>
+				<!-- builds the missing debug build (-native.debug.ifmissing in build.xml, which imports this file) -->
+				<antcall target="-native.debug.ifmissing"/>
 				<if>
-					<available file="${platformBuildDir}/debug" type="dir"/>
+					<and>
+						<available file="${qtjambi.qt.bindir}" type="dir"/>
+						<available file="${platformBuildDir}/debug" type="dir"/>
+						<not><istrue value="${qtjambi.test.remote}"/></not>
+					</and>
 					<then>
-						<antcall target="debug.run"/>
+						<antcall target="-tests.run.debug"/>
 					</then>
 				</if>
             </try>
@@ -1736,18 +1893,19 @@
                         <istrue value="${skip.report}"/>
                     </not>
                     <then>
-                        <antcall target="tests.report.impl"/>
+                        <antcall target="-tests.report"/>
                     </then>
                 </if>
-                <antcall target="finished"/>
+                <antcall target="-print.version"/>
             </finally>
         </trycatch>
     </target>
 
-    <target name="tests.release.run-impl">
+    <target name="-run" depends="-init.configuration">
+        <property name="test.initialization" value="exclude"/>
         <trycatch>
             <try>
-                <antcall target="release.run"/>
+                <antcall target="-tests.run.release"/>
             </try>
             <finally>
                 <if>
@@ -1755,18 +1913,20 @@
                         <istrue value="${skip.report}"/>
                     </not>
                     <then>
-                        <antcall target="tests.report.impl"/>
+                        <antcall target="-tests.report"/>
                     </then>
                 </if>
-                <antcall target="finished"/>
+                <antcall target="-print.version"/>
             </finally>
         </trycatch>
     </target>
 
-    <target name="tests.debug.run-impl">
+    <!-- the initialization tests run with the release build only: in debug they skip themselves (UnitTestInitializer) -->
+    <target name="-run.init" depends="-init.configuration">
+        <property name="test.initialization" value="only"/>
         <trycatch>
             <try>
-                <antcall target="debug.run"/>
+                <antcall target="-tests.run.release"/>
             </try>
             <finally>
                 <if>
@@ -1774,20 +1934,21 @@
                         <istrue value="${skip.report}"/>
                     </not>
                     <then>
-                        <antcall target="tests.report.impl"/>
+                        <antcall target="-tests.report"/>
                     </then>
                 </if>
-                <antcall target="finished"/>
+                <antcall target="-print.version"/>
             </finally>
         </trycatch>
     </target>
 
-    <target name="tests.release.run8-impl">
+    <target name="-run.debug" depends="-init.configuration">
+        <property name="test.initialization" value="exclude"/>
         <trycatch>
             <try>
-                <antcall target="release.run8">
-                    <param name="check.jdk8" value="true"/>
-                </antcall>
+                <!-- builds the missing debug build (-native.debug.ifmissing in build.xml, which imports this file) -->
+                <antcall target="-native.debug.ifmissing"/>
+                <antcall target="-tests.run.debug"/>
             </try>
             <finally>
                 <if>
@@ -1795,70 +1956,12 @@
                         <istrue value="${skip.report}"/>
                     </not>
                     <then>
-                        <antcall target="tests.report.impl"/>
+                        <antcall target="-tests.report"/>
                     </then>
                 </if>
-                <antcall target="finished"/>
+                <antcall target="-print.version"/>
             </finally>
         </trycatch>
     </target>
 
-    <target name="tests.debug.run8-impl">
-        <trycatch>
-            <try>
-                <antcall target="debug.run8">
-                    <param name="check.jdk8" value="true"/>
-                </antcall>
-            </try>
-            <finally>
-                <if>
-                    <not>
-                        <istrue value="${skip.report}"/>
-                    </not>
-                    <then>
-                        <antcall target="tests.report.impl"/>
-                    </then>
-                </if>
-                <antcall target="finished"/>
-            </finally>
-        </trycatch>
-    </target>
-
-    <target name="tests.release.run.all-impl">
-        <trycatch>
-            <try>
-                <antcall target="release.run"/>
-            </try>
-            <finally>
-                <if>
-                    <not>
-                        <istrue value="${skip.report}"/>
-                    </not>
-                    <then>
-                        <antcall target="tests.report.impl"/>
-                    </then>
-                </if>
-                <antcall target="finished"/>
-            </finally>
-        </trycatch>
-    </target>
-    
-    <target name="tests.debug.run.all-impl">
-        <trycatch>
-            <try>
-                <antcall target="debug.run"/>
-            </try>
-            <finally>
-                <if>
-                    <not>
-                        <istrue value="${skip.report}"/>
-                    </not>
-                    <then>
-                        <antcall target="tests.report.impl"/>
-                    </then>
-                </if>
-                <antcall target="finished"/>
-            </finally>
-        </trycatch>
-    </target>
 </project>

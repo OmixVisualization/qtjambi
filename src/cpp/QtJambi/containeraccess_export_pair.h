@@ -44,9 +44,6 @@ struct QPairExport{};
 template<typename K, typename T>
 class QPairAccess;
 
-#if defined(Q_CC_MSVC) || !defined(Q_OS_WIN)
-extern template class QTJAMBI_TEMPLATE_EXPORT QPairAccess<qint32,qint32>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QPairAccess<QVariant,QVariant>;
-#endif
+extern template QTJAMBI_EXPORT QPairAccess<qint32,qint32>* QPairAccess<qint32,qint32>::newInstance();
 
 #endif // CONTAINERACCESS_EXPORT_PAIR_H

@@ -30,7 +30,6 @@
 #ifndef QTJAMBIHTTPSERVER_HASHES_H
 #define QTJAMBIHTTPSERVER_HASHES_H
 
-#include <QtCore/QtCore>
 #include <QtJambi/Global>
 #include <QtJambiGui/hashes.h>
 #include <QtJambiNetwork/hashes.h>
@@ -43,6 +42,29 @@ inline size_t qHash(const QHttpServerWebSocketUpgradeResponse& value, size_t see
 
 inline bool operator==(const QHttpServerWebSocketUpgradeResponse& value1, const QHttpServerWebSocketUpgradeResponse& value2){
     return value1.type()==value2.type() && value1.denyStatus()==value2.denyStatus() && value1.denyMessage()==value2.denyMessage();
+}
+
+#endif
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+
+// QHttpServerRequest is a value type since Qt 6.10 but has no comparison: equal requests have the same
+// method, url, headers, body and endpoints (QHttpHeaders compared by QtJambiNetwork/hashes.h)
+#include <QtHttpServer/QHttpServerRequest>
+inline size_t qHash(const QHttpServerRequest& value, size_t seed = 0){
+    return qHashMulti(seed, int(value.method()), value.url(), value.headers(), value.body(),
+                      value.remoteAddress(), value.remotePort(), value.localAddress(), value.localPort());
+}
+
+inline bool operator==(const QHttpServerRequest& value1, const QHttpServerRequest& value2){
+    return value1.method()==value2.method()
+            && value1.url()==value2.url()
+            && value1.headers()==value2.headers()
+            && value1.body()==value2.body()
+            && value1.remoteAddress()==value2.remoteAddress()
+            && value1.remotePort()==value2.remotePort()
+            && value1.localAddress()==value2.localAddress()
+            && value1.localPort()==value2.localPort();
 }
 
 #endif

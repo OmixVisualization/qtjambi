@@ -31,21 +31,33 @@ package io.qt;
 
 /**
  * The super interface of all native interface types provided by QtJambi.
- * The native counterpart is owned by the object if it has been constructed in Java.
- * This counterpart is assumed to be created during Java constructor call
- * and deleted as soon as garbage collection deletes the Java object.
- * 
- * Call {@link #dispose()} to disconnect the Java object from its the native counterpart.
- * If the native component is owned by by Java it is deleted this way.
- * Otherwise, only the link between native and Java object is removed.
+ * <p>
+ * The ownership of the native counterpart decides what happens when garbage collection deletes the Java object:
+ * <ul>
+ * <li><b>Java ownership</b> (objects constructed in Java): the native counterpart is created during the Java
+ * constructor call and deleted together with the Java object.</li>
+ * <li><b>Split ownership</b> (objects created in C++ and passed to Java without ownership transfer, e.g.
+ * a {@code QObject} without parent): only the link between Java and native object is removed,
+ * the native object remains.</li>
+ * <li><b>C++ ownership</b> (e.g. a {@code QObject} with parent or an event passed to
+ * {@code QCoreApplication.postEvent}): the native object is deleted by C++.
+ * Objects constructed in Java are kept alive meanwhile.</li>
+ * </ul>
+ * Call {@link #dispose()} to delete the native counterpart explicitly and disconnect the Java object from it.
  * To check if the Java object is alive use {@link #isDisposed()}.
  */
 public interface QtObjectInterface extends Utility.ObjectInterface {
     /**
-     * Explicitly removes the native resources held by the
+     * Explicitly deletes the native object and removes the native resources held by the
      * object. Note that though this method does not guarantee that
      * the object will be garbage collected, it is not safe to
      * reference the object after it has been disposed.
+     * <p>
+     * The native object is deleted regardless of its ownership: Java, split and C++ ownership.
+     * Do not dispose objects whose deletion is up to C++, e.g. an event while Qt delivers it after
+     * {@code QCoreApplication.postEvent}: Qt deletes it again after delivery (double free).
+     * If the native object is held by a shared pointer, only the reference of the Java object is released
+     * and the native object is deleted with its last shared pointer.
      */
 	@io.qt.QtDeclaredFinal
 	public default void dispose() {

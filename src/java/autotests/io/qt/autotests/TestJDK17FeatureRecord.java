@@ -31,16 +31,18 @@ package io.qt.autotests;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.core.*;
 
 public class TestJDK17FeatureRecord extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeNotAndroid("Record reflection");
 		ApplicationInitializer.testInitializeWithWidgets();
     }
 	
@@ -52,12 +54,10 @@ public class TestJDK17FeatureRecord extends ApplicationInitializer {
 		QMetaObject bookObjectType = QMetaObject.forType(Book.class);
 		System.out.println(Arrays.toString(Book.class.getDeclaredConstructors()));
 		System.out.println(Arrays.toString(Book.class.getDeclaredMethods()));
-		bookObjectType.methods().forEach(m->{
-			System.out.println(m.typeName()+" "+m.cppMethodSignature());
-		});
-		bookObjectType.properties().forEach(p->{
-			System.out.println(p.typeName()+" "+p.name());
-		});
+		bookObjectType.methods().forEach(m->
+			System.out.println(m.typeName()+" "+m.cppMethodSignature()));
+		bookObjectType.properties().forEach(p->
+			System.out.println(p.typeName()+" "+p.name()));
 		Book book = new Book("1", 1);
 		QMetaType bookType  = QMetaType.fromType(Book.class);
 		QVariant recordVariant = QVariant.fromValue(book);
@@ -71,8 +71,4 @@ public class TestJDK17FeatureRecord extends ApplicationInitializer {
 			System.out.println(rc.getAccessor());
 		}
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestJDK17FeatureRecord.class.getName());
-    }
 }

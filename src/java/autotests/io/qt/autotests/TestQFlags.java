@@ -29,16 +29,16 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Vector;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QFlags;
 import io.qt.QtFlagEnumerator;
@@ -46,7 +46,7 @@ import io.qt.QtFlagEnumerator;
 public class TestQFlags extends ApplicationInitializer {
     private Collection<DataClear> data;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         data = new Vector<DataClear>();
         data.add(new DataClear(new MyEnum[] { MyEnum.One, MyEnum.Two, MyEnum.Four }, new MyEnum[] { MyEnum.Three }, 4));
@@ -54,7 +54,7 @@ public class TestQFlags extends ApplicationInitializer {
         data.add(new DataClear(new MyEnum[] { MyEnum.One, MyEnum.Two, MyEnum.Four }, new MyEnum[] { MyEnum.Four, MyEnum.One }, 2));
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         data = null;
     }
@@ -169,11 +169,8 @@ public class TestQFlags extends ApplicationInitializer {
     public void run_equals() {
         assertEquals(new Flags(MyEnum.One), new Flags(MyEnum.One));
         assertEquals(new Flags(MyEnum.Three, MyEnum.Four), new Flags(MyEnum.Three, MyEnum.Four));
-        assertTrue(!new Flags(MyEnum.One).equals(new Flags(MyEnum.Two)));
-        assertTrue(!new Flags(MyEnum.One).equals(new QFlags<MyEnum>(MyEnum.One){}));
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQFlags.class.getName());
+		assertNotEquals(new Flags(MyEnum.One), new Flags(MyEnum.Two));
+		assertNotEquals(new Flags(MyEnum.One), new QFlags<MyEnum>(MyEnum.One){
+		});
     }
 }

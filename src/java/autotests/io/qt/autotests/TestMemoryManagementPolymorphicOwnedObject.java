@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorPolymorphicOwnedObjectType;
 import io.qt.autotests.generated.PolymorphicOwnedObjectType;
@@ -173,8 +173,4 @@ public class TestMemoryManagementPolymorphicOwnedObject extends MemoryManagement
 	protected boolean needsEventProcessing() {
 		return true;
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementPolymorphicOwnedObject.class.getName());
-    }
 }

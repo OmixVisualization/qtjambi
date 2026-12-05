@@ -29,14 +29,14 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 import java.util.function.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -44,176 +44,168 @@ import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestQVariant extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	private static boolean convertToQList = QLibraryInfo.version().compareTo(new QVersionNumber(6, 1, 0)) >= 0;
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_IntList() {
     	Object variant = Variants.getIntList();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QList);
+    	assertInstanceOf(QList.class, variant, variant.getClass().getName());
     	assertEquals(QList.of(1, 2, 3, 4), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_IntSet() {
     	Object variant = Variants.getIntSet();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QSet);
+    	assertInstanceOf(QSet.class, variant, variant.getClass().getName());
     	assertEquals(QSet.of(1, 2, 3, 4), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_IntQueue() {
     	Object variant = Variants.getIntQueue();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QQueue);
+    	assertInstanceOf(QQueue.class, variant, variant.getClass().getName());
     	assertEquals(QQueue.of(1, 2, 3, 4), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_IntStack() {
     	Object variant = Variants.getIntStack();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QStack);
+    	assertInstanceOf(QStack.class, variant, variant.getClass().getName());
     	assertEquals(QStack.of(1, 2, 3, 4), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_StringList() {
     	Object variant = Variants.getStringList();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QList);
+    	assertInstanceOf(QList.class, variant, variant.getClass().getName());
     	assertEquals(new QStringList("S1", "S2", "S3", "S4"), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_StringSet() {
     	Object variant = Variants.getStringSet();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QSet);
-    	if(QLibraryInfo.version().majorVersion()<6) {
-    		assertEquals(new HashSet<>(Arrays.asList("S1", "S2", "S3", "S4")), new HashSet<>((Collection<?>)variant));
-    	} else {
-    		assertEquals(QSet.of("S1", "S2", "S3", "S4"), variant);	
-		}
+    	assertInstanceOf(QSet.class, variant, variant.getClass().getName());
+    	assertEquals(QSet.of("S1", "S2", "S3", "S4"), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_StringQueue() {
     	Object variant = Variants.getStringQueue();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QQueue);
+    	assertInstanceOf(QQueue.class, variant, variant.getClass().getName());
     	assertEquals(QQueue.of("S1", "S2", "S3", "S4"), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_StringStack() {
     	Object variant = Variants.getStringStack();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QStack);
+    	assertInstanceOf(QStack.class, variant, variant.getClass().getName());
     	assertEquals(QStack.of("S1", "S2", "S3", "S4"), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumList() {
     	Object variant = Variants.getUnknownEnumList();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QList);
+    	assertInstanceOf(QList.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Collection<?>)variant).size());
     	int i = 101;
     	for(Object e : (Collection<?>)variant) {
-    		assertTrue(e instanceof QtEnumerator);
+    		assertInstanceOf(QtEnumerator.class, e);
     		assertEquals(i++, ((QtEnumerator)e).value());
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumSet() {
     	Object variant = Variants.getUnknownEnumSet();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QSet);
+    	assertInstanceOf(QSet.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Collection<?>)variant).size());
     	QSet<Integer> values = new QSet<>(int.class);
     	for(Object e : (Collection<?>)variant) {
-    		assertTrue(e instanceof QtEnumerator);
+    		assertInstanceOf(QtEnumerator.class, e);
     		values.add(((QtEnumerator)e).value());
     	}
     	assertEquals(QSet.of(101, 102, 103, 104), values);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumQueue() {
     	Object variant = Variants.getUnknownEnumQueue();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QQueue);
+    	assertInstanceOf(QQueue.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Collection<?>)variant).size());
     	int i = 101;
     	for(Object e : (Collection<?>)variant) {
-    		assertTrue(e instanceof QtEnumerator);
+    		assertInstanceOf(QtEnumerator.class, e);
     		assertEquals(i++, ((QtEnumerator)e).value());
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumStack() {
     	Object variant = Variants.getUnknownEnumStack();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QStack);
+    	assertInstanceOf(QStack.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Collection<?>)variant).size());
     	int i = 101;
     	for(Object e : (Collection<?>)variant) {
-    		assertTrue(e instanceof QtEnumerator);
+    		assertInstanceOf(QtEnumerator.class, e);
     		assertEquals(i++, ((QtEnumerator)e).value());
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_DirList() {
     	Object variant = Variants.getDirList();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QList);
+    	assertInstanceOf(QList.class, variant, variant.getClass().getName());
     	assertEquals(QList.of(new QDir("/"), new QDir("/home")), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_DirSet() {
     	Object variant = Variants.getDirSet();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QSet);
+    	assertInstanceOf(QSet.class, variant, variant.getClass().getName());
     	assertEquals(new HashSet<>(Arrays.asList(new QDir("/"), new QDir("/home"))), variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_DirQueue() {
     	Object variant = Variants.getDirQueue();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof Queue);
+    	assertInstanceOf(Queue.class, variant, variant.getClass().getName());
     	assertEquals(Arrays.asList(new QDir("/"), new QDir("/home")), new ArrayList<>((Queue<?>)variant));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_DirStack() {
     	Object variant = Variants.getDirStack();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QStack);
+    	assertInstanceOf(QStack.class, variant, variant.getClass().getName());
     	assertEquals(Arrays.asList(new QDir("/"), new QDir("/home")), new ArrayList<>((QStack<?>)variant));
     }
     
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQVariant_ColorHash() {
     	Object variant = Variants.getColorHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QHash);
+    	assertInstanceOf(QHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?,?> entry : ((Map<?,?>)variant).entrySet()) {
-        	assertTrue(entry.getKey() instanceof QColor);
-        	assertTrue(entry.getValue() instanceof String);
+        	assertInstanceOf(QColor.class, entry.getKey());
+        	assertInstanceOf(String.class, entry.getValue());
     	}
     	assertEquals(3, ((Map<?,?>)variant).size());
     	assertEquals("red", ((Map<?,?>)variant).get(new QColor(Qt.GlobalColor.red)));
@@ -221,14 +213,14 @@ public class TestQVariant extends ApplicationInitializer {
     	assertEquals("blue", ((Map<?,?>)variant).get(new QColor(Qt.GlobalColor.blue)));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_IntMap() {
     	Object variant = Variants.getIntMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMap);
+    	assertInstanceOf(QMap.class, variant, variant.getClass().getName());
     	for(QPair<?,?> entry : (QMap<?,?>)variant) {
-        	assertTrue(entry.first instanceof Integer);
-        	assertTrue(entry.second instanceof String);
+        	assertInstanceOf(Integer.class, entry.first);
+        	assertInstanceOf(String.class, entry.second);
     	}
     	assertEquals(3, ((Map<?,?>)variant).size());
     	assertEquals("Seven", ((Map<?,?>)variant).get(7));
@@ -236,24 +228,24 @@ public class TestQVariant extends ApplicationInitializer {
     	assertEquals("Forty-two", ((Map<?,?>)variant).get(42));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumMap() {
     	Object variant = Variants.getUnknownEnumMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMap);
+    	assertInstanceOf(QMap.class, variant, variant.getClass().getName());
     	for(Map.Entry<?,?> entry : ((Map<?,?>)variant).entrySet()) {
-        	assertTrue(entry.getKey() instanceof QtEnumerator);
+        	assertInstanceOf(QtEnumerator.class, entry.getKey());
         	assertEquals(entry.getValue(), ( (QtEnumerator)entry.getKey() ).value()-100);
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumHash() {
     	Object variant = Variants.getUnknownEnumHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QHash);
+    	assertInstanceOf(QHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?,?> entry : ((Map<?,?>)variant).entrySet()) {
-        	assertTrue(entry.getKey() instanceof QtEnumerator);
+        	assertInstanceOf(QtEnumerator.class, entry.getKey());
         	assertEquals(entry.getValue(), ( (QtEnumerator)entry.getKey() ).value()-100);
     	}
     }
@@ -262,7 +254,7 @@ public class TestQVariant extends ApplicationInitializer {
     	assertEquals(4, collection.size());
 		int i=1;
 		for (Object object : collection) {
-    		assertTrue(object instanceof QObject);
+    		assertInstanceOf(QObject.class, object);
 			QObject qo = (QObject)object;
     		assertEquals("VariantTestObject", qo.metaObject().className());
     		assertEquals("VariantTestObject"+i, qo.objectName());
@@ -270,39 +262,39 @@ public class TestQVariant extends ApplicationInitializer {
 		}
 	};
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_DirHash() {
     	Object variant = Variants.getDirHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QHash);
+    	assertInstanceOf(QHash.class, variant, variant.getClass().getName());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectList() {
     	Object variant = Variants.getTestObjectList();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QList);
+    	assertInstanceOf(QList.class, variant, variant.getClass().getName());
     	variantConsumer.accept((List<?>)variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectSet() {
     	Object variant = Variants.getTestObjectSet();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QSet);
+    	assertInstanceOf(QSet.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Collection<?>)variant).size());
     	for(Object o : (Collection<?>)variant) {
-    		assertTrue(o instanceof QObject);
+    		assertInstanceOf(QObject.class, o);
     		QObject qobject = (QObject)o;
     		assertEquals("VariantTestObject", qobject.metaObject().className());
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_QObjectSet() {
     	Object variant = Variants.getQObjectSet();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QSet);
+    	assertInstanceOf(QSet.class, variant, variant.getClass().getName());
     	Set<?> set = (Set<?>)variant;
     	set.size();
     	HashSet<?> eqSet = new HashSet<>(Arrays.asList(QCoreApplication.instance(), QThread.currentThread(), QAbstractEventDispatcher.instance()));
@@ -314,31 +306,31 @@ public class TestQVariant extends ApplicationInitializer {
     	assertEquals(eqSet, variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectLinkedQueue() {
     	Object variant = Variants.getTestObjectQueue();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QQueue);
+    	assertInstanceOf(QQueue.class, variant, variant.getClass().getName());
     	variantConsumer.accept((Queue<?>)variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectStack() {
     	Object variant = Variants.getTestObjectStack();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QStack);
+    	assertInstanceOf(QStack.class, variant, variant.getClass().getName());
     	variantConsumer.accept((QStack<?>)variant);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectMap() {
     	Object variant = Variants.getTestObjectMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMap);
+    	assertInstanceOf(QMap.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Map<?,?>)variant).size());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QObject);
-    		assertTrue(entry.getValue() instanceof Integer);
+    		assertInstanceOf(QObject.class, entry.getKey());
+    		assertInstanceOf(Integer.class, entry.getValue());
    			assertEquals("VariantTestObject", ((QObject)entry.getKey()).metaObject().className());
     		String objectName = ((QObject)entry.getKey()).objectName();
     		if(((Integer)entry.getValue())==100) {
@@ -349,224 +341,223 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectHash() {
     	Object variant = Variants.getTestObjectHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QHash);
+    	assertInstanceOf(QHash.class, variant, variant.getClass().getName());
     	assertEquals(4, ((Map<?,?>)variant).size());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QObject);
-    		assertTrue(entry.getValue() instanceof Integer);
+    		assertInstanceOf(QObject.class, entry.getKey());
+    		assertInstanceOf(Integer.class, entry.getValue());
     		String objectName = ((QObject)entry.getKey()).objectName();
    			assertEquals("VariantTestObject", ((QObject)entry.getKey()).metaObject().className());
    			assertEquals(String.format("VariantTestObject%1$s", entry.getValue()), objectName);
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownValueList() {
     	Object variant = Variants.getUnknownValueList();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QList);
+    	assertInstanceOf(QList.class, variant, variant.getClass().getName());
     	assertEquals(1, ((Collection<?>)variant).size());
     	for(Object o : (Collection<?>)variant) {
-    		assertTrue(o instanceof QMetaType.GenericValue);
+    		assertInstanceOf(QMetaType.GenericValue.class, o);
     		assertEquals("UnknownValue", ((QMetaType.GenericTypeInterface)o).metaType().name().toString());
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownValueHash() {
     	Object variant = Variants.getUnknownValueHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof Map);
+    	assertInstanceOf(Map.class, variant, variant.getClass().getName());
     	assertEquals(1, ((Map<?,?>)variant).size());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QMetaType.GenericValue);
+    		assertInstanceOf(QMetaType.GenericValue.class, entry.getKey());
     		assertEquals("UnknownValue", ((QMetaType.GenericTypeInterface)entry.getKey()).metaType().name().toString());
     		assertEquals(1, entry.getValue());
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownValueMap() {
     	Object variant = Variants.getUnknownValueMap();
-    	assertTrue(variant!=null);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMap);
+    	assertNotNull(variant);
+    	assertInstanceOf(QMap.class, variant, variant.getClass().getName());
     	assertEquals(1, ((Map<?,?>)variant).size());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QMetaType.GenericValue);
+    		assertInstanceOf(QMetaType.GenericValue.class, entry.getKey());
     		assertEquals("UnknownValue", ((QMetaType.GenericTypeInterface)entry.getKey()).metaType().name().toString());
     		assertEquals(1, entry.getValue());
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_StringMultiMap() {
     	Object variant = Variants.getStringMultiMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiMap);
+    	assertInstanceOf(QMultiMap.class, variant, variant.getClass().getName());
     	assertEquals(8, ((QMultiMap<?,?>)variant).size());
     	for(Map.Entry<?, ?> entry : ((QMultiMap<?,?>)variant).entrySet()) {
-    		assertTrue(""+entry.getKey(), entry.getKey() instanceof String);
-    		assertTrue(""+entry.getKey(), entry.getKey().toString().startsWith("TEST"));
-    		assertTrue(""+entry.getValue(), entry.getValue() instanceof List);
+    		assertInstanceOf(String.class, entry.getKey(), ""+entry.getKey());
+    		assertTrue(entry.getKey().toString().startsWith("TEST"), ""+entry.getKey());
+    		assertInstanceOf(List.class, entry.getValue(), ""+entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
-    		assertEquals("size of "+entry.getKey(), 2, list.size());
+    		assertEquals(2, list.size(), "size of "+entry.getKey());
     		for (Object object : list) {
-    			assertTrue(object instanceof Integer);
+    			assertInstanceOf(Integer.class, object);
 			}
     		assertEquals(list.get(0), 200 + (Integer)list.get(1));
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_TestObjectMultiMap() {
     	Object variant = Variants.getTestObjectMultiMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiMap);
+    	assertInstanceOf(QMultiMap.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QObject);
+    		assertInstanceOf(QObject.class, entry.getKey());
     		assertEquals("VariantTestObject", ((QObject)entry.getKey()).metaObject().className());
     		assertTrue(((QObject)entry.getKey()).objectName().startsWith("VariantTestObject"));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
-    		assertEquals("value size for "+entry.getKey(), 2, list.size());
+    		assertEquals(2, list.size(), "value size for "+entry.getKey());
     		for (Object object : list) {
-    			assertTrue(object instanceof Integer);
+    			assertInstanceOf(Integer.class, object);
 			}
     		assertEquals(list.get(0), 200 + (Integer)list.get(1));
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_Int16MultiMap() {
     	Object variant = Variants.getInt16MultiMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiMap);
+    	assertInstanceOf(QMultiMap.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof Short);
+    		assertInstanceOf(Short.class, entry.getKey());
     		assertTrue(Short.valueOf((short)3).equals(entry.getKey()) || Short.valueOf((short)7).equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue("unexpeced value: "+object,
-    					   Long.valueOf(1).equals(object)
+    			assertTrue(Long.valueOf(1).equals(object)
     					|| Long.valueOf(2).equals(object)
     					|| Long.valueOf(501).equals(object)
-    					|| Long.valueOf(502).equals(object)
+    					|| Long.valueOf(502).equals(object),
+    					   "unexpeced value: "+object
 					);
 			}
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_StringMultiHash() {
     	Object variant = Variants.getStringMultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof String);
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(String.class, entry.getKey());
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Integer);
+    			assertInstanceOf(Integer.class, object);
 			}
     		assertEquals(list.get(0), 200 + (Integer)list.get(1));
     		assertEquals(entry.getKey(), String.format("TEST%1$s", list.get(1)));
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_String64MultiHash() {
     	Object variant = Variants.getString64MultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof String);
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(String.class, entry.getKey());
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Long);
+    			assertInstanceOf(Long.class, object);
 			}
     		assertEquals(list.get(0), 200 + (Long)list.get(1));
     		assertEquals(entry.getKey(), String.format("TEST%1$s", list.get(1)));
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_String16MultiHash() {
     	Object variant = Variants.getString16MultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof String);
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(String.class, entry.getKey());
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Short);
+    			assertInstanceOf(Short.class, object);
 			}
     		assertEquals(list.get(0), (short)(200 + (Short)list.get(1)));
     		assertEquals(entry.getKey(), String.format("TEST%1$s", list.get(1)));
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_String8MultiHash() {
     	Object variant = Variants.getString8MultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof String);
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(String.class, entry.getKey());
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Byte);
+    			assertInstanceOf(Byte.class, object);
 			}
     		assertEquals(list.get(0), (byte)(20 + (Byte)list.get(1)));
     		assertEquals(entry.getKey(), String.format("TEST%1$s", list.get(1)));
     	}
     }
     	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQVariant_TestObjectMultiHash() {
     	Object variant = Variants.getTestObjectMultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QObject);
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(QObject.class, entry.getKey());
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Integer);
+    			assertInstanceOf(Integer.class, object);
 			}
     		assertEquals(list.get(0), 200 + (Integer)list.get(1));
     		assertEquals(String.format("VariantTestObject%1$s", list.get(1)), ((QObject)entry.getKey()).objectName());
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumMultiHash() {
-    	Assume.assumeTrue("Is expected and accepted to fail in Qt5.", QLibraryInfo.version().majorVersion()>=6);
     	Object variant = Variants.getUnknownEnumMultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QtEnumerator);
+    		assertInstanceOf(QtEnumerator.class, entry.getKey());
 			assertTrue(Integer.valueOf(101).equals(((QtEnumerator)entry.getKey()).value()) 
 					|| Integer.valueOf(102).equals(((QtEnumerator)entry.getKey()).value()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Integer);
+    			assertInstanceOf(Integer.class, object);
     			assertTrue(Integer.valueOf(1).equals(object) 
     					|| Integer.valueOf(2).equals(object) 
     					|| Integer.valueOf(501).equals(object) 
@@ -575,20 +566,20 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_ColorMultiHash() {
     	Object variant = Variants.getColorMultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QColor);
+    		assertInstanceOf(QColor.class, entry.getKey());
 			assertTrue(new QColor(Qt.GlobalColor.red).equals(entry.getKey()) 
 					|| new QColor(Qt.GlobalColor.green).equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof String);
+    			assertInstanceOf(String.class, object);
     			assertTrue("A".equals(object) 
     					|| "B".equals(object) 
     					|| "C".equals(object) 
@@ -597,20 +588,20 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_ColorMultiMap() {
     	Object variant = Variants.getColorMultiMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiMap);
+    	assertInstanceOf(QMultiMap.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QColor);
+    		assertInstanceOf(QColor.class, entry.getKey());
 			assertTrue(new QColor(Qt.GlobalColor.red).equals(entry.getKey()) 
 					|| new QColor(Qt.GlobalColor.green).equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		//assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Short);
+    			assertInstanceOf(Short.class, object);
     			assertTrue(Short.valueOf((short)1).equals(object) 
     					|| Short.valueOf((short)2).equals(object) 
     					|| Short.valueOf((short)501).equals(object) 
@@ -619,20 +610,20 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_Int64MultiHash() {
     	Object variant = Variants.getInt64MultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof Long);
+    		assertInstanceOf(Long.class, entry.getKey());
 			assertTrue(Long.valueOf(3).equals(entry.getKey()) 
 					|| Long.valueOf(7).equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Long);
+    			assertInstanceOf(Long.class, object);
     			assertTrue(Long.valueOf(1).equals(object) 
     					|| Long.valueOf(2).equals(object) 
     					|| Long.valueOf(501).equals(object) 
@@ -641,20 +632,20 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_Int16MultiHash() {
     	Object variant = Variants.getInt16MultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof Short);
+    		assertInstanceOf(Short.class, entry.getKey());
 			assertTrue(Short.valueOf((short)3).equals(entry.getKey()) 
 					|| Short.valueOf((short)7).equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Long);
+    			assertInstanceOf(Long.class, object);
     			assertTrue(Long.valueOf(1).equals(object) 
     					|| Long.valueOf(2).equals(object) 
     					|| Long.valueOf(501).equals(object) 
@@ -663,20 +654,20 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_CharMultiHash() {
     	Object variant = Variants.getCharMultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof Byte);
+    		assertInstanceOf(Byte.class, entry.getKey());
 			assertTrue(Byte.valueOf((byte)'a').equals(entry.getKey()) 
 					|| Byte.valueOf((byte)'b').equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Short);
+    			assertInstanceOf(Short.class, object);
     			assertTrue(Short.valueOf((short)1).equals(object) 
     					|| Short.valueOf((short)2).equals(object) 
     					|| Short.valueOf((short)501).equals(object) 
@@ -685,20 +676,20 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_UnknownEnumMultiMap() {
     	Object variant = Variants.getUnknownEnumMultiMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiMap);
+    	assertInstanceOf(QMultiMap.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof QtEnumerator);
+    		assertInstanceOf(QtEnumerator.class, entry.getKey());
 			assertTrue(Integer.valueOf(101).equals(((QtEnumerator)entry.getKey()).value()) 
 					|| Integer.valueOf(102).equals(((QtEnumerator)entry.getKey()).value()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Integer);
+    			assertInstanceOf(Integer.class, object);
     			assertTrue(Integer.valueOf(1).equals(object) 
     					|| Integer.valueOf(2).equals(object) 
     					|| Integer.valueOf(501).equals(object) 
@@ -707,27 +698,27 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_RectFMultiHash() {
     	Object variant = Variants.getRectFMultiHash();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiHash);
+    	assertInstanceOf(QMultiHash.class, variant, variant.getClass().getName());
     }
     	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant_CharMultiMap() {
     	Object variant = Variants.getCharMultiMap();
     	assertNotNull(variant);
-    	assertTrue(variant.getClass().getName(), variant instanceof QMultiMap);
+    	assertInstanceOf(QMultiMap.class, variant, variant.getClass().getName());
     	for(Map.Entry<?, ?> entry : ((Map<?,?>)variant).entrySet()) {
-    		assertTrue(entry.getKey() instanceof Byte);
+    		assertInstanceOf(Byte.class, entry.getKey());
 			assertTrue(Byte.valueOf((byte)'a').equals(entry.getKey()) 
 					|| Byte.valueOf((byte)'b').equals(entry.getKey()));
-    		assertTrue(entry.getValue() instanceof List);
+    		assertInstanceOf(List.class, entry.getValue());
     		List<?> list = (List<?>)entry.getValue();
     		assertEquals(2, list.size());
     		for (Object object : list) {
-    			assertTrue(object instanceof Short);
+    			assertInstanceOf(Short.class, object);
     			assertTrue(Short.valueOf((short)1).equals(object) 
     					|| Short.valueOf((short)2).equals(object) 
     					|| Short.valueOf((short)501).equals(object) 
@@ -736,7 +727,7 @@ public class TestQVariant extends ApplicationInitializer {
     	}
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantString() {
         Object variant = "this is my string";
         String expectedString = "this is my string";
@@ -765,7 +756,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantByteArray() {
         Object variant = new QByteArray("this is my string");
         String expectedString = "this is my string";
@@ -794,7 +785,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantObject() {
         Object variant = new QObject();
         String expectedString = variant.toString();
@@ -821,7 +812,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedRectF, false, expectedSize, false, expectedSizeF, false, expectedList, false, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantStringDouble() {
         Object variant = "123.456";
         String expectedString = "123.456";
@@ -850,7 +841,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantByteArrayDouble() {
         Object variant = new QByteArray("456.789");;
         String expectedString = "456.789";
@@ -879,7 +870,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedRectF, false, expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantStringInteger() {
         Object variant = "321";
         String expectedString = "321";
@@ -908,7 +899,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantStringBooleanFalse() {
         Object variant = "FaLsE";
         String expectedString = "FaLsE";
@@ -937,7 +928,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantBooleanTrue() {
         Object variant = "tRUe";;
         String expectedString = "tRUe";;
@@ -966,7 +957,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedRectF, false, expectedSize, false, expectedSizeF, false, expectedList, convertToQList, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantDouble() {
         Object variant = 123.567;
         String expectedString = "123.567";
@@ -993,7 +984,7 @@ public class TestQVariant extends ApplicationInitializer {
                 expectedSize, false, expectedSizeF, false, expectedList, false, expectedMap, false);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QVariantNull() {
         Object variant = null;
         String expectedString = "";
@@ -1028,24 +1019,24 @@ public class TestQVariant extends ApplicationInitializer {
             QRectF expectedRectF, boolean canConvertRectF, QSize expectedSize, boolean canConvertSize, QSizeF expectedSizeF, boolean canConvertSizeF,
             List<?> expectedList, boolean canConvertList, Map<?, ?> expectedMap, boolean canConvertMap) {
 
-        assertEquals("Can convert String", canConvertString, QVariant.canConvertToString(object));
-        assertEquals("Can convert ByteArray", canConvertByteArray, QVariant.canConvertToByteArray(object));
-        assertEquals("Can convert BitArray", canConvertBitArray, QVariant.canConvertToBitArray(object));
-        assertEquals("Can convert Char", canConvertChar, QVariant.canConvertToChar(object));
-        assertEquals("Can convert Date", canConvertDate, QVariant.canConvertToDate(object));
-        assertEquals("Can convert Time", canConvertTime, QVariant.canConvertToTime(object));
-        assertEquals("Can convert DateTime", canConvertDateTime, QVariant.canConvertToDateTime(object));
-        assertEquals("Can convert Point", canConvertPoint, QVariant.canConvertToPoint(object));
-        assertEquals("Can convert PointF", canConvertPointF, QVariant.canConvertToPointF(object));
-        assertEquals("Can convert Rect", canConvertRect, QVariant.canConvertToRect(object));
-        assertEquals("Can convert RectF", canConvertRectF, QVariant.canConvertToRectF(object));
-        assertEquals("Can convert Size", canConvertSize, QVariant.canConvertToSize(object));
-        assertEquals("Can convert SizeF", canConvertSizeF, QVariant.canConvertToSizeF(object));
-        assertEquals("Can convert List", canConvertList, QVariant.canConvertToList(object));
-        assertEquals("Can convert Map", canConvertMap, QVariant.canConvertToMap(object));
-        assertEquals("Can convert Double", canConvertDouble, QVariant.canConvertToDouble(object));
-        assertEquals("Can convert Int", canConvertInt, QVariant.canConvertToInt(object));
-        assertEquals("Can convert Bool", canConvertBool, QVariant.canConvertToBoolean(object));
+        assertEquals(canConvertString, QVariant.canConvertToString(object), "Can convert String");
+        assertEquals(canConvertByteArray, QVariant.canConvertToByteArray(object), "Can convert ByteArray");
+        assertEquals(canConvertBitArray, QVariant.canConvertToBitArray(object), "Can convert BitArray");
+        assertEquals(canConvertChar, QVariant.canConvertToChar(object), "Can convert Char");
+        assertEquals(canConvertDate, QVariant.canConvertToDate(object), "Can convert Date");
+        assertEquals(canConvertTime, QVariant.canConvertToTime(object), "Can convert Time");
+        assertEquals(canConvertDateTime, QVariant.canConvertToDateTime(object), "Can convert DateTime");
+        assertEquals(canConvertPoint, QVariant.canConvertToPoint(object), "Can convert Point");
+        assertEquals(canConvertPointF, QVariant.canConvertToPointF(object), "Can convert PointF");
+        assertEquals(canConvertRect, QVariant.canConvertToRect(object), "Can convert Rect");
+        assertEquals(canConvertRectF, QVariant.canConvertToRectF(object), "Can convert RectF");
+        assertEquals(canConvertSize, QVariant.canConvertToSize(object), "Can convert Size");
+        assertEquals(canConvertSizeF, QVariant.canConvertToSizeF(object), "Can convert SizeF");
+        assertEquals(canConvertList, QVariant.canConvertToList(object), "Can convert List");
+        assertEquals(canConvertMap, QVariant.canConvertToMap(object), "Can convert Map");
+        assertEquals(canConvertDouble, QVariant.canConvertToDouble(object), "Can convert Double");
+        assertEquals(canConvertInt, QVariant.canConvertToInt(object), "Can convert Int");
+        assertEquals(canConvertBool, QVariant.canConvertToBoolean(object), "Can convert Bool");
 
         assertEquals(expectedString, QVariant.toString(object));
         assertEquals(expectedDouble, QVariant.toDouble(object), 0.0);
@@ -1083,7 +1074,7 @@ public class TestQVariant extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QByteArray_toString() {
         byte data[] = {'a', 'e', 'r', 'y', 'n'};
 
@@ -1107,7 +1098,7 @@ public class TestQVariant extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_primitives() {
         DataPrimitive[] data = { new DataPrimitive(Long.valueOf(3), "currentQInt64"),
                 new DataPrimitive(Long.valueOf(4), "currentQUInt64"), 
@@ -1136,12 +1127,12 @@ public class TestQVariant extends ApplicationInitializer {
                 System.err.println("Failed to call: " + methodName);
                 e.printStackTrace();
             }
-            assertEquals(methodName, value, nativlySet);
-            assertEquals(methodName, value, returned);
+            assertEquals(value, nativlySet, methodName);
+            assertEquals(value, returned, methodName);
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_primitives2() {
         Variants v = new Variants();
 
@@ -1181,7 +1172,7 @@ public class TestQVariant extends ApplicationInitializer {
         assertEquals(v.currentQUInt8(), the_ubyte);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_JObjectWrapper_test() {
         Variants v = new Variants();
 
@@ -1194,7 +1185,7 @@ public class TestQVariant extends ApplicationInitializer {
         assertEquals("abcd", v.currentToString());
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_boolean_test() {
         Variants v = new Variants();
 		v.pushThrough(true);
@@ -1213,7 +1204,7 @@ public class TestQVariant extends ApplicationInitializer {
         assertFalse(v.currentToBoolean());
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_double_test() {
         Variants v = new Variants();
 		v.pushThrough(1.1);
@@ -1230,7 +1221,7 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals(0.0, v.currentToDouble(), 0.000001);
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_int_test() {
         Variants v = new Variants();
 		v.pushThrough(1);
@@ -1247,7 +1238,7 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals(0, v.currentToInt());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QEnumerator_test() {
         Variants v = new Variants();
         Object pushedObject = v.pushThrough(Qt.ArrowType.UpArrow);
@@ -1256,7 +1247,7 @@ public class TestQVariant extends ApplicationInitializer {
         assertEquals(Qt.ArrowType.UpArrow.toString(), v.currentToString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QFlags_test() {
 		Variants v = new Variants();
 		Qt.GestureFlags flags = new Qt.GestureFlags(Qt.GestureFlag.IgnoredGesturesPropagateToParent, Qt.GestureFlag.ReceivePartialGestures);
@@ -1266,7 +1257,7 @@ public class TestQVariant extends ApplicationInitializer {
 //        assertEquals(flags.toString(), v.currentToString());
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QVariant_DockWidgetArea(){
 		Object value = Variants.getDockWidgetArea();
 		assertNotNull(value);
@@ -1274,7 +1265,7 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals(Qt.DockWidgetArea.BottomDockWidgetArea, value);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QVariant_DockWidgetAreas(){
 		Object value = Variants.getDockWidgetAreas();
 		assertNotNull(value);
@@ -1282,7 +1273,7 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals(new Qt.DockWidgetAreas(Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.BottomDockWidgetArea), value);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QVariant_PageSize(){
 		Object value = Variants.getPageSize();
 		assertNotNull(value);
@@ -1290,7 +1281,7 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals(new QSize(20,20), ((QPageSize)value).sizePoints());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QVariant_SharedPointerOfWidget(){
 		Object value = Variants.getSharedPointerOfWidget();
 		assertNotNull(value);
@@ -1298,7 +1289,7 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals("TEST_TEXT", ((QLabel)value).text());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QVariant_SpinBox(){
 		Object value = Variants.getSpinBox();
 		assertNotNull(value);
@@ -1306,7 +1297,7 @@ public class TestQVariant extends ApplicationInitializer {
 		((QSpinBox)value).dispose();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QVariant_DirPair(){
 		Object value = Variants.getDirPair();
 		assertNotNull(value);
@@ -1322,7 +1313,7 @@ public class TestQVariant extends ApplicationInitializer {
 
 
     private boolean itemChangeCalled = false;
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_interfaces_passed_as_QVariant() {
     	Object[] result = {null};
         QGraphicsPixmapItem it = new QGraphicsPixmapItem() {
@@ -1344,11 +1335,11 @@ public class TestQVariant extends ApplicationInitializer {
         QGraphicsPixmapItem it2 = new QGraphicsPixmapItem(it);
         it2.setParentItem(null);
         assertTrue(itemChangeCalled);
-        assertEquals("not able to find correct java object during native constructor call", it2, result[0]);
+        assertEquals(it2, result[0], "not able to find correct java object during native constructor call");
     }
     
-    @Test
-    public void testGraphicsItemChange() {
+    @org.junit.jupiter.api.Test
+    public void testGraphicsItemParentItem() {
     	QGraphicsItem parent = new QGraphicsWidget();
     	QGraphicsObject child = new QGraphicsObject() {
 			@Override
@@ -1381,24 +1372,41 @@ public class TestQVariant extends ApplicationInitializer {
 		assertEquals(parent, child.parentItem());
     }
     
-    @Test 
+    @org.junit.jupiter.api.Test
+	public void testGraphicsItemConstruction() {
+		AtomicReference<Object> itemChange = new AtomicReference<>();
+		class GraphicsWidget extends QGraphicsWidget{
+			GraphicsWidget(@Nullable QGraphicsItem parent) {
+				super(parent);
+			}
+			@Override
+			protected Object itemChange(@NonNull GraphicsItemChange change, Object value) {
+				switch(change) {
+				case ItemChildAddedChange:
+					itemChange.set(value);
+					break;
+				default:
+					break;
+				}
+				// Error in typemanager.cpp: 8316
+				// code needs to detect whether in initialization
+				return super.itemChange(change, value);
+			}
+		}
+		GraphicsWidget w = new GraphicsWidget(null);
+		GraphicsWidget child = new GraphicsWidget(w);
+		Assertions.assertEquals(child, itemChange.get());
+	}
+    
+    @org.junit.jupiter.api.Test 
     public void testRuntimeMetaTypes() {
     	QObject object = Variants.createInternalObject(null);
     	try {
     		Class<?> qvecClass = QList.class;
-    		if(QLibraryInfo.version().majorVersion()<6) {
-    			try {
-					qvecClass = Class.forName(qvecClass.getName().replace("QList", "QVector"));
-				} catch (ClassNotFoundException e) {
-				}
-    		}
 	    	Map<String,Object> sentArguments = new TreeMap<>();
 	    	sentArguments.put("test1", Arrays.asList(new QPair<>("file1", new QFileInfo(QDir.currentPath())), new QPair<>("file2", new QFileInfo(QDir.rootPath()))));
 	    	sentArguments.put("test2", new QPair<>("file", Arrays.asList(new QFileInfo(QDir.rootPath()))));
 	    	sentArguments.put("test3", Arrays.asList("STRG", 9, 4.5, new Object(), new QObject()));
-	    	if(QLibraryInfo.version().majorVersion()<6) {
-	    		sentArguments.put("test4", new LinkedList<>(Arrays.asList(new QColor(Qt.GlobalColor.red), new QColor(Qt.GlobalColor.green), new QColor(Qt.GlobalColor.blue))));
-	    	}
 	    	sentArguments.put("test5", new HashSet<>(Arrays.asList(new QPoint(1,2), new QPoint(3,4))));
 	    	sentArguments.put("test6", new HashSet<>(Arrays.asList(object, QApplication.instance())));
 	    	sentArguments.put("test7", new HashSet<>(Arrays.asList(new QComboBox(), new QComboBox(), new QComboBox(), new QComboBox())));
@@ -1416,7 +1424,7 @@ public class TestQVariant extends ApplicationInitializer {
 	
 	        Map<String,Object> receivedArguments = new TreeMap<>();
 	    	for(QMetaMethod m : object.metaObject().methods()) {
-	    		System.out.println(m.cppMethodSignature() + " = " + m.methodSignature());
+//	    		System.out.println(m.cppMethodSignature() + " = " + m.methodSignature());
 	    		if(m.methodType()==QMetaMethod.MethodType.Signal && m.parameterTypes().size()==1) {
 	    			QMetaObject.AbstractPrivateSignal1<?> signal = (QMetaObject.AbstractPrivateSignal1<?>)m.toSignal(object);
 	    			String name = m.name().toString();
@@ -1431,7 +1439,7 @@ public class TestQVariant extends ApplicationInitializer {
 	    	}
 	    	
 	    	if(sentArguments.containsKey("test2")) {
-		    	assertTrue(receivedArguments.get("test2")!=null);
+		    	assertNotNull(receivedArguments.get("test2"));
 		    	assertEquals(QPair.class, receivedArguments.get("test2").getClass());
 		    	assertEquals(((QPair<?,?>)sentArguments.get("test2")).first, ((QPair<?,?>)receivedArguments.get("test2")).first);
 		    	assertEquals(QQueue.class, ((QPair<?,?>)receivedArguments.get("test2")).second.getClass());
@@ -1439,23 +1447,20 @@ public class TestQVariant extends ApplicationInitializer {
 	    	}
 	    	
 	    	if(sentArguments.containsKey("test3")) {
-		    	assertTrue(receivedArguments.get("test3")!=null);
+		    	assertNotNull(receivedArguments.get("test3"));
 		    	assertEquals(QQueue.class, receivedArguments.get("test3").getClass());
 		    	assertTrue(Arrays.equals(((Collection<?>)sentArguments.get("test3")).toArray(), ((Collection<?>)receivedArguments.get("test3")).toArray()));
-	    	}
-	    	if(sentArguments.containsKey("test4")) {
-		    	assertTrue(Arrays.equals(((Collection<?>)sentArguments.get("test4")).toArray(), ((Collection<?>)receivedArguments.get("test4")).toArray()));
 	    	}
 	    	assertEquals(sentArguments.get("test5"), receivedArguments.get("test5"));
 	    	assertEquals(sentArguments.get("test6"), receivedArguments.get("test6"));
 	    	assertEquals(sentArguments.get("test7"), receivedArguments.get("test7"));
 	    	if(sentArguments.containsKey("test8")) {
-		    	assertTrue(receivedArguments.get("test8")!=null);
+		    	assertNotNull(receivedArguments.get("test8"));
 		    	assertEquals(QStack.class, receivedArguments.get("test8").getClass());
 		    	assertTrue(Arrays.equals(((Collection<?>)sentArguments.get("test8")).toArray(), ((Collection<?>)receivedArguments.get("test8")).toArray()));
 	    	}
 	    	if(sentArguments.containsKey("test9")) {
-		    	assertTrue(receivedArguments.get("test9")!=null);
+		    	assertNotNull(receivedArguments.get("test9"));
 		    	assertEquals(QList.class, receivedArguments.get("test9").getClass());
 		    	assertEquals(((List<?>)sentArguments.get("test9")).size(), ((List<?>)receivedArguments.get("test9")).size());
 		    	assertEquals(QStack.class, ((List<?>)receivedArguments.get("test9")).get(0).getClass());
@@ -1467,7 +1472,7 @@ public class TestQVariant extends ApplicationInitializer {
 	    		assertEquals(sentArguments.get("test10"), receivedArguments.get("test10"));
 	    	}
 	    	if(sentArguments.containsKey("test11")) {
-		    	assertTrue(receivedArguments.get("test11")!=null);
+		    	assertNotNull(receivedArguments.get("test11"));
 		    	assertEquals(qvecClass, receivedArguments.get("test11").getClass());
 		    	assertEquals(((List<?>)sentArguments.get("test11")).size(), ((List<?>)receivedArguments.get("test11")).size());
 		    	assertEquals(QStack.class, ((List<?>)receivedArguments.get("test11")).get(0).getClass());
@@ -1477,43 +1482,43 @@ public class TestQVariant extends ApplicationInitializer {
 	    	}
 	    	if(sentArguments.containsKey("test12")) {
 	    		Object received = receivedArguments.get("test12");
-		    	assertTrue(received!=null);
+		    	assertNotNull(received);
 		    	assertEquals(QMap.class, received.getClass());
 		    	assertEquals(((Map<?,?>)sentArguments.get("test12")).size(), ((Map<?,?>)received).size());
 		    	for(Object key : ((Map<?,?>)sentArguments.get("test12")).keySet()) {
 			    	assertTrue(((Map<?,?>)received).containsKey(key));
 			    	Object value = ((Map<?,?>)received).get(key);
-			    	assertTrue(value!=null);
+			    	assertNotNull(value);
 			    	assertEquals(QStack.class, value.getClass());
 			    	assertTrue(Arrays.equals(((Collection<?>)((Map<?,?>)sentArguments.get("test12")).get(key)).toArray(), ((Collection<?>)((Map<?,?>)received).get(key)).toArray()));
 		    	}
 	    	}
 	    	if(sentArguments.containsKey("test13")) {
 	    		Object received = receivedArguments.get("test13");
-		    	assertTrue(received!=null);
+		    	assertNotNull(received);
 		    	assertEquals(QHash.class, received.getClass());
 		    	assertEquals(((Map<?,?>)sentArguments.get("test13")).size(), ((Map<?,?>)received).size());
 		    	for(Object key : ((Map<?,?>)sentArguments.get("test13")).keySet()) {
 			    	assertTrue(((Map<?,?>)received).containsKey(key));
 			    	Object value = ((Map<?,?>)received).get(key);
-			    	assertTrue(value!=null);
+			    	assertNotNull(value);
 			    	assertEquals(QStack.class, value.getClass());
 			    	assertTrue(Arrays.equals(((Collection<?>)((Map<?,?>)sentArguments.get("test13")).get(key)).toArray(), ((Collection<?>)((Map<?,?>)received).get(key)).toArray()));
 		    	}
 	    	}
 	    	if(sentArguments.containsKey("test14")) {
 	    		Object received = receivedArguments.get("test14");
-	    		assertTrue(received!=null);
+	    		assertNotNull(received);
 		    	assertEquals(QMultiHash.class, received.getClass());
 		    	assertEquals(((Map<?,?>)sentArguments.get("test14")).size(), ((QMultiHash<?,?>)received).entrySet().size());
 		    	for(Object key : ((Map<?,?>)sentArguments.get("test14")).keySet()) {
-		    		assertTrue(key instanceof QUrl.FormattingOptions);
+		    		assertInstanceOf(QUrl.FormattingOptions.class, key);
 			    	assertTrue(((Map<?,?>)received).containsKey(key));
 			    	Object sentValue = ((Map<?,?>)sentArguments.get("test14")).get(key);
 			    	Object receivedValue = ((Map<?,?>)received).get(key);
-			    	assertTrue(receivedValue instanceof Collection<?>);
-			    	assertTrue(((List<?>)receivedValue).get(0)!=null);
-			    	assertTrue(((List<?>)receivedValue).get(1)!=null);
+			    	assertInstanceOf(Collection.class, receivedValue);
+			    	assertNotNull(((List<?>)receivedValue).get(0));
+			    	assertNotNull(((List<?>)receivedValue).get(1));
 			    	assertEquals(QStack.class, ((List<?>)receivedValue).get(0).getClass());
 			    	assertTrue(Arrays.equals(((Collection<?>)((List<?>)sentValue).get(0)).toArray(), ((Collection<?>)((List<?>)receivedValue).get(0)).toArray()));
 			    	assertEquals(QStack.class, ((List<?>)receivedValue).get(1).getClass());
@@ -1522,7 +1527,7 @@ public class TestQVariant extends ApplicationInitializer {
 	    	}
 	    	if(sentArguments.containsKey("test15")) {
 	    		Object received = receivedArguments.get("test15");
-		    	assertTrue(received!=null);
+		    	assertNotNull(received);
 		    	assertEquals(QStack.class, received.getClass());
 		    	Deque<?> sent = (Deque<?>)sentArguments.get("test15");
 		    	QStack<?> rstack = (QStack<?>)received;
@@ -1540,24 +1545,24 @@ public class TestQVariant extends ApplicationInitializer {
 	    	}
 	    	if(sentArguments.containsKey("test17")) {
 	    		Object received = receivedArguments.get("test17");
-	    		assertTrue(received!=null);
+	    		assertNotNull(received);
 		    	assertEquals(QStack.class, received.getClass());
 		    	QStack<?> stack = (QStack<?>)received;
 	    		assertEquals(sentArguments.get("test17"), stack);
 	    	}
 	    	if(sentArguments.containsKey("test18")) {
 	    		Object received = receivedArguments.get("test18");
-	    		assertTrue(received!=null);
+	    		assertNotNull(received);
 		    	assertEquals(QMultiMap.class, received.getClass());
 		    	assertEquals(((Map<?,?>)sentArguments.get("test18")).size(), ((QMultiMap<?,?>)received).entrySet().size());
 		    	for(Object key : ((Map<?,?>)sentArguments.get("test18")).keySet()) {
-		    		assertTrue(key instanceof QUrl.FormattingOptions);
+		    		assertInstanceOf(QUrl.FormattingOptions.class, key);
 			    	assertTrue(((Map<?,?>)received).containsKey(key));
 			    	Object sentValue = ((Map<?,?>)sentArguments.get("test18")).get(key);
 			    	Object receivedValue = ((Map<?,?>)received).get(key);
-			    	assertTrue(receivedValue instanceof Collection<?>);
-			    	assertTrue(((List<?>)receivedValue).get(0)!=null);
-			    	assertTrue(((List<?>)receivedValue).get(1)!=null);
+			    	assertInstanceOf(Collection.class, receivedValue);
+			    	assertNotNull(((List<?>)receivedValue).get(0));
+			    	assertNotNull(((List<?>)receivedValue).get(1));
 			    	assertEquals(QQueue.class, ((List<?>)receivedValue).get(0).getClass());
 			    	assertTrue(Arrays.equals(((Collection<?>)((List<?>)sentValue).get(0)).toArray(), ((Collection<?>)((List<?>)receivedValue).get(0)).toArray()));
 			    	assertEquals(QQueue.class, ((List<?>)receivedValue).get(1).getClass());
@@ -1569,7 +1574,7 @@ public class TestQVariant extends ApplicationInitializer {
     	}
     }
     
-    @Test 
+    @org.junit.jupiter.api.Test 
     public void testVariantGC() throws Exception {
     	QObject carrier = new QObject();
     	{
@@ -1581,9 +1586,9 @@ public class TestQVariant extends ApplicationInitializer {
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchRunnableProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
 	    	for (int i = 0; i < 5; i++) {
 	        	ApplicationInitializer.runGC();
@@ -1603,10 +1608,10 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(prop, Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchRunnableProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
 	    	for (int i = 0; i < 5; i++) {
 	        	ApplicationInitializer.runGC();
@@ -1626,10 +1631,10 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchEventProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchRunnableProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
 	    	for (int i = 0; i < 5; i++) {
 	        	ApplicationInitializer.runGC();
@@ -1649,10 +1654,10 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchEventProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchRunnableProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
 	    	for (int i = 0; i < 5; i++) {
 	        	ApplicationInitializer.runGC();
@@ -1683,7 +1688,7 @@ public class TestQVariant extends ApplicationInitializer {
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
@@ -1719,7 +1724,7 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchEventProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchRunnableProperty(carrier, "customProperty"));
@@ -1743,9 +1748,9 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
 	    	for (int i = 0; i < 5; i++) {
@@ -1767,10 +1772,10 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchRunnableProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
 	    	for (int i = 0; i < 5; i++) {
 	        	ApplicationInitializer.runGC();
@@ -1804,8 +1809,8 @@ public class TestQVariant extends ApplicationInitializer {
 	    		carrier.setProperty("customProperty", prop);
 	    		assertTrue(Variants.propertyType(carrier, "customProperty").name().toString().startsWith("JObjectWrapper"));
 	    		assertEquals(new QColor(), Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    	}
@@ -1824,14 +1829,14 @@ public class TestQVariant extends ApplicationInitializer {
 	    	{
 	    		QColor prop = new QColor(0xff23ad);
 	    		QMetaObject.Connection connection = QtUtilities.getSignalOnDispose(prop).connect(()->destroyed.set(true));
-	    		assertTrue("not connected", connection.isConnected());
+	    		assertTrue(connection.isConnected(), "not connected");
 	    		carrier.setProperty("customProperty", prop);
 	    		assertEquals(QMetaType.fromType(QColor.class), Variants.propertyType(carrier, "customProperty"));
 	    		assertEquals(prop, Variants.fetchColorProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchObjectProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchEventProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
-	    		assertEquals(null, Variants.fetchRunnableProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchObjectProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchEventProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchPaintDeviceProperty(carrier, "customProperty"));
+	    		assertNull(Variants.fetchRunnableProperty(carrier, "customProperty"));
 	    		prop = null;
 	    	}
 	    	for (int i = 0; i < 25; i++) {
@@ -1861,24 +1866,21 @@ public class TestQVariant extends ApplicationInitializer {
     	return map;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testConvertInterface() {
     	QGraphicsObject object = new QGraphicsWidget();
     	QMetaType.fromType(QGraphicsObject.class);
     	QGraphicsItem item = io.qt.autotests.generated.Variants.convertInterface(object);
-    	assertTrue(item==object);
+    	assertSame(item,object);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testConvertJavaObject() {
     	QObject qobject = new QWidget();
     	QObject result = Variants.convertJavaObject(qobject);
-    	assertTrue(result==qobject);
+    	assertSame(result,qobject);
     }
     
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQVariant.class.getName());
-    }
     
     interface VariantConstructor{
     	QVariant create(io.qt.core.QMetaType.Type type);
@@ -1908,27 +1910,27 @@ public class TestQVariant extends ApplicationInitializer {
     	return variantConstructor().create(type, copy);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testNull() {
     	QVariant variant = QVariant.fromValue(null);
     	assertTrue(variant.isValid());
     	assertEquals(variant.metaType(), QMetaType.Type.Nullptr);
-    	assertEquals(null, variant.value(Object.class));
+    	assertNull(variant.value(Object.class));
     	Object nll = variant.value();
-    	assertTrue(null==nll);
+    	assertNull(nll);
     	
     	variant = QVariant.fromValue(QVariant.NULL);
     	assertTrue(variant.isValid());
     	assertEquals(variant.metaType(), QMetaType.Type.Nullptr);
-    	assertEquals(null, variant.value(Object.class));
+    	assertNull(variant.value(Object.class));
     	nll = variant.value();
-    	assertTrue(null==nll);
+    	assertNull(nll);
     	variant = QVariant.fromValue(QVariant.typedNullable(null, QWidget.class));
     	assertTrue(variant.isValid());
     	assertEquals(QMetaType.fromType(QWidget.class), variant.metaType());
-    	assertEquals(null, variant.value(Object.class));
+    	assertNull(variant.value(Object.class));
     	nll = variant.value();
-    	assertTrue(null==nll);
+    	assertNull(nll);
     }
 	
 	public static class VariantConstructorImpl implements VariantConstructor{

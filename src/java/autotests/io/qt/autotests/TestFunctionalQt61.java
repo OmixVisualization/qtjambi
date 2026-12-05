@@ -28,11 +28,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.qt.core.QByteArray;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QString;
 
 public class TestFunctionalQt61 extends ApplicationInitializer{

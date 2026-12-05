@@ -28,12 +28,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import io.qt.qml.*;
 
+import org.junit.jupiter.api.Test;
+
 public class TestDivideByZeroQml extends ApplicationInitializer{
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQJSPrimitiveValue() {
-		QJSPrimitiveValue value = new QJSPrimitiveValue(1);
-		value.div(new QJSPrimitiveValue(0));
+		assertThrows(ArithmeticException.class, () -> {
+			QJSPrimitiveValue value = new QJSPrimitiveValue(1);
+			value.div(new QJSPrimitiveValue(0));
+		});
 	}
 }

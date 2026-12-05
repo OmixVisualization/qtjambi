@@ -31,7 +31,7 @@
 
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/StringAPI>
-#include <QtJambi/Cast>
+#include <QtJambiGui/Cast>
 #include <QtCore/private/qcoreapplication_p.h>
 
 extern "C" JNIEXPORT jint JNICALL Java_io_qt_quick_test_QQuickTest_quickTestMainWithSetup

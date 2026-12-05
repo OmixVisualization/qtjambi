@@ -29,20 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.*;
 import io.qt.webchannel.*;
 
+@QtApplication(AppType.QApplication)
 public class TestWebChannel extends ApplicationInitializer {
 	
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
     @Test
     public void test() {
     	QObject object = new QObject();
@@ -50,17 +45,13 @@ public class TestWebChannel extends ApplicationInitializer {
     	try {
 	    	channel.registerObject("object", object);
 			QHash<String, QObject> map = QHash.of("object", object);
-	    	Assert.assertEquals(map, channel.registeredObjectsByID());
+	    	Assertions.assertEquals(map, channel.registeredObjectsByID());
 	    	channel.deregisterObject(object);
 	    	map.clear();
-	    	Assert.assertEquals(map, channel.registeredObjectsByID());
+	    	Assertions.assertEquals(map, channel.registeredObjectsByID());
     	}finally {
 	    	object.dispose();
     		channel.dispose();
     	}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestWebChannel.class.getName());
     }
 }

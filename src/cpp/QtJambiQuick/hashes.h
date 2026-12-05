@@ -46,14 +46,7 @@ struct RenderState{
 
 inline size_t qHash(const QSGMaterialShader::RenderState &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.dirtyStates());
-    seed = hash(seed, quintptr(reinterpret_cast<const RenderState&>(value).m_data));
-    return seed;
+    return qHashMulti(seed, value.dirtyStates(), quintptr(reinterpret_cast<const RenderState&>(value).m_data));
 }
 inline bool operator==(const QSGMaterialShader::RenderState &value1, const QSGMaterialShader::RenderState &value2)
 {
@@ -64,21 +57,11 @@ inline bool operator==(const QSGMaterialShader::RenderState &value1, const QSGMa
 
 inline size_t qHash(const QSGMaterialShader::GraphicsPipelineState &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.blendEnable);
-    seed = hash(seed, value.srcColor);
-    seed = hash(seed, value.dstColor);
-    seed = hash(seed, value.colorWrite);
-    seed = hash(seed, value.blendConstant);
-    seed = hash(seed, value.cullMode);
+    return qHashMulti(seed, value.blendEnable, value.srcColor, value.dstColor, value.colorWrite, value.blendConstant, value.cullMode
 #if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
-    seed = hash(seed, value.polygonMode);
+                        , value.polygonMode
 #endif
-    return seed;
+                     );
 }
 inline bool operator==(const QSGMaterialShader::GraphicsPipelineState &value1, const QSGMaterialShader::GraphicsPipelineState &value2)
 {
@@ -95,18 +78,7 @@ inline bool operator==(const QSGMaterialShader::GraphicsPipelineState &value1, c
 
 inline size_t qHash(const QSGGeometry::ColoredPoint2D &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.x);
-    seed = hash(seed, value.y);
-    seed = hash(seed, value.r);
-    seed = hash(seed, value.g);
-    seed = hash(seed, value.b);
-    seed = hash(seed, value.a);
-    return seed;
+    return qHashMulti(seed, value.x, value.y, value.r, value.g, value.b, value.a);
 }
 inline bool operator==(const QSGGeometry::ColoredPoint2D &value1, const QSGGeometry::ColoredPoint2D &value2)
 {
@@ -120,16 +92,7 @@ inline bool operator==(const QSGGeometry::ColoredPoint2D &value1, const QSGGeome
 
 inline size_t qHash(const QSGGeometry::TexturedPoint2D &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.x);
-    seed = hash(seed, value.y);
-    seed = hash(seed, value.tx);
-    seed = hash(seed, value.ty);
-    return seed;
+    return qHashMulti(seed, value.x, value.y, value.tx, value.ty);
 }
 inline bool operator==(const QSGGeometry::TexturedPoint2D &value1, const QSGGeometry::TexturedPoint2D &value2)
 {
@@ -141,14 +104,7 @@ inline bool operator==(const QSGGeometry::TexturedPoint2D &value1, const QSGGeom
 
 inline size_t qHash(const QSGGeometry::Point2D &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.x);
-    seed = hash(seed, value.y);
-    return seed;
+    return qHashMulti(seed, value.x, value.y);
 }
 inline bool operator==(const QSGGeometry::Point2D &value1, const QSGGeometry::Point2D &value2)
 {
@@ -158,17 +114,7 @@ inline bool operator==(const QSGGeometry::Point2D &value1, const QSGGeometry::Po
 
 inline size_t qHash(const QSGGeometry::Attribute &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.position);
-    seed = hash(seed, value.tupleSize);
-    seed = hash(seed, value.type);
-    seed = hash(seed, value.isVertexCoordinate);
-    seed = hash(seed, int(value.attributeType));
-    return seed;
+    return qHashMulti(seed, value.position, value.tupleSize, value.type, value.isVertexCoordinate, int(value.attributeType));
 }
 inline bool operator==(const QSGGeometry::Attribute &value1, const QSGGeometry::Attribute &value2)
 {
@@ -181,17 +127,7 @@ inline bool operator==(const QSGGeometry::Attribute &value1, const QSGGeometry::
 
 inline size_t qHash(const QSGGeometry::AttributeSet &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.stride);
-    seed = hash(seed, value.count);
-    for(int i=0; i<value.count; ++i){
-        seed = hash(seed, value.attributes[i]);
-    }
-    return seed;
+    return qHashRange(value.attributes, value.attributes+value.count, qHashMulti(seed, value.stride, value.count));
 }
 inline bool operator==(const QSGGeometry::AttributeSet &value1, const QSGGeometry::AttributeSet &value2)
 {
@@ -209,14 +145,7 @@ inline bool operator==(const QSGGeometry::AttributeSet &value1, const QSGGeometr
 #include <QtQuick/QQuickWindow>
 inline size_t qHash(const QQuickWindow::GraphicsStateInfo &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.currentFrameSlot);
-    seed = hash(seed, value.framesInFlight);
-    return seed;
+    return qHashMulti(seed, value.currentFrameSlot, value.framesInFlight);
 }
 inline bool operator==(const QQuickWindow::GraphicsStateInfo &value1, const QQuickWindow::GraphicsStateInfo &value2)
 {
@@ -228,13 +157,7 @@ inline bool operator==(const QQuickWindow::GraphicsStateInfo &value1, const QQui
 
 inline size_t qHash(const QQuickGraphicsDevice &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, *reinterpret_cast<quintptr const*>(&value));
-    return seed;
+    return qHash(*reinterpret_cast<quintptr const*>(&value), seed);
 }
 inline bool operator==(const QQuickGraphicsDevice &value1, const QQuickGraphicsDevice &value2)
 {
@@ -242,13 +165,7 @@ inline bool operator==(const QQuickGraphicsDevice &value1, const QQuickGraphicsD
 }
 inline size_t qHash(const QQuickGraphicsConfiguration &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, *reinterpret_cast<quintptr const*>(&value));
-    return seed;
+    return qHash(*reinterpret_cast<quintptr const*>(&value), seed);
 }
 inline bool operator==(const QQuickGraphicsConfiguration &value1, const QQuickGraphicsConfiguration &value2)
 {
@@ -265,34 +182,24 @@ inline size_t qHash(const QQuickRenderTarget &value, size_t seed = 0)
     if(!p){
         return seed;
     }
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(p->type));
-    seed = hash(seed, p->pixelSize);
-    seed = hash(seed, p->sampleCount);
     switch(p->type){
     case QQuickRenderTargetPrivate::Type::NativeTexture:
+        return qHashMulti(seed, int(p->type), p->pixelSize, p->sampleCount,
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-        seed = hash(seed, p->u.nativeTexture.layoutOrState);
-        seed = hash(seed, p->u.nativeTexture.rhiFormat);
+                          p->u.nativeTexture.layoutOrState,
+                          p->u.nativeTexture.rhiFormat,
 #if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
-        seed = hash(seed, p->u.nativeTexture.rhiFlags);
+                          p->u.nativeTexture.rhiFlags,
 #endif
 #else
-        seed = hash(seed, p->u.nativeTexture.layout);
+                          p->u.nativeTexture.layout,
 #endif
-        seed = hash(seed, p->u.nativeTexture.object);
-        break;
+                          p->u.nativeTexture.object);
     case QQuickRenderTargetPrivate::Type::RhiRenderTarget:
-        seed = hash(seed, p->u.rhiRt);
-        break;
+        return qHashMulti(seed, int(p->type), p->pixelSize, p->sampleCount, p->u.rhiRt);
     default:
-        break;
+        return qHashMulti(seed, int(p->type), p->pixelSize, p->sampleCount);
     }
-    return seed;
 }
 #else
 size_t qHash(const QQuickRenderTarget &value, size_t seed = 0);

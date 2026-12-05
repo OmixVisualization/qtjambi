@@ -36,19 +36,136 @@
 #include <QtCore/QList>
 #include <QtCore/QVariant>
 
-#include <QtJambi/QtJambiAPI>
-#include <QtJambi/JObjectWrapper>
-
 #include <QtJambi/RegistryAPI>
-#include <QtJambi/Cast>
 #include <QtJambi/TimeCast>
 #include <QtJambi/Template1Cast>
 #include <QtJambi/Template2Cast>
 #include <QtJambi/Template3Cast>
 #include <QtJambi/ContainerCast>
+#include <QtJambiCore/Cast>
 
-jobject convertTaskInterface(JNIEnv* env, QtTaskTree::QTaskInterface *iface){
-    return qtjambi_cast<jobject>(env, iface);
+inline void containerDisposer(AbstractContainerAccess* _access){
+    if(_access)
+        _access->dispose();
+}
+
+QtTaskTree::QCustomTask<JObjectWrapper>::TaskAdapter::TaskAdapter(JNIEnv* env, jobject task, jobject adapter)
+    : task(new Task(env, task)), adapter(env, adapter)
+{
+    if(Java::QtCore::QObject::isInstanceOf(env, task)){
+        object = QtJambiAPI::convertJavaObjectToQObject(env, task);
+    }
+}
+
+size_t std::hash<QVariant>::_Do_hash(const QVariant& value) const noexcept {
+    switch(value.userType()){
+    case QMetaType::Type::Char: return qHash(value.value<char>());
+    case QMetaType::Type::UChar: return qHash(value.value<uchar>());
+    case QMetaType::Type::SChar: return qHash(value.value<signed char>());
+    case QMetaType::Type::QChar: return qHash(value.value<QChar>());
+    case QMetaType::Type::Short: return qHash(value.value<short>());
+    case QMetaType::Type::UShort: return qHash(value.value<ushort>());
+    case QMetaType::Type::Int: return qHash(value.value<int>());
+    case QMetaType::Type::UInt: return qHash(value.value<uint>());
+    case QMetaType::Type::Long: return qHash(value.value<long>());
+    case QMetaType::Type::ULong: return qHash(value.value<ulong>());
+    case QMetaType::Type::LongLong: return qHash(value.value<long long>());
+    case QMetaType::Type::ULongLong: return qHash(value.value<unsigned long long>());
+    case QMetaType::Type::Float: return qHash(value.value<float>());
+    case QMetaType::Type::Double: return qHash(value.value<double>());
+    case QMetaType::Type::Bool: return qHash(value.value<bool>());
+    case QMetaType::Type::QStringList: return qHash(value.value<QStringList>());
+    case QMetaType::Type::QByteArrayList: return qHash(value.value<QByteArrayList>());
+    case QMetaType::Type::QString: return qHash(value.value<QString>());
+    case QMetaType::Type::QByteArray: return qHash(value.value<QByteArray>());
+    case QMetaType::Type::QBitArray: return qHash(value.value<QBitArray>());
+    case QMetaType::Type::QUuid: return qHash(value.value<QUuid>());
+    case QMetaType::Type::QJsonValue: return qHash(value.value<QJsonValue>());
+    case QMetaType::Type::QJsonObject: return qHash(value.value<QJsonObject>());
+    case QMetaType::Type::QCborValue: return qHash(value.value<QCborValue>());
+    case QMetaType::Type::QCborArray: return qHash(value.value<QCborArray>());
+    case QMetaType::Type::QCborMap: return qHash(value.value<QCborMap>());
+    case QMetaType::Type::Float16: return qHash(value.value<qfloat16>());
+    default: break;
+    }
+    if(value.metaType().flags() & QMetaType::IsPointer
+        || value.metaType().flags() & QMetaType::PointerToQObject){
+        return qHash(*reinterpret_cast<void*const*>(value.data()));
+    }
+    if(JniEnvironment env{128}){
+        jobject obj = qtjambi_cast<jobject>(env, value);
+        return Java::Runtime::Object::hashCode(env, obj);
+    }
+    return 0;
+}
+
+
+#if QT_VERSION >= QT_VERSION_CHECK(6,12,0)
+QtTaskTree::QCustomTask<JObjectWrapper>::TaskAdapterCreator QtTaskTree::QCustomTask<JObjectWrapper>::taskAdapterConstructor(JNIEnv* env, jobject taskFactory, jobject adapterFactory) {
+    return [taskFactory = JObjectWrapper(env, taskFactory), adapterFactory = JObjectWrapper(env, adapterFactory)]() -> std::shared_ptr<void> {
+        if(JniEnvironment env{128}){
+            return std::make_shared<TaskAdapter>(env, Java::Runtime::Supplier::get(env, taskFactory.object(env)), Java::Runtime::Supplier::get(env, adapterFactory.object(env)));
+        }else return std::shared_ptr<void>(nullptr);
+    };
+}
+#else
+QtTaskTree::QCustomTask<JObjectWrapper>::TaskAdapterConstructor QtTaskTree::QCustomTask<JObjectWrapper>::taskAdapterConstructor(JNIEnv* env, jobject taskFactory, jobject adapterFactory) {
+    return [taskFactory = JObjectWrapper(env, taskFactory), adapterFactory = JObjectWrapper(env, adapterFactory)]() -> TaskAdapter* {
+        if(JniEnvironment env{128}){
+            return new TaskAdapter(env, Java::Runtime::Supplier::get(env, taskFactory.object(env)), Java::Runtime::Supplier::get(env, adapterFactory.object(env)));
+        }else return nullptr;
+    };
+}
+void QtTaskTree::QCustomTask<JObjectWrapper>::taskAdapterDestructor(TaskAdapterPtr voidAdapter) {
+    delete static_cast<TaskAdapter *>(voidAdapter);
+}
+#endif
+void QtTaskTree::QCustomTask<JObjectWrapper>::taskAdapterStarter(TaskAdapterPtr voidAdapter, QTaskInterface *iface) {
+    TaskAdapter *taskAdapter = static_cast<TaskAdapter *>(voidAdapter);
+    std::invoke(taskAdapter->adapter, taskAdapter->task.get(), iface);
+}
+
+QtTaskTree::QDefaultTaskAdapter<JObjectWrapper>::QDefaultTaskAdapter(JNIEnv* env, jobject adapter) : m_adapter(env, adapter){}
+void QtTaskTree::QDefaultTaskAdapter<JObjectWrapper>::operator()(JObjectWrapper *task, QTaskInterface *iface) const {
+    if(JniEnvironment env{128}){
+        Java::Runtime::BiConsumer::accept(env, task->object(env), qtjambi_cast<jobject>(env, iface));
+    }
+}
+
+QtTaskTree::ListIterator<QVariant>::ListIterator(const QPair<const void*,AbstractListAccess*>& info)
+    : ListIterator(std::make_shared<Container>(info.first,info.second)) { }
+
+QVariant QtTaskTree::ListIterator<QVariant>::operator*() const {
+    return iteration()<0 ? QVariant() : QVariant(m_container->elementMetaType(), valuePtr());
+}
+
+jobject QtTaskTree::ListIterator<QVariant>::value(JNIEnv* env) const {
+    qsizetype i = iteration();
+    return i>=0 && i < qsizetype(m_container->size()) ? m_container->at(env, jint(i)) : nullptr;
+}
+
+QtTaskTree::ListIterator<QVariant>::ListIterator(const std::shared_ptr<Container>& container)
+    : Iterator(container->size(),[container](qsizetype i) -> void* { return container->at(i); }),
+    m_container(container) { }
+
+QtTaskTree::Container::Container(const void* _list, AbstractListAccess* _access)
+    : list(_access->createContainer(_list)), access(_access->clone())
+{}
+QtTaskTree::Container::~Container(){
+    access->deleteContainer(list);
+    access->dispose();
+}
+size_t QtTaskTree::Container::size() const {
+    return access->size(list);
+}
+const QMetaType& QtTaskTree::Container::elementMetaType() const {
+    return access->elementMetaType();
+}
+void* QtTaskTree::Container::at(qsizetype i){
+    return access->at(list, i);
+}
+jobject QtTaskTree::Container::at(JNIEnv* env, jint i){
+    return access->at(env, list, i);
 }
 
 void __qt_destruct_QtTaskTree_QCustomTask_JObjectWrapper_(void* ptr)
@@ -391,10 +508,10 @@ void __qt_construct_QThreadFunctionTask(void* __qtjambi_ptr, JNIEnv* __jni_env, 
     if(setup0){
         __qt_setup0 = [wrapper = JObjectWrapper(__jni_env, setup0)](QtTaskTree::QThreadFunction<QVariant>& arg) -> QtTaskTree::SetupResult {
             QtTaskTree::SetupResult result{};
-            if(JniEnvironment env{200}){
+            if(JniEnvironmentScope env{nullptr, 200}){
                 QTJAMBI_TRY{
-                    jobject _arg = qtjambi_cast<jobject>(env, arg);
-                    QTJAMBI_INVALIDATE_AFTER_USE(env, _arg);
+                    // arg is wrapped without copy (object type): passed as pointer, the cast with scope invalidates it after use
+                    jobject _arg = qtjambi_cast<jobject>(env, env.scope(), &arg);
                     jobject value = Java::Runtime::Function::apply(env, wrapper.object(env), _arg);
                     result = qtjambi_cast<QtTaskTree::SetupResult>(env, value);
                 }QTJAMBI_CATCH(const JavaException& exn){
@@ -408,10 +525,10 @@ void __qt_construct_QThreadFunctionTask(void* __qtjambi_ptr, JNIEnv* __jni_env, 
     if(done1){
         __qt_done1 = [wrapper = JObjectWrapper(__jni_env, done1)](const QtTaskTree::QThreadFunction<QVariant>& arg, QtTaskTree::DoneWith arg2) -> QtTaskTree::DoneResult {
             QtTaskTree::DoneResult result{};
-            if(JniEnvironment env{200}){
+            if(JniEnvironmentScope env{nullptr, 200}){
                 QTJAMBI_TRY{
-                    jobject _arg = qtjambi_cast<jobject>(env, arg);
-                    QTJAMBI_INVALIDATE_AFTER_USE(env, _arg);
+                    // arg is wrapped without copy (object type): passed as pointer, the cast with scope invalidates it after use
+                    jobject _arg = qtjambi_cast<jobject>(env, env.scope(), &arg);
                     jobject value = Java::Runtime::BiFunction::apply(env, wrapper.object(env), _arg, qtjambi_cast<jobject>(env, arg2));
                     result = qtjambi_cast<QtTaskTree::DoneResult>(env, value);
                 }QTJAMBI_CATCH(const JavaException& exn){
@@ -470,10 +587,10 @@ void __qt_construct_QThreadFunctionVoidTask(void* __qtjambi_ptr, JNIEnv* __jni_e
     if(setup0){
         __qt_setup0 = [wrapper = JObjectWrapper(__jni_env, setup0)](QtTaskTree::QThreadFunction<void>& arg) -> QtTaskTree::SetupResult {
             QtTaskTree::SetupResult result{};
-            if(JniEnvironment env{200}){
+            if(JniEnvironmentScope env{nullptr, 200}){
                 QTJAMBI_TRY{
-                    jobject _arg = qtjambi_cast<jobject>(env, arg);
-                    QTJAMBI_INVALIDATE_AFTER_USE(env, _arg);
+                    // arg is wrapped without copy (object type): passed as pointer, the cast with scope invalidates it after use
+                    jobject _arg = qtjambi_cast<jobject>(env, env.scope(), &arg);
                     jobject value = Java::Runtime::Function::apply(env, wrapper.object(env), _arg);
                     result = qtjambi_cast<QtTaskTree::SetupResult>(env, value);
                 }QTJAMBI_CATCH(const JavaException& exn){
@@ -487,10 +604,10 @@ void __qt_construct_QThreadFunctionVoidTask(void* __qtjambi_ptr, JNIEnv* __jni_e
     if(done1){
         __qt_done1 = [wrapper = JObjectWrapper(__jni_env, done1)](const QtTaskTree::QThreadFunction<void>& arg, QtTaskTree::DoneWith arg2) -> QtTaskTree::DoneResult {
             QtTaskTree::DoneResult result{};
-            if(JniEnvironment env{200}){
+            if(JniEnvironmentScope env{nullptr, 200}){
                 QTJAMBI_TRY{
-                    jobject _arg = qtjambi_cast<jobject>(env, arg);
-                    QTJAMBI_INVALIDATE_AFTER_USE(env, _arg);
+                    // arg is wrapped without copy (object type): passed as pointer, the cast with scope invalidates it after use
+                    jobject _arg = qtjambi_cast<jobject>(env, env.scope(), &arg);
                     jobject value = Java::Runtime::BiFunction::apply(env, wrapper.object(env), _arg, qtjambi_cast<jobject>(env, arg2));
                     result = qtjambi_cast<QtTaskTree::DoneResult>(env, value);
                 }QTJAMBI_CATCH(const JavaException& exn){
@@ -792,14 +909,25 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/tasktree,Storage$ActiveStorage,
 }
 }
 
-void initialize_meta_info_QtTaskTree_impl(){
+// details of the value type QtTaskTree::QCustomTask<JObjectWrapper>, loaded on demand
+static void load_meta_info_QtTaskTree_QCustomTask(RegistryAPI::TypeRegistry& registry){
     using namespace RegistryAPI;
-    {
-        const std::type_info& typeId = registerValueTypeInfo<QtTaskTree::QCustomTask<JObjectWrapper>>("QtTaskTree::QCustomTask<JObjectWrapper>", "io/qt/tasktree/QCustomTask");
-        Q_UNUSED(typeId)
-        registerConstructorInfos(typeId, 0, &__qt_destruct_QtTaskTree_QCustomTask_JObjectWrapper_, {
-                                                                                                   });
-        registerDeleter(typeId, &__qt_delete_QtTaskTree_QCustomTask_JObjectWrapper_);
-        registerMetaType<QtTaskTree::QCustomTask<JObjectWrapper>>("QtTaskTree::QCustomTask<JObjectWrapper>");
-    }
+    registry.setConstructorInfos(&__qt_destruct_QtTaskTree_QCustomTask_JObjectWrapper_, {});
+    registry.setDeleter(&__qt_delete_QtTaskTree_QCustomTask_JObjectWrapper_);
 }
+
+// static type entry of the hand written value type QtTaskTree::QCustomTask<JObjectWrapper>, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QtTaskTree_QCustomTask{
+    &typeid(QtTaskTree::QCustomTask<JObjectWrapper>), "QtTaskTree::QCustomTask<JObjectWrapper>", "io/qt/tasktree/QCustomTask", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QtTaskTree::QCustomTask<JObjectWrapper>), alignof(QtTaskTree::QCustomTask<JObjectWrapper>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QtTaskTree::QCustomTask<JObjectWrapper>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_QtTaskTree_QCustomTask,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QtTaskTree::QCustomTask<JObjectWrapper>>,
+    RegistryAPI::Private::hashFunctionOf<QtTaskTree::QCustomTask<JObjectWrapper>>()
+};

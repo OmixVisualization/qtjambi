@@ -29,29 +29,24 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QObject;
 import io.qt.core.QTimer;
 import io.qt.widgets.QDialog;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestWidgets extends ApplicationInitializer {
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
     @Test
     public void testWidgetParent() {
     	QWidget widget = new QWidget();
     	QWidget parentWidget = new QWidget();
     	QObject widgetAsObject = widget;
     	widgetAsObject.setParent(parentWidget);
-    	Assert.assertEquals(parentWidget, widget.parent());
-    	Assert.assertEquals(parentWidget, widget.parentWidget());
+    	Assertions.assertEquals(parentWidget, widget.parent());
+    	Assertions.assertEquals(parentWidget, widget.parentWidget());
     }
     
     static class Dialog extends QDialog{

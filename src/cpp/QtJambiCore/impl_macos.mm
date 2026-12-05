@@ -34,6 +34,7 @@
 #include <QtCore/QPointF>
 #include <AppKit/AppKit.h>
 #import <objc/runtime.h>
+#import "qtjambi_cast.h"
 
 jint nse_type(void* message)
 {

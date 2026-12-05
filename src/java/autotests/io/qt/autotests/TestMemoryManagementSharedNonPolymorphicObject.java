@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorNonPolymorphicObjectType;
 import io.qt.autotests.generated.NonPolymorphicObjectType;
@@ -147,9 +147,5 @@ public class TestMemoryManagementSharedNonPolymorphicObject extends MemoryManage
     @Override
     public void dispose_NotCreatedInJava_SplitOwnership() {
     	super.dispose_NotCreatedInJava_SplitOwnership();
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementSharedNonPolymorphicObject.class.getName());
     }
 }

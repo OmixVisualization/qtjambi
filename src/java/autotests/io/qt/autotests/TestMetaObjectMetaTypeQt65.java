@@ -29,21 +29,16 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtPropertyReader;
 import io.qt.core.QMetaObject;
 import io.qt.core.QMetaType;
 import io.qt.core.QObject;
-import org.junit.Assert;
 
+@QtApplication(AppType.QApplication)
 public class TestMetaObjectMetaTypeQt65 extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	static class Object1 extends QObject{
 		public final Signal0 enabledChanged = new Signal0();
@@ -101,20 +96,16 @@ public class TestMetaObjectMetaTypeQt65 extends ApplicationInitializer {
 	public void test1() {
 		QMetaType metaType = QMetaType.fromType(Object1.class);
 		QMetaObject metaObject = metaType.metaObject();
-		Assert.assertTrue(metaObject!=null);
-		Assert.assertEquals(2, metaObject.propertyCount()-QObject.staticMetaObject.propertyCount());
-		Assert.assertEquals(6, metaObject.methodCount()-QObject.staticMetaObject.methodCount());
+		Assertions.assertNotNull(metaObject);
+		Assertions.assertEquals(2, metaObject.propertyCount()-QObject.staticMetaObject.propertyCount());
+		Assertions.assertEquals(6, metaObject.methodCount()-QObject.staticMetaObject.methodCount());
 	}
 	@Test 
 	public void test2() {
 		QMetaObject metaObject = QMetaObject.forType(Object1.class);
 		QMetaType metaType = metaObject.metaType();
-		Assert.assertTrue(metaType.isValid());
-		Assert.assertEquals(2, metaObject.propertyCount()-QObject.staticMetaObject.propertyCount());
-		Assert.assertEquals(6, metaObject.methodCount()-QObject.staticMetaObject.methodCount());
+		Assertions.assertTrue(metaType.isValid());
+		Assertions.assertEquals(2, metaObject.propertyCount()-QObject.staticMetaObject.propertyCount());
+		Assertions.assertEquals(6, metaObject.methodCount()-QObject.staticMetaObject.methodCount());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetaObjectMetaTypeQt65.class.getName());
-    }
 }

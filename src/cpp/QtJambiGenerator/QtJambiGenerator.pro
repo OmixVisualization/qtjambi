@@ -107,82 +107,84 @@ SOURCES += \
 # Input
 HEADERS += \
         abstractgenerator.h \
-        bufferedoutputstream.h \
-        export.h \
-        generator.h \
-        metabuilder.h \
-        metalang.h \
-        preprocesshandler.h \
-        reporthandler.h \
-        typeparser.h \
-        typesystem/utils.h \
-        typesystem/codesnip.h \
-        typesystem/modification.h \
-        typesystem/typedatabase.h \
-        typesystem/typeentry.h \
         asttoxml.h \
-        prigenerator.h \
-        util.h \
-        docindex/docindexreader.h \
+        bufferedoutputstream.h \
         docindex/docclass.h \
         docindex/docelement.h \
         docindex/docenum.h \
         docindex/docfunction.h \
+        docindex/docindexreader.h \
         docindex/docmodel.h \
-        docindex/docvariable.h \
-        docindex/docproperty.h \
         docindex/docnamespace.h \
+        docindex/docproperty.h \
         docindex/doctypedef.h \
-        typesystem/qmltypesystemreader.h \
+        docindex/docvariable.h \
+        export.h \
+        generator.h \
+        javanativemethods.h \
+        metabuilder.h \
+        metalang.h \
+        preprocesshandler.h \
+        prigenerator.h \
+        reporthandler.h \
+        typeparser.h \
+        typesystem/codesnip.h \
+        typesystem/modification.h \
         typesystem/qml_abstractobject.h \
-        typesystem/qml_typesystem.h \
         typesystem/qml_include.h \
         typesystem/qml_injectcode.h \
+        typesystem/qml_injectstatictypeentry.h \
         typesystem/qml_loadtypesystem.h \
         typesystem/qml_modify.h \
         typesystem/qml_suppressedwarning.h \
         typesystem/qml_template.h \
-        typesystem/qml_types.h
+        typesystem/qml_types.h \
+        typesystem/qml_typesystem.h \
+        typesystem/qmltypesystemreader.h \
+        typesystem/typedatabase.h \
+        typesystem/typeentry.h \
+        typesystem/utils.h \
+        util.h
 
 SOURCES += \
         abstractgenerator.cpp \
-        bufferedoutputstream.cpp \
-        generator.cpp \
-        metabuilder.cpp \
-        metalang.cpp \
-        preprocesshandler.cpp \
-        reporthandler.cpp \
-        typeparser.cpp \
-        typesystem/codesnip.cpp \
-        typesystem/qmltypesystemreader.cpp \
-        typesystem/modification.cpp \
-        #typesystem/stackelement.cpp \
-        typesystem/typedatabase.cpp \
-        typesystem/typeentry.cpp \
-        typesystem/utils.cpp \
-        #typesystem/
         asttoxml.cpp \
-        prigenerator.cpp \
-        util.cpp \
-        docindex/docindexreader.cpp \
+        bufferedoutputstream.cpp \
         docindex/docclass.cpp \
         docindex/docelement.cpp \
         docindex/docenum.cpp \
         docindex/docfunction.cpp \
+        docindex/docindexreader.cpp \
         docindex/docmodel.cpp \
-        docindex/docvariable.cpp \
-        docindex/docproperty.cpp \
         docindex/docnamespace.cpp \
+        docindex/docproperty.cpp \
         docindex/doctypedef.cpp \
+        docindex/docvariable.cpp \
+        generator.cpp \
+        javanativemethods.cpp \
+        metabuilder.cpp \
+        metalang.cpp \
+        preprocesshandler.cpp \
+        prigenerator.cpp \
+        reporthandler.cpp \
+        typeparser.cpp \
+        typesystem/codesnip.cpp \
+        typesystem/modification.cpp \
         typesystem/qml_abstractobject.cpp \
-        typesystem/qml_typesystem.cpp \
         typesystem/qml_include.cpp \
-        typesystem/qml_loadtypesystem.cpp \
-        typesystem/qml_suppressedwarning.cpp \
         typesystem/qml_injectcode.cpp \
+        typesystem/qml_injectstatictypeentry.cpp \
+        typesystem/qml_loadtypesystem.cpp \
         typesystem/qml_modify.cpp \
+        typesystem/qml_suppressedwarning.cpp \
         typesystem/qml_template.cpp \
-        typesystem/qml_types.cpp
+        typesystem/qml_types.cpp \
+        typesystem/qml_typesystem.cpp \
+        typesystem/qmltypesystemreader.cpp \
+        typesystem/typedatabase.cpp \
+        typesystem/typeentry.cpp \
+        typesystem/utils.cpp \
+        util.cpp
 
 
 
@@ -191,10 +193,6 @@ CONFIG += qmltypes
 
 QML_IMPORT_NAME = QtJambiGenerator
 QML_IMPORT_MAJOR_VERSION = 1
-
-lessThan(QT_MAJOR_VERSION, 6):{
-    CONFIG += c++17
-}
 
 # These option changes are recommended since at least: win32-msvc.net
 win32-arm64-msvc* | win32-msvc* {
@@ -212,21 +210,22 @@ macx:{
     !isEmpty(QTJAMBI_EXTENSION_SHLIB): QMAKE_EXTENSION_SHLIB = $$QTJAMBI_EXTENSION_SHLIB
     QMAKE_CXXFLAGS += -fpermissive
     QMAKE_CXXFLAGS_WARN_OFF += -Wdollar-in-identifier-extension -Woverloaded-virtual
-    greaterThan(QT_MAJOR_VERSION, 5):{
-        greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 1):{
-            QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
-        }
+    greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 1):{
+        QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
     }
 }
 
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++* {
+# The library is loaded by QtJambi after the Qt libraries; keep the build machine's Qt path out of RUNPATH.
+unix:!macx:!ios:!android:{
+    CONFIG += no_default_rpath no_qt_rpath
+    QMAKE_RPATHDIR = $ORIGIN/.
+}
+
+linux-* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++* {
     QMAKE_CXXFLAGS_WARN_OFF += -Wdollar-in-identifier-extension -Woverloaded-virtual
     QMAKE_CXXFLAGS_WARN_ON += -Wno-unused-function
     QMAKE_LFLAGS_NOUNDEF   += -Wl,--no-undefined
     QMAKE_LFLAGS += $$QMAKE_LFLAGS_NOUNDEF
-    lessThan(QT_MAJOR_VERSION, 6):{
-        QMAKE_CXXFLAGS += -fno-sized-deallocation
-    }
 }
 
 contains(QMAKE_CXX, "g++") | contains(QMAKE_CXX, "clang++") : {

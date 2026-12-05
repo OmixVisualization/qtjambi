@@ -39,47 +39,38 @@ template<typename T>
 struct QListExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<bool>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const bool>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<bool>;
+extern template QTJAMBI_EXPORT QListAccess<unsigned char>* QListAccess<unsigned char>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<qint8>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const qint8>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<qint8>;
+extern template QTJAMBI_EXPORT QSpanAccess<const unsigned int>* QSpanAccess<const unsigned int>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<unsigned int>* QListAccess<unsigned int>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<qint16>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const qint16>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<qint16>;
+extern template QTJAMBI_EXPORT QSpanAccess<bool>* QSpanAccess<bool>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<const bool>* QSpanAccess<const bool>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<bool>* QListAccess<bool>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<qint32>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const qint32>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<qint32>;
+extern template QTJAMBI_EXPORT QSpanAccess<qint16>* QSpanAccess<qint16>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<const qint16>* QSpanAccess<const qint16>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<qint16>* QListAccess<qint16>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<qint64>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const qint64>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<qint64>;
+extern template QTJAMBI_EXPORT QSpanAccess<qint32>* QSpanAccess<qint32>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<const qint32>* QSpanAccess<const qint32>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<qint32>* QListAccess<qint32>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const double>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<double>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<double>;
+extern template QTJAMBI_EXPORT QSpanAccess<qint64>* QSpanAccess<qint64>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<const qint64>* QSpanAccess<const qint64>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<qint64>* QListAccess<qint64>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<float>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const float>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<float>;
+extern template QTJAMBI_EXPORT QSpanAccess<const double>* QSpanAccess<const double>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<double>* QListAccess<double>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<double>* QSpanAccess<double>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<char16_t>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const char16_t>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<char16_t>;
+extern template QTJAMBI_EXPORT QSpanAccess<float>* QSpanAccess<float>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<const float>* QSpanAccess<const float>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<float>* QListAccess<float>::newInstance();
 
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<char32_t>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const char32_t>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<char32_t>;
 #ifdef QCHAR_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QChar>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QChar>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QChar>;
-#endif
+extern template QTJAMBI_EXPORT QSpanAccess<QChar>* QSpanAccess<QChar>::newInstance();
+extern template QTJAMBI_EXPORT QSpanAccess<const QChar>* QSpanAccess<const QChar>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_LIST_H

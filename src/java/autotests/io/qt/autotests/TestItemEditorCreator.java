@@ -29,11 +29,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtPropertyReader;
 import io.qt.QtPropertyUser;
@@ -49,12 +50,8 @@ import io.qt.widgets.QPushButton;
 import io.qt.widgets.QStandardItemEditorCreator;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestItemEditorCreator extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	public static class Editor extends QWidget{
 		public Editor() {
@@ -112,7 +109,7 @@ public class TestItemEditorCreator extends ApplicationInitializer {
 			}
 		});
     	assertEquals(new QByteArray("test1"), factory.valuePropertyName(Qt.ItemDataRole.UserRole+5));
-    	assertTrue(factory.createEditor(Qt.ItemDataRole.UserRole+5, null) instanceof Editor);
+    	assertInstanceOf(Editor.class, factory.createEditor(Qt.ItemDataRole.UserRole+5, null));
     }
     
     @Test
@@ -120,27 +117,19 @@ public class TestItemEditorCreator extends ApplicationInitializer {
     	QItemEditorFactory factory = new QItemEditorFactory();
     	factory.registerEditor(Qt.ItemDataRole.UserRole+5, new QItemEditorCreator<>("test2", Editor.class));
     	assertEquals(new QByteArray("test2"), factory.valuePropertyName(Qt.ItemDataRole.UserRole+5));
-    	assertTrue(factory.createEditor(Qt.ItemDataRole.UserRole+5, null) instanceof Editor);
+    	assertInstanceOf(Editor.class, factory.createEditor(Qt.ItemDataRole.UserRole+5, null));
     }
     
     @Test
     public void testItemEditorCreator_AbstractEditor() {
-    	try {
-    		new QItemEditorCreator<>("test2", AbstractEditor.class);
-			assertTrue(false);
-		} catch (RuntimeException e) {
-	    	assertEquals("Cannot construct QItemEditorCreator for abstract widget type "+AbstractEditor.class.getName()+".", e.getMessage());
-		}
+    	RuntimeException e = assertThrows(RuntimeException.class, () -> new QItemEditorCreator<>("test2", AbstractEditor.class));
+    	assertEquals("Cannot construct QItemEditorCreator for abstract widget type "+AbstractEditor.class.getName()+".", e.getMessage());
     }
     
     @Test
     public void testItemEditorCreator_UncreatableEditor() {
-    	try {
-    		new QItemEditorCreator<>("test2", UncreatableEditor.class);
-			assertTrue(false);
-		} catch (RuntimeException e) {
-	    	assertEquals("Cannot construct QItemEditorCreator for widget type "+UncreatableEditor.class.getName()+" due to missing constructor T(QWidget).", e.getMessage());
-		}
+    	RuntimeException e = assertThrows(RuntimeException.class, () -> new QItemEditorCreator<>("test2", UncreatableEditor.class));
+    	assertEquals("Cannot construct QItemEditorCreator for widget type "+UncreatableEditor.class.getName()+" due to missing constructor T(QWidget).", e.getMessage());
     }
     
     @Test
@@ -148,17 +137,13 @@ public class TestItemEditorCreator extends ApplicationInitializer {
     	QItemEditorFactory factory = new QItemEditorFactory();
     	factory.registerEditor(Qt.ItemDataRole.UserRole+5, new QStandardItemEditorCreator<>(Editor.class));
     	assertEquals(new QByteArray("intValue"), factory.valuePropertyName(Qt.ItemDataRole.UserRole+5));
-    	assertTrue(factory.createEditor(Qt.ItemDataRole.UserRole+5, null) instanceof Editor);
+    	assertInstanceOf(Editor.class, factory.createEditor(Qt.ItemDataRole.UserRole+5, null));
     }
     
     @Test
     public void testStandardItemEditorCreator_AbstractEditor() {
-    	try {
-    		new QStandardItemEditorCreator<>(AbstractEditor.class);
-			assertTrue(false);
-		} catch (RuntimeException e) {
-	    	assertEquals("Cannot construct QStandardItemEditorCreator for abstract widget type "+AbstractEditor.class.getName()+".", e.getMessage());
-		}
+    	RuntimeException e = assertThrows(RuntimeException.class, () -> new QStandardItemEditorCreator<>(AbstractEditor.class));
+    	assertEquals("Cannot construct QStandardItemEditorCreator for abstract widget type "+AbstractEditor.class.getName()+".", e.getMessage());
     }
     
     @Test
@@ -180,15 +165,11 @@ public class TestItemEditorCreator extends ApplicationInitializer {
     	QItemEditorFactory factory = new QItemEditorFactory();
     	factory.registerEditor(Qt.ItemDataRole.UserRole+5, new QStandardItemEditorCreator<Editor>(Editor::new));
     	assertEquals(new QByteArray("intValue"), factory.valuePropertyName(Qt.ItemDataRole.UserRole+5));
-    	assertTrue(factory.createEditor(Qt.ItemDataRole.UserRole+5, null) instanceof Editor);
+    	assertInstanceOf(Editor.class, factory.createEditor(Qt.ItemDataRole.UserRole+5, null));
     }
     
     @Test
     public void testStandardItemEditorCreator_with_LambdaFunction_handle() {
 		new QStandardItemEditorCreator<Editor>(parent->new Editor(parent));
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestItemEditorCreator.class.getName());
     }
 }

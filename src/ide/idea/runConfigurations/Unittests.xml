@@ -1,0 +1,33 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Unittests" type="JUnit" factoryName="JUnit">
+    <envs>
+      <env name="${idea.librarypath.env}" value="${idea.qt.librarydir}${psep}${platformBuildDir}/qtjambi/${idea.native.subdir}${psep}${platformBuildDir}/tests/${idea.native.subdir}" />
+      <env name="${idea.frameworkpath.env}" value="${idea.qt.librarydir}" />
+      <env name="QTJAMBI_LOG_RANGEMODEL" value="0" />
+      <env name="QT_FORCE_STDERR_LOGGING" value="0" />
+      <env name="QT_WEBVIEW_PLUGIN" value="qtwebview_webengine" />
+      <!-- as the Ant test run (-tests.platform in src/java/autotests/build.xml) -->
+      <env name="QT_MULTIMEDIA_PREFERRED_PLUGINS" value="Test" />
+      <env name="QT_VERSION" value="${qtjambi.qtversion.bundle}" />
+    </envs>
+    <module name="qtjambi.autotests" />
+    <!-- all tests of the module (it contains only the tests the Ant test build compiles), one JVM per test class like Ant -->
+    <option name="PACKAGE_NAME" value="io.qt" />
+    <option name="MAIN_CLASS_NAME" value="" />
+    <option name="METHOD_NAME" value="" />
+    <option name="TEST_OBJECT" value="package" />
+    <option name="TEST_SEARCH_SCOPE">
+      <value defaultName="singleModule" />
+    </option>
+    <fork_mode value="class" />
+    <!-- JUnit Platform (JUnit Jupiter); method order as in Ant's runs (ForkMain); like the Ant test run the plugins
+         (designer plugins of the tests) and QML modules (io.qt.test.car, garage) of the debug build, the JDBC driver -->
+    <option name="VM_PARAMETERS" value="${idea.jvm.startonfirstthread} ${idea.jvm.enablenativeaccess.modules} -Dio.qt.debug=debug -Djunit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$MethodName -Dqtjambi.osname=${qtjambi.osname} -Dio.qt.log-messages=ALL -Dio.qt.pluginpath=${platformBuildDir}/debug/plugins -Dio.qt.qml-imports=${platformBuildDir}/debug/qml -Dqtjambi.deployer.test.jdbc=${resourcesdir}/sqlite-jdbc.jar" />
+    <option name="PARAMETERS" value="" />
+    <option name="WORKING_DIRECTORY" value="$MODULE_DIR$" />
+    <shortenClasspath name="ARGS_FILE" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

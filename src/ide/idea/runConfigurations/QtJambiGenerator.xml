@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="QtJambiGenerator" type="Application" factoryName="Application">
+    <envs>
+      <env name="${idea.librarypath.env}" value="${idea.qt.librarydir}${psep}${platformBuildDir}/qtjambi/${idea.native.subdir}${psep}${platformBuildDir}/tests/${idea.native.subdir}" />
+      <env name="${idea.frameworkpath.env}" value="${idea.qt.librarydir}" />
+    </envs>
+    <module name="qtjambi.generator" />
+    <option name="MAIN_CLASS_NAME" value="io.qt.qtjambi.generator.Main" />
+    <option name="PROGRAM_PARAMETERS" value="-h" />
+    <option name="VM_PARAMETERS" value="${idea.jvm.startonfirstthread} ${idea.jvm.enablenativeaccess.modules} -Dio.qt.debug=debug" />
+    <option name="WORKING_DIRECTORY" value="$MODULE_DIR$" />
+    <shortenClasspath name="ARGS_FILE" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -28,14 +28,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Arrays;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.core.QCoreApplication;
@@ -44,8 +45,8 @@ import io.qt.core.QThread;
 
 public class TestApplicationArgs extends UnitTestInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         try {
 			if(QCoreApplication.instance()==null) {
 				java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "testInitialize: begin");
@@ -61,11 +62,6 @@ public class TestApplicationArgs extends UnitTestInitializer {
 		}
     }
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		ApplicationInitializer.testDispose();
-	}
-	
     @Test
     public void testArguments() {
     	assertEquals(Arrays.asList("QtJambiUnitTest", "arg1", "arg2", "arg3"), QCoreApplication.arguments());
@@ -73,7 +69,7 @@ public class TestApplicationArgs extends UnitTestInitializer {
     
     @Test
     public void testEnv() {
-    	assertEquals(null, QtUtilities.getenv("QTJAMBI_ENV_TEST"));
+    	assertNull(QtUtilities.getenv("QTJAMBI_ENV_TEST"));
     	QtUtilities.putenv("QTJAMBI_ENV_TEST", "1");
     	assertEquals("1", QtUtilities.getenv("QTJAMBI_ENV_TEST"));
     }
@@ -81,9 +77,5 @@ public class TestApplicationArgs extends UnitTestInitializer {
     @Test
     public void testReinstallEventNotifyCallback() {
     	assertTrue(QtUtilities.reinstallEventNotifyCallback());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestApplicationArgs.class.getName());
     }
 }

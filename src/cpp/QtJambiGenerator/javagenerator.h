@@ -165,6 +165,11 @@ public:
 
     bool shouldGenerate(const MetaFunctional *) const override { return false; }
     void generate() override;
+    // Parallel generation: after all instances have run AbstractGenerator::generate(),
+    // the main instance takes over the collected data of the others and finishes the generation
+    // (module dependencies, forward declarations and logs).
+    void mergeFrom(const JavaGenerator& other);
+    void finishGeneration();
 
     /*virtual*/ QString resolveOutputDirectory() const override { return javaOutputDirectory(); }
 
@@ -195,6 +200,9 @@ private:
     void write_equals_parts(QTextStream &s, const MetaFunctionList &lst, char prefix, bool& first, bool& suppressUnchecked, bool& suppressRaw, bool &wroteNull, QList<QPair<const MetaFunction*,QString>>& javaTypesByFunction);
     void write_compareto_parts(QTextStream &s, const MetaFunctionList &lst, int value, bool& first, bool& suppressUnchecked, bool& suppressRaw, bool &wroteNull, QList<QPair<const MetaFunction*,QString>>& javaTypesByFunction);
     QString subDirectoryForPackage(const QString &package) const { return QString(package).replace(".", "/"); }
+    // static initializer statement of a generated type: initializes the package
+    // and, for types of a sub type system (NativeLibrary), its native library
+    QString libraryInitialization(const QString& targetTypeSystem) const;
     void writeInstantiatedType(QTextStream &s, const MetaType *abstractMetaType, bool forceBoxed) const;
     void write(QTextStream &s, const MetaEnum *global_enum);
     void writeDeprecatedComment(QTextStream& commentStream, const MetaFunction *java_function);
@@ -219,10 +227,22 @@ private:
     QSet<QString> m_exportedPackages;
     QHash<QString,const MetaFunction *> m_currentMethodSignatures;
     QHash<TypeSystemTypeEntry *,QList<QString>> m_packagesByTypeSystem;
+    // packages used by each generated top-level class: class index, type system, packages.
+    // Combined into m_packagesByTypeSystem in class order by finishGeneration().
+    QList<std::tuple<qsizetype,TypeSystemTypeEntry *,QList<QString>>> m_packagesByClass;
+    bool m_mergedFromParallelInstances = false;
     QMap<QString,TypeSystemTypeEntry *> m_typeSystemByPackage;
     QNetworkAccessManager m_networkManager;
     bool m_noKotlinDelegates;
-    QHash<QString,QMap<QString,ReferenceCount::Action>> m_referenceCountContainer;
+    // Reference count variables declared by a class: variable name -> action/attribute flags.
+    QMap<QString, int> referenceCountVariables(const MetaClass *java_class) const;
+    // Kind of container (Put/Add/Set) of a reference count variable declared in the given Java class.
+    // A container is known once the declaring top-level class is generated (in class order), as with sequential generation.
+    ReferenceCount::Action referenceCountContainer(const QString& className, const QString& variableName);
+    void prepareReferenceCountContainers();
+    bool m_referenceCountContainerPrepared = false;
+    // class name -> variable name -> (container kind, index of the generated top-level class declaring it)
+    QHash<QString,QMap<QString,QPair<ReferenceCount::Action,qsizetype>>> m_referenceCountContainer;
 protected:
     bool m_nullness;
 };

@@ -29,10 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import io.qt.QtUtilities;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import io.qt.core.QPair;
 
 public class TestQPair extends UnitTestInitializer {
@@ -45,7 +50,7 @@ public class TestQPair extends UnitTestInitializer {
 	QPair<Integer, Integer> qp7;
 	Object someObject;
 
-	@org.junit.Before
+	@BeforeEach
 	public void setUp() {
 		someObject = null;
 		qp1 = new QPair<Integer, Integer>(3, 5);
@@ -56,7 +61,7 @@ public class TestQPair extends UnitTestInitializer {
 		qp7 = new QPair<Integer, Integer>(4, 5);
 	}
 
-	@org.junit.After
+	@AfterEach
 	public void tearDown() {
 		qp1 = null;
 		qp2 = null;
@@ -67,44 +72,37 @@ public class TestQPair extends UnitTestInitializer {
 		someObject = null;
 	}
 
-	@org.junit.Test
+	@Test
 	public void testEquals() {
 		//@if
 		//other == null
-		assertFalse("qp1 vs someObject with null", qp1.equals(someObject));
+		assertNotEquals(qp1, someObject, "qp1 vs someObject with null");
 		//other.second == null
-		assertFalse("qp1 vs qp3 with null S", qp1.equals(qp3));
+		assertNotEquals(qp1, qp3, "qp1 vs qp3 with null S");
 		//other.first == null
-		assertFalse("qp1 vs qp4 with null T", qp1.equals(qp4));
+		assertNotEquals(qp1, qp4, "qp1 vs qp4 with null T");
 		//first == null
-		assertFalse("qp3 null S vs qp1", qp3.equals(qp1));
+		assertNotEquals(qp3, qp1, "qp3 null S vs qp1");
 		//second == null
-		assertFalse("qp4 null T vs qp1", qp4.equals(qp1));
-		
+		assertNotEquals(qp4, qp1, "qp4 null T vs qp1");
+
 		//@return
 		//first equals
-		assertFalse("qp1 vs qp6 with matching T", qp1.equals(qp6));
+		assertNotEquals(qp1, qp6, "qp1 vs qp6 with matching T");
 		//second equals
-		assertFalse("qp1 vs qp7 with matching S", qp1.equals(qp7));
+		assertNotEquals(qp1, qp7, "qp1 vs qp7 with matching S");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testToString() {
-		if(QtUtilities.qtjambiVersion().majorVersion()>5) {
-			assertEquals("qp1", "std::pair(3,5)",       qp1.toString());
-			assertEquals("qp3", "std::pair(1,null)",    qp3.toString());
-			assertEquals("qp4", "std::pair(null,true)", qp4.toString());
-		}else {
-			assertEquals("qp1", "QPair(3,5)",       qp1.toString());
-			assertEquals("qp3", "QPair(1,null)",    qp3.toString());
-			assertEquals("qp4", "QPair(null,true)", qp4.toString());
-		}
+		assertEquals("std::pair(3,5)", qp1.toString(),       "qp1");
+		assertEquals("std::pair(1,null)", qp3.toString(),    "qp3");
+		assertEquals("std::pair(null,true)", qp4.toString(), "qp4");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testClone() {
 		qp1 = qp2.clone();
-		assertEquals("qp1==qp2", qp1, qp2);
+		assertEquals(qp1, qp2, "qp1==qp2");
 	}
-
 }

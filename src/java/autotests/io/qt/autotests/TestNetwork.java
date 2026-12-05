@@ -1,15 +1,21 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-import org.junit.*;
 import io.qt.core.*;
 import io.qt.network.*;
+
 import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 
 public class TestNetwork extends ApplicationInitializer {
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QHostAddress_Equals()
     {
         QHostAddress address1 = new QHostAddress(QHostAddress.SpecialAddress.LocalHost);
@@ -17,16 +23,16 @@ public class TestNetwork extends ApplicationInitializer {
         QHostAddress address3 = new QHostAddress(QHostAddress.SpecialAddress.Broadcast);
         QByteArray array = new QByteArray("127.0.0.1");
 
-        assertFalse(address1 == address2);
-        assertFalse(address2 == address3);
-        assertTrue(address1.equals(address2));
-        assertTrue(address2.equals(address1));
-        assertTrue(address3.equals(address3));
-        assertEquals(false, address1.equals(address3));
-        assertFalse(address2.equals(array));
+        assertNotSame(address1, address2);
+        assertNotSame(address2, address3);
+		assertEquals(address1, address2);
+		assertEquals(address2, address1);
+		assertEquals(address3, address3);
+		assertNotEquals(address1, address3);
+		assertNotEquals(address2, array);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QHostAddress_HashCodeAndEquals()
     {
         Hashtable<QHostAddress, QByteArray> address_hash = new Hashtable<QHostAddress, QByteArray>();
@@ -42,7 +48,7 @@ public class TestNetwork extends ApplicationInitializer {
         address_hash.put(address1, ba_address1);
         assertFalse(address_hash.containsKey(new QHostAddress(QHostAddress.SpecialAddress.Broadcast)));
         assertTrue(address_hash.containsKey(new QHostAddress(QHostAddress.SpecialAddress.LocalHost)));
-        assertTrue(address_hash.get(new QHostAddress(QHostAddress.SpecialAddress.LocalHost)) == ba_address1);
+        assertSame(address_hash.get(new QHostAddress(QHostAddress.SpecialAddress.LocalHost)), ba_address1);
 
         address_hash.put(address2, ba_address2); // overwrites the first entry of this type
         address_hash.put(address3, ba_address3);
@@ -53,13 +59,13 @@ public class TestNetwork extends ApplicationInitializer {
         QHostAddress lookup_key2 = new QHostAddress(QHostAddress.SpecialAddress.Broadcast);
 
         QByteArray value = address_hash.get(lookup_key1);
-        assertTrue(value == ba_address2);
+        assertSame(value, ba_address2);
 
         value = address_hash.get(lookup_key2);
-        assertTrue(value == ba_address3);
+        assertSame(value, ba_address3);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
 	public void testConnectToHost() {
     	QAbstractSocket socket = new QAbstractSocket(QAbstractSocket.SocketType.TcpSocket, null);
     	try {

@@ -37,8 +37,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.ref.PhantomReference;
 import java.lang.ref.Reference;
@@ -47,9 +47,9 @@ import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
@@ -68,11 +68,11 @@ public class TestSignalSlotGC extends ApplicationInitializer {
 	private Map<PhantomReference<Object>, Integer> phantomReferenceMap = new HashMap<PhantomReference<Object>, Integer>();
 	private int counter = 0;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 	}
 
@@ -202,7 +202,7 @@ public class TestSignalSlotGC extends ApplicationInitializer {
 
 	static class Receiver extends QObject {
 		public Receiver(Emitter e) {
-			if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
+			if(!hasSerializableLambdas)
 				e.signal.connect(this, "slot()");
 			else
 				e.signal.connect(this::slot);
@@ -211,9 +211,5 @@ public class TestSignalSlotGC extends ApplicationInitializer {
 		void slot() {
 			java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, Receiver.class.getName() + "#slot(): fired");
 		}
-	}
-
-	public static void main(String[] args) {
-		org.junit.runner.JUnitCore.main(TestSignalSlotGC.class.getName());
 	}
 }

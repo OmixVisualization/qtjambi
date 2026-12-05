@@ -28,8 +28,12 @@
 **
 ****************************************************************************/
 package io.qt.autotests;
-
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.ref.WeakReference;
 import java.net.URL;
@@ -38,10 +42,8 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QNoNativeResourcesException;
 import io.qt.QtUtilities;
@@ -51,13 +53,9 @@ import io.qt.core.*;
 import io.qt.internal.TestUtility;
 import io.qt.widgets.QColorDialog;
 
+@QtApplication(AppType.QApplication)
 public class TestQObjectDestroyed extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
     @Test
     public void testDestroyOnDispose() {
     	QObject object = UnMoccedObject.create(1);
@@ -97,7 +95,7 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
     	{
 	    	QObject object = UnMoccedObject.create(1);
 	    	reference = new WeakReference<>(object);
-	    	Assert.assertTrue("QObject does not java java ownership", General.internalAccess.isJavaOwnership(object));
+	    	Assertions.assertTrue(General.internalAccess.isJavaOwnership(object), "QObject does not java java ownership");
 	    	QtUtilities.getSignalOnDispose(object).connect(()->received[1] = true);
 	    	object.destroyed.connect(o->{
 	    		received[0] = true;
@@ -117,10 +115,10 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());	        	
         } while(TestUtility.hasDeleteLaterEvents());
     	loop.dispose();
-    	assertTrue("destroyed signal not received", received[0]);
-    	assertEquals("QObject not GCed", null, reference.get());
-    	assertTrue("disposed signal not received", received[1]);
-    	assertTrue(destroyedObject.get()!=null);
+    	assertTrue(received[0], "destroyed signal not received");
+    	assertNull(reference.get(), "QObject not GCed");
+    	assertTrue(received[1], "disposed signal not received");
+    	assertNotNull(destroyedObject.get());
     	assertTrue(destroyedObject.get().isDisposed());
     }
 	
@@ -134,7 +132,7 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
 			for(QObject child : dialog.children()) {
 				expected.add(child);
 				child.destroyed.connect(received::add);
-				assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(child));
+				assertTrue(General.internalAccess.isCppOwnership(child), "not cpp ownership");
 			}
 			dialog.destroyed.connect(c->{
 				dialogDestroyed[0] = c==null ? -1 : 1;
@@ -176,7 +174,6 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
 	
 	@Test
     public void testSelf() throws InterruptedException {
-		Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
 		boolean[] disposed = {false};
 		boolean[] received = {false};
 		DestroyResponseObject.test(disposed, received);
@@ -215,13 +212,15 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
         // nothing should happen
 	}
     
-    @Test(expected=QNoNativeResourcesException.class)
+    @Test
     public void run_no_native() throws Exception
-    {
-    	QObject object = new QObject();
-    	object.dispose();
-    	object.setObjectName("test");
-    }
+	{
+		assertThrows(QNoNativeResourcesException.class, () -> {
+			QObject object = new QObject();
+			object.dispose();
+			object.setObjectName("test");
+		});
+	}
     
     interface DestroyedInterface{
     	void destruct(QObject destroyedObject);
@@ -239,11 +238,11 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
     	}
     	TestObject() {
     		if(this instanceof Marker1) {
-    			QMetaObject.Slot2<TestObject<T>, QObject> slot = this instanceof Marker2 ? (o,d)->{o.destruct(d);} : TestObject::destruct;
+    			QMetaObject.Slot2<TestObject<T>, QObject> slot = this instanceof Marker2 ? (o,d)->o.destruct(d) : TestObject::destruct;
 				lambdaClasses.add(General.internalAccess.getClass(slot));
 				this.destroyed.connect(this, slot);
     		}else {
-        		QMetaObject.Slot1<QObject> slot = this instanceof Marker2 ? destroyedObject->{destruct(destroyedObject);} : this::destruct;
+        		QMetaObject.Slot1<QObject> slot = this instanceof Marker2 ? destroyedObject->destruct(destroyedObject) : this::destruct;
 				lambdaClasses.add(General.internalAccess.getClass(slot));
 				this.destroyed.connect(slot);
     		}
@@ -291,9 +290,5 @@ public class TestQObjectDestroyed extends ApplicationInitializer {
     	analyzeLambdas();
     	assertEquals(4, TestObject.lambdaClasses.size());
     	assertEquals(200, TestObject.counter);
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQObjectDestroyed.class.getName());
     }
 }

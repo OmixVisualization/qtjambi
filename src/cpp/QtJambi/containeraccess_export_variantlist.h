@@ -38,12 +38,9 @@ template<typename T>
 struct QVariantListExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QVARIANT_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QVariant>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QVariant>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QVariant>;
-#endif
+extern template QTJAMBI_EXPORT QSpanAccess<const QVariant>* QSpanAccess<const QVariant>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<QVariant>* QListAccess<QVariant>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_VARIANTLIST_H

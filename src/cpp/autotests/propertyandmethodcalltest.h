@@ -78,7 +78,6 @@ public:
     static bool testMethodCallCustomQtValue(QObject* qobj);
     static bool testMethodCallCustomQtInterfaceValue(QObject* qobj);
     static bool testMethodCallCustomJavaType(QObject* qobj);
-    static bool testMethodCallCustomQtEnum2(QObject* qobj);
     static bool testMethodCallExtendedColor(QObject* qobj);
 
     static bool testFetchPropertyNumber(QObject* qobj);
@@ -92,7 +91,6 @@ public:
     static bool testFetchPropertyCustomQtValue(QObject* qobj);
     static bool testFetchPropertyCustomQtInterfaceValue(QObject* qobj);
     static bool testFetchPropertyCustomJavaType(QObject* qobj);
-    static bool testFetchPropertyCustomQtEnum2(QObject* qobj);
     static bool testFetchPropertyExtendedColor(QObject* qobj);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     static QVariant instantiateInPlace(const QMetaMethod& constructor, std::initializer_list<QVariant> args);

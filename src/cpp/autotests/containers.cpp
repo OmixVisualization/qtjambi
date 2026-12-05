@@ -41,7 +41,6 @@
 #include <QtWidgets/QtWidgets>
 #endif
 
-#include <QtJambi/Cast>
 #include <QtJambi/ModelCast>
 #include <QtJambi/FutureCast>
 #include <QtJambi/ArrayCast>
@@ -57,7 +56,7 @@
 #include <QtJambi/StringAPI>
 #include <QtJambi/BufferAPI>
 #include <QtJambiQml/Cast>
-#include <QtJambiCore/Cast>
+#include <QtJambiWidgets/Cast>
 #include <QtJambi/QList>
 #include <QtJambi/QVariantList>
 #include <QtJambi/QObjectList>
@@ -72,10 +71,7 @@
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 2, 0)
 inline size_t qHash(const std::pair<float,double>& value, size_t seed){
-    QtPrivate::QHashCombine hash;
-    seed = hash(seed, value.first);
-    seed = hash(seed, value.second);
-    return seed;
+    return qHashMulti(seed, value.first, value.second);
 }
 #endif
 

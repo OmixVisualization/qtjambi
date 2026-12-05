@@ -39,7 +39,10 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -47,11 +50,12 @@ import java.lang.Thread.UncaughtExceptionHandler;
 import java.util.Arrays;
 import java.util.HashMap;
 
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QNoNativeResourcesException;
 import io.qt.QThreadAffinityException;
@@ -103,17 +107,17 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 
 	private Thread mainThread;
 	
-	@AfterClass
-    public static void afterClass() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	testDispose();
     }
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		mainThread = Thread.currentThread();
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 	}
 
@@ -156,7 +160,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 			// create and connect up from inside the thread
 			if(signalReceiver == null) {
 				//signal = new Signal1<Object>();
-				if(TestConnections.hasSerializableLambdas)
+				if(hasSerializableLambdas)
 					signal.connect(this::testThreadCallback, connectionType);
 				else
 					signal.connect(this, "testThreadCallback(Object)", connectionType);
@@ -328,7 +332,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 			this.notifyObject = notifyObject;
 		}
 		public void connect(Qt.ConnectionType connectionType) {
-			if(TestConnections.hasSerializableLambdas)
+			if(hasSerializableLambdas)
 				signal.connect(this::recvThreadCallback, connectionType);
 			else
 				signal.connect(this, "recvThreadCallback(Object)", connectionType);
@@ -418,7 +422,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 					} catch (InterruptedException e) {
 						StringWriter writer = new StringWriter();
 						e.printStackTrace(new PrintWriter(writer));
-						assertTrue(writer.toString(), false);
+						fail(writer.toString());
 					}
 					if(didKind >= kind)
 						return true;
@@ -451,8 +455,8 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 	
 			helperImplThreadOut(thread::start, myReceiver, myImpl, myRecvNotifiable, mySendNotifiable, connectionType);
 	
-			assertEquals("caught exception", null, uncaughtExceptions.get(thread));
-			assertTrue("thread is not alive: "+thread.getState(), thread.isAlive());
+			assertNull(uncaughtExceptions.get(thread), "caught exception");
+			assertTrue(thread.isAlive(), "thread is not alive: "+thread.getState());
 			QEventLoop loop = new QEventLoop();
 			myImpl.destroyed.connect(loop, QEventLoop::quit);
 			QTimer.singleShot(1, myImpl, MyImpl::signalShutdown);
@@ -464,7 +468,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 //				e.printStackTrace();
 //				assertTrue(false);
 //			}
-			assertEquals("caught exception", null, uncaughtExceptions.get(thread));
+			assertNull(uncaughtExceptions.get(thread), "caught exception");
 //			assertFalse("thread is alive: "+thread.getState(), thread.isAlive());
 		}catch(AssertionError e) {
 			throw e;
@@ -499,15 +503,15 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 	
 			helperImplThreadOut(thread::start, myReceiver, myImpl, myRecvNotifiable, mySendNotifiable, connectionType);
 	
-			assertEquals("caught exception", null, uncaughtExceptions.get(thread.javaThread()));
-			assertTrue("thread is not alive: "+thread, thread.isAlive());
+			assertNull(uncaughtExceptions.get(thread.javaThread()), "caught exception");
+			assertTrue(thread.isAlive(), "thread is not alive: "+thread);
 			QEventLoop loop = new QEventLoop();
 			myImpl.destroyed.connect(loop, QEventLoop::quit);
 			QTimer.singleShot(1, myImpl, MyImpl::signalShutdown);
 			QTimer.singleShot(5000, loop, QEventLoop::quit);
 			loop.exec();
 //			thread.join(1000);
-			assertEquals("caught exception", null, uncaughtExceptions.get(thread.javaThread()));
+			assertNull(uncaughtExceptions.get(thread.javaThread()), "caught exception");
 //			assertFalse("thread is not alive: "+thread, thread.isAlive());
 		}catch(AssertionError e) {
 			throw e;
@@ -523,13 +527,13 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 		Object o = new Object();
 
 		threadStart.run();
-		assertTrue("waitForNotify", mySendNotifiable.waitForNotify(5000, 2));
+		assertTrue(mySendNotifiable.waitForNotify(5000, 2), "waitForNotify");
 		assertEquals(2, mySendNotifiable.getNotified());
 		assertEquals(0, myRecvNotifiable.getNotified());
 
 		myImpl.signalEmit(o);  // tell other there to emit
 		if(connectionType == Qt.ConnectionType.BlockingQueuedConnection) {
-			assertTrue("waitForNotify", mySendNotifiable.waitForNotify(5000, 3));  // wait for subordinate thread
+			assertTrue(mySendNotifiable.waitForNotify(5000, 3), "waitForNotify");  // wait for subordinate thread
 			synchronized(o) {
 				try {
 					o.wait(1000);
@@ -538,7 +542,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 				}
 			}
 		}else {
-			assertTrue("waitForNotify", mySendNotifiable.waitForNotify(5000, 4));  // wait for subordinate thread
+			assertTrue(mySendNotifiable.waitForNotify(5000, 4), "waitForNotify");  // wait for subordinate thread
 		}
 
 		assertEquals(0, myRecvNotifiable.getNotified());  // verify it is not delivered yet
@@ -559,7 +563,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 			//  we are using stderr to send the message.
 			assertEquals(0, myRecvNotifiable.getNotified());  // verify it never gets delivered
 		} else {
-			assertTrue("waitForNotify", myRecvNotifiable.waitForNotify(4000, 8));  // wait for subordinate thread QEventLoop
+			assertTrue(myRecvNotifiable.waitForNotify(4000, 8), "waitForNotify");  // wait for subordinate thread QEventLoop
 			assertTrue(myReceiver.isResultExactly(o));  // check delivery occurred
 			assertTrue(myRecvNotifiable.isNotified(8));
 		}
@@ -577,8 +581,8 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 
 		helperImplThreadIn(thread::start, myImpl, myRecvNotifiable, connectionType);
 
-		assertEquals("caught exception", null, uncaughtExceptions.get(thread));
-		assertTrue("thread is not alive: "+thread.getState(), thread.isAlive());
+		assertNull(uncaughtExceptions.get(thread), "caught exception");
+		assertTrue(thread.isAlive(), "thread is not alive: "+thread.getState());
 		QEventLoop loop = new QEventLoop();
 		myImpl.destroyed.connect(loop, QEventLoop::quit);
 		QTimer.singleShot(1, myImpl, MyImpl::signalShutdown);
@@ -590,7 +594,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 //			e.printStackTrace();
 //			assertTrue(false);
 //		}
-		assertEquals("caught exception", null, uncaughtExceptions.get(thread));
+		assertNull(uncaughtExceptions.get(thread), "caught exception");
 //		assertFalse("thread is not alive: "+thread.getState(), thread.isAlive());
 	}
 
@@ -606,15 +610,15 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 
 		helperImplThreadIn(thread::start, myImpl, myRecvNotifiable, connectionType);
 
-		assertEquals("caught exception", null, uncaughtExceptions.get(thread.javaThread()));
-		assertTrue("thread is not alive: "+thread, thread.isAlive());
+		assertNull(uncaughtExceptions.get(thread.javaThread()), "caught exception");
+		assertTrue(thread.isAlive(), "thread is not alive: "+thread);
 		QEventLoop loop = new QEventLoop();
 		myImpl.destroyed.connect(loop, QEventLoop::quit);
 		QTimer.singleShot(1, myImpl, MyImpl::signalShutdown);
 		QTimer.singleShot(5000, loop, QEventLoop::quit);
 		loop.exec();
 //		thread.join(1000);
-		assertEquals("caught exception", null, uncaughtExceptions.get(thread.javaThread()));
+		assertNull(uncaughtExceptions.get(thread.javaThread()), "caught exception");
 //		assertFalse("thread is not alive: "+thread, thread.isAlive());
 	}
 
@@ -622,7 +626,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 		Object o = new Object();
 
 		threadStart.run();
-		assertTrue("waitForNotify", myRecvNotifiable.waitForNotify(5000, 2));
+		assertTrue(myRecvNotifiable.waitForNotify(5000, 2), "waitForNotify");
 		assertEquals(2, myRecvNotifiable.getNotified());
 
 		java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "emit(" + o + ") " + Thread.currentThread());
@@ -631,7 +635,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 		QTimer.singleShot(2000, loop::quit);
 		loop.exec();
 		// during delivery the other thread will perform delivery in its QEventLoop right away
-		assertTrue("waitForNotify", myRecvNotifiable.waitForNotify(5000, 7));
+		assertTrue(myRecvNotifiable.waitForNotify(5000, 7), "waitForNotify");
 		assertTrue(myImpl.isSlotInvoked());
 		assertTrue(myImpl.isResultExactly(o));
 	}
@@ -766,7 +770,7 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 			model.moveToThread(thread);
 			thread.start();
 			model.dataChanged.emit(model.index(0, 0), model.index(0, 1));
-			Assert.fail("QThreadAffinityException expected to be thrown");
+			Assertions.fail("QThreadAffinityException expected to be thrown");
 		}catch(QThreadAffinityException e) {
 		}finally {
 			model.disposeLater();
@@ -774,9 +778,5 @@ public class TestSignalCrossThread extends ApplicationInitializer implements Unc
 			QtUtilities.installSignalEmitThreadCheckHandler(null);
 			QtUtilities.setSignalEmitThreadCheckEnabled(false);
 		}
-	}
-	
-	public static void main(String[] args) {
-		org.junit.runner.JUnitCore.main(TestSignalCrossThread.class.getName());
 	}
 }

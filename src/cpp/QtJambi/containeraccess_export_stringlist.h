@@ -38,12 +38,9 @@ template<typename T>
 struct QStringListExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QString>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QString>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QString>;
-#endif
+extern template QTJAMBI_EXPORT QSpanAccess<const QString>* QSpanAccess<const QString>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<QString>* QListAccess<QString>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_STRINGLIST_H

@@ -37,6 +37,35 @@ TypeSystem{
     module: "qtjambi"
     precompiledHeader: "pch_p.h"
     LoadTypeSystem{name: "QtGui"; unless: "QTJAMBI_NO_GUI"}
+
+    InjectCode{
+        target: CodeClass.MetaInfo
+        position: Position.Position1
+        Text{content: "void initialize_meta_info_QtWidgets();"}
+    }
+
+    InjectCode{
+        target: CodeClass.MetaInfo
+        Text{content: "initialize_meta_info_QtWidgets();"}
+    }
+
+    CodeTemplate{
+        name: "QLayout.deleteJavaItems"
+        Text{content: String.raw`
+if constexpr(std::is_same_v<%oshellclass, %LAYOUT_oshell>){
+    // A Java subclass keeping (some of) its items itself: %LAYOUT's destructor only deletes the items it holds.
+    // Take and delete all items like native layouts do in their destructor.
+    if(this->count()!=this->%LAYOUT::count()){
+        for(int __qt_count = this->count(); __qt_count>0; --__qt_count){
+            QLayoutItem* __qt_item = this->takeAt(0);
+            if(!__qt_item)
+                break;
+            delete __qt_item;
+        }
+    }
+}`}
+    }
+
     CodeTemplate{
         name: "gui.addAction"
         Text{content: String.raw`
@@ -1940,27 +1969,12 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         ModifyFunction{
             signature: "paint(QPainter*,const QStyleOptionGraphicsItem*,QWidget*)"
             ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
                 index: 2
                 invalidateAfterUse: true
             }
         }
         ModifyFunction{
-            signature: "collidesWithItem(const QGraphicsItem*,Qt::ItemSelectionMode)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "contextMenuEvent(QGraphicsSceneContextMenuEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -1972,10 +1986,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "dragEnterEvent(QGraphicsSceneDragDropEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -1987,10 +1997,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "dragLeaveEvent(QGraphicsSceneDragDropEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2002,10 +2008,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "dragMoveEvent(QGraphicsSceneDragDropEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2017,10 +2019,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "dropEvent(QGraphicsSceneDragDropEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2028,49 +2026,10 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
                     metaName: "%1"
                 }
                 Text{content: String.raw`java.util.Objects.requireNonNull(%1, "Argument '%1': null not expected.");`}
-            }
-        }
-        ModifyFunction{
-            signature: "focusInEvent(QFocusEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "focusOutEvent(QFocusEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "hoverEnterEvent(QGraphicsSceneHoverEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "hoverLeaveEvent(QGraphicsSceneHoverEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "hoverMoveEvent(QGraphicsSceneHoverEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
         }
         ModifyFunction{
             signature: "inputMethodEvent(QInputMethodEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2081,18 +2040,7 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
             }
         }
         ModifyFunction{
-            signature: "isObscuredBy(const QGraphicsItem*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "keyPressEvent(QKeyEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2104,10 +2052,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "keyReleaseEvent(QKeyEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2119,10 +2063,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "mouseDoubleClickEvent(QGraphicsSceneMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2134,10 +2074,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "mouseMoveEvent(QGraphicsSceneMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2149,10 +2085,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "mousePressEvent(QGraphicsSceneMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2164,10 +2096,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "mouseReleaseEvent(QGraphicsSceneMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2179,10 +2107,6 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
         }
         ModifyFunction{
             signature: "sceneEvent(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2198,13 +2122,12 @@ public final @Nullable QAction addAction(%EXTRA @NonNull String text %INFIX_EXTR
             blockExceptions: true
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 ConversionRule{
                     codeClass: CodeClass.Shell
                     Text{content: String.raw`
 jobject %out;
 try{
-    %out = qtjambi_cast<jobject>(%env, %in);
+    %out = qtjambi_cast<jobject>(%env, %scope, %in);
     if(!%out && %in)
         return %class::sceneEventFilter(%in, %2);
 }catch(const JavaException&){
@@ -2215,13 +2138,12 @@ try{
             }
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 ConversionRule{
                     codeClass: CodeClass.Shell
                     Text{content: String.raw`
 jobject %out;
 try{
-    %out = qtjambi_cast<jobject>(%env, %in);
+    %out = qtjambi_cast<jobject>(%env, %scope, %in);
 }catch(const JavaException&){
     return %class::sceneEventFilter(%1, %in);
 }
@@ -2231,10 +2153,6 @@ try{
         }
         ModifyFunction{
             signature: "wheelEvent(QGraphicsSceneWheelEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -2579,10 +2497,6 @@ try{
         ModifyFunction{
             signature: "edit(QModelIndex,QAbstractItemView::EditTrigger,QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "openPersistentEditor(QModelIndex)"
@@ -2599,10 +2513,6 @@ try{
         ModifyFunction{
             signature: "selectionCommand(QModelIndex,const QEvent*)const"
             threadAffinity: true
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "setIndexWidget(const QModelIndex &,QWidget *)"
@@ -3516,6 +3426,23 @@ if(changedSignal!=null && !changedSignal.isEmpty()) {
     
     ObjectType{
         name: "QHBoxLayout"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            InsertTemplate{
+                name: "QLayout.deleteJavaItems"
+                Replace{
+                    from: "%LAYOUT"
+                    to: "QHBoxLayout"
+                }
+            }
+        }
     }
     
     ObjectType{
@@ -3529,20 +3456,6 @@ if(changedSignal!=null && !changedSignal.isEmpty()) {
         ModifyFunction{
             signature: "setVisible(bool)"
             threadAffinity: true
-        }
-        ModifyFunction{
-            signature: "initStyleOptionForIndex(QStyleOptionHeader*,int)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "paintSection(QPainter*,QRect,int)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "setModel(QAbstractItemModel*)"
@@ -3585,34 +3498,6 @@ if(changedSignal!=null && !changedSignal.isEmpty()) {
         ModifyFunction{
             signature: "doLayout(QStyleOptionViewItem,QRect*,QRect*,QRect*,bool)const"
             Remove{
-            }
-        }
-        ModifyFunction{
-            signature: "drawCheck(QPainter*,QStyleOptionViewItem,QRect,Qt::CheckState)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawDecoration(QPainter*,QStyleOptionViewItem,QRect,QPixmap)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawDisplay(QPainter*,QStyleOptionViewItem,QRect,QString)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawFocus(QPainter*,QStyleOptionViewItem,QRect)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
         }
         ModifyFunction{
@@ -4032,13 +3917,6 @@ if(changedSignal!=null && !changedSignal.isEmpty()) {
     ObjectType{
         name: "QMenu"
         ModifyFunction{
-            signature: "initStyleOption(QStyleOptionMenuItem*,const QAction*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "addAction<Func1>(QIcon,QString,Func1,QKeySequence)"
             remove: RemoveFlag.All
         }
@@ -4291,13 +4169,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QMenuBar"
-        ModifyFunction{
-            signature: "initStyleOption(QStyleOptionMenuItem*,const QAction*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
         ModifyFunction{
             signature: "addAction<Func1>(QString,Func1)"
             remove: RemoveFlag.All
@@ -4795,20 +4666,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     ObjectType{
         name: "QTreeView"
         ModifyFunction{
-            signature: "drawBranches(QPainter*,QRect,QModelIndex)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawRow(QPainter*,QStyleOptionViewItem,QModelIndex)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "setHeader(QHeaderView*)"
             ModifyArgument{
                 index: 1
@@ -4889,6 +4746,23 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QVBoxLayout"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            InsertTemplate{
+                name: "QLayout.deleteJavaItems"
+                Replace{
+                    from: "%LAYOUT"
+                    to: "QVBoxLayout"
+                }
+            }
+        }
     }
     
     ObjectType{
@@ -5096,20 +4970,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                 since: [6,11]
             }
         }
-        ModifyFunction{
-            signature: "drawItemPixmap(QPainter*,QRect,int,QPixmap)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawItemText(QPainter*,QRect,int,QPalette,bool,QString,QPalette::ColorRole)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
         ExtraIncludes{
             Include{
                 fileName: "utils_p.h"
@@ -5121,27 +4981,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                 name: ":/io/qtjambi/generator/typesystem/QtJambiWidgets.java"
                 quoteAfterLine: "class QStyle___"
                 quoteBeforeLine: "}// class"
-            }
-        }
-        ModifyFunction{
-            signature: "drawControl(QStyle::ControlElement, const QStyleOption *, QPainter *, const QWidget *) const"
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawComplexControl(QStyle::ComplexControl, const QStyleOptionComplex *, QPainter *, const QWidget *) const"
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawPrimitive(QStyle::PrimitiveElement, const QStyleOption *, QPainter *, const QWidget *) const"
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
             }
         }
         ModifyFunction{
@@ -5160,20 +4999,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                     codeClass: CodeClass.Native
                     Text{content: "jobject %out = Java::QtWidgets::QStyle::findSubControl(%env, %1, %in);"}
                 }
-            }
-        }
-        ModifyFunction{
-            signature: "styleHint(QStyle::StyleHint, const QStyleOption *, const QWidget *, QStyleHintReturn *) const"
-            ModifyArgument{
-                index: 4
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "polish(QPalette&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
         }
     }
@@ -5214,6 +5039,27 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QLayout"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            Text{content: String.raw`
+                if constexpr(std::is_same_v<%oshellclass, QLayout_oshell>){
+                    // A layout implemented in Java keeps its items in Java.
+                    // Delete them like native layouts do in their destructor.
+                    for(int __qt_count = this->count(); __qt_count>0; --__qt_count){
+                        QLayoutItem* __qt_item = this->takeAt(0);
+                        if(!__qt_item)
+                            break;
+                        delete __qt_item;
+                    }
+                }`}
+        }
         ModifyFunction{
             signature: "setSpacing(int)"
             rename: "setWidgetSpacing"
@@ -5243,6 +5089,27 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                     ownership: Ownership.Invalidate
                 }
             }
+            InjectCode{
+                target: CodeClass.Native
+                position: Position.Position3
+                ArgumentMap{
+                    index: 0
+                    metaName: "%item"
+                }
+                Text{content: "trackToolBarItem(%this, %item);"}
+            }
+            InjectCode{
+                target: CodeClass.Java
+                position: Position.End
+                ArgumentMap{
+                    index: 0
+                    metaName: "%item"
+                }
+                Text{content: String.raw`
+                    // Items not reporting their deletion (e.g. created by replaceWidget or by QToolBar) are bound to the layout.
+                    if(%item!=null && !(%item instanceof io.qt.core.QObject))
+                        QtJambi_LibraryUtilities.internal.registerDependentObject(%item, this);`}
+            }
         }
         ModifyFunction{
             signature: "replaceWidget(QWidget*,QWidget*,Qt::FindChildOptions)"
@@ -5253,14 +5120,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                     ownership: Ownership.Invalidate
                 }
             }
-        }
-        ModifyFunction{
-            signature: "indexOf(const QLayoutItem *) const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            since: [6, 1]
         }
         ModifyFunction{
             signature: "removeWidget(QWidget *)"
@@ -5333,6 +5192,26 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                         QtJambi_LibraryUtilities.internal.setDefaultOwnership(%item);
                     }`}
             }
+            InjectCode{
+                target: CodeClass.Java
+                position: Position.End
+                ArgumentMap{
+                    index: 0
+                    metaName: "%item"
+                }
+                Text{content: String.raw`
+                    if(%item!=null && !(%item instanceof io.qt.core.QObject))
+                        QtJambi_LibraryUtilities.internal.unregisterDependentObject(%item, this);`}
+            }
+            InjectCode{
+                target: CodeClass.Native
+                position: Position.Position3
+                ArgumentMap{
+                    index: 0
+                    metaName: "%item"
+                }
+                Text{content: "untrackToolBarItem(%this, %item);"}
+            }
         }
         ModifyFunction{
             signature: "addWidget(QWidget *)"
@@ -5364,8 +5243,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
             signature: "addItem(QLayoutItem *)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
+                }
+                DefineOwnership{
+                    codeClass: CodeClass.Shell
+                    ownership: Ownership.Java
                 }
                 DefineOwnership{
                     codeClass: CodeClass.Java
@@ -5407,7 +5289,25 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                     index: 1
                     metaName: "%1"
                 }
-                Text{content: "QWidget widget = %1.widget();"}
+                Text{content: String.raw`
+                    QWidget widget = %1.widget();
+                    // If the item is found by identity (e.g. in a layout implemented in Java), take it without
+                    // the native call: QLayout::removeItem would take it by the shell's takeAt, which invalidates it.
+                    for(int __i = 0, __count = count(); __i < __count; ++__i){
+                        if(itemAt(__i)==%1){
+                            takeAt(__i);
+                            invalidate();
+                            if(!(%1 instanceof io.qt.core.QObject))
+                                QtJambi_LibraryUtilities.internal.unregisterDependentObject(%1, this);
+                            QtJambi_LibraryUtilities.internal.setDefaultOwnership(%1);
+                            if(widget!=null && __rcLayoutedObjects!=null){
+                                __rcLayoutedObjects.remove(widget);
+                            }
+                            return;
+                        }
+                    }
+                    if(!(%1 instanceof io.qt.core.QObject))
+                        QtJambi_LibraryUtilities.internal.unregisterDependentObject(%1, this);`}
             }
             InjectCode{
                 target: CodeClass.Java
@@ -5482,6 +5382,23 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QStackedLayout"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            InsertTemplate{
+                name: "QLayout.deleteJavaItems"
+                Replace{
+                    from: "%LAYOUT"
+                    to: "QStackedLayout"
+                }
+            }
+        }
         ModifyFunction{
             signature: "itemAt(int) const"
             ModifyArgument{
@@ -5571,8 +5488,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
             signature: "addItem(QLayoutItem *)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
+                }
+                DefineOwnership{
+                    codeClass: CodeClass.Shell
+                    ownership: Ownership.Java
                 }
                 DefineOwnership{
                     codeClass: CodeClass.Native
@@ -5604,12 +5524,32 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QBoxLayout"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            InsertTemplate{
+                name: "QLayout.deleteJavaItems"
+                Replace{
+                    from: "%LAYOUT"
+                    to: "QBoxLayout"
+                }
+            }
+        }
         ModifyFunction{
             signature: "addItem(QLayoutItem *)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
+                }
+                DefineOwnership{
+                    codeClass: CodeClass.Shell
+                    ownership: Ownership.Java
                 }
                 DefineOwnership{
                     codeClass: CodeClass.Java
@@ -5808,6 +5748,17 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QGridLayout"
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            InsertTemplate{
+                name: "QLayout.deleteJavaItems"
+                Replace{
+                    from: "%LAYOUT"
+                    to: "QGridLayout"
+                }
+            }
+        }
         ModifyFunction{
             signature: "addLayout(QLayout *, int, int, Qt::Alignment)"
             ModifyArgument{
@@ -5843,6 +5794,17 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                 DefineOwnership{
                     ownership: Ownership.Ignore
                 }
+            }
+            InjectCode{
+                target: CodeClass.Java
+                position: Position.End
+                ArgumentMap{
+                    index: 0
+                    metaName: "%item"
+                }
+                Text{content: String.raw`
+                    if(%item!=null && !(%item instanceof io.qt.core.QObject))
+                        QtJambi_LibraryUtilities.internal.registerDependentObject(%item, this);`}
             }
         }
         ExtraIncludes{
@@ -5942,8 +5904,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
             signature: "addItem(QLayoutItem *)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
+                }
+                DefineOwnership{
+                    codeClass: CodeClass.Shell
+                    ownership: Ownership.Java
                 }
                 DefineOwnership{
                     codeClass: CodeClass.Java
@@ -6050,6 +6015,17 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
     
     ObjectType{
         name: "QFormLayout"
+        InjectCode{
+            target: CodeClass.Destructor
+            position: Position.Position1
+            InsertTemplate{
+                name: "QLayout.deleteJavaItems"
+                Replace{
+                    from: "%LAYOUT"
+                    to: "QFormLayout"
+                }
+            }
+        }
         ValueType{
             name: "TakeRowResult"
             ModifyField{
@@ -6100,6 +6076,17 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
                     ownership: Ownership.Ignore
                 }
             }
+            InjectCode{
+                target: CodeClass.Java
+                position: Position.End
+                ArgumentMap{
+                    index: 0
+                    metaName: "%item"
+                }
+                Text{content: String.raw`
+                    if(%item!=null && !(%item instanceof io.qt.core.QObject))
+                        QtJambi_LibraryUtilities.internal.registerDependentObject(%item, this);`}
+            }
         }
         ExtraIncludes{
             Include{
@@ -6136,8 +6123,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
             signature: "addItem(QLayoutItem *)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
+                }
+                DefineOwnership{
+                    codeClass: CodeClass.Shell
+                    ownership: Ownership.Java
                 }
                 DefineOwnership{
                     codeClass: CodeClass.Java
@@ -6758,26 +6748,8 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
             }
         }
         ModifyFunction{
-            signature: "drawBackground(QPainter*,QRectF)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawForeground(QPainter*,QRectF)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "drawItems(QPainter*,int,QGraphicsItem**,const QStyleOptionGraphicsItem*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             ModifyArgument{
                 index: 3
                 AsArray{
@@ -6990,10 +6962,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "contextMenuEvent(QGraphicsSceneContextMenuEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7006,10 +6974,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "dragEnterEvent(QGraphicsSceneDragDropEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7022,10 +6986,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "dragLeaveEvent(QGraphicsSceneDragDropEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7038,10 +6998,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "dragMoveEvent(QGraphicsSceneDragDropEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7054,34 +7010,18 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "drawBackground(QPainter*,QRectF)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "drawForeground(QPainter*,QRectF)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "drawItems(QPainter*,int,QGraphicsItem**,const QStyleOptionGraphicsItem*,QWidget*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "dropEvent(QGraphicsSceneDragDropEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7094,10 +7034,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "focusInEvent(QFocusEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7110,10 +7046,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "focusOutEvent(QFocusEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7126,10 +7058,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "helpEvent(QGraphicsSceneHelpEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7142,10 +7070,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "inputMethodEvent(QInputMethodEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7158,10 +7082,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "keyPressEvent(QKeyEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7174,10 +7094,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "keyReleaseEvent(QKeyEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7190,10 +7106,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mouseDoubleClickEvent(QGraphicsSceneMouseEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7206,10 +7118,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mouseMoveEvent(QGraphicsSceneMouseEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7222,10 +7130,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mousePressEvent(QGraphicsSceneMouseEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{index: 1; metaName: "%1"}
@@ -7235,10 +7139,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mouseReleaseEvent(QGraphicsSceneMouseEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7251,10 +7151,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "wheelEvent(QGraphicsSceneWheelEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -7651,10 +7547,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "drawItems(QPainter*,int,QGraphicsItem**,const QStyleOptionGraphicsItem*,QWidget*)"
             ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
                 index: 3
                 AsArray{
                     lengthParameter: 2
@@ -7689,13 +7581,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
 
         EnumType{
             name: "VerticalHeaderFormat"
-        }
-        ModifyFunction{
-            signature: "paintCell(QPainter*,QRect,QDate)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
     }
     
@@ -7741,13 +7626,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         }
         ModifyFunction{
             signature: "mimeData(const QList<QTreeWidgetItem*>)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "dropMimeData(QTreeWidgetItem*,int,const QMimeData*,Qt::DropAction)"
             ModifyArgument{
                 index: 1
                 invalidateAfterUse: true
@@ -7914,27 +7792,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
             }
         }
         ModifyFunction{
-            signature: "paint(QPainter*,QStyleOptionViewItem,QModelIndex)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "editorEvent(QEvent*,QAbstractItemModel*,QStyleOptionViewItem,QModelIndex)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "helpEvent(QHelpEvent*, QAbstractItemView*, const QStyleOptionViewItem &, const QModelIndex &)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "createEditor(QWidget *, const QStyleOptionViewItem &, const QModelIndex &) const"
             ModifyArgument{
                 index: 0
@@ -8016,26 +7873,14 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "operator<(QTableWidgetItem)const"
             access: Modification.Private
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "read(QDataStream&)"
             access: Modification.Protected
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "write(QDataStream&)const"
             access: Modification.Protected
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
     }
     
@@ -9109,18 +8954,10 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "actionEvent(QActionEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "changeEvent(QEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9133,10 +8970,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "closeEvent(QCloseEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9149,10 +8982,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "contextMenuEvent(QContextMenuEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9165,74 +8994,38 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "dragEnterEvent(QDragEnterEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "dragLeaveEvent(QDragLeaveEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "dragMoveEvent(QDragMoveEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "dropEvent(QDropEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "enterEvent(QEnterEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "focusInEvent(QFocusEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "focusOutEvent(QFocusEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "hideEvent(QHideEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "inputMethodEvent(QInputMethodEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9245,10 +9038,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "keyPressEvent(QKeyEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9261,10 +9050,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "keyReleaseEvent(QKeyEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9277,18 +9062,10 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "leaveEvent(QEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "mouseDoubleClickEvent(QMouseEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9301,10 +9078,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mouseMoveEvent(QMouseEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9317,10 +9090,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mousePressEvent(QMouseEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9333,10 +9102,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "mouseReleaseEvent(QMouseEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9349,43 +9114,23 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "moveEvent(QMoveEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "paintEvent(QPaintEvent*)"
             threadAffinity: Affinity.UI
             isPaintMethod: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "resizeEvent(QResizeEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "showEvent(QShowEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "tabletEvent(QTabletEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9398,10 +9143,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_widgets_QMenu_setAsOSXDockMenu(JNIE
         ModifyFunction{
             signature: "wheelEvent(QWheelEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -10605,13 +10346,6 @@ if(%in){
             name: "ButtonPosition"
         }
         ModifyFunction{
-            signature: "initStyleOption(QStyleOptionTab*,int)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "setTabButton(int,QTabBar::ButtonPosition,QWidget*)"
             threadAffinity: Affinity.UI
             ModifyArgument{
@@ -10718,10 +10452,6 @@ if(%in){
         ModifyFunction{
             signature: "viewportEvent(QEvent*)"
             threadAffinity: Affinity.UI
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -11162,13 +10892,6 @@ if(%in){
             signature: "repaint()"
             remove: RemoveFlag.All
         }
-        ModifyFunction{
-            signature: "drawContents(QPainter*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -11195,10 +10918,6 @@ if(%in){
                 }
             }
         }
-    }
-    
-    ObjectType{
-        name: "QDesktopWidget"
     }
     
     ObjectType{
@@ -11663,39 +11382,33 @@ if(%in){
     
     ObjectType{
         name: "QApplication"
-        EnumType{
-            name: "ColorSpec"
+        ExtraIncludes{
+            Include{
+                fileName: "QtCore/private/qthread_p.h"
+                location: Include.Global
+            }
         }
 
         Rejection{functionName: "compressEvent"}
-        Rejection{
-            functionName: "nativeInterface"
+        Rejection{functionName: "nativeInterface"}
+        EnumType{name: "ColorSpec"}
+        InjectCode{
+            target: CodeClass.ShellDeclaration
+            position: Position.Beginning
+            Text{content: String.raw`public:
+    bool notify(QObject* receiver, QEvent* event) override;`}
         }
-        ExtraIncludes{
-            Include{
-                fileName: "QBasicTimer"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QFont"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QFontMetrics"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QPalette"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QIcon"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QLocale"
-                location: Include.Global
-            }
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.Beginning
+            Text{content: String.raw`
+bool QApplication_shell::notify(QObject* receiver, QEvent* event)
+{
+    QtJambiExceptionNonRaisingBlocker __qj_exceptionBlocker;
+    bool  __qt_return_value = QApplication::notify(receiver, event);
+    __qj_exceptionBlocker.release();
+    return __qt_return_value;
+}`}
         }
         ModifyFunction{
             signature: "navigationMode()"
@@ -11852,13 +11565,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
             threadAffinity: Affinity.UI
         }
         ModifyFunction{
-            signature: "notify(QObject *, QEvent *)"
-            ModifyArgument{
-                index: 1
-                threadAffinity: true
-            }
-        }
-        ModifyFunction{
             signature: "aboutQt()"
             threadAffinity: Affinity.UI
         }
@@ -12012,10 +11718,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         }
         ModifyFunction{
             signature: "widgetEvent(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12831,10 +12533,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "changeEvent(QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12847,10 +12545,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "closeEvent(QCloseEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12863,10 +12557,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "grabKeyboardEvent(QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12879,10 +12569,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "grabMouseEvent(QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12895,10 +12581,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "hideEvent(QHideEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12911,10 +12593,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "moveEvent(QGraphicsSceneMoveEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12927,18 +12605,10 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "paintWindowFrame(QPainter*,const QStyleOptionGraphicsItem*,QWidget*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "resizeEvent(QGraphicsSceneResizeEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12951,10 +12621,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "showEvent(QShowEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12967,10 +12633,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "ungrabKeyboardEvent(QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12983,10 +12645,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "ungrabMouseEvent(QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -12999,10 +12657,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
         ModifyFunction{
             signature: "windowFrameEvent(QEvent*)"
             threadAffinity: true
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -13297,13 +12951,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
             }
         }
         ModifyFunction{
-            signature: "initStyleOption(QStyleOptionViewItem*,QModelIndex)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "setItemEditorFactory(QItemEditorFactory*)"
             ModifyArgument{
                 index: 1
@@ -13343,19 +12990,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
     
     
     ObjectType{
-        name: "QPictureFormatPlugin"
-        ModifyFunction{
-            signature: "loadPicture(const QString &,const QString &,QPicture*)"
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-                NoNullPointer{
-                }
-            }
-        }
-    }
-    
-    ObjectType{
         name: "QStylePlugin"
         ModifyFunction{
             signature: "create(QString)"
@@ -13371,10 +13005,11 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
                 }
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Position1
-            Text{content: "registerInterfaceID(typeId, QStyleFactoryInterface_iid);"}
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambiWidgets/hashes.h"
+                location: Include.Global
+            }
         }
     }
     
@@ -13388,13 +13023,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
     
     ObjectType{
         name: "QGraphicsEffect"
-        ModifyFunction{
-            signature: "draw(QPainter*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -13538,35 +13166,14 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
     
     ObjectType{
         name: "QGraphicsRotation"
-        ModifyFunction{
-            signature: "applyTo(QMatrix4x4 *)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
         name: "QGraphicsScale"
-        ModifyFunction{
-            signature: "applyTo(QMatrix4x4 *)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
         name: "QGraphicsTransform"
-        ModifyFunction{
-            signature: "applyTo(QMatrix4x4 *)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -13668,10 +13275,6 @@ else if(QThreadData::get2(objectThread)->eventLoops.size()>0)
             ModifyArgument{
                 index: 2
                 threadAffinity: true
-            }
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
             }
         }
     }

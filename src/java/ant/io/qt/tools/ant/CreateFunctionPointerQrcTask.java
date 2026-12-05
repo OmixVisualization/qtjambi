@@ -40,25 +40,7 @@ public class CreateFunctionPointerQrcTask extends Task {
 				libFormat = "lib%1$s.dylib";
 				break;
 			case Android:
-				if(qtMajorVersion<6) {
-					libFormat = "lib%1$s_armeabi-v7a.so";
-					dlibFormat = "lib%1$s_debug_armeabi-v7a.so";
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "release-armeabi-v7a")), libFormat, qtMajorVersion, qtMinorVersion);
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "debug-armeabi-v7a")), dlibFormat, qtMajorVersion, qtMinorVersion);
-					libFormat = "lib%1$s_arm64-v8a.so";
-					dlibFormat = "lib%1$s_debug_arm64-v8a.so";
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "release-arm64-v8a")), libFormat, qtMajorVersion, qtMinorVersion);
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "debug-arm64-v8a")), dlibFormat, qtMajorVersion, qtMinorVersion);
-					libFormat = "lib%1$s_x86.so";
-					dlibFormat = "lib%1$s_debug_x86.so";
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "release-x86")), libFormat, qtMajorVersion, qtMinorVersion);
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "debug-x86")), dlibFormat, qtMajorVersion, qtMinorVersion);
-					libFormat = "lib%1$s_x86_64.so";
-					dlibFormat = "lib%1$s_debug_x86_64.so";
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "release-x86_64")), libFormat, qtMajorVersion, qtMinorVersion);
-					write(new java.io.File(new java.io.File(new java.io.File(dir), "QtJambi"), String.format(fileName, "debug-x86_64")), dlibFormat, qtMajorVersion, qtMinorVersion);
-					return;
-				}else if(osInfo.crossArch()!=null){
+				if(osInfo.crossArch()!=null){
 					switch(osInfo.crossArch()) {
 		        	case arm:
 		        		dlibFormat = "lib%1$s_debug_armeabi-v7a.so"; 
@@ -126,6 +108,9 @@ public class CreateFunctionPointerQrcTask extends Task {
 			stream.append("        <file alias=\"double(double)\">../lib/").append(String.format(libFormat, "DoubleToDoubleFunction"));
 			stream.println("</file>");
 			stream.append("        <file alias=\"float(float)\">../lib/").append(String.format(libFormat, "FloatToFloatFunction"));
+			stream.println("</file>");
+			// QVariantAnimation::Interpolator (qreal == double; -qreal float builds are not covered)
+			stream.append("        <file alias=\"QVariant(void const*,void const*,double)\">../lib/").append(String.format(libFormat, "VariantInterpolatorFunction"));
 			stream.println("</file>");
 			{
 				stream.append("        <file alias=\"QPluginMetaData()\">../lib/").append(String.format(libFormat, "PluginMetaDataFunction"));

@@ -45,7 +45,7 @@ struct supports_qHash<const QList<QPair<size_t,size_t>>&> : std::false_type{};
 }
 #endif
 
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_internal_DeployerUtility_getRegisteredTypeSizesAndAlignments__(JNIEnv *env, jclass){
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_internal_DeployerUtility_getRegisteredTypeSizesAndAlignments(JNIEnv *env, jclass){
     try{
         return qtjambi_cast<jobject>(env, getRegisteredTypeSizesAndAlignments());
     }catch(const JavaException& exn){

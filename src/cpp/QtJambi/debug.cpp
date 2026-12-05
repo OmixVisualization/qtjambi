@@ -56,11 +56,7 @@ QDebug& operator<<(QDebug& debug, const DebugAPI::Printer& printer){
     return debug;
 }
 
-bool enabledMethodTracePrints(JNIEnv *env = nullptr){
-    static ResettableBoolFlag b(env, "io.qt.enable-method-logs");
-    static bool b2 = qEnvironmentVariableIsSet("QTJAMBI_DEBUG_TRACE");
-    return b || b2;
-}
+std::atomic<bool> DebugAPI::MethodPrint::methodTraceState{false};
 
 bool enabledEventPrints(JNIEnv *env = nullptr){
     static ResettableBoolFlag b(env, "io.qt.enable-event-logs");
@@ -179,6 +175,12 @@ class MethodPrintPrivate{
         methodPrint(true, m_category, m_file, m_line, m_function, m_printer);
     }
 public:
+    static bool isTraceEnabled(){
+        return MethodPrint::methodTraceState.load(std::memory_order_relaxed);
+    }
+    static void setTraceEnabled(bool enabled){
+        MethodPrint::methodTraceState.store(enabled, std::memory_order_relaxed);
+    }
     ~MethodPrintPrivate(){
         switch(m_mode){
         case Printable:
@@ -213,7 +215,7 @@ public:
         }
     }
     static MethodPrintPrivate* create(MethodPrint::Type callType, const void* pointer, const char* message, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             switch(callType){
             case MethodPrint::Disabled:
                 return nullptr;
@@ -226,7 +228,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(MethodPrint::Type callType, const QtJambiShell* shell, const char* method, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             switch(callType){
             case MethodPrint::Disabled:
                 return nullptr;
@@ -250,7 +252,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(MethodPrint::Type callType, QtJambiNativeID nativeID, const char* method, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             switch(callType){
             case MethodPrint::Disabled:
                 return nullptr;
@@ -274,7 +276,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(MethodPrint::Type callType, const QtJambiShellInterface* shellInterface, const char* method, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             switch(callType){
             case MethodPrint::Disabled:
                 return nullptr;
@@ -300,7 +302,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(const QSharedPointer<QtJambiLink>& link, const char* method, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             const QLoggingCategory& category = debugAPICleanupCallsCategory();
             if(category.isDebugEnabled() && link && !link->isDebugMessagingDisabled()){
                 const void* pointer = link->pointer();
@@ -315,7 +317,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(const QWeakPointer<QtJambiLink>& wlink, const char* method, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             const QLoggingCategory& category = debugAPICleanupCallsCategory();
             if(category.isDebugEnabled()){
                 if(QSharedPointer<QtJambiLink> link = wlink){
@@ -334,7 +336,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(const QtJambiLink* link, const char* method, const char* file, int line, const char *function){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             const QLoggingCategory& category = debugAPICleanupCallsCategory();
             if(category.isDebugEnabled() && link && !link->isDebugMessagingDisabled()){
                 const void* pointer = link->pointer();
@@ -349,7 +351,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(MethodPrint::Type callType, const char* file, int line, const char *function, Printer&& printer){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             switch(callType){
             case MethodPrint::Disabled:
                 return nullptr;
@@ -362,7 +364,7 @@ public:
         return nullptr;
     }
     static MethodPrintPrivate* create(const QLoggingCategory& category, const char* file, int line, const char *function, Printer&& printer){
-        if(Q_UNLIKELY(enabledMethodTracePrints())){
+        if(Q_UNLIKELY(isTraceEnabled())){
             if(category.isDebugEnabled())
                 return new MethodPrintPrivate(category, file, line, function, std::move(printer));
         }
@@ -475,7 +477,7 @@ public:
     }
     static void print(const char *message, const char *file, int line, const char *function)
     {
-        if (enabledMethodTracePrints()){
+        if (isTraceEnabled()){
             const QLoggingCategory& category = debugAPICategory();
             if (category.isDebugEnabled()) {
                 printImpl(message, file, line, function, category);
@@ -484,7 +486,7 @@ public:
     }
     static void print(const char *file, int line, const char *function, Printer&& printer)
     {
-        if (enabledMethodTracePrints()){
+        if (isTraceEnabled()){
             const QLoggingCategory& category = internalCategory();
             if (category.isDebugEnabled()) {
                 printImpl(std::move(printer), file, line, function, category);
@@ -530,7 +532,7 @@ void print(const char *message, const char *file, int line, const char *function
 }
 
 void printCleanupArgs(const char *file, int line, const char *function, const char *format,...){
-    if (enabledMethodTracePrints()){
+    if (MethodPrintPrivate::isTraceEnabled()){
         const QLoggingCategory& category = debugAPICleanupCallsCategory();
         if (category.isDebugEnabled()) {
             va_list args;
@@ -543,7 +545,7 @@ void printCleanupArgs(const char *file, int line, const char *function, const ch
 }
 
 void printArgs(const char *file, int line, const char *function, const char *format,...){
-    if (enabledMethodTracePrints()){
+    if (MethodPrintPrivate::isTraceEnabled()){
         const QLoggingCategory& category = internalCategory();
         if (category.isDebugEnabled()) {
             va_list args;
@@ -559,33 +561,32 @@ void print(const char *file, int line, const char *function, Printer&& printer){
     MethodPrintPrivate::print(file, line, function, std::move(printer));
 }
 
-MethodPrint::MethodPrint(MethodPrint::Type callType, const void* pointer, const char* method, const char* file, int line, const char *function)
-    : d(MethodPrintPrivate::create(callType, pointer, method, file, line, function)) {
-}
-
-MethodPrint::MethodPrint(MethodPrint::Type callType, QtJambiNativeID nativeID, const char* method, const char* file, int line, const char *function)
-    : d(MethodPrintPrivate::create(callType, nativeID, method, file, line, function)) {
-}
-
-MethodPrint::MethodPrint(MethodPrint::Type callType, const QtJambiShell* shell, const char* method, const char* file, int line, const char *function)
-    :
-    d(MethodPrintPrivate::create(callType, shell, method, file, line, function)) {
-}
-MethodPrint::MethodPrint(MethodPrint::Type callType, const QtJambiShellInterface* shellInterface, const char* method, const char* file, int line, const char *function)
-    :
-    d(MethodPrintPrivate::create(callType, shellInterface, method, file, line, function)) {
-}
-MethodPrint::MethodPrint(MethodPrint::Type callType, const char* method, const char* file, int line, const char *function)
-    :
-    d(MethodPrintPrivate::create(callType, static_cast<const void*>(nullptr), method, file, line, function)) {
-}
-
 MethodPrint::MethodPrint(MethodPrintPrivate* _d)
     : d(_d)
 {
 }
 
-MethodPrint::~MethodPrint(){
+MethodPrintPrivate* MethodPrint::begin(MethodPrint::Type callType, const void* pointer, const char* method, const char* file, int line, const char *function){
+    return MethodPrintPrivate::create(callType, pointer, method, file, line, function);
+}
+
+MethodPrintPrivate* MethodPrint::begin(MethodPrint::Type callType, QtJambiNativeID nativeID, const char* method, const char* file, int line, const char *function){
+    return MethodPrintPrivate::create(callType, nativeID, method, file, line, function);
+}
+
+MethodPrintPrivate* MethodPrint::begin(MethodPrint::Type callType, const QtJambiShell* shell, const char* method, const char* file, int line, const char *function){
+    return MethodPrintPrivate::create(callType, shell, method, file, line, function);
+}
+
+MethodPrintPrivate* MethodPrint::begin(MethodPrint::Type callType, const QtJambiShellInterface* shellInterface, const char* method, const char* file, int line, const char *function){
+    return MethodPrintPrivate::create(callType, shellInterface, method, file, line, function);
+}
+
+MethodPrintPrivate* MethodPrint::begin(MethodPrint::Type callType, const char* method, const char* file, int line, const char *function){
+    return MethodPrintPrivate::create(callType, static_cast<const void*>(nullptr), method, file, line, function);
+}
+
+void MethodPrint::end(MethodPrintPrivate* d){
     delete d;
 }
 
@@ -619,50 +620,24 @@ EventPrint::EventPrint(const char* file, int line, const char *function, QObject
 {
 }
 
-struct PrinterPrivate : QSharedData{
-    void* data = nullptr;
-    Printer::Invoker invoker;
-    Printer::Deleter deleter;
-    PrinterPrivate(void* _data, Printer::Invoker _invoker, Printer::Deleter _deleter = nullptr)
-        : QSharedData(), data(_data), invoker(_invoker), deleter(_deleter){
-        Q_ASSERT(_data);
-        Q_ASSERT(_invoker);
-    }
-    ~PrinterPrivate(){ if(deleter) deleter(data); }
-};
-
-Printer::Printer(FunctionPointer functor) noexcept
-    : d(!functor ? nullptr : new PrinterPrivate(
-            reinterpret_cast<void*>(functor),
-            [](void* data, QDebug& d){
-                FunctionPointer task = reinterpret_cast<FunctionPointer>(data);
-                (*task)(d);
-            })){}
-
-Printer::Printer() noexcept : d(){}
-Printer::~Printer() noexcept {}
-Printer::Printer(const Printer& other) noexcept : d(other.d) {}
-Printer::Printer(Printer&& other) noexcept : d(std::move(other.d)) {}
-Printer::Printer(void* data, Invoker invoker, Deleter deleter) noexcept
-    : d(!data ? nullptr : new PrinterPrivate(data, invoker, deleter)) {}
-Printer& Printer::operator=(const Printer& other) noexcept { d = other.d; return *this; }
-Printer& Printer::operator=(Printer&& other) noexcept { d = std::move(other.d); return *this; }
-bool Printer::operator==(const Printer& other) const noexcept { return d == other.d; }
-
-Printer::operator bool() const noexcept{
-    return d;
-}
-
-bool Printer::operator !() const noexcept{
-    return !d;
-}
-
-void Printer::operator()(QDebug& dbg) const{
-    if(d)
-        d->invoker(d->data, dbg);
-}
 
 }
+
+// called at startup (setup) and on Android before running the application's pre-routines
+void initializeMethodTraceState(JNIEnv *env){
+    DebugAPI::MethodPrintPrivate::setTraceEnabled(Java::Runtime::Boolean::getBoolean(env, env->NewStringUTF("io.qt.enable-method-logs"))
+                                                  || qEnvironmentVariableIsSet("QTJAMBI_DEBUG_TRACE"));
+}
+
+// called by QtUtilities.setMethodLogsEnabled
+void setMethodTraceEnabled(bool enabled){
+    DebugAPI::MethodPrintPrivate::setTraceEnabled(enabled);
+}
+
+#else
+
+void initializeMethodTraceState(JNIEnv *){}
+void setMethodTraceEnabled(bool){}
 
 #endif // QTJAMBI_NO_METHOD_TRACE
 

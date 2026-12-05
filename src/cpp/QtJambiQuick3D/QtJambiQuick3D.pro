@@ -30,6 +30,7 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
 
 QT = core gui qml quick3d
 

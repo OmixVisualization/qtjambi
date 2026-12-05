@@ -15,6 +15,7 @@
         <file alias="QtGui.qml">typesystem/qml/QtGui.qml</file>
         <file alias="QtGuiQpa.qml">typesystem/qml/QtGuiQpa.qml</file>
         <file alias="QtGuiRhi.qml">typesystem/qml/QtGuiRhi.qml</file>
+        <file alias="QtShaderTools.qml">typesystem/qml/QtShaderTools.qml</file>
         <file alias="QtHelp.qml">typesystem/qml/QtHelp.qml</file>
         <file alias="QtHttpServer.qml">typesystem/qml/QtHttpServer.qml</file>
         <file alias="QtLocation.qml">typesystem/qml/QtLocation.qml</file>
@@ -30,7 +31,6 @@
         <file alias="QtPdfWidgets.qml">typesystem/qml/QtPdfWidgets.qml</file>
         <file alias="QtPositioning.qml">typesystem/qml/QtPositioning.qml</file>
         <file alias="QtPrintSupport.qml">typesystem/qml/QtPrintSupport.qml</file>
-        <file alias="QtPurchasing.qml">typesystem/qml/QtPurchasing.qml</file>
         <file alias="QtQml.qml">typesystem/qml/QtQml.qml</file>
         <file alias="QtRemoteObjects.qml">typesystem/qml/QtRemoteObjects.qml</file>
         <file alias="Qt3DAnimation.qml">typesystem/qml/Qt3DAnimation.qml</file>
@@ -70,7 +70,6 @@
         <file alias="QtWebSockets.qml">typesystem/qml/QtWebSockets.qml</file>
         <file alias="QtWebView.qml">typesystem/qml/QtWebView.qml</file>
         <file alias="QtWidgets.qml">typesystem/qml/QtWidgets.qml</file>
-        <file alias="QtXmlPatterns.qml">typesystem/qml/QtXmlPatterns.qml</file>
         <file alias="QtXml.qml">typesystem/qml/QtXml.qml</file>
         <file alias="QtJambiCharts.java">typesystem/java/QtJambiCharts.java</file>
         <file alias="QtJambiConcurrent.java">typesystem/java/QtJambiConcurrent.java</file>

@@ -31,11 +31,11 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.qt.autotests.generated.SqlTableModelSubclass;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QMetaType;
 import io.qt.sql.QSqlDatabase;
 import io.qt.sql.QSqlField;

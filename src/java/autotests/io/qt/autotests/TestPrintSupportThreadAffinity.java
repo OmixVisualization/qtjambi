@@ -30,10 +30,11 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.core.QEventLoop;
@@ -43,15 +44,15 @@ import io.qt.printsupport.QPrinterInfo;
 
 public class TestPrintSupportThreadAffinity extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
     	ApplicationInitializer.testDispose();
@@ -78,10 +79,6 @@ public class TestPrintSupportThreadAffinity extends ApplicationInitializer{
             	Thread.sleep(100);
             }
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPrintSupportThreadAffinity.class.getName());
-    }
 }

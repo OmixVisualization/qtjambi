@@ -30,16 +30,11 @@
 #include <QtCore/qcompilerdetection.h>
 QT_WARNING_DISABLE_DEPRECATED
 #include "pch_p.h"
-#include <QtCore/QDataStream>
-#include <QtCore/QDebug>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/JavaAPI>
 #include <QtJambi/ContainerAPI>
-#include <QtCore/QSet>
-#include <QtCore/QVariant>
 #include <QtJambi/CoreAPI>
-#include "utils_p.h"
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 // emitting  (functionsInTargetLang writeFinalFunction)
 
@@ -83,7 +78,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_elementMetaType
 }
 
 // QSet<T>::insert(const T & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_insert__JLjava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_insert
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -102,7 +97,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_insert__JLjava_lang_Objec
 }
 
 // QSet<T>::constBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_constBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_constBegin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -122,7 +117,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_constBegin__J
 }
 
 // QSet<T>::capacity() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QSet_capacity__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QSet_capacity
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -142,7 +137,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QSet_capacity__J
 }
 
 // QSet<T>::clear()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_clear__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_clear
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -160,7 +155,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_clear__J
 }
 
 // QSet<T>::contains(const T & t) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_contains__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_contains
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -181,7 +176,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_contains__JLjava_lang
 }
 
 // QSet<T>::intersect(const QSet<T> &other)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_intersect__JLjava_util_Collection_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_intersect
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -200,7 +195,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_intersect__JLjava_util_Co
 }
 
 // QSet<T>::unite(const QSet<T> &other)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_unite__JLjava_util_Collection_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_unite
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -219,7 +214,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_unite__JLjava_util_Collec
 }
 
 // QSet<T>::subtract(const QSet<T> &other)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_subtract__JLjava_util_Collection_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_subtract
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -238,7 +233,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_subtract__JLjava_util_Col
 }
 
 // QSet<T>::intersects(const QSet<T> &other) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_intersects__JLjava_util_Collection_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_intersects
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -259,7 +254,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_intersects__JLjava_ut
 }
 
 // QSet<T>::constEnd() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_constEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_constEnd
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -279,7 +274,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_constEnd__J
 }
 
 // QSet<T>::operator==(const QSet & l) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_operator_1equal__JLjava_util_Collection_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_operator_1equal
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -300,7 +295,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_operator_1equal__JLja
 }
 
 // QSet<T>::remove(const T & t)
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_remove__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_remove
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -321,7 +316,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QSet_remove__JLjava_lang_O
 }
 
 // QSet<T>::reserve(int size)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_reserve__JI
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_reserve
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -340,7 +335,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QSet_reserve__JI
 }
 
 // QSet<T>::size() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QSet_size__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QSet_size
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -360,7 +355,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QSet_size__J
 }
 
 // QSet<T>::values() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_values__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QSet_values
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)

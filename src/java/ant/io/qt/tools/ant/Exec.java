@@ -98,12 +98,12 @@ class Exec {
             if(directory != null)
                 builder.directory(directory);
             Process process = builder.start();
-            Runnable wait = Util.redirectOutput(process);
+            Runnable wait = Util.redirectOutput(process, project, task);
             wait.run();
             if(process.exitValue() != 0) {
                 String exitValueAsHex = String.format("0x%1$08x", new Object[] { process.exitValue() });
                 String inDirectory = (directory != null) ? " in " + directory.getAbsolutePath() : "";
-                project.log(task, "Running: '" + command + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
+                AntUtil.log(project, task, "Running: '" + command + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
                 throw new BuildException("Running: '" + command + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")");
             }
         } catch(IOException e) {
@@ -124,11 +124,11 @@ class Exec {
     	OSInfo osInfo = OSInfo.instance(project);
     	if(verbose){
         	String log = "Executing: '" +commandLine(osInfo, cmd)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>");
-        	project.log(task, log, Project.MSG_INFO);
+        	AntUtil.log(project, task, log, Project.MSG_INFO);
     	}
         try {
             Process process = Runtime.getRuntime().exec(cmd, null, directory);
-            Runnable wait = Util.redirectOutput(process);
+            Runnable wait = Util.redirectOutput(process, project, task);
             wait.run();
             if(process.exitValue() != 0) {
                 String exitValueAsHex = String.format("0x%1$08x", new Object[] { process.exitValue() });
@@ -164,6 +164,8 @@ class Exec {
 
     private static void setupEnvironment(OSInfo osInfo, Map<String, String> env, PropertyHelper props, String path, String ldpath) {
         String s;
+        // compiler environment of the build target (e.g. MSVC from vcvarsall.bat, MinGW on PATH)
+        Toolchain.apply(props.getProject(), env, false);
 
         if(osInfo.os().isUnixLike()) {
         	if(ldpath != null) {
@@ -220,12 +222,53 @@ class Exec {
     	execute(task, command, directory, project, path, ldpath, null);
     }
 
+    /** Merges variables into a process environment without creating names differing only in case (Windows). */
+    private static void logError(Task task, Project project, String message) {
+        AntUtil.log(project, task, message, Project.MSG_ERR);
+    }
+
+    private static void mergeEnvironment(Map<String, String> env, Map<String, String> newEnv, Project project) {
+    	Toolchain.applyJavaTarget(project, env);
+    	for(Map.Entry<String, String> entry : newEnv.entrySet()) {
+    		Toolchain.putEnv(env, entry.getKey(), entry.getValue());
+    	}
+    }
+
+    /**
+     * Windows resolves a command without path against the PATH of this process, not of the child environment.
+     * Resolve it against the child's PATH so that toolchain executables (cl, mingw32-make, ...) are found.
+     */
+    private static void resolveExecutable(ProcessBuilder builder) {
+    	List<String> command = builder.command();
+    	if(command.isEmpty() || !System.getProperty("os.name", "").toLowerCase().startsWith("windows"))
+    		return;
+    	String exe = command.get(0);
+    	if(exe==null || exe.isEmpty() || exe.contains("\\") || exe.contains("/") || exe.contains(":"))
+    		return;
+    	String path = Toolchain.getEnv(builder.environment(), "PATH");
+    	if(path==null)
+    		return;
+    	boolean hasExtension = exe.toLowerCase().matches(".*\\.(exe|bat|cmd|com)");
+    	for(String dir : path.split(File.pathSeparator)) {
+    		if(dir.isEmpty())
+    			continue;
+    		dir = dir.replace("\"", "");
+    		for(String ext : hasExtension ? new String[] {""} : new String[] {".exe", ".bat", ".cmd", ".com"}) {
+    			File file = new File(dir, exe + ext);
+    			if(file.isFile()) {
+    				command.set(0, file.getAbsolutePath());
+    				return;
+    			}
+    		}
+    	}
+    }
+
     public static void execute(Task task, List<String> command, File directory, Project project, String path, String ldpath, Map<String, String> newEnv) throws BuildException {
     	OSInfo osInfo = OSInfo.instance(project);
     	{
-        	project.log(task, "Executing: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>"), Project.MSG_INFO);
+        	AntUtil.log(project, task, "Executing: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>"), Project.MSG_INFO);
     	}
-        ProcessBuilder builder = new ProcessBuilder(command);
+        ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
 		//builder = builder.redirectErrorStream(true);
 
         // NOTE: this is most likely very linux-specific system. For Windows one would use PATH instead,
@@ -234,35 +277,35 @@ class Exec {
         // it shouldn't affect to Windows environment though.
         Map<String, String> env = builder.environment();
         if(newEnv!=null) {
-        	env.putAll(newEnv);
+        	mergeEnvironment(env, newEnv, project);
         }else if(project != null) {
             PropertyHelper props = PropertyHelper.getPropertyHelper(project);
             setupEnvironment(osInfo, env, props, path, ldpath);
         }
-        
+        resolveExecutable(builder);
+
         if(directory != null)
             builder.directory(directory);
         try {
             Process process = builder.start();
-            Runnable wait = Util.redirectOutput(process);
+            Runnable wait = Util.redirectOutput(process, project, task);
             wait.run();
             if(process.exitValue() != 0) {
                 String exitValueAsHex = String.format("0x%1$08x", new Object[] { process.exitValue() });
                 String inDirectory = (directory != null) ? " in " + directory.getAbsolutePath() : "";
-                project.log(task, "Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
+                AntUtil.log(project, task, "Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
                 throw new BuildException("Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")");
             }
         } catch(IOException e) {
-        	e.printStackTrace();
             if(directory != null)
-            	System.err.println("directory="+directory.getAbsolutePath());
+            	logError(task, project, "directory="+directory.getAbsolutePath());
             if(env.containsKey("path"))
-            	System.err.println("path="+env.get("path"));
+            	logError(task, project, "path="+env.get("path"));
             if(env.containsKey("Path"))
-            	System.err.println("Path="+env.get("Path"));
+            	logError(task, project, "Path="+env.get("Path"));
             if(env.containsKey("PATH"))
-            	System.err.println("PATH="+env.get("PATH"));
-            project.log(task, "Running: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>") + " failed.", e, Project.MSG_ERR);
+            	logError(task, project, "PATH="+env.get("PATH"));
+            AntUtil.log(project, task, "Running: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>") + " failed.", e, Project.MSG_ERR);
             throw new BuildException("Running: '" + commandLine(osInfo, command) + "' failed.", e);
         }
     }
@@ -274,9 +317,9 @@ class Exec {
     public static Runnable executeAsync(Task task, List<String> command, File directory, Project project, String path, String ldpath, Map<String, String> newEnv) throws BuildException {
     	OSInfo osInfo = OSInfo.instance(project);
     	{
-        	project.log(task, "Executing: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>"), Project.MSG_INFO);
+        	AntUtil.log(project, task, "Executing: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>"), Project.MSG_INFO);
     	}
-        ProcessBuilder builder = new ProcessBuilder(command);
+        ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
 		//builder = builder.redirectErrorStream(true);
 
         // NOTE: this is most likely very linux-specific system. For Windows one would use PATH instead,
@@ -285,37 +328,37 @@ class Exec {
         // it shouldn't affect to Windows environment though.
         Map<String, String> env = builder.environment();
         if(newEnv!=null) {
-        	env.putAll(newEnv);
+        	mergeEnvironment(env, newEnv, project);
         }else if(project != null) {
             PropertyHelper props = PropertyHelper.getPropertyHelper(project);
             setupEnvironment(osInfo, env, props, path, ldpath);
         }
-        
+        resolveExecutable(builder);
+
         if(directory != null)
             builder.directory(directory);
         try {
             Process process = builder.start();
-            Runnable wait = Util.redirectOutput(process);
+            Runnable wait = Util.redirectOutput(process, project, task);
             return ()->{
             	wait.run();
 	            if(process.exitValue() != 0) {
 	                String exitValueAsHex = String.format("0x%1$08x", new Object[] { process.exitValue() });
 	                String inDirectory = (directory != null) ? " in " + directory.getAbsolutePath() : "";
-	                project.log(task, "Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
+	                AntUtil.log(project, task, "Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
 	                throw new BuildException("Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")");
 	            }
             };
         } catch(IOException e) {
-        	e.printStackTrace();
             if(directory != null)
-            	System.err.println("directory="+directory.getAbsolutePath());
+            	logError(task, project, "directory="+directory.getAbsolutePath());
             if(env.containsKey("path"))
-            	System.err.println("path="+env.get("path"));
+            	logError(task, project, "path="+env.get("path"));
             if(env.containsKey("Path"))
-            	System.err.println("Path="+env.get("Path"));
+            	logError(task, project, "Path="+env.get("Path"));
             if(env.containsKey("PATH"))
-            	System.err.println("PATH="+env.get("PATH"));
-            project.log(task, "Running: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>") + " failed.", e, Project.MSG_ERR);
+            	logError(task, project, "PATH="+env.get("PATH"));
+            AntUtil.log(project, task, "Running: '" +commandLine(osInfo, command)+ "' in directory " + ((directory != null) ? directory.toString() : "<notset>") + " failed.", e, Project.MSG_ERR);
             throw new BuildException("Running: '" + commandLine(osInfo, command) + "' failed.", e);
         }
     }
@@ -328,8 +371,8 @@ class Exec {
 		} catch (IOException e) {
 			inDirectory = (directory != null) ? " in " + directory.getAbsolutePath() : "";
 		}
-    	project.log(task, "Running '" + commandLine(osInfo, command) + "'"+inDirectory+" ...", Project.MSG_INFO);
-        ProcessBuilder builder = new ProcessBuilder(command);
+    	AntUtil.log(project, task, "Running '" + commandLine(osInfo, command) + "'"+inDirectory+" ...", Project.MSG_INFO);
+        ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
 		//builder = builder.redirectErrorStream(true);
 		builder.redirectError(errorFile);
 		builder.redirectOutput(outputFile);
@@ -343,7 +386,8 @@ class Exec {
             PropertyHelper props = PropertyHelper.getPropertyHelper(project);
             setupEnvironment(osInfo, env, props, path, ldpath);
         }
-        
+        resolveExecutable(builder);
+
         if(directory != null)
             builder.directory(directory);
         try {
@@ -352,15 +396,14 @@ class Exec {
 			//Util.redirectOutput(process, outputFile, errorFile);
             if(process.exitValue() != 0) {
                 String exitValueAsHex = String.format("0x%1$08x", new Object[] { process.exitValue() });
-                project.log(task, "FAILED! exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
+                AntUtil.log(project, task, "FAILED! exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
                 throw new BuildException("Running: '" + command.get(0) + "' failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")");
             }
-            project.log(task, "Finished!", Project.MSG_INFO);
+            AntUtil.log(project, task, "Finished!", Project.MSG_INFO);
         } catch(InterruptedException e) {
             throw new BuildException("Running: '" + command.get(0) + "' failed.", e);
         } catch(IOException e) {
-        	e.printStackTrace();
-            project.log(task, "FAILED!", e, Project.MSG_ERR);
+            AntUtil.log(project, task, "FAILED!", e, Project.MSG_ERR);
             throw new BuildException("Running: '" + commandLine(osInfo, command) + "' failed.", e);
         }
     }
@@ -378,7 +421,7 @@ class Exec {
      * @throws IOException
      */
     public static String[] executeCaptureOutput(Task task, List<String> command, File directory, Project project, OSInfo osInfo, String path, String ldpath, boolean emitErrorExitStatus) throws BuildException, InterruptedException, IOException {
-    	ProcessBuilder builder = new ProcessBuilder(command);
+    	ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(command));
 
         // NOTE: this is most likely very linux-specific system. For Windows one would use PATH instead,
         // but it should not be needed there in first place... Only if you want to have same kind of building
@@ -387,6 +430,7 @@ class Exec {
         Map<String, String> env = builder.environment();
         PropertyHelper props = PropertyHelper.getPropertyHelper(project);
         setupEnvironment(osInfo, env, props, path, ldpath);
+        resolveExecutable(builder);
 
         if(directory != null)
             builder.directory(directory);
@@ -418,7 +462,7 @@ class Exec {
             if(emitErrorExitStatus && process.exitValue() != 0) {
                 String exitValueAsHex = String.format("0x%1$08x", new Object[] { process.exitValue() });
                 String inDirectory = (directory != null) ? " in " + directory.getAbsolutePath() : "";
-                project.log(task, "Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
+                AntUtil.log(project, task, "Running: '" + commandLine(osInfo, command) + "'" + inDirectory + " failed.  exitStatus=" + process.exitValue() + " (" + exitValueAsHex + ")", Project.MSG_ERR);
             }
 
             return new String[] { outdata.toString(), errdata.toString() };

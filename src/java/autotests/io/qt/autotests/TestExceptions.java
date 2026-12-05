@@ -28,10 +28,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUtilities;
 import io.qt.autotests.generated.General;
@@ -39,48 +42,41 @@ import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
 import io.qt.core.QEventLoop;
 import io.qt.core.QList;
-import io.qt.core.QMetaObject;
 import io.qt.core.QObject;
 import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QRunnable;
 import io.qt.core.QSysInfo;
 import io.qt.core.QThread;
 import io.qt.core.QThreadPool;
-import io.qt.core.Qt;
+import io.qt.core.QTimer;
 import io.qt.gui.QPaintDevice;
 import io.qt.gui.QPaintEngine;
 import io.qt.widgets.QApplication;
 import io.qt.widgets.QWizard;
 import io.qt.widgets.QWizardPage;
 
+@QtApplication(AppType.QApplication)
 public class TestExceptions extends ApplicationInitializer {
-	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	@Test
     public void test_runnable_run() {
-		try {
+		Assertions.assertThrows(NegativeArraySizeException.class, () -> {
 			General.run(()->{
 				throw new NegativeArraySizeException();
 			});
-			Assert.assertFalse(true);
-		} catch (NegativeArraySizeException e) {
-		}
-		try {
+		});
+		Assertions.assertThrows(NegativeArraySizeException.class, () -> {
 			General.run(QThread.create(()->{
 				throw new NegativeArraySizeException();
 			}));
-			Assert.assertFalse(true);
-		} catch (NegativeArraySizeException e) {
-		}
+		});
 	}
 	
     @Test
     public void test_multi_inherited_QRunnable_QObject_Deletion() {
-    	{
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
+    	try {
 			QObject parent = new QObject();
 			class MultiImpl extends QObject implements QRunnable, QPaintDevice{
 			    public MultiImpl() {
@@ -99,7 +95,7 @@ public class TestExceptions extends ApplicationInitializer {
 
 				public void run() {
 //			    	System.out.println("TestInterfaces.test_MultiInterfaceImpl() "+Thread.currentThread()+" / object thread "+this.thread());
-			    	throw new RuntimeException("Run Exception");
+			    	throw new RuntimeException("QRunnable Exception");
 			    }
 
 				@Override
@@ -112,35 +108,41 @@ public class TestExceptions extends ApplicationInitializer {
 //			object.destroyed.connect(()->{
 //				System.out.println("disposing QObject in thread "+Thread.currentThread());
 //			});
-			Assert.assertFalse(object.isDisposed());
+			Assertions.assertFalse(object.isDisposed());
 			object.objectName();
 			object.paintingActive();
 			object.autoDelete();
 			QThreadPool pool = new QThreadPool();
 			pool.start(object);
 			pool.waitForDone();
-			Assert.assertFalse(object.isDisposed());
+			Assertions.assertFalse(object.isDisposed());
 			QList<QObject> children = parent.children();
-			Assert.assertEquals(object, children.get(0));
-			try {
-				object.paintingActive();
-				Assert.assertTrue(false);
-			} catch (Exception e) {
-				Assert.assertTrue(e instanceof io.qt.QNoNativeResourcesException);
-			}
+			Assertions.assertEquals(object, children.get(0));
+			Exception e = Assertions.assertThrows(Exception.class, () -> object.paintingActive());
+			Assertions.assertInstanceOf(io.qt.QNoNativeResourcesException.class, e);
+			pool.dispose();
 			QApplication.sendPostedEvents(null, io.qt.core.QEvent.Type.DeferredDispose.value());
 			QApplication.processEvents();
 			QApplication.processEvents();
 			QApplication.processEvents();
 			QApplication.processEvents();
-			Assert.assertTrue(object.isDisposed());
-			Assert.assertEquals(0, parent.children().size());
-		}
+			Assertions.assertTrue(object.isDisposed());
+			Assertions.assertEquals(0, parent.children().size());
+			Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("QRunnable Exception", map.get(thread).getMessage());
+		}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
+    	}
     }
     
     @Test
     public void test_multi_inherited_Runnable_QObject_Deletion() {
-    	{
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
+    	try {
 			QObject parent = new QObject();
 			class MultiImpl extends QObject implements Runnable, QPaintDevice{
 			    public MultiImpl() {
@@ -159,7 +161,7 @@ public class TestExceptions extends ApplicationInitializer {
 
 				public void run() {
 //			    	System.out.println("TestInterfaces.test_MultiInterfaceImpl() "+Thread.currentThread()+" / object thread "+this.thread());
-			    	throw new RuntimeException("Run Exception");
+			    	throw new RuntimeException("Runnable Exception");
 			    }
 
 				@Override
@@ -172,15 +174,15 @@ public class TestExceptions extends ApplicationInitializer {
 //			object.destroyed.connect(()->{
 //				System.out.println("disposing QObject in thread "+Thread.currentThread());
 //			});
-			Assert.assertFalse(object.isDisposed());
+			Assertions.assertFalse(object.isDisposed());
 			object.objectName();
 			object.paintingActive();
 			QThreadPool pool = new QThreadPool();
 			pool.start(object);
 			pool.waitForDone();
-			Assert.assertFalse(object.isDisposed());
+			Assertions.assertFalse(object.isDisposed());
 			QList<QObject> children = parent.children();
-			Assert.assertEquals(object, children.get(0));
+			Assertions.assertEquals(object, children.get(0));
 			object.paintingActive();
 			QApplication.sendPostedEvents(null, io.qt.core.QEvent.Type.DeferredDispose.value());
 			QApplication.processEvents();
@@ -188,21 +190,30 @@ public class TestExceptions extends ApplicationInitializer {
 			QApplication.processEvents();
 			QApplication.processEvents();
 			object.paintingActive();
-			Assert.assertFalse(object.isDisposed());
-			Assert.assertEquals(1, parent.children().size());
+			Assertions.assertFalse(object.isDisposed());
+			Assertions.assertEquals(1, parent.children().size());
+			Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("Runnable Exception", map.get(thread).getMessage());
+		}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
 		}
     }
     	
     @Test
     public void testExceptionDuringEvent_threaded() {
-    	{
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
+    	try {
 			QThread t = new QThread();
 			class ExnEventObject extends QObject{
 				@Override
 				public boolean event(QEvent event) {
 					if(event.type()==QEvent.Type.WinEventAct) {
 						disposeLater();
-						throw new RuntimeException("Event Exception");
+						throw new RuntimeException("QObject::event Exception");
 					}
 					if(event.type()==QEvent.Type.DeferredDispose) {
 						t.quit();
@@ -215,14 +226,22 @@ public class TestExceptions extends ApplicationInitializer {
 			QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
 			t.start();
 			t.join(20000);
-		}
+			t.dispose();
+			Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("QObject::event Exception", map.get(thread).getMessage());
+		}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
+    	}
     }
     
     static class SimpleExnEventObject extends QObject{
 		@Override
 		public boolean event(QEvent event) {
 			if(event.type()==QEvent.Type.WinEventAct) {
-				throw new RuntimeException("Event Exception");
+				throw new RuntimeException("SimpleExnEventObject Exception");
 			}
 			return super.event(event);
 		}
@@ -230,48 +249,53 @@ public class TestExceptions extends ApplicationInitializer {
     
     @Test
     public void testExceptionDuringEvent_send() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	SimpleExnEventObject o = new SimpleExnEventObject();
-		try{
-			QCoreApplication.sendEvent(o, new QEvent(QEvent.Type.WinEventAct));
-			Assert.fail("Exception expected to be thrown.");
-		}catch(RuntimeException e) {
-			Assert.assertEquals("Event Exception", e.getMessage());
-		}
+		RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> QCoreApplication.sendEvent(o, new QEvent(QEvent.Type.WinEventAct)));
+		Assertions.assertEquals("SimpleExnEventObject Exception", e.getMessage());
     }
     
     @Test
     public void testExceptionDuringEvent_posted() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	SimpleExnEventObject o = new SimpleExnEventObject();
 		QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
-		try{
-			QCoreApplication.sendPostedEvents(o);
-			Assert.fail("Exception expected to be thrown.");
-		}catch(RuntimeException e) {
-			Assert.assertEquals("Event Exception", e.getMessage());
-		}
+		RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> QCoreApplication.sendPostedEvents(o));
+		Assertions.assertEquals("SimpleExnEventObject Exception", e.getMessage());
     }
     
     @Test
     public void testExceptionDuringEvent_notify() {
     	SimpleExnEventObject o = new SimpleExnEventObject();
-		try {
-			QCoreApplication.instance().notify(o, new QEvent(QEvent.Type.WinEventAct));
-			Assert.fail("Exception expected to be thrown.");
-		}catch(RuntimeException e) {
-			Assert.assertEquals("Event Exception", e.getMessage());
-		}
+		RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> QCoreApplication.instance().notify(o, new QEvent(QEvent.Type.WinEventAct)));
+		Assertions.assertEquals("SimpleExnEventObject Exception", e.getMessage());
     }
     
     @Test
     public void testExceptionDuringEvent_eventLoop() {
-    	SimpleExnEventObject o = new SimpleExnEventObject();
-    	QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
-    	QEventLoop loop = new QEventLoop();
-    	QMetaObject.invokeMethod(loop::quit, Qt.ConnectionType.QueuedConnection);
-    	int result = loop.exec();
-		Assert.assertEquals(-1, result);
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
+    	try {
+	    	QEventLoop loop = new QEventLoop();
+	    	SimpleExnEventObject o = new SimpleExnEventObject(){
+
+				@Override
+				public boolean event(QEvent event) {
+					if(event.type()==QEvent.Type.WinEventAct) {
+				    	QTimer.singleShot(0, loop, QEventLoop::quit);
+					}
+					return super.event(event);
+				}
+	    		
+	    	};
+	    	QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
+	    	loop.exec();
+			Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("SimpleExnEventObject Exception", map.get(thread).getMessage());
+		}finally {
+			Thread.setDefaultUncaughtExceptionHandler(null);
+		}
     }
     
     @Test
@@ -288,34 +312,41 @@ public class TestExceptions extends ApplicationInitializer {
     	o.moveToThread(thread);
     	QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
     	thread.start();
-    	Assert.assertTrue(thread.join(15000));
-		Assert.assertTrue(thrown[0]!=null);
-		Assert.assertEquals("Event Exception", thrown[0].getMessage());
+    	Assertions.assertTrue(thread.join(15000));
+		Assertions.assertNotNull(thrown[0]);
+		Assertions.assertEquals("SimpleExnEventObject Exception", thrown[0].getMessage());
     }
     
     @Test
-    public void testExceptionDuringEvent_eventLoop_handled() {
+    public void testExceptionDuringEvent_eventLoop_handled() throws InterruptedException {
+		AtomicInteger result = new AtomicInteger();
+    	Thread thread = new Thread(()->{
+//    		QThread.currentThread();
+    		SimpleExnEventObject o = new SimpleExnEventObject();
+	    	QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
+	    	QEventLoop loop = new QEventLoop();
+	    	QTimer.singleShot(3000, loop, QEventLoop::quit);
+	    	result.set(loop.exec());
+	    	loop.dispose();
+    	});
     	Throwable[] thrown = {null};
-    	QThread.currentThread().setUncaughtExceptionHandler((Thread t, Throwable e)->{
+    	thread.setUncaughtExceptionHandler((Thread t, Throwable e)->{
     		thrown[0] = e;
     		QThread.thread(t).exit(-1);
     	});
-    	try {
-	    	SimpleExnEventObject o = new SimpleExnEventObject();
-	    	QCoreApplication.postEvent(o, new QEvent(QEvent.Type.WinEventAct));
-	    	QEventLoop loop = new QEventLoop();
-	    	int result = loop.exec();
-			Assert.assertEquals(-1, result);
-			Assert.assertTrue(thrown[0]!=null);
-			Assert.assertEquals("Event Exception", thrown[0].getMessage());
-    	}finally {
-    		QThread.currentThread().setUncaughtExceptionHandler(null);
-    	}
+		thread.start();
+		thread.join();
+		Assertions.assertEquals(-1, result.get());
+		Assertions.assertNotNull(thrown[0]);
+		Assertions.assertEquals("SimpleExnEventObject Exception", thrown[0].getMessage());
     }
     
     @Test
     public void testExceptionDuringExec() {
-    	Assume.assumeTrue("Can only run successfully on x86_64", "x86_64".equals(QSysInfo.currentCpuArchitecture()));
+    	// macOS arm64: the C++ exception carrying the Java exception cannot pass the modal Cocoa event loop
+    	// of QDialog::exec ("libc++abi: terminating due to uncaught exception of type JavaException")
+    	Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
+    			&& "arm64".equals(QSysInfo.currentCpuArchitecture()), "Exceptions cannot pass the modal event loop on macOS arm64");
     	QWizard dialog = new QWizard();
     	dialog.addPage(new QWizardPage(){
 
@@ -324,15 +355,7 @@ public class TestExceptions extends ApplicationInitializer {
 				throw new RuntimeException("Exec Exception");
 			}
     	});
-    	try {
-    		dialog.exec();
-			Assert.fail("Exception expected to be thrown.");
-		}catch(RuntimeException e) {
-			Assert.assertEquals("Exec Exception", e.getMessage());
-    	}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestExceptions.class.getName());
+    	RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> dialog.exec());
+    	Assertions.assertEquals("Exec Exception", e.getMessage());
     }
 }

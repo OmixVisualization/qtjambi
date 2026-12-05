@@ -29,8 +29,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QTimer;
@@ -41,7 +41,7 @@ import io.qt.gui.QWindow;
 public class TestInitializationGui extends UnitTestInitializer {
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.gui"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.gui"));
     	QCoreApplication.setApplicationName("QtJambiUnitTest");
     	QGuiApplication.initialize(new String[0]);
     	QGuiApplication.setWindowIcon(new QIcon(":io/qt/autotests/icon.png"));

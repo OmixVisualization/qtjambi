@@ -117,13 +117,24 @@ public:
     bool isRunning() const;
     void push(JNIInvokable&& invoker);
 private:
+    // Node of the intrusive multi-producer/single-consumer task chain.
+    struct Task{
+        Task* next;
+        JNIInvokable invokable;
+    };
+    // Takes all pending tasks and returns them in FIFO order.
+    Task* takeTasks();
+    static void runTasks(JNIEnv *env, Task* tasks);
+    static size_t countTasks(Task* tasks);
+    static void deleteTasks(Task* tasks);
     void run();
     void start(JNIEnv *env);
     void finish(JNIEnv *env);
     std::thread m_thread;
     QSemaphore m_semaphore;
     std::atomic_bool m_exit;
-    std::atomic<std::list<JNIInvokable>*> m_tasks;
+    // Head of the task chain in LIFO order (most recently pushed first).
+    std::atomic<Task*> m_tasks;
     friend void ::clearPurgeThreadAtShutdown(JNIEnv *env);
     friend void ::initializePurgeThread(JNIEnv *env);
 };
@@ -158,6 +169,55 @@ PurgeThread::~PurgeThread(){
             m_thread.join();
         }catch(...){}
     }
+    // no JNIEnv available anymore: release remaining tasks without running them
+    deleteTasks(takeTasks());
+}
+
+PurgeThread::Task* PurgeThread::takeTasks(){
+    Task* tasks = m_tasks.exchange(nullptr, std::memory_order_acquire);
+    // the chain is in LIFO order; reverse it to run the tasks in the order they were pushed
+    Task* reversed = nullptr;
+    while(tasks){
+        Task* next = tasks->next;
+        tasks->next = reversed;
+        reversed = tasks;
+        tasks = next;
+    }
+    return reversed;
+}
+
+size_t PurgeThread::countTasks(Task* tasks){
+    size_t count = 0;
+    for(; tasks; tasks = tasks->next)
+        ++count;
+    return count;
+}
+
+void PurgeThread::deleteTasks(Task* tasks){
+    while(tasks){
+        Task* next = tasks->next;
+        delete tasks;
+        tasks = next;
+    }
+}
+
+void PurgeThread::runTasks(JNIEnv *env, Task* tasks){
+    JniLocalFrame frame(env, jsize(16+4*countTasks(tasks)));
+    while(tasks){
+        Task* next = tasks->next;
+        try{
+            if(tasks->invokable)
+                tasks->invokable(env);
+        }catch(const JavaException& exn){
+            exn.report(env);
+        }catch(...){
+            delete tasks;
+            deleteTasks(next);
+            throw;
+        }
+        delete tasks;
+        tasks = next;
+    }
 }
 
 void PurgeThread::start(JNIEnv *env){
@@ -169,7 +229,7 @@ void PurgeThread::start(JNIEnv *env){
 }
 
 void PurgeThread::finish(JNIEnv *env){
-    std::list<ThreadPrivate::JNIInvokable>* tasks = m_tasks.exchange(nullptr, std::memory_order_release);
+    Task* tasks = takeTasks();
     if(m_thread.joinable()){
         m_exit.store(true, std::memory_order_release);
         m_semaphore.release();
@@ -179,19 +239,10 @@ void PurgeThread::finish(JNIEnv *env){
     }
     if(tasks){
         if(env){
-            JniLocalFrame frame(env, jsize(16+4*tasks->size()));
-            for(const ThreadPrivate::JNIInvokable& runnable : qAsConst(*tasks)){
-                try{
-                    runnable(env);
-                }catch(const JavaException& exn){
-                    if(env)
-                        exn.report(env);
-                    else
-                        printf("QtJambi: exception pending in native code: %s\n", exn.what());
-                }
-            }
+            runTasks(env, tasks);
+        }else{
+            deleteTasks(tasks);
         }
-        delete tasks;
     }
 }
 
@@ -200,14 +251,17 @@ bool PurgeThread::isRunning() const{
 }
 
 void PurgeThread::push(JNIInvokable&& invoker){
-    std::list<JNIInvokable>* tasks = m_tasks.exchange(nullptr, std::memory_order_release);
-    if(!tasks)
-        tasks = new std::list<JNIInvokable>();
-    tasks->emplace_back(JNIInvokable{std::move(invoker)});
-    std::list<JNIInvokable>* tasks2 = m_tasks.exchange(tasks, std::memory_order_release);
-    if(tasks2)
-        tasks->merge(std::move(*tasks2));
-    m_semaphore.release();
+    if(!invoker)
+        return;
+    Task* task = new Task{nullptr, std::move(invoker)};
+    Task* head = m_tasks.load(std::memory_order_relaxed);
+    do{
+        task->next = head;
+    }while(!m_tasks.compare_exchange_weak(head, task, std::memory_order_release, std::memory_order_relaxed));
+    // wake the purge thread only when the chain was empty;
+    // otherwise a wake-up for the pending chain is already outstanding
+    if(!head)
+        m_semaphore.release();
 }
 
 void PurgeThread::run(){
@@ -216,20 +270,22 @@ void PurgeThread::run(){
         bool detach = false;
         while(true){
             bool exited{false};
-            std::list<JNIInvokable>* tasks = nullptr;
+            Task* tasks = nullptr;
             {
                 m_semaphore.acquire();
                 exited = m_exit.load(std::memory_order_acquire);
                 if(!exited)
-                    tasks = m_tasks.exchange(nullptr, std::memory_order_acquire);
+                    tasks = takeTasks();
             }
             if(tasks){
                 if(!env){
                     JavaVM *vm = nullptr;
                     if(std::atomic<JavaVM *>* atm = gJavaVM)
                         vm = atm->load();
-                    if (!vm)
+                    if (!vm){
+                        deleteTasks(tasks);
                         return;
+                    }
                     JavaVMAttachArgs args;
                     args.version = JNI_VERSION_1_8;
                     QByteArray name("QtJambiPurgeThread");
@@ -240,22 +296,13 @@ void PurgeThread::run(){
 #else
                     int result = vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void **>(&env), &args);
 #endif
-                    if (result != JNI_OK || !env)
+                    if (result != JNI_OK || !env){
+                        deleteTasks(tasks);
                         return;
+                    }
                     detach = true;
                 }
-                JniLocalFrame frame(env, jsize(16+4*tasks->size()));
-                for(const JNIInvokable& runnable : qAsConst(*tasks)){
-                    try{
-                        runnable(env);
-                    }catch(const JavaException& exn){
-                        if(env)
-                            exn.report(env);
-                        else
-                            printf("QtJambi: exception pending in native code: %s\n", exn.what());
-                    }
-                }
-                delete tasks;
+                runTasks(env, tasks);
             }
             if(Q_UNLIKELY(exited))
                 break;
@@ -329,6 +376,8 @@ void doInPurgeThread(JNIInvokable &&fun){
                 Executer* clone() const override {return new Executer(*this);}
             private:
                 void execute() override{
+                    if(!m_fun)
+                        return;
                     if(JniEnvironment env{200}){
                         m_fun(env);
                     }
@@ -345,6 +394,8 @@ void doInPurgeThread(JNIInvokable &&fun){
                     : QAbstractMetaCallEvent(nullptr, -1), m_fun(std::move(fun)) {}
             private:
                 void placeMetaCall(QObject *) override{
+                    if(!m_fun)
+                        return;
                     if(JniEnvironment env{200}){
                         m_fun(env);
                     }
@@ -560,10 +611,8 @@ void thread_detacher_cleaner(JNIEnv *env, EventDispatcherCheck::Data* threadData
 
 } // namespace ThreadPrivate
 
-JNIEnv *currentJNIEnvironment(JavaVM *vm, bool& requiresDetach, JniEnvironmentFlags flags = JniEnvironmentFlag::Default){
+JNIEnv *currentJNIEnvironment(JavaVM *vm, bool& requiresDetach, JniEnvironmentFlags flags){
     JNIEnv *env = nullptr;
-    if(flags & JniEnvironmentFlag::NoGetEnv)
-        return env;
     int result = vm->GetEnv( reinterpret_cast<void **>(&env), JNI_VERSION_1_8);
     if (result == JNI_EDETACHED) {
         if(std::atomic<bool>* atm = gIsJVMLoaded){
@@ -840,6 +889,8 @@ JNIEnv *currentJNIEnvironment(bool& requiresDetach, JniEnvironmentFlags flags = 
         if(JNIEnv *env = fastJNIEnvironment())
             return env;
     }
+    if(flags & JniEnvironmentFlag::NoGetEnv)
+        return nullptr;
     JavaVM *vm = nullptr;
     if(std::atomic<JavaVM *>* atm = gJavaVM)
         vm = atm->load();
@@ -854,10 +905,8 @@ enum Flags : quint8{
 };
 
 JniEnvironment::JniEnvironment(JniEnvironment&& other)
-    : m_env(other.m_env), m_flags(other.m_flags)
+    : m_env(std::exchange(other.m_env, nullptr)), m_flags(std::exchange(other.m_flags, 0))
 {
-    other.m_env = nullptr;
-    other.m_flags = 0;
 }
 
 JniEnvironment::JniEnvironment(bool flag, int capacity)
@@ -917,11 +966,11 @@ JniEnvironment::~JniEnvironment(){
         EventDispatcherCheck::detach(m_env);
 }
 
-JniEnvironment::operator bool() const{
+JniEnvironment::operator bool() const noexcept {
     return m_env;
 }
 
-JniEnvironment::operator JNIEnv *() const{
+JniEnvironment::operator JNIEnv *() const noexcept {
     return m_env;
 }
 
@@ -929,7 +978,7 @@ JNIEnv * JniEnvironment::environment() const{
     return m_env;
 }
 
-JNIEnv *JniEnvironment::operator->() const{
+JNIEnv *JniEnvironment::operator->() const noexcept {
     return m_env;
 }
 
@@ -959,9 +1008,16 @@ void JniEnvironment::checkException(QTJAMBI_STACKTRACEINFO_DECL_NOENV){
     }
 }
 
+namespace QtJambiPrivate{
+// marks the scope as bound to the local frame of the environment (scope.cpp)
+void bindScopeToFrame(QtJambiScope& scope, JNIEnv *env);
+}
+
 JniEnvironmentScope::JniEnvironmentScope(QtJambiShell* shell, int capacity)
     : JniEnvironment(capacity),
-    m_scope(shell) {}
+    m_scope(shell) {
+    QtJambiPrivate::bindScopeToFrame(m_scope, environment());
+}
 JniEnvironmentScope::~JniEnvironmentScope(){}
 QtJambiScope& JniEnvironmentScope::scope() { return m_scope; }
 
@@ -975,7 +1031,9 @@ jobject JniEnvironmentScope::getJavaObjectLocalRef(){
 
 JniEnvironmentScopeExceptionHandler::JniEnvironmentScopeExceptionHandler(QtJambiShell* shell, int capacity)
     : JniEnvironmentExceptionHandler(capacity),
-    m_scope(shell) {}
+    m_scope(shell) {
+    QtJambiPrivate::bindScopeToFrame(m_scope, environment());
+}
 JniEnvironmentScopeExceptionHandler::~JniEnvironmentScopeExceptionHandler(){}
 QtJambiScope& JniEnvironmentScopeExceptionHandler::scope() { return m_scope; }
 jobject JniEnvironmentScopeExceptionHandler::getJavaObjectLocalRef(){
@@ -984,7 +1042,9 @@ jobject JniEnvironmentScopeExceptionHandler::getJavaObjectLocalRef(){
 
 JniEnvironmentScopeExceptionInhibitor::JniEnvironmentScopeExceptionInhibitor(QtJambiShell* shell, int capacity)
     : JniEnvironmentExceptionInhibitor(capacity),
-    m_scope(shell) {}
+    m_scope(shell) {
+    QtJambiPrivate::bindScopeToFrame(m_scope, environment());
+}
 JniEnvironmentScopeExceptionInhibitor::~JniEnvironmentScopeExceptionInhibitor(){}
 QtJambiScope& JniEnvironmentScopeExceptionInhibitor::scope() { return m_scope; }
 jobject JniEnvironmentScopeExceptionInhibitor::getJavaObjectLocalRef(){
@@ -993,7 +1053,9 @@ jobject JniEnvironmentScopeExceptionInhibitor::getJavaObjectLocalRef(){
 
 JniEnvironmentScopeExceptionHandlerAndBlocker::JniEnvironmentScopeExceptionHandlerAndBlocker(QtJambiShell* shell, int capacity)
     : JniEnvironmentExceptionHandlerAndBlocker(capacity),
-    m_scope(shell) {}
+    m_scope(shell) {
+    QtJambiPrivate::bindScopeToFrame(m_scope, environment());
+}
 JniEnvironmentScopeExceptionHandlerAndBlocker::~JniEnvironmentScopeExceptionHandlerAndBlocker(){}
 QtJambiScope& JniEnvironmentScopeExceptionHandlerAndBlocker::scope() { return m_scope; }
 jobject JniEnvironmentScopeExceptionHandlerAndBlocker::getJavaObjectLocalRef(){
@@ -1002,7 +1064,9 @@ jobject JniEnvironmentScopeExceptionHandlerAndBlocker::getJavaObjectLocalRef(){
 
 JniEnvironmentScopeExceptionInhibitorAndBlocker::JniEnvironmentScopeExceptionInhibitorAndBlocker(QtJambiShell* shell, int capacity)
     : JniEnvironmentExceptionInhibitorAndBlocker(capacity),
-    m_scope(shell) {}
+    m_scope(shell) {
+    QtJambiPrivate::bindScopeToFrame(m_scope, environment());
+}
 JniEnvironmentScopeExceptionInhibitorAndBlocker::~JniEnvironmentScopeExceptionInhibitorAndBlocker(){}
 QtJambiScope& JniEnvironmentScopeExceptionInhibitorAndBlocker::scope() { return m_scope; }
 jobject JniEnvironmentScopeExceptionInhibitorAndBlocker::getJavaObjectLocalRef(){

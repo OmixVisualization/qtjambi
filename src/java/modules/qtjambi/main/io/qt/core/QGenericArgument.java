@@ -39,16 +39,30 @@ import io.qt.*;
  * <p>Use {@link #asRef()} to call values and objects by reference type (e.g. <code>QColor&amp;</code>, <code>QObject&amp;</code>).</p>
  * <p>Use {@link #asConstRef()} to call values and objects by const reference (e.g. <code>const QColor&amp;</code>).</p>
  * <p>Use {@link #asPointer()} to call values by pointers (e.g. <code>QColor*</code>).</p>
+ * <p>Use {@link #asVariadic()} to mark the first variadic argument of a variadic function (e.g. <code>printf</code>).</p>
  */
 public final class QGenericArgument extends QGenericArgumentType<Object>{
 	QGenericArgument(Class<?> classType, QMetaType metaType, int pointerOrReference, Object value) {
+		this(classType, metaType, pointerOrReference, value, false);
+	}
+
+	QGenericArgument(Class<?> classType, QMetaType metaType, int pointerOrReference, Object value, boolean variadic) {
 		super(classType, metaType, pointerOrReference);
 		this.value = value;
+		this.variadic = variadic;
 	}
-	
+
 	@NativeAccess
 	private final Object value;
-	
+
+	@NativeAccess
+	private final boolean variadic;
+
+	// the wrapped value (typed function pointers convert it according to their signature)
+	final Object value() {
+		return value;
+	}
+
 	/**
 	 * <p>Call value by pointer (e.g. <code>QColor*</code>).</p>
 	 * @return new instance
@@ -57,10 +71,10 @@ public final class QGenericArgument extends QGenericArgumentType<Object>{
 		if((metaType.name().endsWith("*") && pointerOrReference>=0) || pointerOrReference==1) {
 			return this;
 		}else {
-			return new QGenericArgument(classType, metaType, 1, value);
+			return new QGenericArgument(classType, metaType, 1, value, variadic);
 		}
 	}
-	
+
 	/**
 	 * <p>Call value or object by reference (e.g. <code>QColor&amp;</code>, <code>QObject&amp;</code>).</p>
 	 * @return new instance
@@ -69,10 +83,10 @@ public final class QGenericArgument extends QGenericArgumentType<Object>{
 		if(pointerOrReference==-1) {
 			return this;
 		}else {
-			return new QGenericArgument(classType, metaType, -1, value);
+			return new QGenericArgument(classType, metaType, -1, value, variadic);
 		}
 	}
-	
+
 	/**
 	 * <p>Call value or object by const reference (e.g. <code>const QColor&amp;</code>).</p>
 	 * @return new instance
@@ -81,8 +95,33 @@ public final class QGenericArgument extends QGenericArgumentType<Object>{
 		if(pointerOrReference==-2) {
 			return this;
 		}else {
-			return new QGenericArgument(classType, metaType, -2, value);
+			return new QGenericArgument(classType, metaType, -2, value, variadic);
 		}
+	}
+
+	/**
+	 * <p>Marks this argument as the first variadic argument of a variadic function
+	 * (e.g. the first argument after the format string of <code>printf(const char*, ...)</code>).
+	 * All following arguments are variadic as well.</p>
+	 * <p>Variadic arguments are subject to the C default argument promotions:
+	 * <code>float</code> is passed as <code>double</code>, integers smaller than <code>int</code> as <code>int</code>.</p>
+	 * <p>Required on platforms passing variadic arguments differently than named arguments (macOS/iOS arm64, Windows arm64).</p>
+	 * @return new instance
+	 */
+	public QGenericArgument asVariadic(){
+		if(variadic) {
+			return this;
+		}else {
+			return new QGenericArgument(classType, metaType, pointerOrReference, value, true);
+		}
+	}
+
+	/**
+	 * @return true if this argument is marked as variadic argument
+	 * @see #asVariadic()
+	 */
+	public boolean isVariadic(){
+		return variadic;
 	}
 	
 	/**
@@ -106,9 +145,9 @@ public final class QGenericArgument extends QGenericArgumentType<Object>{
 	 */
 	public QGenericArgument as(QMetaType metaType){
 		if(value==null)
-			return new QGenericArgument(metaType.javaType(), metaType, 0, metaType.create());
+			return new QGenericArgument(metaType.javaType(), metaType, 0, metaType.create(), variadic);
 		else
-			return new QGenericArgument(value.getClass(), metaType, 0, value);
+			return new QGenericArgument(value.getClass(), metaType, 0, value, variadic);
 	}
 	
 	/**

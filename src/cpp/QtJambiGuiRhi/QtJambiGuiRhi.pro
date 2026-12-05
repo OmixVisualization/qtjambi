@@ -30,6 +30,7 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
 
 QT = core gui gui-private
 CONFIG+=no_private_qt_headers_warning

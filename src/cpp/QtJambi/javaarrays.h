@@ -119,7 +119,7 @@ public:
     ArrayType* pointer () const { return m_pointer; }
     jsize size() const {return m_size;}
     PointerArray(JNIEnv *env, ArrayType* pointer, jsize size)
-        : PointerArray(env, pointer, QtJambiPrivate::findOrCreateArray(env, pointer, size)) {}
+        : PointerArray(env, pointer, QtJambiPrivate::findOrCreateArray(env, reinterpret_cast<const typename QtJambiPrivate::jni_type<JArray>::ElementType*>(pointer), size)) {}
 
     template<typename T>
     PointerArray(JNIEnv *env, T* pointer, std::enable_if_t<QtJambiPrivate::is_compatible<std::remove_cv_t<T>,CType>(), jsize> size)
@@ -252,7 +252,7 @@ public:
     Q_DISABLE_COPY(PointerArray)
     JArray array(JNIEnv *env) const {return static_cast<JArray>(AbstractPersistentPointerArray::array(env));}
     PointerArray(JNIEnv *env, ArrayType* pointer, jsize size)
-        : PointerArray(env, pointer, QtJambiPrivate::findOrCreateArray(env, pointer, size)) {}
+        : PointerArray(env, pointer, QtJambiPrivate::findOrCreateArray(env, reinterpret_cast<const typename QtJambiPrivate::jni_type<JArray>::ElementType*>(pointer), size)) {}
 
     template<typename T>
     PointerArray(JNIEnv *env, T* pointer, std::enable_if_t<QtJambiPrivate::is_compatible<std::remove_cv_t<T>,CType>(), jsize> size)
@@ -601,9 +601,9 @@ public:
 
     inline ~JArrayPointer(){}
 
-    inline jsize size() const { return m_size; }
-    inline jsize length() const { return m_size; }
-    inline bool isBuffering() const { return m_is_copy; }
+    inline jsize size() const noexcept { return m_size; }
+    inline jsize length() const noexcept { return m_size; }
+    inline bool isBuffering() const noexcept { return m_is_copy; }
     void commit(){}
 protected:
     typedef JArray JArrayType;

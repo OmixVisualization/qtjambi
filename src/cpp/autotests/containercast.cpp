@@ -41,7 +41,6 @@
 #include <QtWidgets/QtWidgets>
 #endif
 
-#include <QtJambi/Cast>
 #include <QtJambi/ModelCast>
 #include <QtJambi/FutureCast>
 #include <QtJambi/ArrayCast>
@@ -57,7 +56,6 @@
 #include <QtJambi/StringAPI>
 #include <QtJambi/BufferAPI>
 #include <QtJambiQml/Cast>
-#include <QtJambiCore/Cast>
 #include <QtJambi/QList>
 #include <QtJambi/QVariantList>
 #include <QtJambi/QObjectList>
@@ -69,6 +67,7 @@
 #include <QtJambi/QHash>
 #include <QtJambi/QMultiMap>
 #include <QtJambi/QMultiHash>
+#include <QtJambiWidgets/Cast>
 
 void containerCast(QList<bool>& results, JNIEnv * env, QtJambiScope& scope, jobject list){
     {

@@ -31,16 +31,13 @@
 
 #include "pch_p.h"
 #include <QtCore/private/qplugin_p.h>
-#include <QtCore/QJsonObject>
-#include <QtCore/QStaticPlugin>
-#include <QtCore/QCborMap>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/CoreAPI>
 #include <QtJambi/JavaAPI>
 #include <QtJambi/JObjectWrapper>
 #include <QtJambi/FunctionPointer>
 #include <QtJambi/StringAPI>
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 void registerPlugin(QtPluginInstanceFunction instanceFunction, const QString& className, const QJsonObject& metaData, const QList<const char*>& iids, QJsonObject pluginInfo = {}){
     for(const char* iid : iids){

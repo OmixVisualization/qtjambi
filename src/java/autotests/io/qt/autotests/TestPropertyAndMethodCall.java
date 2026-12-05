@@ -29,13 +29,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.math.*;
 import java.util.*;
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
@@ -48,8 +53,8 @@ public class TestPropertyAndMethodCall extends ApplicationInitializer {
 	private static TestQObject javaObject;
 //	private static TestPtrQObject javaObject2;
 
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitialize();
 		QMetaType.qRegisterMetaType(TestQObject.ExtendedColor.class);
 		QMetaType.qRegisterMetaType(TestQObject.DerivedQObject.class);
@@ -71,215 +76,200 @@ public class TestPropertyAndMethodCall extends ApplicationInitializer {
 		javaObject.metaObject().properties().forEach(p->System.out.println(p.typeName()+" "+p.name()));
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		object = null;
 		javaObject = null;
 		ApplicationInitializer.testDispose();
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallColor() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallColor(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallColorPtr() {
-		Assume.assumeTrue(General.internalAccess.useAnnotatedType());
+		Assumptions.assumeTrue(General.internalAccess.useAnnotatedType());
 		assertTrue(PropertyAndMethodCallTest.testMethodCallColorPtr(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallCustomJavaType() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallCustomJavaType(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallCustomQtEnum() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallCustomQtEnum(javaObject));
 	}
 
-	@Test
-	public void testMethodCallCustomQtEnum2() {
-		Assume.assumeTrue("Checking enum null in Qt6 makes no sense", QLibraryInfo.version().majorVersion()==5);
-		assertTrue(PropertyAndMethodCallTest.testMethodCallCustomQtEnum2(javaObject));
-	}
-
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallCustomQtValue() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallCustomQtValue(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallExtendedColor() {
-		Assume.assumeTrue("Extended value types are available since Qt6", QLibraryInfo.version().majorVersion()>5);
 		assertTrue(PropertyAndMethodCallTest.testMethodCallExtendedColor(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallCustomQtInterfaceValue() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallCustomQtInterfaceValue(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallDerivedQObject() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallDerivedQObject(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallEnum() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallEnum(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallNumber() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallNumber(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallQtEnum() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallQtEnum(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMethodCallQtFlags() {
 		assertTrue(PropertyAndMethodCallTest.testMethodCallQtFlags(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomJavaTypeCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyCustomJavaType(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyColorCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyColor(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyColorPtrCPP() {
-		Assume.assumeTrue(General.internalAccess.useAnnotatedType());
+		Assumptions.assumeTrue(General.internalAccess.useAnnotatedType());
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyColorPtr(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtEnumCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyCustomQtEnum(javaObject));
 	}
 
-	@Test
-	public void testFetchPropertyCustomQtEnum2CPP() {
-		Assume.assumeTrue("Checking enum null in Qt6 makes no sense", QLibraryInfo.version().majorVersion()==5);
-		assertTrue(PropertyAndMethodCallTest.testFetchPropertyCustomQtEnum2(javaObject));
-	}
-
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtValueCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyCustomQtValue(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyExtendedColorCPP() {
-		Assume.assumeTrue("Extended value types are available since Qt6", QLibraryInfo.version().majorVersion()>5);
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyExtendedColor(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtInterfaceValueCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyCustomQtInterfaceValue(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyDerivedQObjectCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyDerivedQObject(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomEnumCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyEnum(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyNumberCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyNumber(javaObject));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyQtEnumCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyQtEnum(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyQtFlagsCPP() {
 		assertTrue(PropertyAndMethodCallTest.testFetchPropertyQtFlags(javaObject));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomJavaTypeJAVA() {
 		assertEquals(javaObject.getCustomJavaType(), javaObject.property("customJavaType"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyColorJAVA() {
 		assertEquals(javaObject.getColor(), javaObject.property("color"));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testMemberProperty() {
 		assertEquals(javaObject.memberProperty, javaObject.property("member"));
 		assertTrue(javaObject.setProperty("member", "null"));
 		assertEquals("null", javaObject.memberProperty);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyColorPtrJAVA() {
 		assertEquals(javaObject.getColorPtr(), javaObject.property("colorPtr"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtEnumJAVA() {
 		assertEquals(javaObject.getCustomQtEnum(), javaObject.property("customQtEnum"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtEnum2JAVA() {
-		assertEquals(null, javaObject.property("customQtEnum2"));
+		assertNull(javaObject.property("customQtEnum2"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtValueJAVA() {
 		assertEquals(javaObject.getCustomQtValue(), javaObject.property("customQtValue"));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyExtendedColorJAVA() {
-		Assume.assumeTrue("Extended value types are available since Qt6", QLibraryInfo.version().majorVersion()>5);
 		assertEquals(javaObject.getExtendedColor(), javaObject.property("extendedColor"));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomQtInterfaceValueJAVA() {
 		assertEquals(javaObject.getCustomQtInterfaceValue(), javaObject.property("customQtInterfaceValue"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyDerivedQObjectJAVA() {
 		assertEquals(javaObject.getDerivedQObject(), javaObject.property("derivedQObject"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyCustomEnumJAVA() {
 		Object prop = javaObject.property("customEnum");
 		assertNotNull(prop);
 		assertEquals(javaObject.getEnum(), javaObject.property("customEnum"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyNumberJAVA() {
 		assertEquals(javaObject.getNumber(), javaObject.property("number"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyQtEnumJAVA() {
 		Object prop = javaObject.property("qtEnum");
 		assertNotNull(prop);
@@ -287,21 +277,21 @@ public class TestPropertyAndMethodCall extends ApplicationInitializer {
 		assertEquals(javaObject.getQtEnum(), prop);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyIntConstJAVA() {
 		Object prop = javaObject.property("intConst");
 		assertNotNull(prop);
 		assertEquals(42, prop);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyStaticIntConstJAVA() {
 		Object prop = javaObject.property("staticIntConst");
 		assertNotNull(prop);
 		assertEquals(142, prop);
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFetchPropertyQtFlagsJAVA() {
 		Object prop = javaObject.property("qtFlags");
 		assertNotNull(prop);
@@ -309,85 +299,76 @@ public class TestPropertyAndMethodCall extends ApplicationInitializer {
 		assertEquals(javaObject.getQtFlags(), prop);
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testConnectSignalsAndSlots() {
 		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
 	}
 
-	@Test
-	public void testSignalCustomEnumNULL() {
-		Assume.assumeTrue("Checking enum null in Qt6 makes no sense", QLibraryInfo.version().majorVersion()==5);
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
-		javaObject.customEnumChanged.emit(null);
-		assertEquals(null, object.receivedCustomEnum());
-	}
-
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalCustomEnum() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		javaObject.customEnumChanged.emit(TestQObject.CustomEnum.Entry3);
 		assertEquals(TestQObject.CustomEnum.Entry3, object.receivedCustomEnum());
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalCustomQtEnumNULL() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		javaObject.customQtEnumChanged.emit(null);
-		assertEquals(null, object.receivedCustomQtEnum());
+		assertNull(object.receivedCustomQtEnum());
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalCustomQtEnum() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		javaObject.customQtEnumChanged.emit(TestQObject.CustomQtEnum.Entry3);
 		assertEquals(TestQObject.CustomQtEnum.Entry3, object.receivedCustomQtEnum());
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalQtFlags() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		TestQObject.CustomQtFlags flags = new TestQObject.CustomQtFlags(TestQObject.CustomQtEnum.Entry1,
 				TestQObject.CustomQtEnum.Entry2);
 		javaObject.customQtFlagsChanged.emit(flags);
 		assertEquals(flags, object.receivedQtFlags());
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalCustomQtValue() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		TestQObject.CustomQtValue customQtValue = new TestQObject.CustomQtValue();
 		javaObject.customQtValueChanged.emit(customQtValue);
 		assertEquals(customQtValue, object.receivedCustomQtValue());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalCustomQtInterfaceValue() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		TestQObject.CustomQtInterfaceValue customQtInterfaceValue = new TestQObject.CustomQtInterfaceValue();
 		javaObject.customQtInterfaceValueChanged.emit(customQtInterfaceValue);
 		assertEquals(customQtInterfaceValue, object.receivedCustomQtInterfaceValue());
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalCustomJavaType() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		TestQObject.CustomJavaType customJavaType = new TestQObject.CustomJavaType();
 		javaObject.customJavaTypeChanged.emit(customJavaType);
 		assertEquals(customJavaType, object.receivedCustomJavaType());
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalDerivedQObject() {
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		TestQObject.DerivedQObject derivedObject = new TestQObject.DerivedQObject();
 		javaObject.derivedQObjectChanged.emit(derivedObject);
 		assertEquals(derivedObject, object.receivedDerivedQObject());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSignalExtendedColor() {
-		Assume.assumeTrue("Extended value types are available since Qt6", QLibraryInfo.version().majorVersion()>5);
-		assertTrue("did not connect all", object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()));
+		assertTrue(object.connectSignals(javaObject, General.internalAccess.useAnnotatedType()), "did not connect all");
 		TestQObject.ExtendedColor extendedColor = new TestQObject.ExtendedColor(QRgba64.fromRgba64(0x014691ab6));
 		javaObject.extendedColorChanged.emit(extendedColor);
 		assertEquals(extendedColor, object.receivedExtendedColor());
@@ -821,9 +802,5 @@ public class TestPropertyAndMethodCall extends ApplicationInitializer {
 		public boolean testExtendedColor(ExtendedColor extendedColor) {
 			return this.extendedColor.equals(extendedColor);
 		}
-	}
-	
-	public static void main(String args[]) {
-		org.junit.runner.JUnitCore.main(TestPropertyAndMethodCall.class.getName());
 	}
 }

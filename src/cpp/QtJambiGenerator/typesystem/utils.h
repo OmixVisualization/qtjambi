@@ -168,9 +168,10 @@ namespace TS {
             Remove      = 0x04,
             Set         = 0x08,
             Ignore      = 0x10,
-            ClearAdd    = 0x20,
-            ClearAddAll = 0x40,
-            Put         = 0x80,
+            Clear       = 0x20, // clears the variable; counterpart of Add/AddAll
+            Put         = 0x40,
+            ClearAdd    = Clear | Add,
+            ClearAddAll = Clear | AddAll,
 
             ActionsMask = 0xff,
 

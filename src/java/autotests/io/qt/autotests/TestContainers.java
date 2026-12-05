@@ -31,11 +31,10 @@ package io.qt.autotests;
 
 import static io.qt.autotests.generated.ContainerFactory.*;
 import static io.qt.autotests.generated.ContainerConverter.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.*;
 
-import org.junit.*;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -43,14 +42,10 @@ import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestContainers extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
-    @Test
+    @org.junit.jupiter.api.Test
     public void testListSort(){
     	List<String> list = new QStringList("F", "G", "A", "B", "D", "C");
     	list.listIterator();
@@ -73,10 +68,10 @@ public class TestContainers extends ApplicationInitializer {
     	assertEquals(4, iter.nextIndex());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testStringList(){
     	Object container = new QString("A::B").split("::");
-    	assertTrue(container instanceof QStringList);
+    	assertInstanceOf(QStringList.class, container);
     	QStringList list = (QStringList)container;
 		List<QString> qStringList = new ArrayList<QString>();
     	qStringList.add(new QString("C"));
@@ -89,7 +84,7 @@ public class TestContainers extends ApplicationInitializer {
     	assertEquals(QList.of(new QString("A"), new QString("B"), new QString("C"), new QString("D"), new QString("E"), new QString("F")), list);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_writeReadVectorOfPairs() {
         // Generate my data...
         // We change the generics from Double to Number to allow it to compile on ARM and non-ARM
@@ -120,7 +115,7 @@ public class TestContainers extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_objectChildren() {
         QObject root = new QObject();
         root.setObjectName("parentObject");
@@ -132,17 +127,17 @@ public class TestContainers extends ApplicationInitializer {
         child3.setObjectName("child3");
 
         List<QObject> children = root.children();
-        assertEquals(children.size(), 3);
-        assertEquals(children.get(0).objectName(), "child1");
-        assertEquals(children.get(1).objectName(), "child2");
-        assertEquals(children.get(2).objectName(), "child3");
+        assertEquals(3, children.size());
+        assertEquals("child1", children.get(0).objectName());
+        assertEquals("child2", children.get(1).objectName());
+        assertEquals("child3", children.get(2).objectName());
 
         assertEquals(children.get(0), child1);
         assertEquals(children.get(1), child2);
         assertEquals(children.get(2), child3);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_QStringList() {
     	List<String> libraryPaths = QCoreApplication.libraryPaths();
     	try {
@@ -164,124 +159,124 @@ public class TestContainers extends ApplicationInitializer {
     	}
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testLists() {
         List<Integer> l = new ArrayList<Integer>();
         for (int i = 0; i < 10; ++i)
             l.add(i);
 
         List<Integer> l2 = do_QList_of_int(l);
-        assertTrue(l2 != null);
+        assertNotNull(l2);
         assertEquals(l, l2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testHash() {
         HashMap<String, String> h = new HashMap<String, String>();
         for (int i = 0; i < 10; ++i)
             h.put("key_" + String.valueOf(i), "value_" + String.valueOf(i));
         Map<String, String> h2 = do_QHash_of_strings(h);
-        assertTrue(h2 != null);
+        assertNotNull(h2);
         assertEquals(h, h2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testMap() {
         SortedMap<String, String> s = new TreeMap<String, String>();
         for (int i = 0; i < 10; ++i)
             s.put("key_" + String.valueOf(i), "value_" + String.valueOf(i));
         SortedMap<String, String> s2 = do_QMap_of_strings(s);
-        assertTrue(s2 != null);
+        assertNotNull(s2);
         assertEquals(s, s2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testStringList() {
         List<String> s = new ArrayList<String>();
         for (int i = 0; i < 10; ++i)
             s.add("value_" + String.valueOf(i));
 
         List<String> s2 = do_QStringList(s);
-        assertTrue(s2 != null);
+        assertNotNull(s2);
         assertEquals(s, s2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQPair() {
         QPair<Integer, Integer> p1 = new QPair<Integer, Integer>(1, 2);
         QPair<Integer, Integer> p2 = do_QPair_of_ints(p1);
 
-        assertTrue(p1 != null);
-        assertTrue(p1.first != null);
-        assertTrue(p1.second != null);
-        assertTrue(p2 != null);
-        assertTrue(p2.first != null);
-        assertTrue(p2.second != null);
+        assertNotNull(p1);
+        assertNotNull(p1.first);
+        assertNotNull(p1.second);
+        assertNotNull(p2);
+        assertNotNull(p2.first);
+        assertNotNull(p2.second);
 
         assertEquals(p1, p2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testStack() {
         ArrayDeque<Integer> s = new ArrayDeque<Integer>();
         for (int i = 0; i < 10; ++i)
             s.push(i);
         Collection<Integer> s2 = do_QStack_of_int(s);
-        assertTrue(s2 != null);
+        assertNotNull(s2);
         assertEquals(new ArrayList<Integer>(s), new ArrayList<Integer>(s2));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQStack() {
         QStack_int s = new QStack_int();
         for (int i = 0; i < 10; ++i)
             s.push(i);
         Collection<Integer> s2 = do_QStack_of_int(s);
-        assertTrue(s2 != null);
+        assertNotNull(s2);
         assertEquals(new ArrayList<Integer>(s), new ArrayList<Integer>(s2));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testSet() {
         Set<Integer> s = new HashSet<Integer>();
         for (int i = 0; i < 10; ++i)
             s.add(i);
         Set<Integer> s2 = do_QSet_of_int(s);
-        assertTrue(s2 != null);
+        assertNotNull(s2);
         assertEquals(s, s2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQSet() {
         QSet_int s = new QSet_int();
         for (int i = 0; i < 10; ++i)
             s.insert(i);
         Set<Integer> s2 = do_QSet_of_int(s);
-        assertTrue(s2 != null);
+        assertNotNull(s2);
         assertEquals(s2, s);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQueue() {
         Queue<Integer> q = new LinkedList<Integer>();
         for (int i = 0; i < 10; ++i)
             q.add(i);
         Queue<Integer> q2 = do_QQueue_of_int(q);
-        assertTrue("queue object exists", q2 != null);
-        assertEquals("queues are not equals", q, q2);
+        assertNotNull(q2, "queue object exists");
+        assertEquals(q, q2, "queues are not equals");
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQQueue() {
         QQueue_int q = new QQueue_int();
         for (int i = 0; i < 10; ++i)
             q.append(i);
         Queue<Integer> q2 = do_QQueue_of_int(q);
-        assertTrue("queue object exists", q2 != null);
-        assertEquals("queues are not equals", new ArrayList<Integer>(q), new ArrayList<Integer>(q2));
+        assertNotNull(q2, "queue object exists");
+        assertEquals(new ArrayList<Integer>(q), new ArrayList<Integer>(q2), "queues are not equals");
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQList_iterator() {
     	QList_int list = new QList_int();
     	list.add(1);
@@ -293,47 +288,43 @@ public class TestContainers extends ApplicationInitializer {
     		k++;
     		s += i;
     	}
-    	assertEquals("list count", 3, k);
-    	assertEquals("sum of list entries", 6, s);
+    	assertEquals(3, k, "list count");
+    	assertEquals(6, s, "sum of list entries");
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testQList_outofbounds() {
         QList_int list = new QList_int();
-        try { 
-        	list.remove(23, 14); 
-        	fail("IndexOutOfBoundsException expected to be thrown");
-    	} catch (IndexOutOfBoundsException e) {
-    	}
+        assertThrows(IndexOutOfBoundsException.class, () -> list.remove(23, 14));
 
         boolean got;
 
-        got = false; try { list.get(10); } catch (Exception e) { got = true; } assertTrue("exception expected", got);
-        got = false; try { list.set(23, 14); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.removeLast(); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.removeFirst(); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.takeLast(); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.takeFirst(); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.move(14, 15); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.swapItemsAt(15, 14); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.remove((Object)14); } catch (Exception e) { got =true; } assertFalse("exception unexpected", got);
-        got = false; try { list.takeAt(14); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.removeAt(23); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.takeAt(23); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.mid(23, 14); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.move(23, 14); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
-        got = false; try { list.insert(list.size()+1, 0); } catch (Exception e) { got =true; } assertTrue("exception expected", got);
+        got = false; try { list.get(10); } catch (Exception e) { got = true; } assertTrue(got, "exception expected");
+        got = false; try { list.set(23, 14); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.removeLast(); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.removeFirst(); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.takeLast(); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.takeFirst(); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.move(14, 15); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.swapItemsAt(15, 14); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.remove((Object)14); } catch (Exception e) { got =true; } assertFalse(got, "exception unexpected");
+        got = false; try { list.takeAt(14); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.removeAt(23); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.takeAt(23); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.mid(23, 14); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.move(23, 14); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
+        got = false; try { list.insert(list.size()+1, 0); } catch (Exception e) { got =true; } assertTrue(got, "exception expected");
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQMap_int() {
     	QMap_int map = new QMap_int();
     	map.insert(0, 1);
     	map.insert(1, 5);
     	map.insert(2, 9);
     	map.insert(2, 10);
-    	assertEquals("map size", 3, map.size());
-    	assertEquals("number of 1 values", Integer.valueOf(5), map.value(1));
+    	assertEquals(3, map.size(), "map size");
+    	assertEquals(Integer.valueOf(5), map.value(1), "number of 1 values");
     	int c=0;
     	int k=0;
     	int v=0;
@@ -342,9 +333,9 @@ public class TestContainers extends ApplicationInitializer {
     		k += p.first;
     		v += p.second;
     	}
-    	assertEquals("map count", 3, c);
-    	assertEquals("sum of map keys", 3, k);
-    	assertEquals("sum of map values", 16, v);
+    	assertEquals(3, c, "map count");
+    	assertEquals(3, k, "sum of map keys");
+    	assertEquals(16, v, "sum of map values");
     	c=0;
     	k=0;
     	v=0;
@@ -353,25 +344,25 @@ public class TestContainers extends ApplicationInitializer {
     		k += p.getKey();
     		v += p.getValue();
     	}
-    	assertEquals("entry set count", 3, c);
-    	assertEquals("sum of entry set keys", 3, k);
-    	assertEquals("sum of entry set values", 16, v);
-    	assertEquals("entry set size", 3, map.entrySet().size());
-    	assertEquals("tail map size", 2, map.tailMap(1).size());
-    	assertEquals("head map size", 1, map.headMap(1).size());
-    	assertEquals("sub map size", 0, map.subMap(1, 1).size());
-    	assertEquals("sub map size", 1, map.subMap(1, 2).size());
+    	assertEquals(3, c, "entry set count");
+    	assertEquals(3, k, "sum of entry set keys");
+    	assertEquals(16, v, "sum of entry set values");
+    	assertEquals(3, map.entrySet().size(), "entry set size");
+    	assertEquals(2, map.tailMap(1).size(), "tail map size");
+    	assertEquals(1, map.headMap(1).size(), "head map size");
+    	assertEquals(0, map.subMap(1, 1).size(), "sub map size");
+    	assertEquals(1, map.subMap(1, 2).size(), "sub map size");
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testQHash_int() {
     	QHash_int map = new QHash_int();
     	map.insert(0, 1);
     	map.insert(1, 5);
     	map.insert(2, 9);
     	map.insert(2, 10);
-    	assertEquals("hash size", 3, map.size());
-    	assertEquals("number of 1 values", Integer.valueOf(5), map.value(1));
+    	assertEquals(3, map.size(), "hash size");
+    	assertEquals(Integer.valueOf(5), map.value(1), "number of 1 values");
     	int c=0;
     	int k=0;
     	int v=0;
@@ -380,9 +371,9 @@ public class TestContainers extends ApplicationInitializer {
     		k += p.first;
     		v += p.second;
     	}
-    	assertEquals("hash count", 3, c);
-    	assertEquals("sum of map keys", 3, k);
-    	assertEquals("sum of map values", 16, v);
+    	assertEquals(3, c, "hash count");
+    	assertEquals(3, k, "sum of map keys");
+    	assertEquals(16, v, "sum of map values");
     	c=0;
     	k=0;
     	v=0;
@@ -391,13 +382,13 @@ public class TestContainers extends ApplicationInitializer {
     		k += p.getKey();
     		v += p.getValue();
     	}
-    	assertEquals("entry set count", 3, c);
-    	assertEquals("sum of entry set keys", 3, k);
-    	assertEquals("sum of entry set values", 16, v);
-    	assertEquals("entry set size", 3, map.entrySet().size());
+    	assertEquals(3, c, "entry set count");
+    	assertEquals(3, k, "sum of entry set keys");
+    	assertEquals(16, v, "sum of entry set values");
+    	assertEquals(3, map.entrySet().size(), "entry set size");
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_create_QList_QPoint() {
     	@SuppressWarnings("deprecation")
 		int typePrev = QMetaType.type("QList<QPoint>");
@@ -452,7 +443,7 @@ public class TestContainers extends ApplicationInitializer {
     	assertEquals(1, pointList.size());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_create_QList_QPair() {
     	QMetaType pairType = QMetaType.fromType(QPair.class, QMetaType.fromType(int.class), QMetaType.fromType(int.class));
     	QList<QPair<Integer,Integer>> pointList = new QList<>(pairType);
@@ -472,7 +463,7 @@ public class TestContainers extends ApplicationInitializer {
     	assertFalse(pointList.startsWith(new QPair<>(1,2)));
     	pointList.swapItemsAt(0, 1);
     	assertTrue(pointList.startsWith(new QPair<>(1,2)));
-    	assertFalse(pointList.equals(new QList<>(pairType)));
+        assertNotEquals(pointList, new QList<>(pairType));
     	assertEquals(new QPair<>(100,200), pointList.value(100, new QPair<>(100,200)));
     	pointList.removeAt(1);
     	assertEquals(new QPair<>(5,6), pointList.takeAt(2));
@@ -502,7 +493,7 @@ public class TestContainers extends ApplicationInitializer {
     	assertEquals(1, pointList.size());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_create_QStack_QPoint() {
     	QStack<QPoint> pointList = new QStack<>(QPoint.class);
     	pointList.reserve(20);
@@ -537,7 +528,7 @@ public class TestContainers extends ApplicationInitializer {
     	pointList.insert(1, new QPoint(30,30));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_create_QSet_QPoint() {
     	QMetaType typePre = QMetaType.fromName("QSet<QPointF>");
     	assertFalse(typePre.isValid());
@@ -578,7 +569,7 @@ public class TestContainers extends ApplicationInitializer {
     	pointSet.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_create_SetList() {
     	int setId = QMetaType.qRegisterMetaType(QSet.class, QMetaType.fromType(String.class));
     	QList<QSet<String>> setList = new QList<>(new QMetaType(setId));
@@ -597,211 +588,112 @@ public class TestContainers extends ApplicationInitializer {
     }
     
     @SuppressWarnings({ "unchecked", "rawtypes" })
-	@Test
+	@org.junit.jupiter.api.Test
     public void testContainerTypeMismatch() {
-		QList container = new QList<>(QRunnable.class);
-    	try {
+		{
+            QList container = new QList<>(QRunnable.class);
+            assertThrows(IllegalArgumentException.class, () -> container.append(new QWidget()));
+            assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+            assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+            container.append(QRunnable.of(() -> {
+            }));
+            container.append((QRunnable) () -> {
+            });
+        }
+        {
+            QList container = createListOfRunnables();
+            assertThrows(IllegalArgumentException.class, () -> container.append(new QWidget()));
+            assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+            assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+            container.append(QRunnable.of(() -> {
+            }));
+            container.append((QRunnable) () -> {
+            });
+        }
+
+		{
+			QList container = createListOfEasingFunctions();
+			assertThrows(IllegalArgumentException.class, () -> container.append(new QWidget()));
+			assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+			assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+			assertThrows(IllegalArgumentException.class, () -> {
+				container.append(QRunnable.of(() -> {
+			    }));
+			});
+			container.append((QEasingCurve.EasingFunction) d -> d);
+		}
+		{
+			QList container = createListOfListOfRunnables();
+			assertThrows(IllegalArgumentException.class, () -> container.append(new QWidget()));
+			assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+			assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+			assertThrows(IllegalArgumentException.class, () -> {
+				container.append((QRunnable) () -> {
+			    });
+			});
+			container.add(new ArrayList<>());
+			container.add(Arrays.asList(QRunnable.of(() -> {
+		    })));
+			container.addAll(new ArrayList<>());
+			assertThrows(IllegalArgumentException.class, () -> container.addAll(Arrays.asList(1)));
+		}
+		{
+			QList container = new QList<>(QObject.class);
 			container.append(new QWidget());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
+			assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+			assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+			assertThrows(IllegalArgumentException.class, () -> {
+				container.append(QRunnable.of(() -> {
+			    }));
+			});
+			QObject object = new QObject();
+			object.dispose();
+			assertThrows(QNoNativeResourcesException.class, () -> container.append(object));
 		}
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	container.append(QRunnable.of(()->{}));
-    	container.append((QRunnable)()->{});
-    	
-    	container = createListOfRunnables();
-    	try {
+		{
+			QList container = new QList<>(QWidget.class);
 			container.append(new QWidget());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
+			container.append(new QCheckBox());
+			QCheckBox object = new QCheckBox();
+			object.dispose();
+			assertThrows(QNoNativeResourcesException.class, () -> container.append(object));
+			assertThrows(IllegalArgumentException.class, () -> container.append(new QObject()));
+			assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+			assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+			assertThrows(IllegalArgumentException.class, () -> {
+				container.append(QRunnable.of(() -> {
+			    }));
+			});
 		}
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
+		{
+			QList container = new QList<>(int.class);
+			assertThrows(IllegalArgumentException.class, () -> container.append(new QWidget()));
+			assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+			assertThrows(IllegalArgumentException.class, () -> container.append("ABC"));
+			assertThrows(IllegalArgumentException.class, () -> container.append("2"));
+			assertThrows(IllegalArgumentException.class, () -> {
+				container.append(QRunnable.of(() -> {
+			    }));
+			});
+			container.append(5);
 		}
-    	try {
+		{
+			QList container = new QStringList();
+			assertThrows(IllegalArgumentException.class, () -> container.append(new QWidget()));
+			assertThrows(IllegalArgumentException.class, () -> container.append(new Object()));
+			assertThrows(IllegalArgumentException.class, () -> {
+				container.append(QRunnable.of(() -> {
+			    }));
+			});
 			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
 		}
-    	container.append(QRunnable.of(()->{}));
-    	container.append((QRunnable)()->{});
-    	
-    	container = createListOfEasingFunctions();
-    	try {
-			container.append(new QWidget());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-	    	container.append(QRunnable.of(()->{}));
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	container.append((QEasingCurve.EasingFunction)d->d);
-    	
-    	container = createListOfListOfRunnables();
-    	try {
-			container.append(new QWidget());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-	    	container.append((QRunnable)()->{});
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	container.add(new ArrayList<>());
-    	container.add(Arrays.asList(QRunnable.of(()->{})));
-    	container.addAll(new ArrayList<>());
-    	try {
-	    	container.addAll(Arrays.asList(1));
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	
-    	container = new QList<>(QObject.class);
-		container.append(new QWidget());
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-    		container.append(QRunnable.of(()->{}));
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-    		QObject object = new QObject();
-    		object.dispose();
-    		container.append(object);
-			assertTrue("QNoNativeResourcesException expected to be thrown", false);
-		} catch (QNoNativeResourcesException e) {
-		}
-    	
-    	container = new QList<>(QWidget.class);
-		container.append(new QWidget());
-		container.append(new QCheckBox());
-    	try {
-    		QCheckBox object = new QCheckBox();
-    		object.dispose();
-    		container.append(object);
-			assertTrue("QNoNativeResourcesException expected to be thrown", false);
-		} catch (QNoNativeResourcesException e) {
-		}
-		try {
-			container.append(new QObject());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-		try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-        	container.append(QRunnable.of(()->{}));
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	
-    	container = new QList<>(int.class);
-    	try {
-			container.append(new QWidget());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("ABC");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append("2");
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-    		container.append(QRunnable.of(()->{}));
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	container.append(5);
-    	
-    	container = new QStringList();
-    	try {
-			container.append(new QWidget());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			container.append(new Object());
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-        	container.append(QRunnable.of(()->{}));
-			fail("IllegalArgumentException expected to be thrown");
-		} catch (IllegalArgumentException e) {
-		}
-		container.append("ABC");
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testVariantListOverwrite() {
 		ContainerTest.toQVariantList(new ArrayList<>());
 		QMetaType easingFunction = QMetaType.fromType(QEasingCurve.EasingFunction.class);
 		QMetaType listType = QMetaType.fromType(QList.class, easingFunction);
-		assertFalse("QVariantList".equals(""+listType.name()));
+        assertNotEquals("QVariantList", listType.name());
 	}
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestContainers.class.getName());
-    }
 }

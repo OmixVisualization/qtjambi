@@ -88,26 +88,26 @@ jobjectArray extendEnumValues(JNIEnv *env, jclass enumClass, jobjectArray values
     env->SetObjectArrayElement(values, length, newEntry);
     static std::function<void(JNIEnv *, jclass, jobjectArray, jobject)> extendEnumFn = [](JNIEnv *env) -> std::function<void(JNIEnv *, jclass, jobjectArray, jobject)>{
 #if defined(Q_OS_ANDROID)
-        // this is Android JDK
-        jobject sharedConstantsCacheField = Java::QtJambi::ClassAnalyzerUtility::findDeclaredField(env, Java::Runtime::Enum::getClass(env), false, env->NewStringUTF("sharedConstantsCache"), nullptr);
-        jfieldID sharedConstantsCache{nullptr};
-        if(sharedConstantsCacheField){
-            sharedConstantsCache = env->FromReflectedField(sharedConstantsCacheField);
-        }
+        // this is Android JDK: Enum.valueOf takes the constants from the static Enum.sharedConstantsCache
+        // (libcore.util.BasicLruCache, an anonymous subclass computing the entries by values()); evicting it
+        // makes valueOf see the extended values. Both are hidden APIs: without access the lookups fail.
+        // JNI lookups instead of getDeclaredFields/getDeclaredMethods: evictAll is declared in the superclass.
+        jfieldID sharedConstantsCache = env->GetStaticFieldID(Java::Runtime::Enum::getClass(env), "sharedConstantsCache", "Llibcore/util/BasicLruCache;");
+        if(env->ExceptionCheck())
+            env->ExceptionClear();
         if(sharedConstantsCache){
             if(jobject cache = env->GetStaticObjectField(Java::Runtime::Enum::getClass(env), sharedConstantsCache)){
-                jclass cacheClass = env->GetObjectClass(cache);
-                jobject evictAllMethod = Java::QtJambi::ClassAnalyzerUtility::findDeclaredMethod0(env, cacheClass, false, env->NewStringUTF("evictAll"), nullptr);
-                jmethodID evictAll{nullptr};
-                if(evictAllMethod){
-                    evictAll = env->FromReflectedMethod(evictAllMethod);
-                    if(evictAll){
-                        return [cacheWrapper = JObjectWrapper(env, cache), evictAll](JNIEnv *env, jclass, jobjectArray, jobject){
-                            env->CallVoidMethod(cacheWrapper.object(env), evictAll);
-                            JavaException::check(env QTJAMBI_STACKTRACEINFO );
-                        };
-                    }
+                jmethodID evictAll = env->GetMethodID(env->GetObjectClass(cache), "evictAll", "()V");
+                if(env->ExceptionCheck())
+                    env->ExceptionClear();
+                if(evictAll){
+                    return [cacheWrapper = JObjectWrapper(env, cache), evictAll](JNIEnv *env, jclass, jobjectArray, jobject){
+                        env->CallVoidMethod(cacheWrapper.object(env), evictAll);
+                        JavaException::check(env QTJAMBI_STACKTRACEINFO );
+                    };
                 }
+            }else if(env->ExceptionCheck()){
+                env->ExceptionClear();
             }
         }
 #endif

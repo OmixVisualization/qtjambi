@@ -67,26 +67,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DCore::Quick::Quick3DConfiguration"
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambiQml/hashes.h"
-                location: Include.Global
-            }
-        }
-        ModifyFunction{
-            signature: "setControlledCamera(Qt3DRender::QCamera*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    variableName: "__rcControlledCamera"
-                    action: ReferenceCount.Set
-                }
-            }
-        }
-    }
-    
-    ObjectType{
         name: "Qt3DCore::Quick::Quick3DEntity"
         ExtraIncludes{
             Include{
@@ -108,16 +88,6 @@ TypeSystem{
     
     ObjectType{
         name: "Qt3DCore::Quick::Quick3DNode"
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambiQml/hashes.h"
-                location: Include.Global
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DCore::Quick::Quick3DTransform"
         ExtraIncludes{
             Include{
                 fileName: "QtJambiQml/hashes.h"

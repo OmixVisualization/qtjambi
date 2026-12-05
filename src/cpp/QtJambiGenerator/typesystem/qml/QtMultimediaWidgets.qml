@@ -43,12 +43,4 @@ TypeSystem{
     ObjectType{
         name: "QVideoWidget"
     }
-    
-    ObjectType{
-        name: "QCameraViewfinder"
-    }
-    
-    ObjectType{
-        name: "QVideoWidgetControl"
-    }
 }

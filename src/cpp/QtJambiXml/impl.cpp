@@ -28,6 +28,7 @@
 ****************************************************************************/
 
 #include <QtCore/QMutex>
+#include "hashes.h"
 #include "utils_p.h"
 
 namespace Java{

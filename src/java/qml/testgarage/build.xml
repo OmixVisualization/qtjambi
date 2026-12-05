@@ -45,7 +45,7 @@
 				<path id="sourcedirs">
 					<pathelement location="${java.srcdir}/qml/${dir-name}"/>
 				</path>
-				<ant antfile="${basedir}/../qml.xml" inheritrefs="true" target="build-qml">
+				<ant antfile="${basedir}/../qml.xml" inheritrefs="true" target="-qml.build">
 					<property name="module" value="${module-name}"/>
 					<property name="module-dir" value="${module-dir}"/>
 					<property name="jar.excludes" value="qmldir"/>

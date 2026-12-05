@@ -604,10 +604,6 @@ TypeSystem{
     }
     
     InterfaceType{
-        name: "QDesignerBrushManagerInterface"
-    }
-    
-    InterfaceType{
         name: "QDesignerContainerExtension"
         ModifyFunction{
             signature: "addWidget(QWidget*)"
@@ -815,17 +811,6 @@ TypeSystem{
         name: "QDesignerFormWindowToolInterface"
         Rejection{functionName: "loadFromDom"}
         Rejection{functionName: "saveToDom"}
-        ModifyFunction{
-            signature: "handleEvent(QWidget*,QWidget*,QEvent*)"
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
-        }
-    }
-    
-    InterfaceType{
-        name: "QDesignerIconCacheInterface"
     }
     
     ObjectType{
@@ -892,7 +877,6 @@ TypeSystem{
             signature: "indexOf(QLayoutItem*)const"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 ReferenceCount{
                     action: ReferenceCount.Ignore
                 }
@@ -1254,10 +1238,6 @@ TypeSystem{
                 }
             }
         }
-    }
-    
-    InterfaceType{
-        name: "QDesignerScriptExtension"
     }
     
     InterfaceType{

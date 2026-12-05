@@ -37,9 +37,33 @@ You can specify Java system properties as start argument `-Dproperty=value` or i
 If you don't specify QtJambi's native location in library path QtJambi will extract libraries from native bundles to temporary directory each time at program startup.
 Typically, it is a process specific directory purged at program termination. This behavior can be adapted with following properties:
 
-* `io.qt.deploymentdir` - Specify `temp` to let QtJambi extract libraries to temporary directory (default), `user` for user's application data directory and `common` for common program data directory. Specify a target directory (`io.qt.deploymentdir=<path>`) to let them be extracted at the specified location.
+* `io.qt.deploymentdir` - Specify `temp` to let QtJambi extract libraries to temporary directory (default), `user` for the user's cache directory and `common` for the machine-wide cache directory. Specify a target directory (`io.qt.deploymentdir=<path>`) to let them be extracted at the specified location. Except for `temp`, the extracted libraries are kept and reused by subsequent program starts, which considerably reduces startup time.
+  * `user` extracts to
+    * Windows: `%LOCALAPPDATA%\QtJambi`
+    * macOS: `~/Library/Caches/QtJambi`
+    * Linux and other Unix systems: `$XDG_CACHE_HOME/qtjambi`, by default `~/.cache/qtjambi`
+    
+    On macOS and Linux, QtJambi restricts this directory to its owner (permissions `0700`). It logs a warning if the directory belongs to another user or is a symbolic link.
+  * `common` extracts to
+    * Windows: `%ProgramData%\QtJambi`
+    * macOS: `/Library/Caches/QtJambi`
+    * Linux and other Unix systems: `/var/cache/qtjambi`
+    
+    On Linux, `/var/cache` is writable by administrators only. Thus, `/var/cache/qtjambi` has to be populated in advance, e.g. by an installer running the application with administrator rights. Libraries are extracted on demand, so such a run only provides the libraries the application actually loads. On macOS, `/Library/Caches` is writable by all users (sticky bit): the first user starting an application with `common` creates `/Library/Caches/QtJambi` and owns it, other users cannot extract to it afterwards. Create and populate it in advance as administrator if it is shared by several users. On macOS and Linux, QtJambi uses the machine-wide directory only if it belongs to root or the current user, is not writable by group or others and is not a symbolic link; if it does not exist, it must be possible to create it. Otherwise, QtJambi logs a warning and extracts to the user's cache directory instead. On Windows, `%ProgramData%` is writable by all users by default. Restrict the write permissions of `%ProgramData%\QtJambi` if the directory is shared by several users, otherwise one user could place libraries loaded by another user. QtJambi logs a warning if other users are allowed to add files to this directory.
+
+  To populate a persistent location in advance, e.g. the machine-wide directory with administrator rights, run the extractor with the same class path as the application (QtJambi jars and all native bundles):
+  ```
+  java -cp <jars> io.qt.internal.LibraryExtractor common
+  ```
+  Instead of `common`, specify `user` or a directory. The extractor extracts all libraries, plugins and QML files of all native bundles on the class path without loading them. It reports every file it cannot extract and exits with code 1 in this case.
+
+  In these persistent locations (`user`, `common` or a path), every native bundle is extracted to a subdirectory named after a hash of its content, e.g. `v6.12.1-windows-x64/qtjambi-693e68d4fe279d43` and `v6.12.1-windows-x64/Qt6.12.1-4cd44f02102dfdcd` for all Qt libraries. Thus, a changed bundle of the same version gets a new directory and never reuses stale files. Files are written atomically, so several processes may start concurrently and an interrupted extraction is repaired at the next start.
+
+  On Windows, libraries can only be loaded from paths with at most 251 characters (`java.exe` is not long-path aware, so `LongPathsEnabled` has no effect). Below the specified directory, QtJambi needs up to about 140 characters, so a directory specified by `io.qt.deploymentdir=<path>` should not be longer than about 110 characters. If it is too long, QtJambi logs a warning and extracts to the user's cache directory (`user`) instead.
+* `io.qt.deployment-cleanup-days` - Number of days after which unused directories in a persistent deployment location (`io.qt.deploymentdir` set to `user`, `common` or a path) are deleted in the background, including those of other QtJambi versions. Default is `30`, `0` disables the cleanup.
 * `io.qt.keep-temp-deployment` - Specify `true` to avoid library deletion at program termination. The libraries remain in temporary directory instead.
 * `io.qt.no-native-deployment` - Specify `true` if you want to inhibit the search for native library bundles at all and load QtJambi from library path instead.
+* `io.qt.software-opengl` - (Windows only) Controls the extraction of Qt's software OpenGL library `opengl32sw.dll`, which Qt only loads if no usable OpenGL driver is available or software rendering is requested. Specify `async` (default) to extract it in a background thread (loading QtOpenGL waits for it), `lazy` to extract it when QtOpenGL is loaded and `eager` to extract it together with QtGui. Setting `QT_OPENGL=software` implies `eager`. Use `eager` if your application creates OpenGL contexts by means of QtGui only (e.g. `QOpenGLContext` without any OpenGL-related module) and must run on systems without OpenGL driver.
 
 Library extraction only takes place if QtJambi does not detect the required libraries elsewhere (e.g. in `io.qt.library-path-override`, `java.library.path` or system's library path).
 
@@ -53,13 +77,13 @@ The extraction behavior can be adapted by following properties:
 
 Along with debuginfo files, source code files could be extracted. However, this is not done unless you specify a target sources directory:
 
-* `io.qt.sourcesdir` - Specify `temp` to let QtJambi extract source code files to temporary directory, `user` for user's application data directory and `common` for common program data directory. Specify a target directory (`io.qt.sourcesdir=<path>`) to let them be extracted at the specified location.
+* `io.qt.sourcesdir` - Specify `temp` to let QtJambi extract source code files to temporary directory, `user` for the user's cache directory and `common` for the machine-wide cache directory (same locations as for `io.qt.deploymentdir`). Specify a target directory (`io.qt.sourcesdir=<path>`) to let them be extracted at the specified location.
 
 ## Development
 
 For development purpose it is possible to let QtJambi extract header files from native bundles. 
 
-* `io.qt.headersdir` - Specify `user` to let QtJambi extract header files to user's application data directory. Specify `common` to let them be extracted to common program data directory. Specify a target directory to let them be extracted there.
+* `io.qt.headersdir` - Specify `user` to let QtJambi extract header files to the user's cache directory. Specify `common` to let them be extracted to the machine-wide cache directory (same locations as for `io.qt.deploymentdir`). Specify a target directory to let them be extracted there. On Windows (MSVC), the import libraries `lib/QtJambi*.lib` contained in the generator bundle are extracted to this directory as well, next to the header files, to link generated code against QtJambi. They are not extracted otherwise.
 
 ## QtJambi Runtime
 
@@ -72,6 +96,8 @@ For development purpose it is possible to let QtJambi extract header files from 
 * `io.qt.avoid-jni-global-references` - Specify `true` to avoid using JNI global references. Instead, QtJambi will use a Java `HashMap` to manage references. (default on Android)
 * `io.qt.use-jni-global-references` - Only on Android: Specify `true` to let QtJambi use JNI global references instead of `HashMap` to manage references.
 * `io.qt.disable-thread-purger` - Specify `true` to not starting a watcher thread for purging Java-related thread data.
+* `io.qt.legacy-function-pointers` - Specify `true` to create native function pointers for Java callbacks (e.g. `QEasingCurve.setCustomType`, `QVariantAnimation.registerInterpolator`) from precompiled functions and function pointer libraries instead of allocating them in executable memory at runtime (legacy option). Runtime allocation is the default since QtJambi 6.12.1 on Windows x64/arm64, Linux x64/arm64, macOS and Android; on other platforms, or if the system refuses executable memory, QtJambi uses the legacy function pointers automatically. Alternatively set the environment variable `QTJAMBI_LEGACY_FUNCTION_POINTERS`.
+* `io.qt.disable-invalid-modelindex-singleton` - Specify `true` to convert every invalid `QModelIndex` passed from Qt to Java into a separate Java copy. By default, all invalid `QModelIndex` objects share one immutable Java object (since QtJambi 6.12.1).
 * `io.qt.resourcepath` - (semi)colon-separated list of jar files or directories to be added as Qt resource path at initialization. Skips classpath from being used.
 * `io.qt.no-classpath-to-resourcepath` - Specify `true` to not adding Java classpath to Qt resource path. You may neeed to do this manually by using `QResource.addClassPath`.
 * `io.qt.no-directories-to-resourcepath` - Specify `true` to not adding Java classpath directories to Qt resource path (jar files only). This has no effect on `QResource.addClassPath`.
@@ -92,9 +118,10 @@ Along with this use program argument `-qmljsdebugger=...` to enable QML debuggin
 
 * `io.qt.experimental.fast-jni` - Specify `true` to enable improved gathering of JNI environment during native calls
 * `io.qt.experimental.fast-jni-for-overrides` - Specify `true` to enable improved gathering of JNI environment during native virtual calls
+* ~~`io.qt.experimental.allocated-function-pointers`~~ - _enabled by default since QtJambi 6.12.1, see `io.qt.legacy-function-pointers`. `false` still selects the legacy function pointers; the environment variable `QTJAMBI_ALLOCATED_FUNCTION_POINTERS` is no longer evaluated._
 
 Following properties deal with the improvement of item model performance:
 
 * `io.qt.experimental.item-model-cached-virtuals` - Specify `true` to cache the return values of item model's `rowCount()` and `columnCount()` to improve performance of item views.
-* `io.qt.experimental.enable-invalid-modelindex-singleton` - Specify `true` to use one single Java object to represent invalid `QModelIndex` instead of copies.
+* ~~`io.qt.experimental.enable-invalid-modelindex-singleton`~~ - _enabled by default since QtJambi 6.12.1, see `io.qt.disable-invalid-modelindex-singleton`._
 * `io.qt.experimental.enable-ephemeral-modelindexes` - Specify `true` to call virtual Java methods with an alias for QModelIndex arguments instead of submitting a copies. These alias objects are invalidated after use.

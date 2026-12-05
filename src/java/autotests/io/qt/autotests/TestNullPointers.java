@@ -29,12 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QRect;
 import io.qt.core.QSize;
@@ -45,12 +44,8 @@ import io.qt.widgets.QLayoutItem;
 import io.qt.widgets.QVBoxLayout;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestNullPointers extends ApplicationInitializer {
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-    	testInitializeWithWidgets();
-    }
-	
     @Test
     public void testBoxLayoutAddWidget() {
         QVBoxLayout layout = new QVBoxLayout();
@@ -62,7 +57,7 @@ public class TestNullPointers extends ApplicationInitializer {
             e = f;
         }
 
-        assertTrue(e instanceof NullPointerException);
+        assertInstanceOf(NullPointerException.class, e);
     }
 
     static class MyLayout extends QLayout {
@@ -103,7 +98,7 @@ public class TestNullPointers extends ApplicationInitializer {
 
     @Test
     public void testBlah() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         QWidget w = new QWidget();
 
         MyLayout l = new MyLayout();
@@ -114,9 +109,5 @@ public class TestNullPointers extends ApplicationInitializer {
         w.show();
 
         QApplication.processEvents();
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNullPointers.class.getName());
     }
 }

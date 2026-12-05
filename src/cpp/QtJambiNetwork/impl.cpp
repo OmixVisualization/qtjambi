@@ -27,15 +27,12 @@
 **
 ****************************************************************************/
 
-#include <QtCore/QMutex>
-#include <QtNetwork>
+#include "pch_p.h"
+
 #include <QtJambi/Global>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/JObjectWrapper>
 #include <QtJambi/JavaAPI>
-
-#include <QtJambi/Cast>
-#include "utils_p.h"
 
 namespace Java{
 namespace QtNetwork{

@@ -28,10 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QOperatingSystemVersion;
@@ -40,12 +39,8 @@ import io.qt.gui.nativeinterface.QXcbScreen;
 import io.qt.opengl.QOpenGLWindow;
 import io.qt.widgets.QApplication;
 
+@QtApplication(AppType.QApplication)
 public class TestNativeInterfacesQt67 extends ApplicationInitializer {
-	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-	}
 	
     @Test
     public void test() {
@@ -54,17 +49,13 @@ public class TestNativeInterfacesQt67 extends ApplicationInitializer {
     	QCoreApplication.processEvents();
     	QXcbScreen xcbScreen = QApplication.primaryScreen().nativeInterface(QXcbScreen.class);
     	QWaylandScreen waylandScreen = QApplication.primaryScreen().nativeInterface(QWaylandScreen.class);
-    	assertEquals("QScreen's nativeInterface is not QXcbScreen or QWaylandScreen",
-    			!QOperatingSystemVersion.current().isAnyOfType(
+    	assertEquals(!QOperatingSystemVersion.current().isAnyOfType(
     			QOperatingSystemVersion.OSType.MacOS,
     			QOperatingSystemVersion.OSType.Android,
     			QOperatingSystemVersion.OSType.IOS,
     			QOperatingSystemVersion.OSType.TvOS,
     			QOperatingSystemVersion.OSType.WatchOS,
-    			QOperatingSystemVersion.OSType.Windows), xcbScreen!=null || waylandScreen!=null);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNativeInterfacesQt67.class.getName());
+    			QOperatingSystemVersion.OSType.Windows),
+    			xcbScreen!=null || waylandScreen!=null, "QScreen's nativeInterface is not QXcbScreen or QWaylandScreen");
     }
 }

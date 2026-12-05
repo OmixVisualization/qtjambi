@@ -28,9 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QTimer;
 import io.qt.pdf.QPdfDocument;
@@ -39,28 +38,24 @@ import io.qt.pdf.widgets.QPdfView;
 import io.qt.widgets.QApplication;
 import io.qt.autotests.generated.General;
 
+@QtApplication(AppType.QApplication)
 public class TestQPdfWidgets extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     @Test
     public void test() {
+    	UnitTestInitializer.assumeNoArm32Translation("Showing a QPdfView");
     	QPdfDocument document = new QPdfDocument();
     	Enum<?> error = document.load(":io/qt/autotests/test.pdf");
-    	Assert.assertTrue(error.name().equals("NoError") || error.name().equals("None"));
-    	Assert.assertEquals(QPdfDocument.Status.Ready, document.status());
+    	Assertions.assertTrue(error.name().equals("NoError") || error.name().equals("None"));
+    	Assertions.assertEquals(QPdfDocument.Status.Ready, document.status());
         QPdfSelection allText = document.getSelectionAtIndex(0, 9, 7);
-        Assert.assertTrue("Ownership of QPdfSelection is not Java", General.internalAccess.isJavaOwnership(allText));
-        Assert.assertTrue("Ownership of QPdfSelection's Clone is not Java", General.internalAccess.isJavaOwnership(allText.clone()));
-        Assert.assertEquals("Text expected from selection", "QtJambi", allText.text());
+        Assertions.assertTrue(General.internalAccess.isJavaOwnership(allText), "Ownership of QPdfSelection is not Java");
+        Assertions.assertTrue(General.internalAccess.isJavaOwnership(allText.clone()), "Ownership of QPdfSelection's Clone is not Java");
+        Assertions.assertEquals("QtJambi", allText.text(), "Text expected from selection");
     	QPdfView view = new QPdfView();
     	view.setDocument(document);
     	view.show();
     	QTimer.singleShot(1000, QApplication::quit);
     	QApplication.exec();
     }
-    
 }

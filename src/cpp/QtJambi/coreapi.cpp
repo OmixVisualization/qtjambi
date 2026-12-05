@@ -576,7 +576,7 @@ jobject CoreAPI::readMetaPropertyOnGadget(JNIEnv *env, jobject _this, jobject ga
             }
             variant = __qt_this->readOnGadget(ptr);
             if(const QtJambiMetaObject* mo = QtJambiMetaObject::cast(__qt_this->enclosingMetaObject())){
-                if(QtJambiUtils::InternalToExternalConverter converter = mo->internalToExternalConverterOfProperty(__qt_this->relativePropertyIndex())){
+                if(QtJambiUtils::InternalToExternalConverter converter = mo->internalToExternalConverterOfProperty(env, __qt_this->relativePropertyIndex())){
                     jvalue val;
                     val.l = nullptr;
                     QtJambiScope scope(nullptr);
@@ -644,7 +644,7 @@ jboolean CoreAPI::writeMetaPropertyOnGadget(JNIEnv *env, jobject _this, jobject 
             QVariant valueVariant;
             bool success = false;
             if(const QtJambiMetaObject* mo = QtJambiMetaObject::cast(__qt_this->enclosingMetaObject())){
-                if(QtJambiUtils::ExternalToInternalConverter converter = mo->externalToInternalConverterOfProperty(__qt_this->relativePropertyIndex())){
+                if(QtJambiUtils::ExternalToInternalConverter converter = mo->externalToInternalConverterOfProperty(env, __qt_this->relativePropertyIndex())){
                     jvalue val;
                     val.l = value;
                     void *copy = nullptr;
@@ -758,6 +758,21 @@ void CoreAPI::unregisterDependentObject(JNIEnv *env, jobject dependentObject, jo
     QSharedPointer<QtJambiLink> _ownerLink = QtJambiLink::findLinkForJavaInterface(env, owner);
     if(_dependentLink && _ownerLink){
         _ownerLink->unregisterDependentObject(_dependentLink);
+    }
+}
+
+void CoreAPI::invalidateDependentObject(const QObject* owner, const void* pointer){
+    if(owner && pointer){
+        if(DependencyManagerObjectData* dm = DependencyManagerObjectData::instance(owner, false)){
+            QList<QSharedPointer<QtJambiLink>> links = dm->takeDependentObjects(pointer);
+            if(!links.isEmpty()){
+                if(JniEnvironment env{200}){
+                    for(const QSharedPointer<QtJambiLink>& link : std::as_const(links)){
+                        link->invalidate(env);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1052,78 +1067,59 @@ jobject CoreAPI::metaObjectCast(JNIEnv *env, jobject object, jclass targetType){
 
 QMetaType qtjambiMetaType(JNIEnv *env, jclass clazz, jobjectArray instantiations, QByteArray* templateName);
 
+// Resolves the converter on first use. The state is shared by all copies (std::function copies its
+// functor), so that the converter is resolved only once, as with the former shared converter data.
 struct ResolvingInternalToExternalConverter{
+    struct State{
+        jclass elementClass;
+        QMetaType metaType;
+        QtJambiUtils::InternalToExternalConverter converter;
+    };
     ResolvingInternalToExternalConverter(jclass elementClass, const QMetaType& metaType)
-        : m_elementClass(elementClass),
-          m_metaType(metaType),
-          m_converter() {}
-    ResolvingInternalToExternalConverter(ResolvingInternalToExternalConverter&& other)
-        : m_elementClass(other.m_elementClass),
-          m_metaType(other.m_metaType),
-          m_converter(other.m_converter) {
-        other.m_converter = nullptr;
-    }
-    ResolvingInternalToExternalConverter& operator=(ResolvingInternalToExternalConverter&& other) {
-        m_elementClass = other.m_elementClass;
-        m_metaType = other.m_metaType;
-        m_converter = other.m_converter;
-        other.m_converter = nullptr;
-        return *this;
-    }
+        : m_state(std::make_shared<State>(State{elementClass, metaType, {}})) {}
 
     bool operator()(JNIEnv* env, QtJambiScope* scope, const void* in, jvalue& out, bool forceBoxedType)const{
-        if(m_elementClass){
-            m_converter = QtJambiTypeManager::getInternalToExternalConverter(
+        State& state = *m_state;
+        if(state.elementClass){
+            state.converter = QtJambiTypeManager::getInternalToExternalConverter(
                                                               env,
-                                                              m_metaType.name(),
-                                                              m_metaType,
-                                                              m_elementClass);
-            m_elementClass = nullptr;
+                                                              state.metaType.name(),
+                                                              state.metaType,
+                                                              state.elementClass);
+            state.elementClass = nullptr;
         }
-        return m_converter(env, scope, in, out, forceBoxedType);
+        return state.converter(env, scope, in, out, forceBoxedType);
     }
-    mutable jclass m_elementClass;
-    QMetaType m_metaType;
-    mutable QtJambiUtils::InternalToExternalConverter m_converter;
+    std::shared_ptr<State> m_state;
 };
 
 QtJambiUtils::InternalToExternalConverter resolvingInternalToExternalConverter(jclass elementClass, const QMetaType& metaType) {
     return ResolvingInternalToExternalConverter(elementClass, metaType);
 }
 
+// Resolves the converter on first use; the state is shared by all copies (see above).
 struct ResolvingExternalToInternalConverter{
+    struct State{
+        jclass elementClass;
+        QMetaType metaType;
+        QtJambiUtils::ExternalToInternalConverter converter;
+    };
     ResolvingExternalToInternalConverter(jclass elementClass, const QMetaType& metaType)
-        : m_elementClass(elementClass),
-          m_metaType(metaType),
-          m_converter() {}
-    ResolvingExternalToInternalConverter(ResolvingExternalToInternalConverter&& other)
-        : m_elementClass(other.m_elementClass),
-          m_metaType(other.m_metaType),
-          m_converter(other.m_converter) {
-        other.m_converter = nullptr;
-    }
-    ResolvingExternalToInternalConverter& operator=(ResolvingExternalToInternalConverter&& other) {
-        m_elementClass = other.m_elementClass;
-        m_metaType = other.m_metaType;
-        m_converter = other.m_converter;
-        other.m_converter = nullptr;
-        return *this;
-    }
+        : m_state(std::make_shared<State>(State{elementClass, metaType, {}})) {}
 
     bool operator()(JNIEnv* env, QtJambiScope* scope, jvalue val, void* &out, jValueType valueType)const{
-        if(m_elementClass){
-            m_converter = QtJambiTypeManager::getExternalToInternalConverter(
+        State& state = *m_state;
+        if(state.elementClass){
+            state.converter = QtJambiTypeManager::getExternalToInternalConverter(
                                                               env,
-                                                              m_elementClass,
-                                                              m_metaType.name(),
-                                                              m_metaType);
-            m_elementClass = nullptr;
+                                                              state.elementClass,
+                                                              state.metaType.name(),
+                                                              state.metaType);
+            state.elementClass = nullptr;
         }
-        return m_converter(env, scope, val, out, valueType);
+        return state.converter(env, scope, val, out, valueType);
     }
-    mutable jclass m_elementClass;
-    QMetaType m_metaType;
-    mutable QtJambiUtils::ExternalToInternalConverter m_converter;
+    std::shared_ptr<State> m_state;
 };
 
 QtJambiUtils::ExternalToInternalConverter resolvingExternalToInternalConverter(jclass elementClass, const QMetaType& metaType) {
@@ -1651,7 +1647,7 @@ QMetaType registerMetaType(JNIEnv* env,
                         JObjectWrapper& jow = *reinterpret_cast<JObjectWrapper*>(target);
                         QSharedPointer<char> p = *reinterpret_cast<QWeakPointer<char> const*>(src);
                         if(JniEnvironment env{200}){
-                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(p.get()).value(0)){
+                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(p.get())){
                                 jow = JObjectWrapper(env, link->getJavaObjectLocalRef(env));
                                 return true;
                             }
@@ -1669,7 +1665,7 @@ QMetaType registerMetaType(JNIEnv* env,
             if(!QMetaType::hasRegisteredConverterFunction(metaType, newMetaType)){
                 QMetaType::registerConverterFunction([typeId](const void *src, void *target)->bool{
                     QWeakPointer<char>* p = reinterpret_cast<QWeakPointer<char>*>(target);
-                    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(*reinterpret_cast<void*const*>(src)).value(0)){
+                    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(*reinterpret_cast<void*const*>(src))){
                         if(JniEnvironment env{200}){
                             if(link->isSmartPointer()){
                                 *p = QtJambiAPI::convertJavaObjectToQWeakPointer(env, typeId, link->getJavaObjectLocalRef(env));
@@ -1823,7 +1819,7 @@ QMetaType registerMetaType(JNIEnv* env,
                         JObjectWrapper& jow = *reinterpret_cast<JObjectWrapper*>(target);
                         const QSharedPointer<char>* p = reinterpret_cast<QSharedPointer<char> const*>(src);
                         if(JniEnvironment env{200}){
-                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(p->get()).value(0)){
+                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(p->get())){
                                 jow = JObjectWrapper(env, link->getJavaObjectLocalRef(env));
                                 return true;
                             }
@@ -1842,7 +1838,7 @@ QMetaType registerMetaType(JNIEnv* env,
                 if(!QMetaType::hasRegisteredConverterFunction(metaType, newMetaType)){
                     QMetaType::registerConverterFunction([metaType, typeId](const void *src, void *target)->bool{
                         QSharedPointer<char>* p = reinterpret_cast<QSharedPointer<char>*>(target);
-                        if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(*reinterpret_cast<void*const*>(src)).value(0)){
+                        if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(*reinterpret_cast<void*const*>(src))){
                             if(JniEnvironment env{200}){
                                 jobject jobj = link->getJavaObjectLocalRef(env);
                                 link.clear();
@@ -1896,7 +1892,7 @@ QMetaType registerMetaType(JNIEnv* env,
                     if(!QMetaType::hasRegisteredConverterFunction(metaType, newMetaType)){
                         QMetaType::registerConverterFunction([deleter_function, typeId](const void *src, void *target)->bool{
                             QSharedPointer<char>* p = reinterpret_cast<QSharedPointer<char>*>(target);
-                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(*reinterpret_cast<void*const*>(src)).value(0)){
+                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(*reinterpret_cast<void*const*>(src))){
                                 if(JniEnvironment env{200}){
                                     jobject jobj = link->getJavaObjectLocalRef(env);
                                     link.clear();
@@ -2063,7 +2059,7 @@ QMetaType registerMetaType(JNIEnv* env,
                         JObjectWrapper& jow = *reinterpret_cast<JObjectWrapper*>(target);
                         std::shared_ptr<char> p(*reinterpret_cast<std::weak_ptr<char> const*>(src));
                         if(JniEnvironment env{200}){
-                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(p.get()).value(0)){
+                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(p.get())){
                                 jow = JObjectWrapper(env, link->getJavaObjectLocalRef(env));
                                 return true;
                             }
@@ -2081,7 +2077,7 @@ QMetaType registerMetaType(JNIEnv* env,
             if(!QMetaType::hasRegisteredConverterFunction(metaType, newMetaType)){
                 QMetaType::registerConverterFunction([typeId](const void *src, void *target)->bool{
                     std::weak_ptr<char>* p = reinterpret_cast<std::weak_ptr<char>*>(target);
-                    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(*reinterpret_cast<void*const*>(src)).value(0)){
+                    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(*reinterpret_cast<void*const*>(src))){
                         if(JniEnvironment env{200}){
                             if(link->isSmartPointer()){
                                 *p = QtJambiAPI::convertJavaObjectToWeakPtr(env, typeId, link->getJavaObjectLocalRef(env));
@@ -2235,7 +2231,7 @@ QMetaType registerMetaType(JNIEnv* env,
                         JObjectWrapper& jow = *reinterpret_cast<JObjectWrapper*>(target);
                         const std::shared_ptr<char>* p = reinterpret_cast<std::shared_ptr<char> const*>(src);
                         if(JniEnvironment env{200}){
-                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(p->get()).value(0)){
+                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(p->get())){
                                 jow = JObjectWrapper(env, link->getJavaObjectLocalRef(env));
                                 return true;
                             }
@@ -2254,7 +2250,7 @@ QMetaType registerMetaType(JNIEnv* env,
                 if(!QMetaType::hasRegisteredConverterFunction(metaType, newMetaType)){
                     QMetaType::registerConverterFunction([metaType, typeId](const void *src, void *target)->bool{
                         std::shared_ptr<char>* p = reinterpret_cast<std::shared_ptr<char>*>(target);
-                        if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(*reinterpret_cast<void*const*>(src)).value(0)){
+                        if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(*reinterpret_cast<void*const*>(src))){
                             if(JniEnvironment env{200}){
                                 jobject jobj = link->getJavaObjectLocalRef(env);
                                 link.clear();
@@ -2300,7 +2296,7 @@ QMetaType registerMetaType(JNIEnv* env,
                 if(metaType.isValid() && !QMetaType::hasRegisteredConverterFunction(metaType, newMetaType)){
                     QMetaType::registerConverterFunction([deleter_function, typeId](const void *src, void *target)->bool{
                         std::shared_ptr<char>* p = reinterpret_cast<std::shared_ptr<char>*>(target);
-                        if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(*reinterpret_cast<void*const*>(src)).value(0)){
+                        if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(*reinterpret_cast<void*const*>(src))){
                             if(JniEnvironment env{200}){
                                 jobject jobj = link->getJavaObjectLocalRef(env);
                                 link.clear();
@@ -2359,9 +2355,9 @@ QMetaType CoreAPI::registerMetaType(JNIEnv *env, jclass containerType, jobjectAr
     using namespace RegistryAPI;
     QByteArray templateName;
     QMetaType registeredMetaType = qtjambiMetaType(env, containerType, instantiations, &templateName);
-    if(registeredMetaType==RegistryAPI::registerMetaType<JObjectWrapper>("JObjectWrapper")
-            || registeredMetaType==RegistryAPI::registerMetaType<JCollectionWrapper>("JCollectionWrapper")
-            || registeredMetaType==RegistryAPI::registerMetaType<JMapWrapper>("JMapWrapper")){
+    if(registeredMetaType==QtJambiPrivate::registerMetaType<JObjectWrapper>("JObjectWrapper")
+            || registeredMetaType==QtJambiPrivate::registerMetaType<JCollectionWrapper>("JCollectionWrapper")
+            || registeredMetaType==QtJambiPrivate::registerMetaType<JMapWrapper>("JMapWrapper")){
         registeredMetaType = QMetaType(QMetaType::UnknownType);
     }
     if(registeredMetaType.isValid())
@@ -2875,23 +2871,23 @@ QMetaType qtjambiMetaType(JNIEnv *env, jclass clazz, jobjectArray instantiations
         }else if(Java::Runtime::Class::isArray(env, clazz)){
             jclass componentType = Java::Runtime::Class::getComponentType(env, clazz);
             if(Java::Runtime::Integer::isPrimitiveType(env, componentType)){
-                return registerMetaType<JIntArrayWrapper>("JIntArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JIntArrayWrapper>("JIntArrayWrapper");
             }else if(Java::Runtime::Short::isPrimitiveType(env, componentType)){
-                return registerMetaType<JShortArrayWrapper>("JShortArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JShortArrayWrapper>("JShortArrayWrapper");
             }else if(Java::Runtime::Byte::isPrimitiveType(env, componentType)){
-                return registerMetaType<JByteArrayWrapper>("JByteArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JByteArrayWrapper>("JByteArrayWrapper");
             }else if(Java::Runtime::Long::isPrimitiveType(env, componentType)){
-                return registerMetaType<JLongArrayWrapper>("JLongArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JLongArrayWrapper>("JLongArrayWrapper");
             }else if(Java::Runtime::Character::isPrimitiveType(env, componentType)){
-                return registerMetaType<JCharArrayWrapper>("JCharArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JCharArrayWrapper>("JCharArrayWrapper");
             }else if(Java::Runtime::Boolean::isPrimitiveType(env, componentType)){
-                return registerMetaType<JBooleanArrayWrapper>("JBooleanArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JBooleanArrayWrapper>("JBooleanArrayWrapper");
             }else if(Java::Runtime::Double::isPrimitiveType(env, componentType)){
-                return registerMetaType<JDoubleArrayWrapper>("JDoubleArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JDoubleArrayWrapper>("JDoubleArrayWrapper");
             }else if(Java::Runtime::Float::isPrimitiveType(env, componentType)){
-                return registerMetaType<JFloatArrayWrapper>("JFloatArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JFloatArrayWrapper>("JFloatArrayWrapper");
             }else{
-                return registerMetaType<JObjectArrayWrapper>("JObjectArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JObjectArrayWrapper>("JObjectArrayWrapper");
             }
         }else if(Java::Runtime::Integer::isSameClass(env, clazz) || Java::Runtime::Integer::isPrimitiveType(env, clazz)){
             return QMetaType(QMetaType::Int);
@@ -3209,7 +3205,7 @@ size_t CoreAPI::computeHash(const QMetaType& metaType, const void* ptr, size_t s
 {
     QtJambiUtils::QHashFunction hashFunction1 = QtJambiTypeManager::findHashFunction(AbstractContainerAccess::isPointerType(metaType), metaType);
     if(success)
-        *success = hashFunction1;
+        *success = bool(hashFunction1);
     if(hashFunction1)
         return hashFunction1(ptr, seed);
     return 0;

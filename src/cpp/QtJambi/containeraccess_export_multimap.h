@@ -44,23 +44,21 @@ template<typename T>
 struct QMultiMapExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QVARIANT_H
 #ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMultiMapAccess<QString,QVariant>;
+extern template QTJAMBI_EXPORT QMultiMapAccess<QString,QVariant>* QMultiMapAccess<QString,QVariant>::newInstance();
 #endif
 #endif
 
 #ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMultiMapAccess<qint32,QString>;
+extern template QTJAMBI_EXPORT QMultiMapAccess<qint32,QString>* QMultiMapAccess<qint32,QString>::newInstance();
 #ifdef QURL_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMultiMapAccess<QString,QUrl>;
+extern template QTJAMBI_EXPORT QMultiMapAccess<QString,QUrl>* QMultiMapAccess<QString,QUrl>::newInstance();
 #endif
 #endif
 
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMultiMapAccess<QByteArray,QByteArray>;
-#endif
+extern template QTJAMBI_EXPORT QMultiMapAccess<QByteArray,QByteArray>* QMultiMapAccess<QByteArray,QByteArray>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_MULTIMAP_H

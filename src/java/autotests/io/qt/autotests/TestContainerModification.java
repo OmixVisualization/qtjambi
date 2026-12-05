@@ -30,17 +30,13 @@ package io.qt.autotests;
 
 import java.util.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.core.*;
 
+@QtApplication(AppType.QApplication)
 public class TestContainerModification extends ApplicationInitializer{
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testConcurrentModificationQList() {
 		QList<String> container = new QList<>(String.class);
 		container.reserve(4);
@@ -55,11 +51,11 @@ public class TestContainerModification extends ApplicationInitializer{
 				container.add("E");
 			}
 		}
-		Assert.assertEquals(Arrays.asList("A", "B", "C", "D"), test);
-		Assert.assertEquals(QList.of("A", "B", "C", "D", "E"), container);
+		Assertions.assertEquals(Arrays.asList("A", "B", "C", "D"), test);
+		Assertions.assertEquals(QList.of("A", "B", "C", "D", "E"), container);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testConcurrentModificationQSet() {
 		QSet<String> container = new QSet<>(String.class);
 		container.reserve(4);
@@ -74,11 +70,11 @@ public class TestContainerModification extends ApplicationInitializer{
 				container.add("E");
 			}
 		}
-		Assert.assertEquals(new HashSet<>(Arrays.asList("A", "B", "C", "D")), test);
-		Assert.assertEquals(QSet.of("A", "B", "C", "D", "E"), container);
+		Assertions.assertEquals(new HashSet<>(Arrays.asList("A", "B", "C", "D")), test);
+		Assertions.assertEquals(QSet.of("A", "B", "C", "D", "E"), container);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testConcurrentModificationQHash() {
 		QHash<String,Object> container = new QHash<>(String.class, Object.class);
 		container.reserve(4);
@@ -88,11 +84,11 @@ public class TestContainerModification extends ApplicationInitializer{
 		container.insert("D", QVariant.NULL);
 		QHash.ConstIterator<String, Object> iter1 = container.constFind("A");
 		QHash.ConstIterator<String, Object> iter1Clone = iter1.clone();
-		Assert.assertEquals(iter1, iter1Clone);
+		Assertions.assertEquals(iter1, iter1Clone);
 		QHash.ConstIterator<String, Object> iter2 = container.constFind("A");
-		Assert.assertEquals(iter1, iter2);
-		Assert.assertEquals("A", iter1.key());
-		Assert.assertEquals("A", iter2.key());
+		Assertions.assertEquals(iter1, iter2);
+		Assertions.assertEquals("A", iter1.key());
+		Assertions.assertEquals("A", iter2.key());
 		Map<String,Object> test = new HashMap<>();
 		for (QPair<String,Object> entry : container) {
 			test.put(entry.first, entry.second);
@@ -100,17 +96,17 @@ public class TestContainerModification extends ApplicationInitializer{
 				container.insert("E", QVariant.NULL);
 			}
 		}
-		Assert.assertEquals("A", iter1.key());
-		Assert.assertEquals("A", iter2.key());
-		Assert.assertEquals(iter1, iter2);
+		Assertions.assertEquals("A", iter1.key());
+		Assertions.assertEquals("A", iter2.key());
+		Assertions.assertEquals(iter1, iter2);
 		QHash.ConstIterator<String, Object> iter3 = container.constFind("A");
-		Assert.assertFalse(iter1.equals(iter3));
-		Assert.assertEquals("A", iter3.key());
-		Assert.assertEquals(QHash.of("A", QVariant.NULL, "B", QVariant.NULL, "C", QVariant.NULL, "D", QVariant.NULL), test);
-		Assert.assertEquals(QHash.of("A", QVariant.NULL, "B", QVariant.NULL, "C", QVariant.NULL, "D", QVariant.NULL, "E", QVariant.NULL), container);
+		Assertions.assertNotEquals(iter1, iter3);
+		Assertions.assertEquals("A", iter3.key());
+		Assertions.assertEquals(QHash.of("A", QVariant.NULL, "B", QVariant.NULL, "C", QVariant.NULL, "D", QVariant.NULL), test);
+		Assertions.assertEquals(QHash.of("A", QVariant.NULL, "B", QVariant.NULL, "C", QVariant.NULL, "D", QVariant.NULL, "E", QVariant.NULL), container);
 		container.clear();
-		Assert.assertEquals("A", iter1.key());
-		Assert.assertEquals("A", iter2.key());
-		Assert.assertEquals("A", iter3.key());
+		Assertions.assertEquals("A", iter1.key());
+		Assertions.assertEquals("A", iter2.key());
+		Assertions.assertEquals("A", iter3.key());
 	}
 }

@@ -29,10 +29,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -45,7 +52,8 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 
 import io.qt.QMisfittingSignatureException;
 import io.qt.QNoSuchSlotException;
@@ -89,20 +97,33 @@ import io.qt.widgets.QLineEdit;
 import io.qt.widgets.QPushButton;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestConnections extends ApplicationInitializer
 {
-	static boolean hasSerializableLambdas = General.internalAccess.serializeLambdaExpression((QMetaObject.Slot0)ApplicationInitializer::testInitializeWithWidgets) != null;
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
+
+	/**
+	 * Whether type annotations like {@code Signal1<@QtPointerType QStringList>} are visible at runtime.
+	 * Not on Android: the dex format has no type annotations, d8 drops them, so such a signal passes its
+	 * argument by value (a copy) instead of by pointer.
+	 */
+	static final boolean hasTypeAnnotations;
+	private static @QtPointerType Object typeAnnotationProbe;
+	static {
+		boolean result = false;
+		try {
+			result = TestConnections.class.getDeclaredField("typeAnnotationProbe").getAnnotatedType().isAnnotationPresent(QtPointerType.class);
+		} catch (Throwable e) {
+			// no java.lang.reflect.AnnotatedType (Android before API 34)
+		}
+		hasTypeAnnotations = result;
+	}
+
 	
     public TestConnections()
     {
     }
 
-    @Test public void run_signalInNonQObject() {
+    @org.junit.jupiter.api.Test public void run_signalInNonQObject() {
         SignalsAndSlotsSubclass b = new SignalsAndSlotsSubclass();
 
         Exception e = null;
@@ -113,7 +134,7 @@ public class TestConnections extends ApplicationInitializer
             e = f;
         }
 
-        assertTrue(e != null);
+        assertNotNull(e);
         assertEquals(e.getMessage(), "Signals must be declared as members of QObject subclasses.");
     }
 
@@ -125,7 +146,7 @@ public class TestConnections extends ApplicationInitializer
         public final Signal2<String, Integer> mySignal = new Signal2<String, Integer>(this);
     }
 
-    @Test public void run_connectFromNonQObjects() {
+    @org.junit.jupiter.api.Test public void run_connectFromNonQObjects() {
         NonQObject nonQObject = new NonQObject();
         SignalEmitter signalEmitter = new SignalEmitter();
 
@@ -138,7 +159,7 @@ public class TestConnections extends ApplicationInitializer
         assertTrue(signalEmitter.mySignal.disconnect(nonQObject, "foobar(String, int)"));
     }
 
-    @Test public void run_connectToNonQObjects() {
+    @org.junit.jupiter.api.Test public void run_connectToNonQObjects() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
         NonQObject o = new NonQObject();
 
@@ -149,7 +170,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(100, o.receivedBar);
     }
 
-    @Test public void run_shouldNotConnectBySignatureToBlockedSlots()
+    @org.junit.jupiter.api.Test public void run_shouldNotConnectBySignatureToBlockedSlots()
     {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
@@ -160,14 +181,14 @@ public class TestConnections extends ApplicationInitializer
             f = e;
         }
 
-        assertTrue(f != null);
+        assertNotNull(f);
 
         assertEquals(0, sas.java_non_slot_called);
         sas.signal1.emit();
         assertEquals(0, sas.java_non_slot_called);
     }
 
-    @Test public void run_shouldNotConnectByHandleToBlockedSlots()
+    @org.junit.jupiter.api.Test public void run_shouldNotConnectByHandleToBlockedSlots()
     {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
@@ -178,21 +199,21 @@ public class TestConnections extends ApplicationInitializer
             f = e;
         }
 
-        assertTrue(f != null);
+        assertNotNull(f);
 
         assertEquals(0, sas.java_non_slot_called);
         sas.signal1.emit();
         assertEquals(0, sas.java_non_slot_called);
     }
 
-    @Test public void run_unknownConnectionShouldFail() {
+    @org.junit.jupiter.api.Test public void run_unknownConnectionShouldFail() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
-        assertTrue(!sas.connectSignal1ToSlot4());
-        assertTrue(!sas.connectSignal4ToSlot1_1());
+        assertFalse(sas.connectSignal1ToSlot4());
+        assertFalse(sas.connectSignal4ToSlot1_1());
     }
 
-    @Test public void run_unknownCppConnectionShouldConnectInJavaAnyway() {
+    @org.junit.jupiter.api.Test public void run_unknownCppConnectionShouldConnectInJavaAnyway() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         assertTrue(sas.connectSignal1ToSlot4());
@@ -218,9 +239,9 @@ public class TestConnections extends ApplicationInitializer
     }
 
 
-    @Test public void run_cppCreatedShouldMapToJava() {
+    @org.junit.jupiter.api.Test public void run_cppCreatedShouldMapToJava() {
         SignalsAndSlots sas = SignalsAndSlots.createConnectedObject();
-        assertTrue(sas != null);
+        assertNotNull(sas);
         try {
 	        assertEquals(0, sas.slot1_1_called());
 	        sas.signal1.emit();
@@ -242,7 +263,7 @@ public class TestConnections extends ApplicationInitializer
         }
     }
 
-    @Test public void run_cppEmitShouldEmitJavaSignal() {
+    @org.junit.jupiter.api.Test public void run_cppEmitShouldEmitJavaSignal() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.signal1.connect(sas::slot4);
@@ -253,7 +274,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(2, sas.java_slot4_called);
     }
 
-    @Test public void run_cppEmitShouldEmitUniqueConnectedJavaSignal() {
+    @org.junit.jupiter.api.Test public void run_cppEmitShouldEmitUniqueConnectedJavaSignal() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         if(!hasSerializableLambdas) {
@@ -269,7 +290,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(1, sas.java_slot4_called);
     }
 
-    @Test public void run_cppEmitShouldEmitJavaSignalEvenAfterDisconnectAll() {
+    @org.junit.jupiter.api.Test public void run_cppEmitShouldEmitJavaSignalEvenAfterDisconnectAll() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
         
         sas.disconnect();
@@ -281,7 +302,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(1, sas.java_slot4_called);
     }
 
-    @Test public void run_javaEmitShouldEmitCppSignal() {
+    @org.junit.jupiter.api.Test public void run_javaEmitShouldEmitCppSignal() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         sas.connectSignal1ToSlot1_1();
@@ -292,7 +313,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(2, sas.slot1_1_called());
     }
 
-    @Test public void run_javaEmitShouldEmitCppSignalFP() {
+    @org.junit.jupiter.api.Test public void run_javaEmitShouldEmitCppSignalFP() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         sas.connectSignal1ToSlot1_1FP();
@@ -303,7 +324,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(2, sas.slot1_1_called());
     }
 
-    @Test public void run_javaDisconnectShouldDisconnectCpp() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectShouldDisconnectCpp() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         assertTrue(sas.connectSignal1ToSlot1_1());
@@ -321,7 +342,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot1_1_called());
     }
 
-    @Test public void run_javaDisconnectShouldDisconnectCppFP() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectShouldDisconnectCppFP() {
         SignalsAndSlots sas = new SignalsAndSlots();
         assertTrue(sas.connectSignal1ToSlot1_1FP());
 
@@ -343,7 +364,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(2, sas.slot1_1_called());
     }
 
-    @Test public void run_cppDisconnectShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_cppDisconnectShouldDisconnectJava() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         if(!hasSerializableLambdas) {
@@ -361,7 +382,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot1_1_called());
     }
 
-    @Test public void run_cppDisconnectAllShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_cppDisconnectAllShouldDisconnectJava() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.signal1.connect(sas::slot4);
@@ -382,7 +403,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot2_called());
     }
 
-    @Test public void run_cppDisconnectAllShouldNotDisconnectJavaSignal() {
+    @org.junit.jupiter.api.Test public void run_cppDisconnectAllShouldNotDisconnectJavaSignal() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.disconnectAllFromObject();
@@ -409,7 +430,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(40, sas.java_slot2_called);
     }
 
-    @Test public void run_javaDisconnectAllShouldDisconnectCpp() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectAllShouldDisconnectCpp() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         sas.connectSignal1ToSlot1_1();
@@ -428,7 +449,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot2_called());
     }
 
-    @Test public void run_javaDisconnectAllFPShouldDisconnectCppFP() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectAllFPShouldDisconnectCppFP() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         sas.connectSignal1ToSlot1_1FP();
@@ -441,7 +462,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot1_1_called());
     }
 
-    @Test public void run_javaDisconnectAllShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectAllShouldDisconnectJava() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.signal1.connect(sas::slot1_1);
@@ -462,7 +483,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot2_called());
     }
 
-    @Test public void run_cppDisconnectSignalShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_cppDisconnectSignalShouldDisconnectJava() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.signal1.connect(sas::slot4);
@@ -485,7 +506,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(21 * 2, sas.java_slot2_called);
     }
 
-    @Test public void run_javaDisconnectSignalShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectSignalShouldDisconnectJava() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.signal1.connect(sas::slot4);
@@ -508,7 +529,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(6, sas.slot2_called());
     }
 
-    @Test public void run_javaDisconnectSignalShouldDisconnectCpp() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectSignalShouldDisconnectCpp() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.connectSignal1ToSlot1_1();
@@ -531,7 +552,7 @@ public class TestConnections extends ApplicationInitializer
 
     }
 
-    @Test public void run_cppDisconnectReceiverShouldDisconnectJava()
+    @org.junit.jupiter.api.Test public void run_cppDisconnectReceiverShouldDisconnectJava()
     {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
         SignalsAndSlots sas2 = new SignalsAndSlots();
@@ -559,7 +580,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas2.slot1_1_called());
     }
 
-    @Test public void run_javaDisconnectReceiverShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectReceiverShouldDisconnectJava() {
         SignalsAndSlotsSubclass sasSub = new SignalsAndSlotsSubclass();
         SignalsAndSlots sasBase = new SignalsAndSlots();
 
@@ -578,10 +599,10 @@ public class TestConnections extends ApplicationInitializer
             c3 = sasSub.signal1.connect(sasSub::slot1_1);
             c4 = sasSub.signal2.connect(((SignalsAndSlots)sasSub)::slot2);
         }
-        assertTrue(c1 instanceof QtObject);
-        assertTrue(c2 instanceof QtObject);
-        assertTrue(c3 instanceof QtObject);
-        assertTrue(c4 instanceof QtObject);
+        assertInstanceOf(QtObject.class, c1);
+        assertInstanceOf(QtObject.class, c2);
+        assertInstanceOf(QtObject.class, c3);
+        assertInstanceOf(QtObject.class, c4);
 
         sasSub.disconnect(sasBase);
 
@@ -596,7 +617,7 @@ public class TestConnections extends ApplicationInitializer
     }
 
 
-    @Test public void run_javaDisconnectReceiverShouldDisconnectCpp() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectReceiverShouldDisconnectCpp() {
         SignalsAndSlotsSubclass sas = new SignalsAndSlotsSubclass();
 
         sas.connectSignal1ToSlot1_1();
@@ -617,7 +638,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas.slot2_called());
     }
 
-    @Test public void run_cppDisconnectReceiverFromSignalShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_cppDisconnectReceiverFromSignalShouldDisconnectJava() {
         SignalsAndSlots sas = new SignalsAndSlots();
         SignalsAndSlots sas2 = new SignalsAndSlots();
 //        List<QMetaMethod> methods = sas.metaObject().methods();
@@ -642,7 +663,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas2.slot1_1_called());
     }
 
-    @Test public void run_javaDisconnectReceiverFromSignalShouldDisconnectJava() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectReceiverFromSignalShouldDisconnectJava() {
         SignalsAndSlots sas = new SignalsAndSlots();
         SignalsAndSlots sas2 = new SignalsAndSlots();
 
@@ -664,7 +685,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas2.slot1_1_called());
     }
 
-    @Test public void run_javaDisconnectReceiverFromSignalShouldDisconnectCpp() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectReceiverFromSignalShouldDisconnectCpp() {
         SignalsAndSlots sas = new SignalsAndSlots();
         SignalsAndSlots sas2 = new SignalsAndSlots();
 
@@ -681,7 +702,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas2.slot1_1_called());
     }
     
-    @Test public void run_javaDisconnectReceiverFromFPConnectedSignalShouldDisconnectCpp() {
+    @org.junit.jupiter.api.Test public void run_javaDisconnectReceiverFromFPConnectedSignalShouldDisconnectCpp() {
         SignalsAndSlots sas = new SignalsAndSlots();
         SignalsAndSlots sas2 = new SignalsAndSlots();
 
@@ -698,7 +719,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(0, sas2.slot1_1_called());
     }
 
-    @Test public void run_CppSignals()
+    @org.junit.jupiter.api.Test public void run_CppSignals()
     {
         {
             SignalsAndSlots obj1 = new SignalsAndSlots();
@@ -852,8 +873,8 @@ public class TestConnections extends ApplicationInitializer
             Connection c1 = obj1.signal3.connect(obj1::slot3_2);
             Connection c2 = obj1.signal3.connect(obj1::slot3_2);
             
-            assertTrue(c1!=null);
-            assertTrue(c2!=null);
+            assertNotNull(c1);
+            assertNotNull(c2);
 //            assertFalse(c1 instanceof QtJambiObject);
 //            assertFalse(c2 instanceof QtJambiObject);
 
@@ -908,7 +929,7 @@ public class TestConnections extends ApplicationInitializer
 
     QDeclarableSignals.Signal0 destroyed = new QDeclarableSignals.Signal0();
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_createDestroy() {
         QObject parent = new QObject();
         int count = 1000;
@@ -934,12 +955,12 @@ public class TestConnections extends ApplicationInitializer
         assertEquals(count, MyQObject.finalizedCount);
     }
 
-    @Test public void run_connectJavaQt()
+    @org.junit.jupiter.api.Test public void run_connectJavaQt()
     {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         QWidget widget = new QWidget();
 
-        assertTrue(!widget.isVisible());
+        assertFalse(widget.isVisible());
         assertTrue(widget.isEnabled());
 
         MyQObject obj = new MyQObject();
@@ -958,13 +979,13 @@ public class TestConnections extends ApplicationInitializer
         assertTrue(widget.isVisible());
 
         obj.javaSignalboolean(false);
-        assertTrue(!widget.isEnabled());
+        assertFalse(widget.isEnabled());
 
         obj.javaSignalBoolean(true); // both Boolean-functions emit the signalBoolean signal
         assertTrue(widget.isEnabled());
 
         obj.javaSignalNoParams();
-        assertTrue(!widget.isVisible());
+        assertFalse(widget.isVisible());
 
         if(!hasSerializableLambdas) {
 	        assertTrue(obj.signalMyQObject.disconnect(widget, "show()"));
@@ -982,7 +1003,7 @@ public class TestConnections extends ApplicationInitializer
         assertTrue(widget.isEnabled());
 
         obj.javaSignalMyQObject(obj);
-        assertTrue(!widget.isVisible());
+        assertFalse(widget.isVisible());
 
         widget.show();
         obj.javaSignalNoParams();
@@ -1000,10 +1021,10 @@ public class TestConnections extends ApplicationInitializer
         QPushButton b1 = new QPushButton(widget);
         QPushButton b2 = new QPushButton(widget);
         QLineEdit le = new QLineEdit(widget);
-        assertTrue(!widget.isVisible());
-        assertTrue(!b1.isVisible());
-        assertTrue(!b2.isVisible());
-        assertTrue(!le.isVisible());
+        assertFalse(widget.isVisible());
+        assertFalse(b1.isVisible());
+        assertFalse(b2.isVisible());
+        assertFalse(le.isVisible());
         assertTrue(widget.isEnabled());
         assertTrue(b1.isEnabled());
         assertTrue(b2.isEnabled());
@@ -1024,22 +1045,25 @@ public class TestConnections extends ApplicationInitializer
     				_widget.activateWindow();
     		});
     		timer.start();
-    		QTimer.singleShot(1500, loop, QEventLoop::quit);
+    		// the loop quits as soon as the window is active; the long limit only matters on slow (emulated) systems
+    		QTimer.singleShot(15000, loop, QEventLoop::quit);
     		loop.exec();
         }
 //        assertEquals("QApplication.activeWindow()", widget, QApplication.activeWindow());
         
-        assertTrue("widget.isVisible()", widget.isVisible());
-        assertTrue("widget.isActiveWindow()", widget.isActiveWindow());
-        assertTrue("b1.isVisible()", b1.isVisible());
-        assertTrue("b2.isVisible()", b2.isVisible());
-        assertTrue("le.isVisible()", le.isVisible());
+        assertTrue(widget.isVisible(), "widget.isVisible()");
+        // the focus checks below need the active window; a process without the foreground cannot activate its windows
+        // (e.g. started via ssh on macOS 14 and later, whose cooperative activation refuses it)
+        Assumptions.assumeTrue(widget.isActiveWindow(), "window cannot be activated");
+        assertTrue(b1.isVisible(), "b1.isVisible()");
+        assertTrue(b2.isVisible(), "b2.isVisible()");
+        assertTrue(le.isVisible(), "le.isVisible()");
         widget.setGeometry(new QRect(200, 300, 400, 500));
         QRect rect = widget.geometry();
-        assertEquals("widget.geometry.x", 200, rect.x());
-        assertEquals("widget.geometry.y", 300, rect.y());
-        assertEquals("widget.geometry.height", 400, rect.width());
-        assertEquals("widget.geometry.width", 500, rect.height());
+        assertEquals(200, rect.x(), "widget.geometry.x");
+        assertEquals(300, rect.y(), "widget.geometry.y");
+        assertEquals(400, rect.width(), "widget.geometry.height");
+        assertEquals(500, rect.height(), "widget.geometry.width");
         QSize test = new QSize();
         assertEquals(-1, test.width());
         assertEquals(-1, test.height());
@@ -1071,21 +1095,21 @@ public class TestConnections extends ApplicationInitializer
 
         obj.javaSignalint(123);
 
-        assertEquals("QApplication.focusWidget()", b1, QApplication.focusWidget());
-        assertTrue(QApplication.focusWidget() == b1);
-        assertTrue("expected to have focus", b1.hasFocus());
+        assertEquals(b1, QApplication.focusWidget(), "QApplication.focusWidget()");
+        assertSame(QApplication.focusWidget(), b1);
+        assertTrue(b1.hasFocus(), "expected to have focus");
         obj.javaSignalNoParams();
-        assertEquals("QApplication.focusWidget()", b2, QApplication.focusWidget());
-        assertTrue(QApplication.focusWidget() == b2);
+        assertEquals(b2, QApplication.focusWidget(), "QApplication.focusWidget()");
+        assertSame(QApplication.focusWidget(), b2);
         assertEquals(b1, obj.slotResult); // set by javaSlotFocusChanged()
-        assertTrue(obj.slotResult == b1);
+        assertSame(obj.slotResult, b1);
         assertEquals(b2, obj.slotResult2); // ditto
-        assertTrue(obj.slotResult2 == b2);
+        assertSame(obj.slotResult2, b2);
 
         obj.javaSignalDouble(1.0);
         assertTrue(widget.isVisible());
-        assertTrue(!b1.isVisible());
-        assertTrue(!b2.isVisible());
+        assertFalse(b1.isVisible());
+        assertFalse(b2.isVisible());
         assertTrue(le.isVisible());
 
         obj.javaSignalLong(123L);
@@ -1098,7 +1122,7 @@ public class TestConnections extends ApplicationInitializer
         b2.setText("button 2");
         assertEquals(b1.text(), "button 1");
         assertEquals(b2.text(), "button 2");
-        assertTrue(!b1.text().equals(b2.text()));
+		assertNotEquals(b1.text(), b2.text());
 
         obj.javaSignalString("Line edit text");
         assertEquals("Line edit text", le.text());
@@ -1140,9 +1164,9 @@ public class TestConnections extends ApplicationInitializer
         QObject.disconnect(connection);
 
         obj.javaSignalTwoParameters(123.0, 456); // the signalDoubleInteger signal
-        assertTrue(!widget.isVisible());
-        assertTrue(!b1.isVisible());
-        assertTrue(!b2.isVisible());
+        assertFalse(widget.isVisible());
+        assertFalse(b1.isVisible());
+        assertFalse(b2.isVisible());
 
         sz = new QSize(40, 60);
         assertEquals(40, sz.width());
@@ -1163,26 +1187,26 @@ public class TestConnections extends ApplicationInitializer
             obj2.signalBoolean.connect(obj::javaSlotboolean);
 
             obj.javaSignalboolean(false);
-            assertTrue(obj.slotResult instanceof Boolean);
+            assertInstanceOf(Boolean.class, obj.slotResult);
             assertEquals(obj.slotResult, false);
 
             obj.javaSignalboolean(true);
-            assertTrue(obj.slotResult instanceof Boolean);
+            assertInstanceOf(Boolean.class, obj.slotResult);
             assertEquals(obj.slotResult, true);
 
             obj.blockSignals(true);
             obj.javaSignalboolean(false);
-            assertTrue(obj.slotResult instanceof Boolean);
+            assertInstanceOf(Boolean.class, obj.slotResult);
             assertEquals(obj.slotResult, true);
 
             obj.blockSignals(false);
             obj.javaSignalboolean(false);
-            assertTrue(obj.slotResult instanceof Boolean);
+            assertInstanceOf(Boolean.class, obj.slotResult);
             assertEquals(obj.slotResult, false);
 
             obj2.blockSignals(true);
             obj.javaSignalboolean(true);
-            assertTrue(obj.slotResult instanceof Boolean);
+            assertInstanceOf(Boolean.class, obj.slotResult);
             assertEquals(obj.slotResult, false);
         }
     }
@@ -1204,7 +1228,7 @@ public class TestConnections extends ApplicationInitializer
      	   if(slot.startsWith(m.name().toString()+"(")) {
 //     		   System.out.println("receiver slot: "+m.cppMethodSignature()+" = "+m.methodSignature()+" "+m.parameterClassTypes());
      		   if(!signalMethod.name().startsWith("signalMyQObject"))
-     			   Assert.assertTrue(signalMethod+" doesn't match", QMetaObject.checkConnectArgs(signalMethod, m));
+     			   Assertions.assertTrue(QMetaObject.checkConnectArgs(signalMethod, m), signalMethod+" doesn't match");
      	   }
         });
         Connection connection = signal.connect(receiver, slot);
@@ -1230,7 +1254,7 @@ public class TestConnections extends ApplicationInitializer
         assertTrue(!checkReturnedReference.booleanValue() || Objects.equals(receiver.slotResult, expectedSlotResult));
      }
 
-     @Test
+     @org.junit.jupiter.api.Test
      public void run_javaToJavaConnect()
      {
 
@@ -1472,7 +1496,7 @@ public class TestConnections extends ApplicationInitializer
              assertEquals(msg.substring(0, expectedExceptionMessage.length()), expectedExceptionMessage);
      }
 
-     @Test
+     @org.junit.jupiter.api.Test
      public void run_borkedConnections()
      {
 
@@ -1513,7 +1537,7 @@ public class TestConnections extends ApplicationInitializer
      }
 
       // Method requires: getObjectCacheMode == DEFAULT
-      @Test 
+      @org.junit.jupiter.api.Test 
       public void run_queuedConnection() {
     	  QMetaObject.forType(MyQObject.class);
           MyQObject sender = new MyQObject();
@@ -1538,7 +1562,7 @@ public class TestConnections extends ApplicationInitializer
           // Boolean
           receiver.slotResult = null;
           sender.javaSignalboolean(true);
-    	  assertEquals(null, receiver.slotResult);
+    	  assertNull(receiver.slotResult);
     	  QCoreApplication.processEvents();
     	  assertEquals(Boolean.valueOf(true), receiver.slotResult);
           sender.javaSignalBoolean(false);
@@ -1612,7 +1636,7 @@ public class TestConnections extends ApplicationInitializer
         }
     }
 
-    @Test public void testConnectInEmit() {
+    @org.junit.jupiter.api.Test public void testConnectInEmit() {
         ConnectInEmitTester c = new ConnectInEmitTester();
         c.signal.connect(c::function);
         c.signal.emit();
@@ -1653,7 +1677,7 @@ public class TestConnections extends ApplicationInitializer
         }
     }
 
-    @Test public void testConnectArrays() {
+    @org.junit.jupiter.api.Test public void testConnectArrays() {
         ArrayConnection test = new ArrayConnection();
 
         test.test1.connect((QMetaObject.Slot1<String>)System.out::println);
@@ -1661,10 +1685,7 @@ public class TestConnections extends ApplicationInitializer
         test.test3.connect(test::slot2);
         test.test4.connect(test::slot3);
 
-        try {
-            test.test3.connect(test, "slot2(String[][][])");
-            assertTrue(false);
-        } catch (RuntimeException e) {}
+        assertThrows(RuntimeException.class, () -> test.test3.connect(test, "slot2(String[][][])"));
 
         System.out.println("We should print \"hello\" below this line.");
         test.test1.emit("hello");
@@ -1677,7 +1698,7 @@ public class TestConnections extends ApplicationInitializer
 
 
     private String path = "not/the/right/path";
-    @Test public void testUrlHandler() {
+    @org.junit.jupiter.api.Test public void testUrlHandler() {
         QDesktopServices.setUrlHandler("superscheme", url -> {
             path = url.path();
         });
@@ -1715,7 +1736,7 @@ public class TestConnections extends ApplicationInitializer
     // FIXME: This takes 52 seconds (could be just the volume) but should be moved into a
     //  test on its own so it can be excluded and/or does not negative impact the other
     //  tests.
-    @Test public void concurrentEmitConnect() {
+    @org.junit.jupiter.api.Test public void concurrentEmitConnect() {
         Emitter e = new Emitter();
         Thread t = new Thread(e);
         e.signal.connect(e::slot1);
@@ -1736,7 +1757,7 @@ public class TestConnections extends ApplicationInitializer
         assertFalse(t.isAlive());  // make sure its dead
     }
 
-    @Test public void standardReadWriteResetProperty() {
+    @org.junit.jupiter.api.Test public void standardReadWriteResetProperty() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         sas.setByteArrayProperty("cppProperty", new QByteArray("it was a dark and stormy night"));
@@ -1751,20 +1772,20 @@ public class TestConnections extends ApplicationInitializer
         assertEquals("it was the darkest and stormiest night evar", sas.property("cppProperty").toString());
     }
 
-    @Test public void standardClassName() {
+    @org.junit.jupiter.api.Test public void standardClassName() {
         SignalsAndSlots sas = new SignalsAndSlots();
         assertEquals("SignalsAndSlots", sas.metaObject().className());
         assertEquals("QObject", sas.metaObject().superClass().className());
     }
 
-    @Test public void standardPropertyCount() {
+    @org.junit.jupiter.api.Test public void standardPropertyCount() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         assertEquals(2, sas.metaObject().propertyCount());
         assertEquals(1, sas.metaObject().superClass().propertyCount());
     }
 
-    @Test public void standardPropertyNames() {
+    @org.junit.jupiter.api.Test public void standardPropertyNames() {
         SignalsAndSlots sas = new SignalsAndSlots();
 
         assertEquals(2, sas.metaObject().propertyCount());
@@ -1817,7 +1838,7 @@ public class TestConnections extends ApplicationInitializer
         }
     }
 
-    @Test public void readWriteResetProperty() {
+    @org.junit.jupiter.api.Test public void readWriteResetProperty() {
         SignalsAndSlotsWithMoreProperties sas = new SignalsAndSlotsWithMoreProperties();
 
         sas.setByteArrayProperty("javaProperty", new QByteArray("it was a dark and stormy night"));
@@ -1840,19 +1861,19 @@ public class TestConnections extends ApplicationInitializer
         assertEquals("it was a cold and dry night", sas.otherJavaProperty().toString());
     }
 
-    @Test public void readOnlyProperty() {
+    @org.junit.jupiter.api.Test public void readOnlyProperty() {
         SignalsAndSlotsWithMoreProperties sas = new SignalsAndSlotsWithMoreProperties();
         assertEquals("it was a darker and stormier night than yesterday night, which was also dark and stormy", sas.byteArrayProperty("readOnlyProperty").toString());
     }
 
-    @Test public void propertyCount() {
+    @org.junit.jupiter.api.Test public void propertyCount() {
         SignalsAndSlotsWithMoreProperties sas = new SignalsAndSlotsWithMoreProperties();
 
         assertEquals(5, sas.metaObject().propertyCount());
         assertEquals(3, sas.metaObject().superClass().propertyCount());
     }
 
-    @Test public void className() {
+    @org.junit.jupiter.api.Test public void className() {
         SignalsAndSlotsWithMoreProperties sas = new SignalsAndSlotsWithMoreProperties();
 
         assertEquals("io::qt::autotests::TestConnections::SignalsAndSlotsWithMoreProperties",
@@ -1861,23 +1882,23 @@ public class TestConnections extends ApplicationInitializer
                 sas.metaObject().superClass().className());
     }
 
-    @Test public void propertyNames() {
+    @org.junit.jupiter.api.Test public void propertyNames() {
         SignalsAndSlotsWithMoreProperties sas = new SignalsAndSlotsWithMoreProperties();
 
         assertEquals(5, sas.metaObject().propertyCount());
         QList<QMetaProperty> properties = sas.metaObject().properties();
-        assertEquals("objectName expected at index 0: ", "objectName", properties.get(0).name());
-        assertEquals("cppProperty expected at index 1: ", "cppProperty", properties.get(1).name());
-        assertEquals("javaProperty expected at index 2: ", "javaProperty", properties.get(2).name());
-        assertEquals("otherJavaProperty expected at index 3: ", "otherJavaProperty", properties.get(3).name());
-        assertEquals("readOnlyProperty expected at index 4: ", "readOnlyProperty", properties.get(4).name());
+        assertEquals("objectName", properties.get(0).name(), "objectName expected at index 0: ");
+        assertEquals("cppProperty", properties.get(1).name(), "cppProperty expected at index 1: ");
+        assertEquals("javaProperty", properties.get(2).name(), "javaProperty expected at index 2: ");
+        assertEquals("otherJavaProperty", properties.get(3).name(), "otherJavaProperty expected at index 3: ");
+        assertEquals("readOnlyProperty", properties.get(4).name(), "readOnlyProperty expected at index 4: ");
     }
 
     private static class JavaSignal extends SignalsAndSlots {
         public final Signal2<String, QByteArray> aJavaSignal = new Signal2<String, QByteArray>();
     }
 
-    @Test public void javaEmitShouldEmitCpp() {
+    @org.junit.jupiter.api.Test public void javaEmitShouldEmitCpp() {
         JavaSignal javaSignal = new JavaSignal();
 
         assertTrue(javaSignal.javaSignalToCppSlot());
@@ -1906,14 +1927,14 @@ public class TestConnections extends ApplicationInitializer
         public final Signal1<String[]> zootBaz = new Signal1<String[]>();
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void signatureOfJavaMethodsWithArrays() {
         ArrayQObject aqo = new ArrayQObject();
 
         String signature = metaObjectMethodSignature(aqo, "fooBar");
         assertEquals("fooBar(JObjectArrayWrapper)", signature);
 		QMetaObject.invokeMethod(aqo, "fooBar", Qt.ConnectionType.DirectConnection, (Object)new String[] { "hello", "world" });
-        assertTrue(aqo.received instanceof String[]);
+        assertInstanceOf(String[].class, aqo.received);
 
         String array[] = (String[])aqo.received;
         assertEquals(2, array.length);
@@ -1922,14 +1943,14 @@ public class TestConnections extends ApplicationInitializer
         assertEquals("world", array[1]);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void signatureOfJavaVarArgsMethodsWithArrays() {
         ArrayQObject aqo = new ArrayQObject();
 
         String signature = metaObjectMethodSignature(aqo, "varArgs");
         assertEquals("varArgs(JObjectArrayWrapper)", signature);
 		QMetaObject.invokeMethod(aqo, "varArgs", Qt.ConnectionType.DirectConnection, (Object)new String[] { "hello", "world" });
-        assertTrue(aqo.received instanceof String[]);
+        assertInstanceOf(String[].class, aqo.received);
 
         String array[] = (String[])aqo.received;
         assertEquals(2, array.length);
@@ -1948,7 +1969,7 @@ public class TestConnections extends ApplicationInitializer
         return "";
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void signatureOfJavaSignalWithArrays() {
         ArrayQObject aqo = new ArrayQObject();
 
@@ -1956,7 +1977,7 @@ public class TestConnections extends ApplicationInitializer
         assertEquals("zootBaz(JObjectArrayWrapper)", signature);
 
 		Connection connection = aqo.zootBaz.connect(aqo::fooBar);
-        assertTrue("zootBaz connected", connection!=null && connection.isConnected());
+        assertTrue(connection!=null && connection.isConnected(), "zootBaz connected");
 		
 		aqo.zootBaz.emit(new String[] { "goodday", "planet" });
 		assertEquals(String[].class, aqo.received!=null ? aqo.received.getClass() : null);
@@ -1989,7 +2010,7 @@ public class TestConnections extends ApplicationInitializer
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void recursiveSignalEmission() {
 		RecursiveSignalEmission e = new RecursiveSignalEmission();
 		assertEquals(0, e.emitted);
@@ -2007,7 +2028,7 @@ public class TestConnections extends ApplicationInitializer
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void genericsBasedSignals() {
         synchronized(TestConnections.class) {
         	changeSignalReceived = false;
@@ -2015,7 +2036,7 @@ public class TestConnections extends ApplicationInitializer
         }
         QGraphicsScene scene = new QGraphicsScene();
         QMetaObject.Connection connection = scene.changed.connect(this::receiveChangedSignal);
-        assertTrue("unable to connect QGraphicsScene::changed to receiveChangedSignal", connection.isConnected());
+        assertTrue(connection.isConnected(), "unable to connect QGraphicsScene::changed to receiveChangedSignal");
 
         scene.addEllipse(new QRectF(0, 0, 10, 10));
 
@@ -2029,8 +2050,8 @@ public class TestConnections extends ApplicationInitializer
 
         synchronized(TestConnections.class) {
             // MacOSX fails this test Sun/Oracle JDK 1.6.0u29 without wrapping variable access inside synchronized block
-        	assertTrue("signal has not been received", changeSignalReceived);
-            assertTrue(changeSignalResult instanceof List);
+        	assertTrue(changeSignalReceived, "signal has not been received");
+            assertInstanceOf(List.class, changeSignalResult);
         }
     }
 	
@@ -2054,7 +2075,7 @@ public class TestConnections extends ApplicationInitializer
 		assertEquals(1, sender.recursionCounter);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testNativeConnectionDeletion() throws NoSuchFieldException, SecurityException {
 		QObject obj = new QObject();
 		QMetaObject.Connection connection = obj.objectNameChanged.connect(name->{});
@@ -2065,7 +2086,7 @@ public class TestConnections extends ApplicationInitializer
 		}
 	}
 	
-	@Test public void testLambdaSlot() {
+	@org.junit.jupiter.api.Test public void testLambdaSlot() {
 		QObject object = new QObject();
 		boolean[] called = {false};
 		object.objectNameChanged.connect(()->{
@@ -2086,7 +2107,7 @@ public class TestConnections extends ApplicationInitializer
 	}
 	
 	@SuppressWarnings({ "rawtypes", "unchecked" })
-	@Test public void testGenericTypedArguments() {
+	@org.junit.jupiter.api.Test public void testGenericTypedArguments() {
 		class Sender extends QObject{
 			public final Signal1<List<QObject>> objects = new Signal1<>();
 			public final Signal1<List<String>> strings = new Signal1<>();
@@ -2129,23 +2150,17 @@ public class TestConnections extends ApplicationInitializer
 		QObject obj = new QObject();
 		QStringList stringList = new QStringList("TEST");
 		QList<String> stringList2 = new QList<>(Arrays.asList("TEST")); // force qlist not to be qstringlist
-		try {
-			sender.objects.connect(receiver, "receiveStrings(List)");
-			Assert.assertFalse("QMisfittingSignatureException expected to be thrown", true);
-		} catch (QMisfittingSignatureException e) {
-		}
+		Assertions.assertThrows(QMisfittingSignatureException.class, () -> sender.objects.connect(receiver, "receiveStrings(List)"));
 		if(hasSerializableLambdas) {
-			try {
+			Assertions.assertThrows(QMisfittingSignatureException.class, () -> {
 				QMetaObject.Slot1<List<String>> slot = receiver::receiveStrings;
 				sender.objects.connect((QMetaObject.Slot1)slot);
-				Assert.assertFalse("QMisfittingSignatureException expected to be thrown", true);
-			} catch (QMisfittingSignatureException e) {
-			}
+			});
 		}
 		QMetaObject.Connection con = sender.objects.connect(receiver, "receiveObjects(QList)");
 		assertTrue(con.isConnected());
 		sender.objects.emit(QList.of(obj));
-		assertTrue(receiver.objects instanceof QList);
+		assertInstanceOf(QList.class, receiver.objects);
 		assertEquals(1, receiver.objects.size());
 		assertEquals(obj, receiver.objects.get(0));
 		receiver.reset();
@@ -2154,17 +2169,17 @@ public class TestConnections extends ApplicationInitializer
 		con = sender.strings.connect(receiver, "receiveStringList(QStringList)");
 		assertTrue(con.isConnected());
 		sender.strings.emit(Arrays.asList("TEST"));
-		assertTrue(receiver.strings instanceof QList);
+		assertInstanceOf(QList.class, receiver.strings);
 		assertEquals(1, receiver.strings.size());
 		assertEquals("TEST", receiver.strings.get(0));
 		receiver.reset();
-		assertTrue(con!=null);
+		assertNotNull(con);
 		assertTrue(QObject.disconnect(con));
 		
 		con = sender.objectQList.connect(receiver, "receiveObjects(QList)");
 		assertTrue(con.isConnected());
 		sender.objectQList.emit(QList.of(obj));
-		assertTrue(receiver.objects instanceof QList);
+		assertInstanceOf(QList.class, receiver.objects);
 		assertEquals(1, receiver.objects.size());
 		assertEquals(obj, receiver.objects.get(0));
 		receiver.objects = null;
@@ -2173,7 +2188,7 @@ public class TestConnections extends ApplicationInitializer
 		con = sender.stringQList.connect(receiver, "receiveStrings(List)");
 		assertTrue(con.isConnected());
 		sender.stringQList.emit(stringList);
-		assertTrue(receiver.strings instanceof QList);
+		assertInstanceOf(QList.class, receiver.strings);
 		assertEquals(1, receiver.strings.size());
 		assertEquals("TEST", receiver.strings.get(0));
 		receiver.reset();
@@ -2183,7 +2198,7 @@ public class TestConnections extends ApplicationInitializer
 		con = sender.stringQList.connect(receiver, "receiveStringList(QStringList)");
 		assertTrue(con.isConnected());
 		sender.stringQList.emit(stringList);
-		assertTrue(receiver.strings instanceof QList);
+		assertInstanceOf(QList.class, receiver.strings);
 		assertEquals(1, receiver.strings.size());
 		assertEquals("TEST", receiver.strings.get(0));
 		receiver.reset();
@@ -2193,7 +2208,7 @@ public class TestConnections extends ApplicationInitializer
 		con = sender.qstringList.connect(receiver, "receiveStrings(List)");
 		assertTrue(con.isConnected());
 		sender.qstringList.emit(stringList);
-		assertTrue(receiver.strings instanceof QList);
+		assertInstanceOf(QList.class, receiver.strings);
 		assertEquals(1, receiver.strings.size());
 		assertEquals("TEST", receiver.strings.get(0));
 		receiver.reset();
@@ -2203,8 +2218,8 @@ public class TestConnections extends ApplicationInitializer
 		con = sender.qstringList.connect(receiver, "receiveStringList(QStringList)");
 		assertTrue(con.isConnected());
 		sender.qstringList.emit(stringList);
-		assertTrue(receiver.strings instanceof QList);
-		assertTrue(receiver.strings!=stringList);
+		assertInstanceOf(QList.class, receiver.strings);
+		assertNotSame(receiver.strings,stringList);
 		assertEquals(1, receiver.strings.size());
 		assertEquals("TEST", receiver.strings.get(0));
 		receiver.reset();
@@ -2214,38 +2229,39 @@ public class TestConnections extends ApplicationInitializer
 		con = sender.qstringListPointer.connect(receiver, "receiveStringList(QStringList)");
 		assertTrue(con.isConnected());
 		sender.qstringListPointer.emit(stringList);
-		if(hasSerializableLambdas) {
-			assertTrue(receiver.strings == stringList);
+		// by pointer (the same object) only with the type annotation @QtPointerType of the signal
+		if(hasTypeAnnotations) {
+			assertSame(receiver.strings, stringList);
 		}
 		receiver.reset();
 		assertTrue(con.isConnected());
 		assertTrue(QObject.disconnect(con));
-		
+
 		con = sender.qstringListPointer.connect(receiver, "receiveStringListPointer(QStringList)");
 		assertTrue(con.isConnected());
 		sender.qstringListPointer.emit(stringList);
-		if(hasSerializableLambdas) {
-			assertTrue(receiver.strings == stringList);
+		if(hasTypeAnnotations) {
+			assertSame(receiver.strings, stringList);
 		}
 		receiver.reset();
 		assertTrue(con.isConnected());
 		assertTrue(QObject.disconnect(con));
-		
+
 		con = sender.stringQListPointer.connect(receiver, "receiveStringList(QStringList)");
 		assertTrue(con.isConnected());
 		sender.stringQListPointer.emit(stringList);
-		if(hasSerializableLambdas) {
-			assertTrue(receiver.strings == stringList);
+		if(hasTypeAnnotations) {
+			assertSame(receiver.strings, stringList);
 		}
 		receiver.reset();
 		assertTrue(con.isConnected());
 		assertTrue(QObject.disconnect(con));
-		
+
 		con = sender.stringQListPointer.connect(receiver, "receiveStringListPointer(QStringList)");
 		assertTrue(con.isConnected());
 		sender.stringQListPointer.emit(stringList2);
-		assertTrue(receiver.stringList instanceof QStringList);
-		if(hasSerializableLambdas) {
+		assertInstanceOf(QStringList.class, receiver.stringList);
+		if(hasTypeAnnotations) {
 			assertTrue(receiver.stringList.isDisposed());
 		}
 		receiver.reset();
@@ -2253,26 +2269,27 @@ public class TestConnections extends ApplicationInitializer
 		assertTrue(QObject.disconnect(con));
 	}
 	
-	@Test(expected=NotSerializableException.class)
+	@org.junit.jupiter.api.Test
 	public void testSignalSerialization() throws IOException {
-		QObject object = new QObject();
-		ByteArrayOutputStream bos = new ByteArrayOutputStream();
-		ObjectOutputStream serializer = new ObjectOutputStream(bos);
-		serializer.writeObject(object.destroyed);
+		assertThrows(NotSerializableException.class, () -> {
+			QObject object = new QObject();
+			ByteArrayOutputStream bos = new ByteArrayOutputStream();
+			ObjectOutputStream serializer = new ObjectOutputStream(bos);
+			serializer.writeObject(object.destroyed);
+		});
 	}
 	
-	@Test(expected=NotSerializableException.class)
+	@org.junit.jupiter.api.Test
 	public void testSlotSerialization() throws IOException {
-		QObject object = new QObject();
-		QMetaObject.Slot0 slot = object::disposeLater;
-		ByteArrayOutputStream bos = new ByteArrayOutputStream();
-		ObjectOutputStream serializer = new ObjectOutputStream(bos);
-		serializer.writeObject(slot);
+		assertThrows(NotSerializableException.class, () -> {
+			QObject object = new QObject();
+			QMetaObject.Slot0 slot = object::disposeLater;
+			ByteArrayOutputStream bos = new ByteArrayOutputStream();
+			ObjectOutputStream serializer = new ObjectOutputStream(bos);
+			serializer.writeObject(slot);
+		});
 	}
 	
-    public static void main(String args[]) {
-    	org.junit.runner.JUnitCore.main(TestConnections.class.getName());
-    }
 }
 
 

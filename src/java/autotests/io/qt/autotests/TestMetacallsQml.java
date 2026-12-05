@@ -28,8 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -98,7 +98,7 @@ public class TestMetacallsQml extends ApplicationInitializer {
 			engine.rootContext().setContextProperty("SubClass", subClass);
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData("import QtQml; QtObject{property var prop : SubClass.invoke();}", ":/");
-			Assert.assertFalse(component.errorString(), component.isError());
+			Assertions.assertFalse(component.isError(), component.errorString());
 			QEventLoop loop = new QEventLoop();
 			QQmlIncubator incubator = new QQmlIncubator(QQmlIncubator.IncubationMode.Asynchronous){
 				@Override
@@ -123,8 +123,8 @@ public class TestMetacallsQml extends ApplicationInitializer {
 			engine.setIncubationController(null);
 			control.stop();
 			QObject object = incubator.object();
-			Assert.assertEquals("", object.property("prop"));
-			Assert.assertEquals(SuperClass.exn, thrown[0]);
+			Assertions.assertEquals("", object.property("prop"));
+			Assertions.assertEquals(SuperClass.exn, thrown[0]);
 		}finally {
 			engine.dispose();
 			Thread.currentThread().setUncaughtExceptionHandler(null);
@@ -158,7 +158,7 @@ public class TestMetacallsQml extends ApplicationInitializer {
 			engine.rootContext().setContextProperty("SubClass", subClass);
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData("import QtQml; QtObject{property var prop : SubClass.text;}", ":/");
-			Assert.assertFalse(component.errorString(), component.isError());
+			Assertions.assertFalse(component.isError(), component.errorString());
 			QEventLoop loop = new QEventLoop();
 			QQmlIncubator incubator = new QQmlIncubator(QQmlIncubator.IncubationMode.Asynchronous){
 				@Override
@@ -183,15 +183,11 @@ public class TestMetacallsQml extends ApplicationInitializer {
 			engine.setIncubationController(null);
 			control.stop();
 			QObject object = incubator.object();
-			Assert.assertEquals("", object.property("prop"));
-			Assert.assertEquals(SuperClass.exn, thrown[0]);
+			Assertions.assertEquals("", object.property("prop"));
+			Assertions.assertEquals(SuperClass.exn, thrown[0]);
 		}finally {
 			engine.dispose();
 			Thread.currentThread().setUncaughtExceptionHandler(null);
 		}
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetacallsQml.class.getName());
-    }
 }

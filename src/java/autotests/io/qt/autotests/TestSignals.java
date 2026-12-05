@@ -29,20 +29,22 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QNoNativeResourcesException;
 import io.qt.QSignalAccessException;
@@ -74,12 +76,10 @@ import io.qt.widgets.*;
 @SuppressWarnings("unused")
 public class TestSignals extends ApplicationInitializer{
 	
-	private static boolean hasSerializableLambdas;
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
-    	hasSerializableLambdas = General.internalAccess.serializeLambdaExpression((QMetaObject.Slot0)ApplicationInitializer::testInitializeWithWidgets) != null;
     }
 	
 	public static class QObjectSignalOwner extends QObject{
@@ -178,10 +178,10 @@ public class TestSignals extends ApplicationInitializer{
 		QMetaObject.Connection connection = sender.genericSignal.connect(v->{result[0] = v;});
 		QMetaObject.Connection connection2 = sender2.genericSignal.connect(sender.genericSignal);
 		sender.genericSignal.emit("TEST");
-		Assert.assertEquals("TEST", result[0]);
+		Assertions.assertEquals("TEST", result[0]);
 		result[0] = null;
 		sender2.genericSignal.emit("TEST2");
-		Assert.assertEquals("TEST2", result[0]);
+		Assertions.assertEquals("TEST2", result[0]);
 		result[0] = null;
 		
 //		try {
@@ -193,17 +193,17 @@ public class TestSignals extends ApplicationInitializer{
 		sender.genericSignal.disconnect(connection);
 		connection = sender.genericSignal.connect(receiver::setValue);
 		sender.genericSignal.emit("TEST3");
-		Assert.assertEquals("TEST3", receiver.value());
+		Assertions.assertEquals("TEST3", receiver.value());
 		sender.genericSignal.disconnect(connection);
 
 		connection = sender.genericSignal.connect(e ->receiver.setValue(e));
 		sender.genericSignal.emit("TEST4");
-		Assert.assertEquals("TEST4", receiver.value());
+		Assertions.assertEquals("TEST4", receiver.value());
 		sender.genericSignal.disconnect(connection);
 		
 		connection = sender.genericSignal.connect(TestSignals::receive);
 		sender.genericSignal.emit("TEST5");
-		Assert.assertEquals("TEST5", receivedK[0]);
+		Assertions.assertEquals("TEST5", receivedK[0]);
 		receivedK[0] = null;
 		sender.genericSignal.disconnect(connection);
 	}
@@ -211,7 +211,7 @@ public class TestSignals extends ApplicationInitializer{
 	@Test
     public void testQObjectLightweightSignal() {
 		QObjectLightweightSignalOwner obj = new QObjectLightweightSignalOwner();
-		Assert.assertFalse(obj.metaObject().method("testSignal", String.class).isValid());
+		Assertions.assertFalse(obj.metaObject().method("testSignal", String.class).isValid());
 		class Receiver extends QObject{
     		String value = "";
     		public void receive(String value) {
@@ -232,16 +232,16 @@ public class TestSignals extends ApplicationInitializer{
     	}
     	Receiver receiver1 = new Receiver();
     	QMetaObject.Connection connection1 = obj.testSignal.connect(receiver1::receive);
-    	Assert.assertTrue(connection1.isConnected());
-    	Assert.assertFalse(connection1 instanceof QtObjectInterface);
-    	Assert.assertTrue(obj.testSignal.isConnected());
-    	Assert.assertEquals(1, obj.testSignal.receivers());
+    	Assertions.assertTrue(connection1.isConnected());
+    	Assertions.assertFalse(connection1 instanceof QtObjectInterface);
+    	Assertions.assertTrue(obj.testSignal.isConnected());
+    	Assertions.assertEquals(1, obj.testSignal.receivers());
     	Receiver receiver2 = new Receiver();
     	QMetaObject.Connection connection2 = obj.testSignal.connect(receiver2::receive);
-    	Assert.assertTrue(connection2.isConnected());
-    	Assert.assertFalse(connection2 instanceof QtObjectInterface);
-    	Assert.assertTrue(obj.testSignal.isConnected());
-    	Assert.assertEquals(2, obj.testSignal.receivers());
+    	Assertions.assertTrue(connection2.isConnected());
+    	Assertions.assertFalse(connection2 instanceof QtObjectInterface);
+    	Assertions.assertTrue(obj.testSignal.isConnected());
+    	Assertions.assertEquals(2, obj.testSignal.receivers());
     	String[] array = {null};
     	obj.testSignal.connect(text->array[0] = text);
     	class Receiver3{
@@ -257,60 +257,56 @@ public class TestSignals extends ApplicationInitializer{
     	Receiver3 receiver3 = new Receiver3(obj);
     	obj.testSignal.connect(t->receiver2.receive(t));
     	obj.testSignal.emit("TEST1");
-    	Assert.assertEquals("TEST1", receiver1.value);
-    	Assert.assertEquals("TEST1", receiver2.value);
+    	Assertions.assertEquals("TEST1", receiver1.value);
+    	Assertions.assertEquals("TEST1", receiver2.value);
     	receiver1.dispose();
-		Assert.assertFalse(connection1.isConnected());
+		Assertions.assertFalse(connection1.isConnected());
     	obj.testSignal.emit("TEST2");
-		Assert.assertEquals("TEST1", receiver1.value);
-    	Assert.assertEquals("TEST2", receiver2.value);
+		Assertions.assertEquals("TEST1", receiver1.value);
+    	Assertions.assertEquals("TEST2", receiver2.value);
     	obj.signal9.connect(receiver2::receive9);
     	obj.signal9.connect((t,i,l,b,d,f,z,c,s)->System.out.println("Lambda: "+t));
     	obj.signal9.emit("TEST9", 9, 9l, (byte)9, 9., 9.f, true, '9', (short)9);
     	obj.dispose();
     	try {
 	    	obj.testSignal.emit("TEST3");
-			Assert.fail("QNoNativeResourcesException expected to be thrown");
+			Assertions.fail("QNoNativeResourcesException expected to be thrown");
 		}catch(QNoNativeResourcesException e) {
 		}
-    	if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
-    		Assert.assertEquals("TEST1", receiver1.value);
-    	Assert.assertEquals("TEST2", receiver2.value);
-    	Assert.assertFalse(connection2.isConnected());
+    	if(hasSerializableLambdas)
+    		Assertions.assertEquals("TEST1", receiver1.value);
+    	Assertions.assertEquals("TEST2", receiver2.value);
+    	Assertions.assertFalse(connection2.isConnected());
     	QObjectSignalOwner obj2 = new QObjectSignalOwner();
     	obj2.dispose();
-    	try {
-    		obj2.testSignal.emit("TEST");
-    		Assert.fail("QNoNativeResourcesException expected to be thrown");
-    	}catch(QNoNativeResourcesException e) {
-    	}
+    	Assertions.assertThrows(QNoNativeResourcesException.class, () -> obj2.testSignal.emit("TEST"));
     	
     	obj = new QObjectLightweightSignalOwner();
     	receiver1 = new Receiver();
     	connection1 = obj.testSignal.connect(receiver1::receive, Qt.ConnectionType.QueuedConnection);
-    	Assert.assertTrue(connection1.isConnected());
+    	Assertions.assertTrue(connection1.isConnected());
     	obj.testSignal.emit("TEST1");
-    	Assert.assertTrue(obj.testSignal.isConnected());
-    	Assert.assertEquals(1, obj.testSignal.receivers());
-    	Assert.assertEquals("", receiver1.value);
+    	Assertions.assertTrue(obj.testSignal.isConnected());
+    	Assertions.assertEquals(1, obj.testSignal.receivers());
+    	Assertions.assertEquals("", receiver1.value);
     	QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-    	Assert.assertEquals("TEST1", receiver1.value);
+    	Assertions.assertEquals("TEST1", receiver1.value);
     	QMetaObject.Connection connection3 = obj.objectNameChanged.connect(receiver1::receive);
-    	Assert.assertTrue(connection3.isConnected());
-    	Assert.assertTrue(connection3 instanceof QtObjectInterface);
+    	Assertions.assertTrue(connection3.isConnected());
+    	Assertions.assertInstanceOf(QtObjectInterface.class, connection3);
     	QMetaObject.Connection connection3Clone = connection3.clone();
-    	Assert.assertEquals(connection3, connection3Clone);
-    	Assert.assertEquals(connection3.hashCode(), connection3Clone.hashCode());
-    	Assert.assertTrue(obj.objectNameChanged.isConnected());
-    	Assert.assertEquals(1, obj.objectNameChanged.receivers());
+    	Assertions.assertEquals(connection3, connection3Clone);
+    	Assertions.assertEquals(connection3.hashCode(), connection3Clone.hashCode());
+    	Assertions.assertTrue(obj.objectNameChanged.isConnected());
+    	Assertions.assertEquals(1, obj.objectNameChanged.receivers());
     	obj.disconnect();
-    	Assert.assertFalse(obj.testSignal.isConnected());
-    	Assert.assertEquals(0, obj.testSignal.receivers());
-    	Assert.assertFalse(obj.objectNameChanged.isConnected());
-    	Assert.assertEquals(0, obj.objectNameChanged.receivers());
-    	Assert.assertFalse(connection3.isConnected());
-    	Assert.assertEquals(connection3, connection3Clone);
-    	Assert.assertEquals(connection3.hashCode(), connection3Clone.hashCode());
+    	Assertions.assertFalse(obj.testSignal.isConnected());
+    	Assertions.assertEquals(0, obj.testSignal.receivers());
+    	Assertions.assertFalse(obj.objectNameChanged.isConnected());
+    	Assertions.assertEquals(0, obj.objectNameChanged.receivers());
+    	Assertions.assertFalse(connection3.isConnected());
+    	Assertions.assertEquals(connection3, connection3Clone);
+    	Assertions.assertEquals(connection3.hashCode(), connection3Clone.hashCode());
     	
     	{
     		class Receiver4{
@@ -328,11 +324,11 @@ public class TestSignals extends ApplicationInitializer{
     		QMetaObject.Connection conn = obj.testInvokableSignal.connect(receiver::receive, Qt.ConnectionType.QueuedConnection);
     		obj.testInvokableSignal.connect(slot);
     		obj.testInvokableSignal.emit("TEST4");
-    		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
-    			Assert.assertTrue(obj.testInvokableSignal.disconnect(conn));
+    		if(!hasSerializableLambdas)
+    			Assertions.assertTrue(obj.testInvokableSignal.disconnect(conn));
     		else
-    			Assert.assertTrue(obj.testInvokableSignal.disconnect(receiver::receive));
-    		Assert.assertTrue(obj.testInvokableSignal.disconnect(slot));
+    			Assertions.assertTrue(obj.testInvokableSignal.disconnect(receiver::receive));
+    		Assertions.assertTrue(obj.testInvokableSignal.disconnect(slot));
     		receiver = new Receiver4();
     		obj.testInvokableSignal.connect(receiver::receive, Qt.ConnectionType.QueuedConnection);
     		obj.dispose();
@@ -393,31 +389,25 @@ public class TestSignals extends ApplicationInitializer{
     
     @Test
     public void testMemberSignal() {
-    	Assume.assumeTrue(General.internalAccess.useAnnotatedType());
+    	Assumptions.assumeTrue(General.internalAccess.useAnnotatedType());
 		assertEquals(Arrays.asList(int.class, String.class), new MemberSignalOwner().testSignal.argumentTypes());
     }
     
     @Test
     public void testNonStaticMemberSignal() {
-    	try {
-			assertEquals(Arrays.asList(Integer.class, String.class), new NonStaticMemberSignalOwner().testSignal.argumentTypes());
-			Assert.assertTrue(false);
-		} catch (RuntimeException e) {
-			assertEquals(QSignalInitializationException.class, e.getClass());
-			assertEquals("Static signals must be declared as static members of a class.", e.getMessage());
-		}
+    	RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> assertEquals(Arrays.asList(Integer.class, String.class), new NonStaticMemberSignalOwner().testSignal.argumentTypes()));
+    	assertEquals(QSignalInitializationException.class, e.getClass());
+    	assertEquals("Static signals must be declared as static members of a class.", e.getMessage());
     }
     
     @Test
     public void testNonStaticLocalSignal() {
-    	try {
+    	RuntimeException e = Assertions.assertThrows(RuntimeException.class, () -> {
 	    	QStaticMemberSignals.Signal2<@QtPrimitiveType Integer, String> testSignal = new QStaticMemberSignals.Signal2<>();
 	    	assertEquals(Arrays.asList(int.class, String.class), testSignal.argumentTypes());
-			Assert.assertTrue(false);
-		} catch (RuntimeException e) {
-			assertEquals(QSignalInitializationException.class, e.getClass());
-			assertEquals("Static signals must be declared as static members of a class.", e.getMessage());
-		}
+    	});
+    	assertEquals(QSignalInitializationException.class, e.getClass());
+    	assertEquals("Static signals must be declared as static members of a class.", e.getMessage());
     }
     
     @Test
@@ -598,13 +588,13 @@ public class TestSignals extends ApplicationInitializer{
     	Receiver receiver = new Receiver();
     	QMetaObject.Connection connection = sender.toggled.connect(receiver::toggled);
     	sender.toggled.emit(true);
-    	assertEquals(true, receiver.toggled);
+		assertTrue(receiver.toggled);
     	if(hasSerializableLambdas)
     		sender.toggled.disconnect(receiver::toggled);
     	else
     		sender.toggled.disconnect(connection);
     	sender.toggled.emit(false);
-    	assertEquals(true, receiver.toggled);
+		assertTrue(receiver.toggled);
     }
     
     @Test
@@ -619,20 +609,20 @@ public class TestSignals extends ApplicationInitializer{
     	Receiver receiver = new Receiver();
     	QMetaObject.Connection connection = sender.toggled.connect(receiver::toggled);
     	sender.toggled.emit(true);
-    	assertEquals(true, receiver.toggled);
+		assertTrue(receiver.toggled);
     	if(hasSerializableLambdas)
     		sender.toggled.disconnect(receiver::toggled);
     	else
     		sender.toggled.disconnect(connection);
     	sender.toggled.emit(false);
-    	assertEquals(true, receiver.toggled);
+		assertTrue(receiver.toggled);
     }
     
     @Test
     public void testVirtualSlotOverrideByNonSlot() {
     	if(hasSerializableLambdas) {
 	    	QMetaMethod method = QMetaMethod.fromMethod(QWizard::setVisible);
-	    	Assert.assertTrue(method.isValid());
+	    	Assertions.assertTrue(method.isValid());
     	}
     	class Object extends QObject{
     		public final Signal1<Boolean> visibility = new Signal1<>();
@@ -686,11 +676,7 @@ public class TestSignals extends ApplicationInitializer{
     	QColor darkBlue = new QColor(Qt.GlobalColor.darkBlue);
     	colorList.add(darkBlue);
     	assertEquals(darkBlue, result[0]);
-    	try {
-			QInstanceMemberSignals.emit(colorList.added, null);
-			fail();
-		} catch (QSignalAccessException e) {
-		}
+    	assertThrows(QSignalAccessException.class, () -> QInstanceMemberSignals.emit(colorList.added, null));
     }
     
     @Test
@@ -759,9 +745,8 @@ public class TestSignals extends ApplicationInitializer{
     	sender.intValueChanged.connect(i->{
     		receiver.setDoubleValue(i);
     	});
-    	QThread thread = QThread.create(()->{
-    		sender.intValueChanged.emit(5);
-    	});
+    	QThread thread = QThread.create(()->
+    		sender.intValueChanged.emit(5));
     	thread.start();
     	thread.join(2000);
     	QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
@@ -782,11 +767,11 @@ public class TestSignals extends ApplicationInitializer{
 		Receiver receiver = new Receiver();
 		QObject object = new QObject();
 		object.objectNameChanged.connect(receiver, "increment()", Qt.ConnectionType.SingleShotConnection);
-		Assert.assertEquals(0, receiver.count.get());
+		Assertions.assertEquals(0, receiver.count.get());
 		object.setObjectName("Test1");
-		Assert.assertEquals(1, receiver.count.get());
+		Assertions.assertEquals(1, receiver.count.get());
 		object.setObjectName("Test2");
-		Assert.assertEquals(1, receiver.count.get());
+		Assertions.assertEquals(1, receiver.count.get());
     }
 	
 	@Test
@@ -794,11 +779,11 @@ public class TestSignals extends ApplicationInitializer{
 		AtomicInteger count = new AtomicInteger();
 		QObject object = new QObject();
 		object.objectNameChanged.connect(count::incrementAndGet, Qt.ConnectionType.SingleShotConnection);
-		Assert.assertEquals(0, count.get());
+		Assertions.assertEquals(0, count.get());
 		object.setObjectName("Test1");
-		Assert.assertEquals(1, count.get());
+		Assertions.assertEquals(1, count.get());
 		object.setObjectName("Test2");
-		Assert.assertEquals(1, count.get());
+		Assertions.assertEquals(1, count.get());
     }
 	
 	static class StaticSender{
@@ -809,11 +794,11 @@ public class TestSignals extends ApplicationInitializer{
     public void testJavaSignalToLambda() {
 		AtomicInteger count = new AtomicInteger();
 		StaticSender.signal.connect(count::incrementAndGet, Qt.ConnectionType.SingleShotConnection);
-		Assert.assertEquals(0, count.get());
+		Assertions.assertEquals(0, count.get());
 		StaticSender.signal.emit();
-		Assert.assertEquals(1, count.get());
+		Assertions.assertEquals(1, count.get());
 		StaticSender.signal.emit();
-		Assert.assertEquals(1, count.get());
+		Assertions.assertEquals(1, count.get());
     }
 
     private static class SenderTester extends QObject {
@@ -851,7 +836,7 @@ public class TestSignals extends ApplicationInitializer{
 
         tester.emitSignal();
 
-        assertTrue(!tester.is_null);
+        assertFalse(tester.is_null);
         assertTrue(tester.is_valid);
     }
 
@@ -870,14 +855,10 @@ public class TestSignals extends ApplicationInitializer{
             }
         } catch (Exception e) {
             e.printStackTrace();
-            assertTrue(false);
+            fail();
         }
 
-        assertTrue("tester.msec >= 1000 took " + tester.msec, tester.msec >= 1000);
-        assertTrue("tester.msec <= 1500 took " + tester.msec, tester.msec <= 1500);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestSignals.class.getName());
+        assertTrue(tester.msec >= 1000, "tester.msec >= 1000 took " + tester.msec);
+        assertTrue(tester.msec <= 1500, "tester.msec <= 1500 took " + tester.msec);
     }
 }

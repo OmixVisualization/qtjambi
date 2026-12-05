@@ -36,28 +36,12 @@
 
 inline size_t qHash(const QNearFieldTarget::RequestId &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.refCount());
-    return seed;
+    return qHashMulti(seed, value.isValid(), value.refCount());
 }
 
 inline size_t qHash(const QNdefMessage &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.size());
-    for(const QNdefRecord& record : value){
-        seed = hash(seed, record);
-    }
-    return seed;
+    return qHashRangeCommutative(value.begin(), value.end(), qHashMulti(seed, value.size()));
 }
 
 #endif // QTJAMBINFC_HASHES_H

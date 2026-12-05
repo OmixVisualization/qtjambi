@@ -29,12 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -43,17 +46,32 @@ import io.qt.widgets.*;
 
 public class TestReferenceCountingQLayout extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 	
 	private static final int COUNT = 20;
 	
-	@Test public void testStackedLayoutAddAndRemoveWidget() throws InterruptedException {
+	@org.junit.jupiter.api.Test public void testStackedLayoutAddAndRemoveWidget() throws InterruptedException {
 		AtomicInteger counter = new AtomicInteger();
 		QStackedLayout layout = new QStackedLayout();
+        // Adding and removing runs in its own method: on Android (ART) the list would stay reachable through a register
+        // of this frame (d8 removes "widgets = null" as dead store) and keep all widgets alive.
+        addAndRemoveWidgets(layout, counter);
+        for (int i = 0; i < 50 && counter.get()<COUNT; i++) {
+            ApplicationInitializer.runGC();
+            synchronized(getClass()) {
+            	Thread.sleep(25);
+            }
+            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+            QCoreApplication.processEvents();
+		}
+        Assertions.assertEquals(COUNT, counter.get());
+	}
+	
+	private void addAndRemoveWidgets(QStackedLayout layout, AtomicInteger counter) throws InterruptedException {
         List<QWidget> widgets = new ArrayList<>();
         for (int i=0; i<COUNT; ++i) {
         	QWidget w = new QWidget();
@@ -72,25 +90,15 @@ public class TestReferenceCountingQLayout extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         assertEquals(COUNT, layout.count());
         for (int i=0; i<COUNT; ++i) {
             layout.removeWidget(widgets.get(i));
             QApplication.processEvents();
         }
-        widgets = null;
-        for (int i = 0; i < 50 && counter.get()<COUNT; i++) {
-            ApplicationInitializer.runGC();
-            synchronized(getClass()) {
-            	Thread.sleep(25);
-            }
-            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-            QCoreApplication.processEvents();
-		}
-        Assert.assertEquals(COUNT, counter.get());
 	}
 	
-	@Test public void testStackedLayoutAddWidget() throws InterruptedException {
+	@org.junit.jupiter.api.Test public void testStackedLayoutAddWidget() throws InterruptedException {
 		AtomicInteger counter = new AtomicInteger();
 		QStackedLayout layout = new QStackedLayout();
         for (int i=0; i<COUNT; ++i) {
@@ -108,11 +116,11 @@ public class TestReferenceCountingQLayout extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         assertEquals(COUNT, layout.count());
 	}
 	
-	@Test public void testGridLayoutAddWidget() throws InterruptedException {
+	@org.junit.jupiter.api.Test public void testGridLayoutAddWidget() throws InterruptedException {
 		AtomicInteger counter = new AtomicInteger();
 		QGridLayout layout = new QGridLayout();
         for (int i=0; i<COUNT; ++i) {
@@ -130,11 +138,11 @@ public class TestReferenceCountingQLayout extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         assertEquals(COUNT, layout.count());
 	}
 	
-	@Test public void testFormLayoutAddWidget() throws InterruptedException {
+	@org.junit.jupiter.api.Test public void testFormLayoutAddWidget() throws InterruptedException {
 		AtomicInteger counter = new AtomicInteger();
 		QFormLayout layout = new QFormLayout();
         for (int i=0; i<COUNT; ++i) {
@@ -152,11 +160,11 @@ public class TestReferenceCountingQLayout extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         assertEquals(COUNT*2, layout.count());
 	}
 	
-	@Test public void testBoxLayoutAddWidget() throws InterruptedException {
+	@org.junit.jupiter.api.Test public void testBoxLayoutAddWidget() throws InterruptedException {
 		AtomicInteger counter = new AtomicInteger();
 		QHBoxLayout layout = new QHBoxLayout();
         for (int i=0; i<COUNT; ++i) {
@@ -174,11 +182,11 @@ public class TestReferenceCountingQLayout extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         assertEquals(COUNT, layout.count());
 	}
 	
-	@Test public void testStackedLayoutAddStackedWidget() throws InterruptedException {
+	@org.junit.jupiter.api.Test public void testStackedLayoutAddStackedWidget() throws InterruptedException {
 		AtomicInteger counter = new AtomicInteger();
 		QStackedLayout layout = new QStackedLayout();
         for (int i=0; i<COUNT; ++i) {
@@ -196,67 +204,43 @@ public class TestReferenceCountingQLayout extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         assertEquals(COUNT, layout.count());
 	}
 	
-	@Test 
+	@org.junit.jupiter.api.Test 
 	public void testStackedLayoutAddWidgetTwice() {
 		QStackedLayout layout = new QStackedLayout();
     	QWidget w = new QWidget();
         layout.addWidget(w);
-        try {
-        	layout.addWidget(w);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
-        try {
-        	layout.insertWidget(1, w);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.addWidget(w));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.insertWidget(1, w));
 	}
 	
-	@Test 
+	@org.junit.jupiter.api.Test 
 	public void testFormLayoutAddWidgetTwice() {
 		QFormLayout layout = new QFormLayout();
     	QWidget w = new QWidget();
         layout.addWidget(w);
-        try {
-        	layout.addRow(w);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
-        try {
-        	layout.insertRow(1, w);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.addRow(w));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.insertRow(1, w));
 	}
 	
-	@Test 
+	@org.junit.jupiter.api.Test 
 	public void testGridLayoutAddWidgetTwice() {
 		QGridLayout layout = new QGridLayout();
     	QWidget w = new QWidget();
         layout.addWidget(w);
-        try {
-        	layout.addWidget(w, 1, 2);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
-        try {
-        	layout.addWidget(w, 2, 3, 4, 5);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.addWidget(w, 1, 2));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.addWidget(w, 2, 3, 4, 5));
 	}
 	
-	@Test 
+	@org.junit.jupiter.api.Test 
 	public void testBoxLayoutAddWidgetTwice() {
 		QHBoxLayout layout = new QHBoxLayout();
     	QWidget w = new QWidget();
         layout.addWidget(w, 2);
-        try {
-        	layout.addWidget(w, 2);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
-        try {
-        	layout.addWidget(w);
-        	Assert.fail("IllegalArgumentException expected to be thrown.");
-        }catch(IllegalArgumentException e) {}
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.addWidget(w, 2));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.addWidget(w));
 	}
 }

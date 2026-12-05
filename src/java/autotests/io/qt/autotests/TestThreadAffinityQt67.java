@@ -29,23 +29,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QObject;
 import io.qt.core.QThread;
 
 public class TestThreadAffinityQt67 extends ApplicationInitializer {
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-    }
-	
 	@Test
 	public void testQThreadAffinityExceptionOnMoveToThread() throws InterruptedException{
 		AtomicReference<QObject> object = new AtomicReference<>();

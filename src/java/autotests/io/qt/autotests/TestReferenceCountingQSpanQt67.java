@@ -2,8 +2,8 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QConstSpan;
@@ -39,7 +39,7 @@ public class TestReferenceCountingQSpanQt67 extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
 	    }
@@ -52,7 +52,7 @@ public class TestReferenceCountingQSpanQt67 extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
 	
 	@Test
@@ -74,7 +74,7 @@ public class TestReferenceCountingQSpanQt67 extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
 	    }
@@ -87,7 +87,7 @@ public class TestReferenceCountingQSpanQt67 extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
 	
 	@Test
@@ -111,7 +111,7 @@ public class TestReferenceCountingQSpanQt67 extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
 	    }
@@ -124,15 +124,15 @@ public class TestReferenceCountingQSpanQt67 extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT*2+1, counter.get());
+        Assertions.assertEquals(COUNT*2+1, counter.get());
     }
 	
 	@Test
     public void test_owner_QSpan_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QSpan<QTextCursor> span = QSpan.of(new QTextCursor[]{new QTextCursor(owner)});
-		Assert.assertEquals(1, span.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(span));
+		Assertions.assertEquals(1, span.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(span));
 		span = null;
     }
 }

@@ -28,10 +28,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.qt.quick3d.*;
-import static org.junit.Assert.*;
+
+import org.junit.jupiter.api.Test;
 
 public class TestQuick3D extends ApplicationInitializer {
     @Test
@@ -40,9 +43,8 @@ public class TestQuick3D extends ApplicationInitializer {
     	QQuick3DObject object2 = new QQuick3DGeometry();
     	object1.setParentItem(object2);
     	assertEquals(object2, object1.parentItem());
-    	assertEquals(null, object1.parent());
+    	assertNull(object1.parent());
     	object2.dispose();
     	assertFalse(object1.isDisposed());
     }
-    
 }

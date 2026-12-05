@@ -249,8 +249,10 @@ void OptionalAccess::dataStreamIn(QDataStream &s, void *ptr){
     if(hasValue)
         m_keyMetaType.destruct(ptr);
     s >> hasValue;
+    // the previous value is destroyed above: construct before reading into it
     if(hasValue){
         if(iface->dataStreamIn){
+            m_keyMetaType.construct(ptr);
             iface->dataStreamIn(iface, s, ptr);
         }else if(iface->flags & QMetaType::IsEnumeration){
             switch(iface->size){
@@ -261,8 +263,6 @@ void OptionalAccess::dataStreamIn(QDataStream &s, void *ptr){
             default: break;
             }
         }else{
-            if(iface->dtor)
-                iface->dtor(iface, ptr);
             QVariant v(m_keyMetaType);
             v.load(s);
             m_keyMetaType.construct(ptr, v.data());
@@ -430,11 +430,11 @@ void* OptionalAccess::first(void* container) {
 void OptionalAccess::setFirst(void* container, const void* value) {
     bool& hasValue = *reinterpret_cast<bool*>(reinterpret_cast<char*>(container)+m_offset);
     if(value){
-        if(!hasValue){
-            m_keyMetaType.construct(container);
-            hasValue = true;
-        }
+        // replace a living value instead of constructing over it
+        if(hasValue)
+            m_keyMetaType.destruct(container);
         m_keyMetaType.construct(container, value);
+        hasValue = true;
     }else if(hasValue){
         m_keyMetaType.destruct(container);
         hasValue = false;

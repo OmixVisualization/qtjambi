@@ -29,7 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.core.*;
 import io.qt.gui.*;
@@ -41,10 +45,10 @@ public class TestQuickFramebufferObject extends ApplicationInitializer {
 	
 	private static boolean contextIsOpenGL;
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 	
@@ -89,7 +93,7 @@ public class TestQuickFramebufferObject extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQuickWindow_FramebufferObject()
     {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL);
@@ -107,7 +111,7 @@ public class TestQuickFramebufferObject extends ApplicationInitializer {
 			String[] message = {null};
 			QQuickWindow.SceneGraphError[] error = {null};
 			component.sceneGraphError.connect((err,msg)->{error[0]=err; message[0]=msg;});
-			Assume.assumeTrue(component.rendererInterface().graphicsApi()==QSGRendererInterface.GraphicsApi.OpenGL);
+			Assumptions.assumeTrue(component.rendererInterface().graphicsApi()==QSGRendererInterface.GraphicsApi.OpenGL);
 			component.setObjectName("testQuickWindow_FramebufferObject");
 		    QSurfaceFormat format = component.format();
 		    format.setSamples(16);
@@ -127,11 +131,11 @@ public class TestQuickFramebufferObject extends ApplicationInitializer {
 		    timer.stop();
 		    timer.dispose();
 		    component.dispose();
-		    Assume.assumeTrue(""+message[0], error[0]==null);
-		    Assert.assertTrue("updatePaintNode not begone", updatePaintNode_begone);
-		    Assert.assertTrue("updatePaintNode not ended", updatePaintNode_ended);
+		    Assumptions.assumeTrue(error[0]==null, ""+message[0]);
+		    Assertions.assertTrue(updatePaintNode_begone, "updatePaintNode not begone");
+		    Assertions.assertTrue(updatePaintNode_ended, "updatePaintNode not ended");
 		    if(contextIsOpenGL)
-		    	Assert.assertTrue("no renderer created", painted);
+		    	Assertions.assertTrue(painted, "no renderer created");
 		}finally{
 			loop = null;
 		}

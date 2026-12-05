@@ -30,14 +30,11 @@
 #include <QtCore/qcompilerdetection.h>
 QT_WARNING_DISABLE_DEPRECATED
 #include "pch_p.h"
-#include <QtCore/QDataStream>
-#include <QtCore/QDebug>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/JavaAPI>
 #include <QtJambi/ContainerAPI>
 #include <QtJambi/CoreAPI>
-#include "utils_p.h"
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_initialize__Ljava_lang_Class_2JLjava_lang_Class_2JLjava_util_Map_2
 (JNIEnv * env, jobject _this, jclass keyType, QtJambiNativeID keyMetaType, jclass valueType, QtJambiNativeID valueMetaType, jobject other)
@@ -134,7 +131,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_valueMetaType
 
 // emitting  (functionsInTargetLang writeFinalFunction)
 // QMap<Key, T>::begin()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_begin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_begin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -154,7 +151,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_begin__J
 }
 
 // QMap<Key, T>::end()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_end__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_end
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -174,7 +171,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_end__J
 }
 
 // QMap<Key, T>::constBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constBegin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -194,7 +191,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constBegin__J
 }
 
 // QMap<Key, T>::end() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constEnd
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -214,7 +211,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constEnd__J
 }
 
 // QMap<Key, T>::keyValueBegin()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyValueBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyValueBegin
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -234,7 +231,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyValueBegin__J
 }
 
 // QMap<Key, T>::keyValueEnd()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyValueEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyValueEnd
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -254,7 +251,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyValueEnd__J
 }
 
 // QMap<Key, T>::constKeyValueBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constKeyValueBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constKeyValueBegin
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -274,7 +271,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constKeyValueBegin__J
 }
 
 // QMap<Key, T>::constKeyValueEnd() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constKeyValueEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constKeyValueEnd
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -294,7 +291,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constKeyValueEnd__J
 }
 
 // QMap<Key, T>::keyBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyBegin
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -314,7 +311,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyBegin__J
 }
 
 // QMap<Key, T>::keyEnd() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyEnd
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -334,7 +331,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keyEnd__J
 }
 
 // QMap<Key, T>::clear()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_clear__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_clear
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -352,7 +349,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_clear__J
 }
 
 // QMap<Key, T>::contains(const Key & k) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_contains__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_contains
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -373,7 +370,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_contains__JLjava_lang
 }
 
 // QMap<Key, T>::count(const Key & k) const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_count__JLjava_lang_Object_2
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_count
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -394,7 +391,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_count__JLjava_lang_Object
 }
 
 // QMap<Key, T>::find(const Key & k) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constFind__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constFind
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId,
@@ -415,7 +412,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constFind__JLjava_lang
 }
 
 // QMap<Key, T>::find(const Key & k)
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_find__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_find
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -436,7 +433,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_find__JLjava_lang_Obje
 }
 
 // QMap<Key, T>::first() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_first__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_first
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -456,7 +453,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_first__J
 }
 
 // QMap<Key, T>::firstKey() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_firstKey__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_firstKey
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -476,7 +473,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_firstKey__J
 }
 
 // QMap<Key, T>::insert(const K & k, const T & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_insert__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_insert
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -496,7 +493,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_insert__JLjava_lang_Objec
 }
 
 // QMap<Key, T>::key(const V & value, const K & defaultKey) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_key__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_key
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -518,7 +515,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_key__JLjava_lang_Objec
 }
 
 // QMap<Key, T>::keys(const T & value) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keysForValue__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keysForValue
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -539,7 +536,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keysForValue__JLjava_l
 }
 
 // QMap<Key, T>::keys() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keys__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keys
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -559,7 +556,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_keys__J
 }
 
 // QMap<Key, T>::last() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_last__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_last
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -579,7 +576,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_last__J
 }
 
 // QMap<Key, T>::lastKey() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_lastKey__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_lastKey
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -599,7 +596,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_lastKey__J
 }
 
 // QMap<Key, T>::lowerBound(const Key & k) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constLowerBound__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constLowerBound
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId,
@@ -620,7 +617,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constLowerBound__JLjav
 }
 
 // QMap<Key, T>::upperBound(const Key & k) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constUpperBound__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constUpperBound
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId,
@@ -641,7 +638,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_constUpperBound__JLjav
 }
 
 // QMap<Key, T>::lowerBound(const Key & k)
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_lowerBound__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_lowerBound
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -662,7 +659,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_lowerBound__JLjava_lan
 }
 
 // QMap<Key, T>::upperBound(const Key & k) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_upperBound__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_upperBound
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -683,7 +680,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_upperBound__JLjava_lan
 }
 
 // QMap<Key, T>::operator==(const QMap & l) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_operator_1equal__JLjava_util_Map_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_operator_1equal
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -704,7 +701,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_operator_1equal__JLja
 }
 
 // QMap<Key, T>::remove(const T & t)
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_remove__JLjava_lang_Object_2
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_remove
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -725,7 +722,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_remove__JLjava_lang_Objec
 }
 
 // QMap<Key, T>::size() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_size__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_size
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -745,7 +742,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMap_size__J
 }
 
 // QMap<Key, T>::take(const T & t)
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_take__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_take
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -766,7 +763,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_take__JLjava_lang_Obje
 }
 
 // QMap<Key, T>::value(const Key &key, const T &defaultValue) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_value__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_value
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -788,7 +785,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_value__JLjava_lang_Obj
 }
 
 // QMap<Key, T>::values() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_values__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMap_values
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -976,7 +973,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_swap
     }QTJAMBI_TRY_END
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_isSharedWith__JJ
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_isSharedWith
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId,
@@ -998,7 +995,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_isSharedWith__JJ
     return false;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_isDetached__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_isDetached
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId)
@@ -1016,7 +1013,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMap_isDetached__J
         return false;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_detach__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMap_detach
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)

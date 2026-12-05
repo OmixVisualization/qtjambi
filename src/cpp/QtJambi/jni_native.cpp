@@ -252,13 +252,17 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_internal_NativeUtility_registerDepe
     QSharedPointer<QtJambiLink> _dependentLink = QtJambiLink::fromNativeId(dependentObject);
     QSharedPointer<QtJambiLink> _ownerLink = QtJambiLink::fromNativeId(owner);
     if(_dependentLink && _ownerLink){
+        // An object reporting its deletion invalidates its wrapper itself: it needs no dependency.
+        if(_dependentLink->isDeletionReporting())
+            return;
         _ownerLink->registerDependentObject(_dependentLink);
     }
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_internal_NativeUtility_getInterfaceInfos(JNIEnv *env, jclass, jobject object){
+// Takes the class instead of an object: Java caches the result per class (ClassValue in NativeUtility).
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_internal_NativeUtility_getClassInterfaceInfos(JNIEnv *env, jclass, jclass cls){
     try{
-        return SuperTypeInfos::fromClass(env, env->IsSameObject(object,nullptr) ? nullptr : env->GetObjectClass(object)).interfaceInfos();
+        return SuperTypeInfos::fromClass(env, env->IsSameObject(cls,nullptr) ? nullptr : cls).interfaceInfos();
     }catch(const JavaException& exn){
         exn.raiseInJava(env);
         return nullptr;

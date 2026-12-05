@@ -36,6 +36,11 @@ TypeSystem{
     module: "qtjambi.concurrent"
     description: "Classes for writing multi-threaded programs without using low-level threading primitives."
 
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QtConcurrent_ThreadEngineStarterWrapper"
+        ppCondition: "!defined(QT_NO_CONCURRENT)"
+    }
+
     TypeTemplate{
         name: "1Generics"
         isGeneric: true
@@ -1228,15 +1233,6 @@ TypeSystem{
                 fileName: "utils_p.h"
                 location: Include.Local
             }
-        }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            Text{content: String.raw`
-                {
-                    const std::type_info& typeId = registerValueTypeInfo<QtConcurrent::ThreadEngineStarterWrapper>("QtConcurrent::ThreadEngineStarterWrapper", "io/qt/concurrent/QtConcurrent$ThreadEngineStarter");
-                    registerMetaType<QtConcurrent::ThreadEngineStarterWrapper>("QtConcurrent::ThreadEngineStarterWrapper");
-                    registerDeleter(typeId, &QtConcurrent::ThreadEngineStarterWrapper::destroy);
-                }`}
         }
         Rejection{enumName: "enum_1"}
         Rejection{functionName: "operator|"}

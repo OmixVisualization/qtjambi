@@ -33,9 +33,8 @@ import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.Optional;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.NonNull;
 import io.qt.Nullable;
@@ -48,12 +47,8 @@ import io.qt.core.internal.QAbstractFileEngine;
 import io.qt.core.internal.QAbstractFileEngineHandler;
 import io.qt.gui.QPixmap;
 
+@QtApplication(AppType.QApplication)
 public class TestFileEngineQt63 extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	@Test
     public void testCustomFileEngine() {
@@ -68,7 +63,7 @@ public class TestFileEngineQt63 extends ApplicationInitializer {
 
 						@Override
 						public boolean close() {
-							System.out.println("TestFileEngine.close()");
+//							System.out.println("TestFileEngine.close()");
 							if(stream!=null) {
 								result[0] = stream.toByteArray();
 								stream = null;
@@ -80,7 +75,7 @@ public class TestFileEngineQt63 extends ApplicationInitializer {
 						@Override
 						public boolean open(QIODevice.@NonNull OpenMode openMode,
 								@NonNull Optional<? extends @NonNull Permissions> permissions) {
-							System.out.println("TestFileEngine.open("+openMode+")");
+//							System.out.println("TestFileEngine.open("+openMode+")");
 							if(openMode.testFlags(QFile.OpenModeFlag.WriteOnly)) {
 								stream = new ByteArrayOutputStream();
 								setError(FileError.NoError, null);
@@ -91,13 +86,13 @@ public class TestFileEngineQt63 extends ApplicationInitializer {
 
 						@Override
 						public int write(@Nullable ByteBuffer data) {
-							System.out.print("TestFileEngine.write("+data.remaining()+")");
+//							System.out.print("TestFileEngine.write("+data.remaining()+")");
 							int counter = 0;
 							while(data.hasRemaining()) {
 								stream.write(data.get());
 								++counter;
 							}
-							System.out.println(" -> "+counter);
+//							System.out.println(" -> "+counter);
 							return counter;
 						}
 
@@ -113,14 +108,10 @@ public class TestFileEngineQt63 extends ApplicationInitializer {
 		try {
 			QPixmap pm = new QPixmap(12800, 12800);
 			pm.fill(Qt.GlobalColor.red);
-			Assert.assertTrue(pm.save("/#/test.png", "png"));
+			Assertions.assertTrue(pm.save("/#/test.png", "png"));
 //			System.out.println(result[0].length);
 		}finally {
 			handler.dispose();
 		}
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestFileEngineQt63.class.getName());
-    }
 }

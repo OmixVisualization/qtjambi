@@ -464,7 +464,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_QtUtilities_setMethodLogsEnabled(JN
     try{
         const char* property = "io.qt.enable-method-logs";
         Java::Runtime::System::setProperty(env, env->NewStringUTF(property), env->NewStringUTF(enabled ? "true" : "false"));
-        reinitializeResettableFlag(env, property);
+        setMethodTraceEnabled(enabled);
     }catch(const JavaException& exn){
         exn.raiseInJava(env);
     }
@@ -515,6 +515,19 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_QtUtilities_setNoExceptionForwardin
         const char* property = "io.qt.no-exception-forwarding-from-virtual-calls";
         Java::Runtime::System::setProperty(env, env->NewStringUTF(property), env->NewStringUTF(enabled ? "true" : "false"));
         reinitializeResettableFlag(env, property);
+    }catch(const JavaException& exn){
+        exn.raiseInJava(env);
+    }
+}
+
+void setNoExceptionInhibitionDuringEventsEnabled(bool enabled);
+
+extern "C" JNIEXPORT void JNICALL Java_io_qt_QtUtilities_setNoExceptionInhibitionDuringEventsEnabled(JNIEnv *env, jclass, jboolean enabled){
+    try{
+        const char* property = "io.qt.no-exception-inhibition-during-events";
+        Java::Runtime::System::setProperty(env, env->NewStringUTF(property), env->NewStringUTF(enabled ? "true" : "false"));
+        reinitializeResettableFlag(env, property);
+        setNoExceptionInhibitionDuringEventsEnabled(enabled);
     }catch(const JavaException& exn){
         exn.raiseInJava(env);
     }

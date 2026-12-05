@@ -29,16 +29,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUtilities;
 import io.qt.autotests.generated.General;
@@ -53,12 +54,12 @@ import io.qt.gui.QPaintEvent;
 import io.qt.widgets.QApplication;
 
 public class TestOwnership extends ApplicationInitializer {
-    @Before
+    @BeforeEach
     public void setUp() {
         QApplication.processEvents();
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         QApplication.processEvents();
         QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
@@ -156,7 +157,7 @@ java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Leve
     		{
 				ApplicationInitializer.runGC();
 	    		QObject globalObject = OrdinaryDestroyed.getGlobalQObjectSplitOwnership();
-	    		assertTrue(globalObject!=null);
+	    		assertNotNull(globalObject);
 	    		assertTrue(General.internalAccess.isSplitOwnership(globalObject));
 	    		hashes.add(System.identityHashCode(globalObject));
 	    		globalObject = null;
@@ -164,7 +165,7 @@ java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Leve
 			Thread.yield();
     		Thread.sleep(25);
 		}
-    	assertTrue("Expect to create more than one java objects for global QObject with split ownership.", hashes.size()>1);
+    	assertTrue(hashes.size()>1, "Expect to create more than one java objects for global QObject with split ownership.");
     }
 
     @Test
@@ -259,9 +260,6 @@ java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Leve
         assertEquals(1, counter.disposedCount());
     }
 
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestOwnership.class.getName());
-    }
 }
 
 class OrdinarySubclass extends OrdinaryDestroyed {

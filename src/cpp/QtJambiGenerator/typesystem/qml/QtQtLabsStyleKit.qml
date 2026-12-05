@@ -36,6 +36,17 @@ TypeSystem{
     module: "qtjambi.labsstylekit"
     description: "Provides classes for integrating Qt Labs StyleKit with Qt Widgets."
     LoadTypeSystem{name: "QtWidgets"}
+    // Qt6LabsStyleKit links against QtQml, QtQuick and QtQuickTemplates2, but
+    // include/QtLabsStyleKit/QtLabsStyleKitDepends only names QtWidgets.
+    RequiredLibrary{
+        name: "QtQml"
+    }
+    RequiredLibrary{
+        name: "QtQuick"
+    }
+    RequiredLibrary{
+        name: "QtQuickTemplates2"
+    }
     ObjectType{
         name: "QStyleKitStyle"
         ExtraIncludes{

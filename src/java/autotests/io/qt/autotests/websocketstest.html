@@ -46,6 +46,11 @@
                 if ( websocket != null )
                 {
                     document.getElementById("inputText").value = "";
+                    if ( websocket.readyState != 1 ) {
+                        // still connecting: send as soon as the socket is open
+                        pendingMessages.push( strToSend );
+                        return;
+                    }
                     websocket.send( strToSend );
                     console.log( "string sent :", '"'+strToSend+'"' );
                     debug(strToSend);
@@ -53,6 +58,7 @@
             }
 
             var websocket = null;
+            var pendingMessages = [];
 
             function initWebSocket() {
                 try {
@@ -66,6 +72,12 @@
                         debug("CONNECTED");
                         document.getElementById("disconnectButton").disabled = false;
                         document.getElementById("sendButton").disabled = false;
+                        while ( pendingMessages.length > 0 ) {
+                            var strToSend = pendingMessages.shift();
+                            websocket.send( strToSend );
+                            console.log( "string sent :", '"'+strToSend+'"' );
+                            debug(strToSend);
+                        }
                     };
                     websocket.onclose = function (evt) {
                         debug("DISCONNECTED");

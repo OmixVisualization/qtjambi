@@ -37,7 +37,7 @@
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/JavaAPI>
 #include <QtJambi/QList>
-#include <QtJambi/Cast>
+#include <QtJambiWidgets/Cast>
 #include <QtJambi/ModelCast>
 
 namespace Java{

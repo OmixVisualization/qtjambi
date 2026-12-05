@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QEventLoop;
 import io.qt.core.QOperatingSystemVersion;
@@ -52,12 +53,12 @@ import io.qt.quick.nativeinterface.QSGMetalTexture;
 
 public class TestQuickTextureMetalQt62 extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Mac only", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS, QOperatingSystemVersion.OSType.IOS));
-		Assume.assumeTrue("nativeInterface<QSGMetalTexture>() actually never works in Qt.", false);
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS, QOperatingSystemVersion.OSType.IOS), "Mac only");
+		Assumptions.assumeTrue(false, "nativeInterface<QSGMetalTexture>() actually never works in Qt.");
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 	
@@ -65,7 +66,7 @@ public class TestQuickTextureMetalQt62 extends ApplicationInitializer {
     public void testMetalTecture() {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Metal);
 		QQuickWindow window = new QQuickWindow();
-		Assume.assumeTrue(window.surfaceType()==QSurface.SurfaceType.MetalSurface);
+		Assumptions.assumeTrue(window.surfaceType()==QSurface.SurfaceType.MetalSurface);
 		try {
 			QEventLoop loop = new QEventLoop();
 			QSGTexture[] texture = {null};
@@ -85,11 +86,11 @@ public class TestQuickTextureMetalQt62 extends ApplicationInitializer {
 		    QTimer.singleShot(20000, loop::quit);
 		    loop.exec();
 		    item.isDisposed();
-			Assert.assertTrue(texture[0]!=null);
+			Assertions.assertNotNull(texture[0]);
 			QSGMetalTexture openglTexture = texture[0].nativeInterface(QSGMetalTexture.class);
-			Assert.assertTrue(openglTexture!=null);
+			Assertions.assertNotNull(openglTexture);
 			QQuickRenderTarget target = QQuickRenderTarget.fromMetalTexture(openglTexture.nativeTexture(), new QSize(100, 100));
-			Assert.assertTrue(target!=null);
+			Assertions.assertNotNull(target);
 		}finally {
 		    window.close();
 			window.dispose();

@@ -147,6 +147,10 @@ typedef void (*GLDEBUGPROC)(GLenum source,GLenum type,GLuint id,GLenum severity,
 #       include <QtGui/qwindowsmimeconverter.h>
 #   endif // QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
 
+#ifndef QTJAMBI_NO_SHADERTOOLS
+#   include <QtShaderTools/rhi/qshaderbaker.h>
+#endif // QTJAMBI_NO_SHADERTOOLS
+
 #   include <QtJambiGui/hashes.h>
 #endif // QTJAMBI_NO_GUI
 
@@ -327,11 +331,6 @@ typedef void (*GLDEBUGPROC)(GLenum source,GLenum type,GLuint id,GLenum severity,
 #   endif
 #endif
 
-#ifndef QTJAMBI_NO_XMLPATTERNS
-#   include <QtXmlPatterns/QtXmlPatterns>
-#   include <QtJambiXmlPatterns/hashes.h>
-#endif
-
 #ifndef QTJAMBI_NO_DBUS
 #   include <QtDBus/QtDBus>
 #endif
@@ -389,10 +388,6 @@ typedef void (*GLDEBUGPROC)(GLenum source,GLenum type,GLuint id,GLenum severity,
 #   include <QtJambiRemoteObjects/hashes.h>
 #endif
 
-#ifndef QTJAMBI_NO_GAMEPAD
-#   include <QtGamepad/QtGamepad>
-#endif
-
 #ifndef QTJAMBI_NO_STATEMACHINE
 #   include <QtStateMachine/QtStateMachine>
 #endif
@@ -404,10 +399,6 @@ typedef void (*GLDEBUGPROC)(GLenum source,GLenum type,GLuint id,GLenum severity,
 #ifndef QTJAMBI_NO_NFC
 #   include <QtNfc/QtNfc>
 #   include <QtJambiNfc/hashes.h>
-#endif
-
-#ifndef QTJAMBI_NO_PURCHASING
-#   include <QtPurchasing/QtPurchasing>
 #endif
 
 #ifndef QTJAMBI_NO_TEXTTOSPEECH
@@ -498,6 +489,39 @@ typedef void (*GLDEBUGPROC)(GLenum source,GLenum type,GLuint id,GLenum severity,
 
 #if !defined(QTJAMBI_NO_OPCUA)
 #   include <QtOpcUa/QtOpcUa>
+// defines the module's features (e.g. gds), which no public header of QtOpcUa includes: the generator learns
+// the feature's configuration header and the generated code includes it before #if QT_CONFIG(gds)
+#   if __has_include(<QtOpcUa/qtopcua-config.h>)
+#       include <QtOpcUa/qtopcua-config.h>
+#   endif
+// The GDS client and X509 headers are only installed with feature gds; otherwise the build provides them as missing headers.
+#   ifndef QTJAMBI_NO_HEADER_qopcuagdsclient
+#       include <QtOpcUa/qopcuagdsclient.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuakeypair
+#       include <QtOpcUa/qopcuakeypair.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509certificatesigningrequest
+#       include <QtOpcUa/qopcuax509certificatesigningrequest.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509distinguishedname
+#       include <QtOpcUa/qopcuax509distinguishedname.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509extension
+#       include <QtOpcUa/qopcuax509extension.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509extensionbasicconstraints
+#       include <QtOpcUa/qopcuax509extensionbasicconstraints.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509extensionextendedkeyusage
+#       include <QtOpcUa/qopcuax509extensionextendedkeyusage.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509extensionkeyusage
+#       include <QtOpcUa/qopcuax509extensionkeyusage.h>
+#   endif
+#   ifndef QTJAMBI_NO_HEADER_qopcuax509extensionsubjectalternativename
+#       include <QtOpcUa/qopcuax509extensionsubjectalternativename.h>
+#   endif
 #endif
 
 #ifndef QTJAMBI_NO_OPENGLWIDGETS

@@ -30,23 +30,16 @@
 #include <QtCore/qcompilerdetection.h>
 QT_WARNING_DISABLE_DEPRECATED
 #include "pch_p.h"
-#include <QtCore/QDataStream>
-#include <QtCore/QDebug>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/RegistryAPI>
 #include <QtJambi/JavaAPI>
 #include <QtJambi/ContainerAPI>
-#include <QtCore/QList>
-#include <QtCore/QStringList>
-#include <QtCore/QVariant>
-#include <QtCore/QItemSelection>
 #include <QtJambi/BufferAPI>
 #include <QtJambi/ArrayCast>
 #include <QtJambi/ContainerCast>
 #include <QtJambi/Template1Cast>
 #include <QtJambi/CoreAPI>
-#include "utils_p.h"
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_initialize__Ljava_lang_Class_2JLjava_lang_Iterable_2
 (JNIEnv * env, jobject _this, jclass elementType, QtJambiNativeID elementMetaType, jobject other)
@@ -87,7 +80,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_elementMetaType
 }
 
 // QList<T>::append(const QList<T> & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_appendList__JLjava_util_Collection_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_appendList
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -106,7 +99,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_appendList__JLjava_util_
 }
 
 // QList<T>::at(int i) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_at__JI
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_at
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -130,7 +123,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_at__JI
 }
 
 // QList<T>::last() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_last__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_last
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId)
@@ -153,7 +146,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_last__J
 }
 
 // QList<T>::begin()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_begin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_begin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -172,7 +165,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_begin__J
 }
 
 // QList<T>::end()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_end__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_end
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -191,7 +184,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_end__J
 }
 
 // QList<T>::constBegin()const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_constBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_constBegin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -210,7 +203,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_constBegin__J
 }
 
 // QList<T>::constEnd()const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_constEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_constEnd
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -301,7 +294,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_reverseEnd
 }
 
 // QList<T>::clear()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_clear__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_clear
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -318,7 +311,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_clear__J
 }
 
 // QList<T>::contains(const T & t) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_contains__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_contains
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -338,7 +331,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_contains__JLjava_lan
 }
 
 // QList<T>::count(const T & t) const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_count__JLjava_lang_Object_2
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_count
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -358,7 +351,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_count__JLjava_lang_Objec
 }
 
 // QList<T>::endsWith(const T & t) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_endsWith__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_endsWith
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -378,7 +371,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_endsWith__JLjava_lan
 }
 
 // QList<T>::indexOf(const T & t, int from) const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_indexOf__JLjava_lang_Object_2I
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_indexOf
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -418,7 +411,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_insert__JILjava_lang_Obj
 }
 
 // QList<T>::lastIndexOf(const T & t, int from) const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_lastIndexOf__JLjava_lang_Object_2I
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_lastIndexOf
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -439,7 +432,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_lastIndexOf__JLjava_lang
 }
 
 // QList<T>::mid(int pos, int length) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_mid__JII
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_mid
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -467,7 +460,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_mid__JII
 }
 
 // QList<T>::move(int from, int to)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_move__JII
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_move
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -493,7 +486,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_move__JII
 }
 
 // QList<T>::operator==(const QList & l) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_operator_1equal__JLjava_util_Collection_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_operator_1equal
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -513,7 +506,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_operator_1equal__JLj
 }
 
 // QList<T>::removeAll(const T & t)
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_removeAll__JLjava_lang_Object_2
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_removeAll
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -534,7 +527,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_removeAll__JLjava_lang_O
 }
 
 // QList<T>::replace(int i, const T & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_replace__JILjava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_replace
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -558,7 +551,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_replace__JILjava_lang_Ob
 }
 
 // QList<T>::removeOne(const T & t)
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_removeOne__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_removeOne
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId,
@@ -581,7 +574,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_removeOne__JLjava_la
 }
 
 // QList<T>::takeAt(int i)
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_takeAt__JI
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_takeAt
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId,
@@ -607,7 +600,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_takeAt__JI
 }
 
 // QList<T>::takeLast()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_takeLast__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_takeLast
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -632,7 +625,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_takeLast__J
 }
 
 // QList<T>::reserve(int size)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_reserve__JI
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_reserve
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -651,7 +644,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_reserve__JI
 }
 
 // QList<T>::size() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_size__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_size
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -671,7 +664,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_size__J
 }
 
 // QList<T>::startsWith(const T & t) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_startsWith__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_startsWith
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -692,7 +685,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_startsWith__JLjava_l
 }
 
 // QList<T>::swapItemsAt(int i, int j)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_swapItemsAt__JII
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_swapItemsAt
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -719,7 +712,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_swapItemsAt__JII
 }
 
 // QList<T>::value(int i) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_value__JI
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_value
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -740,7 +733,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_value__JI
 }
 
 // QList<T>::value(int i, const T & defaultValue) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_valueDefault__JILjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QList_valueDefault
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -871,7 +864,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_hashCode
 }
 
 // QList<T>::remove(int i, int count)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_remove__JII
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_remove
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -920,7 +913,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_insert__JIILjava_lang_Ob
 }
 
 // QList<T>::append(const T & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_append__JLjava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_append
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId,
@@ -987,7 +980,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_swap
     }QTJAMBI_TRY_END
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_isSharedWith__JJ
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_isSharedWith
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId,
@@ -1009,7 +1002,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_isSharedWith__JJ
         return false;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_isDetached__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_isDetached
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId)
@@ -1027,7 +1020,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QList_isDetached__J
         return false;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_detach__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_detach
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -1045,7 +1038,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_detach__J
 }
 
 // QList<T>::squeeze()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_squeeze__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_squeeze
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -1063,7 +1056,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_squeeze__J
 }
 
 // QList<T>::capacity() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_capacity__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_capacity
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -1083,7 +1076,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QList_capacity__J
 }
 
 // QList<T>::fill(const T &value, int size = ...)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_fill__JLjava_lang_Object_2I
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_fill
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -1103,7 +1096,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_fill__JLjava_lang_Object
 }
 
 // QList<T>::resize(int size)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_resize__JI
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QList_resize
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,

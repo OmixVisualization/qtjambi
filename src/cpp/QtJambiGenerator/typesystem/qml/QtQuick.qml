@@ -37,6 +37,11 @@ TypeSystem{
     description: "A declarative framework for building highly dynamic applications with custom user interfaces."
     LoadTypeSystem{name: "QtGuiRhi"; since: 6.6}
     LoadTypeSystem{name: "QtQml"}
+    // only QQuickFramebufferObject (QOpenGLFramebufferObject)
+    RequiredPackage{
+        name: "io.qt.opengl"
+        mode: RequiredPackage.Static
+    }
     RequiredLibrary{
         name: "QmlWorkerScript"
         mode: RequiredLibrary.ProvideOnly
@@ -60,7 +65,7 @@ TypeSystem{
         target: CodeClass.MetaInfo
         Text{content: "initialize_meta_info_registerParserStatusCaster();"}
     }
-    
+
     TypeTemplate{
         name: "QuickItem"
         ExtraIncludes{
@@ -282,20 +287,6 @@ default:
             }
             since: 6.6
         }
-        ModifyFunction{
-            signature: "renderWindow(QPoint *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "renderWindowFor(QQuickWindow *, QPoint *)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -387,13 +378,12 @@ try{
             }
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 ConversionRule{
                     codeClass: CodeClass.Shell
                     Text{content: String.raw`
 jobject %out;
 try{
-    %out = qtjambi_cast<jobject>(%env, %in);
+    %out = qtjambi_cast<jobject>(%env, %scope, %in);
 }catch(const JavaException&){
     return %class::childMouseEventFilter(%1, %in);
 }
@@ -402,39 +392,7 @@ try{
             }
         }
         ModifyFunction{
-            signature: "dragEnterEvent(QDragEnterEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "dragLeaveEvent(QDragLeaveEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "dragMoveEvent(QDragMoveEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "dropEvent(QDropEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "focusInEvent(QFocusEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -446,10 +404,6 @@ try{
         }
         ModifyFunction{
             signature: "focusOutEvent(QFocusEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -461,10 +415,6 @@ try{
         }
         ModifyFunction{
             signature: "hoverEnterEvent(QHoverEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -476,10 +426,6 @@ try{
         }
         ModifyFunction{
             signature: "hoverLeaveEvent(QHoverEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -491,10 +437,6 @@ try{
         }
         ModifyFunction{
             signature: "hoverMoveEvent(QHoverEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -506,10 +448,6 @@ try{
         }
         ModifyFunction{
             signature: "inputMethodEvent(QInputMethodEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -521,10 +459,6 @@ try{
         }
         ModifyFunction{
             signature: "keyPressEvent(QKeyEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -536,10 +470,6 @@ try{
         }
         ModifyFunction{
             signature: "keyReleaseEvent(QKeyEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -551,10 +481,6 @@ try{
         }
         ModifyFunction{
             signature: "mouseDoubleClickEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -566,10 +492,6 @@ try{
         }
         ModifyFunction{
             signature: "mouseMoveEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -581,10 +503,6 @@ try{
         }
         ModifyFunction{
             signature: "mousePressEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -596,10 +514,6 @@ try{
         }
         ModifyFunction{
             signature: "mouseReleaseEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -611,10 +525,6 @@ try{
         }
         ModifyFunction{
             signature: "touchEvent(QTouchEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -626,10 +536,6 @@ try{
         }
         ModifyFunction{
             signature: "wheelEvent(QWheelEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -733,13 +639,6 @@ try{
         ModifyFunction{
             signature: "setAntialiasing(bool)"
             rename: "setPaintAntialiasing"
-        }
-        ModifyFunction{
-            signature: "paint( QPainter *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         Import{
             template: "QuickItem"
@@ -1958,13 +1857,6 @@ default:
             }
         }
         ModifyFunction{
-            signature: "compare(const QSGMaterial*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "createShader(QSGRendererInterface::RenderMode) const"
             noExcept: true
             ModifyArgument{
@@ -2066,27 +1958,11 @@ default:
                 index: 2
                 invalidateAfterUse: true
             }
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 4
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "updateUniformData(QSGMaterialShader::RenderState &, QSGMaterial *, QSGMaterial *)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 3
                 invalidateAfterUse: true
             }
         }
@@ -2098,18 +1974,9 @@ default:
             }
             ModifyArgument{
                 index: 3
-                invalidateAfterUse: true
                 AsArray{
                     minLength: 1
                 }
-            }
-            ModifyArgument{
-                index: 4
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 5
-                invalidateAfterUse: true
             }
         }
     }
@@ -2295,38 +2162,10 @@ default:
     
     ObjectType{
         name: "QQuickTransform"
-        ModifyFunction{
-            signature: "applyTo(QMatrix4x4 *)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
         name: "QQuickImageProvider"
-        ModifyFunction{
-            signature: "requestImage(const QString &, QSize *, const QSize &)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "requestPixmap(const QString &, QSize *, const QSize &)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "requestTexture(const QString &, QSize *, const QSize &)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -2363,76 +2202,6 @@ default:
     
     ObjectType{
         name: "QSGNodeVisitor"
-        ModifyFunction{
-            signature: "enterClipNode(QSGClipNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "enterGeometryNode(QSGGeometryNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "enterOpacityNode(QSGOpacityNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "enterTransformNode(QSGTransformNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "leaveClipNode(QSGClipNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "leaveGeometryNode(QSGGeometryNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "leaveOpacityNode(QSGOpacityNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "leaveTransformNode(QSGTransformNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "visitChildren(QSGNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "visitNode(QSGNode*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ValueType{

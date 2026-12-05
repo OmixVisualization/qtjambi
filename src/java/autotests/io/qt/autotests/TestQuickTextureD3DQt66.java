@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEventLoop;
@@ -44,7 +45,6 @@ import io.qt.gui.QColor;
 import io.qt.gui.QGuiApplication;
 import io.qt.gui.QPixmap;
 import io.qt.gui.QSurface;
-import io.qt.internal.TestUtility;
 import io.qt.quick.QQuickRenderTarget;
 import io.qt.quick.QQuickWindow;
 import io.qt.quick.QSGNode;
@@ -54,13 +54,12 @@ import io.qt.quick.nativeinterface.QSGD3D12Texture;
 
 public class TestQuickTextureD3DQt66 extends ApplicationInitializer {
 
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Windows only", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows));
-		Assume.assumeTrue("Cannot run with MINGW", !"windows-mingw-x64".equals(TestUtility.osArchName()));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows), "Windows only");
 		QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen() != null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen() != null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 
@@ -68,7 +67,7 @@ public class TestQuickTextureD3DQt66 extends ApplicationInitializer {
 	public void testD3DTecture() {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Direct3D12);
 		QQuickWindow window = new QQuickWindow();
-		Assume.assumeTrue(window.surfaceType() == QSurface.SurfaceType.Direct3DSurface);
+		Assumptions.assumeTrue(window.surfaceType() == QSurface.SurfaceType.Direct3DSurface);
 		try {
 			QEventLoop loop = new QEventLoop();
 			QSGTexture[] texture = { null };
@@ -83,17 +82,25 @@ public class TestQuickTextureD3DQt66 extends ApplicationInitializer {
 			};
 			item.setParentItem(window.contentItem());
 			window.contentItem().setEnabled(true);
+			// without a connection to sceneGraphError, Qt ends the process (qFatal) if the scene graph cannot be
+			// initialized, e.g. with a Qt built without Direct3D 12 support (MinGW x64 Qt 6.8)
+			String[] sceneGraphError = { null };
+			window.sceneGraphError.connect((error, message)->{
+				sceneGraphError[0] = message;
+				loop.quit();
+			});
 			window.show();
 			window.sceneGraphInitialized.connect(loop::quit);
 			QTimer.singleShot(20000, loop::quit);
 			loop.exec();
+			Assumptions.assumeTrue(sceneGraphError[0]==null, "Direct3D 12 scene graph not available: "+sceneGraphError[0]);
 			item.isDisposed();
-			Assert.assertTrue(texture[0] != null);
+			Assertions.assertNotNull(texture[0]);
 			QSGD3D12Texture openglTexture = texture[0].nativeInterface(QSGD3D12Texture.class);
-			Assert.assertTrue(openglTexture != null);
+			Assertions.assertNotNull(openglTexture);
 			QQuickRenderTarget target = QQuickRenderTarget.fromD3D12Texture(openglTexture.nativeTexture(), 0, 0,
 					new QSize(100, 100));
-			Assert.assertTrue(target != null);
+			Assertions.assertNotNull(target);
 		} finally {
 			window.close();
 			window.dispose();

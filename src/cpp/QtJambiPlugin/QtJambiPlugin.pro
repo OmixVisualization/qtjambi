@@ -54,6 +54,8 @@ CONFIG(debug, debug|release) {
 
 QT -= gui widgets
 
+include(../QtJambi/android_strip.pri)
+
 contains(QT_CONFIG, release):contains(QT_CONFIG, debug) {
     win32-arm64-msvc* | win32-msvc* | !CONFIG(force_debug_info): {
         # Qt was configued with both debug and release libs
@@ -86,15 +88,15 @@ macx:{
     QMAKE_RPATHDIR += @loader_path/../../../../lib
     QMAKE_RPATHDIR += @loader_path/../../../../../lib
 
-    greaterThan(QT_MAJOR_VERSION, 5):{
-        greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 1):{
-            QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
-            DEFINES += QTJAMBI_APPLE_MULTI_ARCHS
-        }
+    greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 1):{
+        QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
+        DEFINES += QTJAMBI_APPLE_MULTI_ARCHS
     }
 }
 
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc*{
+# all non-Apple Unix targets including cross mkspecs; no_qt_rpath keeps the build machine's Qt path out of RUNPATH
+unix:!macx:!ios:!android{
+    CONFIG += no_default_rpath no_qt_rpath
     QMAKE_RPATHDIR = $ORIGIN/../lib
     QMAKE_RPATHDIR += $ORIGIN/../../lib
     QMAKE_RPATHDIR += $ORIGIN/../../../lib
@@ -102,7 +104,7 @@ linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netb
     QMAKE_RPATHDIR += $ORIGIN/../../../../../lib
 }
 
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++* {
+linux-* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++* {
     QMAKE_CXXFLAGS_WARN_OFF += -Wdollar-in-identifier-extension -Woverloaded-virtual
     QMAKE_CXXFLAGS_WARN_ON += -Wno-unused-function
     QMAKE_LFLAGS_NOUNDEF   += -Wl,--no-undefined

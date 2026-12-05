@@ -1,13 +1,13 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertTrue;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QCoreApplication;
@@ -24,13 +24,15 @@ import io.qt.widgets.QComboBox;
 import io.qt.widgets.QCompleter;
 import io.qt.widgets.QLineEdit;
 import io.qt.widgets.QStyleOptionViewItem;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 	
 	public static final int COUNT = 10;
@@ -56,8 +58,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(box.completer() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(box.completer());
 	        box = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -68,7 +70,7 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
 	}
 	
 	@Test
@@ -93,8 +95,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(box.completer() == null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNull(box.completer());
 		}
 	}
 	
@@ -117,8 +119,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(box.completer() == null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNull(box.completer());
 		}
 	}
 	
@@ -144,8 +146,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(box.completer() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(box.completer());
 	        box = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -156,7 +158,7 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
     }
 	
 	@Test 
@@ -181,8 +183,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(lineEdit.completer() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(lineEdit.completer());
 	        lineEdit = null;
 	        box.isDisposed();
 	        box = null;
@@ -195,7 +197,7 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
     }
 	
 	@Test
@@ -220,8 +222,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(box.completer() == null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNull(box.completer());
 		}
 	}
 	
@@ -251,8 +253,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(box.validator() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(box.validator());
 	        box = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -263,7 +265,7 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
 	}
 	
 	@Test 
@@ -293,8 +295,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(box.validator() == null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNull(box.validator());
 	        box = null;
 		}
 	}
@@ -326,8 +328,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(box.validator() == null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNull(box.validator());
 	        box = null;
 		}
 	}
@@ -351,8 +353,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(box.model() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(box.model());
 	        box = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -363,7 +365,7 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
 	}
 	
 	@Test 
@@ -399,8 +401,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(box.itemDelegate() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(box.itemDelegate());
 	        box = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -411,7 +413,7 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
     }
 	
 	@Test
@@ -458,8 +460,8 @@ public class TestReferenceCountingQComboBox extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(box.itemDelegate() != null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNotNull(box.itemDelegate());
 		}
 	}
 }

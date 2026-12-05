@@ -31,8 +31,9 @@
 #define QTJAMBI_UTILS_H
 
 #include <functional>
-#include <QtCore/QExplicitlySharedDataPointer>
 #include <QtCore/QPointer>
+#include <QtCore/QScopedPointer>
+#include <memory>
 #include "global.h"
 
 #if defined(QTJAMBI_FAST_BUILD)
@@ -61,7 +62,7 @@ template<typename... Args>
 struct qtjambi_cast_enabled_test;
 
 template<typename... Args>
-static constexpr bool test_qtjambi_cast_enabled() {
+constexpr bool test_qtjambi_cast_enabled() {
     if constexpr(is_complete_v<qtjambi_cast_enabled_test<Args...>>){
         return qtjambi_cast_enabled_test<Args...>::value;
     }else{
@@ -81,7 +82,7 @@ template<typename O, typename... Args>
 using qtjambi_cast_result_t = std::enable_if_t<QtJambiPrivate::test_qtjambi_cast_enabled<Args...>(), typename QtJambiPrivate::qtjambi_cast_result<O>::type>;
 
 template<class O, typename... Args>
-static constexpr auto find_qtjambi_cast_impl() {
+constexpr auto find_qtjambi_cast_impl() {
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/Cast, QtJambiPrivate::is_complete_v< QtJambiPrivate::qtjambi_cast_impl<O,Args...> >);
     return QtJambiPrivate::qtjambi_cast_impl<O, Args...>{};
 }
@@ -90,130 +91,98 @@ template<typename O, typename... Args>
 using qtjambi_cast_impl = decltype(find_qtjambi_cast_impl<O,Args...>());
 
 template<class O, typename... Args>
-Q_REQUIRED_RESULT constexpr qtjambi_cast_result_t<O,Args...> qtjambi_cast(Args&&... args){
+Q_REQUIRED_RESULT qtjambi_cast_result_t<O,Args...> qtjambi_cast(Args&&... args){
     return qtjambi_cast_impl<O, Args...>::cast(std::forward<Args>(args)...);
 }
 
 class QtJambiScope;
 
 template<class O, typename... Args>
-Q_REQUIRED_RESULT constexpr qtjambi_cast_result_t<O,JNIEnv*,Args...> qtjambi_cast(JNIEnv *env, Args&&... args){
+Q_REQUIRED_RESULT qtjambi_cast_result_t<O,JNIEnv*,Args...> qtjambi_cast(JNIEnv *env, Args&&... args){
     return qtjambi_cast_impl<O,Args...,JNIEnv*>::cast(std::forward<Args>(args)..., env);
 }
 
 template<class O, typename... Args>
-Q_REQUIRED_RESULT constexpr qtjambi_cast_result_t<O,QtJambiScope&,Args...> qtjambi_cast(QtJambiScope& scope, Args&&... args){
+Q_REQUIRED_RESULT qtjambi_cast_result_t<O,QtJambiScope&,Args...> qtjambi_cast(QtJambiScope& scope, Args&&... args){
     return qtjambi_cast_impl<O,Args...,QtJambiScope&>::cast(std::forward<Args>(args)..., scope);
 }
 
 template<class O, typename... Args>
-Q_REQUIRED_RESULT constexpr qtjambi_cast_result_t<O,JNIEnv*,QtJambiScope&,Args...> qtjambi_cast(JNIEnv *env, QtJambiScope& scope, Args&&... args){
+Q_REQUIRED_RESULT qtjambi_cast_result_t<O,JNIEnv*,QtJambiScope&,Args...> qtjambi_cast(JNIEnv *env, QtJambiScope& scope, Args&&... args){
     return qtjambi_cast_impl<O,Args...,JNIEnv*,QtJambiScope&>::cast(std::forward<Args>(args)..., env, scope);
 }
 
-struct RunnablePrivate;
-
 namespace QtJambiUtils{
 
-class QTJAMBI_EXPORT Runnable{
-    typedef void(*Deleter)(void*);
-    typedef void(*Invoker)(void*);
+// Action without arguments, based on std::function.
+// Unlike std::function, invoking an empty Runnable does nothing, and move-only functors
+// (e.g. lambdas capturing a std::unique_ptr) are accepted: they are kept in a shared holder.
+class Runnable : public std::function<void()>{
+    typedef std::function<void()> Base;
+    template<typename Functor>
+    static decltype(auto) wrap(Functor&& functor){
+        typedef std::remove_cv_t<std::remove_reference_t<Functor>> F;
+        if constexpr(std::is_copy_constructible_v<F>){
+            return std::forward<Functor>(functor);
+        }else{
+            return [holder = std::make_shared<F>(std::forward<Functor>(functor))](){
+                (*holder)();
+            };
+        }
+    }
 public:
     typedef void(*FunctionPointer)();
-
-private:
-    explicit Runnable(void* data, Invoker invoker, Deleter deleter) noexcept;
-public:
-    Runnable() noexcept;
-    ~Runnable() noexcept;
-    Runnable(const Runnable& other) noexcept;
-    Runnable(Runnable&& other) noexcept;
-    Runnable(FunctionPointer functor) noexcept;
-    inline Runnable(std::nullptr_t) noexcept : Runnable(FunctionPointer(nullptr)) {}
-
-    Runnable& operator=(const Runnable& other) noexcept;
-    Runnable& operator=(Runnable&& other) noexcept;
-
-    template<typename Functor, std::enable_if_t<!std::is_pointer_v<Functor>, bool> = true
-                             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, Runnable>, bool> = true
-                             , std::enable_if_t<!std::is_null_pointer_v<std::remove_cv_t<std::remove_reference_t<Functor>>>, bool> = true
-                             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, FunctionPointer>, bool> = true
-                             , std::enable_if_t<std::is_invocable_v<Functor>, bool> = true
-    >
-    Runnable(Functor&& functor) noexcept
-        : Runnable(
-            new std::remove_cv_t<std::remove_reference_t<Functor>>(std::move(functor)),
-            [](void* data){
-                std::remove_cv_t<std::remove_reference_t<Functor>>* fct = reinterpret_cast<std::remove_cv_t<std::remove_reference_t<Functor>>*>(data);
-                (*fct)();
-            },
-            [](void* data){
-                delete reinterpret_cast<std::remove_cv_t<std::remove_reference_t<Functor>>*>(data);
-            }
-            ){}
-    bool operator==(const Runnable& other) const noexcept;
-    void operator()() const;
-    operator bool() const noexcept;
-    bool operator !() const noexcept;
+    Runnable() noexcept = default;
+    Runnable(std::nullptr_t) noexcept : Base(nullptr) {}
+    template<typename Functor
+             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, Runnable>, bool> = true
+             , std::enable_if_t<!std::is_null_pointer_v<std::remove_cv_t<std::remove_reference_t<Functor>>>, bool> = true
+             , std::enable_if_t<std::is_invocable_v<std::remove_cv_t<std::remove_reference_t<Functor>>&>, bool> = true
+             >
+    Runnable(Functor&& functor) : Base(wrap(std::forward<Functor>(functor))) {}
+    void operator()() const{
+        if(*this)
+            Base::operator()();
+    }
     template<typename T>
     static Runnable deleter(T* t){
         if constexpr(std::is_base_of_v<QObject, T>){
-            return Runnable(
-                reinterpret_cast<void*>(new QPointer<T>(t)),
-                [](void* data){
-                    QPointer<T>* pointer = reinterpret_cast<QPointer<T>*>(data);
-                    if(T* ptr = pointer->get())
-                        delete ptr;
-                    delete pointer;
-                }, nullptr);
-        }else{
-            return Runnable(
-                reinterpret_cast<void*>(t),
-                [](void* data){
-                    T* ptr = reinterpret_cast<T*>(data);
+            return [pointer = QPointer<T>(t)](){
+                if(T* ptr = pointer.get())
                     delete ptr;
-                }, nullptr);
+            };
+        }else{
+            return [t](){
+                delete t;
+            };
         }
     }
+    // std::function requires copyable functors: move-only owners are shared,
+    // the owned object is deleted when the action runs or when the last copy is destroyed
     template<typename T>
     static Runnable deleter(QScopedArrayPointer<T>&& t){
-        return Runnable(
-            reinterpret_cast<void*>(new QScopedArrayPointer<T>(std::move(t))),
-            [](void* data){
-                QScopedArrayPointer<T>* pointer = reinterpret_cast<QScopedArrayPointer<T>*>(data);
-                delete pointer;
-            }, nullptr);
+        return [pointer = std::make_shared<QScopedArrayPointer<T>>(t.take())](){
+            pointer->reset();
+        };
     }
     template<typename T>
     static Runnable deleter(QScopedPointer<T>&& t){
-        return Runnable(
-            reinterpret_cast<void*>(new QScopedPointer<T>(std::move(t))),
-            [](void* data){
-                QScopedPointer<T>* pointer = reinterpret_cast<QScopedPointer<T>*>(data);
-                delete pointer;
-            }, nullptr);
+        return [pointer = std::make_shared<QScopedPointer<T>>(t.take())](){
+            pointer->reset();
+        };
     }
     template<typename T>
     static Runnable deleter(std::unique_ptr<T>&& t){
-        return Runnable(
-            reinterpret_cast<void*>(new std::unique_ptr<T>(std::move(t))),
-            [](void* data){
-                std::unique_ptr<T>* pointer = reinterpret_cast<std::unique_ptr<T>*>(data);
-                delete pointer;
-            }, nullptr);
+        return [pointer = std::make_shared<std::unique_ptr<T>>(std::move(t))](){
+            pointer->reset();
+        };
     }
     template<typename T>
     static Runnable arrayDeleter(T* t){
-        return Runnable(
-            reinterpret_cast<void*>(t),
-            [](void* data){
-                T* ptr = reinterpret_cast<T*>(data);
-                delete[] ptr;
-            }, nullptr);
+        return [t](){
+            delete[] t;
+        };
     }
-private:
-    friend RunnablePrivate;
-    QExplicitlySharedDataPointer<RunnablePrivate> d;
 };
 
 } // namespace QtJambiUtils

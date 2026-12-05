@@ -28,20 +28,22 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QNoNativeResourcesException;
 import io.qt.QThreadAffinityException;
@@ -64,15 +66,15 @@ import io.qt.widgets.*;
 
 public class TestThreadAffinity extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
     	ApplicationInitializer.testDispose();
@@ -101,7 +103,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
             	Thread.sleep(100);
             }
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -123,7 +125,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
             	Thread.sleep(100);
             }
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -145,7 +147,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
             	Thread.sleep(100);
             }
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -167,7 +169,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
             	Thread.sleep(100);
             }
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -190,7 +192,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
             	Thread.sleep(100);
             }
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -203,14 +205,8 @@ public class TestThreadAffinity extends ApplicationInitializer{
     	scene.moveToThread(thread);
 		try {
     		QGraphicsObject child = new QGraphicsTextItem();
-    		try {
-    			child.setParentItem(parent);
-    			fail("QThreadAffinityException expected to be thrown.");
-    		}catch(QThreadAffinityException e) {}
-			try{
-				scene.addItem(child);
-    			fail("QThreadAffinityException expected to be thrown.");
-    		}catch(QThreadAffinityException e) {}
+    		assertThrows(QThreadAffinityException.class, () -> child.setParentItem(parent));
+			assertThrows(QThreadAffinityException.class, () -> scene.addItem(child));
 			try {
     			new QGraphicsItem.Impl(parent){
 					@Override
@@ -236,10 +232,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
 				};
     			fail("QThreadAffinityException expected to be thrown.");
     		}catch(QThreadAffinityException e) {}
-			try {
-    			new QGraphicsRectItem(parent);
-    			fail("QThreadAffinityException expected to be thrown.");
-    		}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> new QGraphicsRectItem(parent));
 		}finally {
 			scene.disposeLater();
     		thread.quit();
@@ -253,44 +246,24 @@ public class TestThreadAffinity extends ApplicationInitializer{
 		QObject parent = new QObject();
 		parent.moveToThread(thread);
     	try {
-    		try {
-    			new QObject(parent);
-    			fail("QThreadAffinityException expected to be thrown.");
-    		}catch(QThreadAffinityException e) {}
+    		assertThrows(QThreadAffinityException.class, () -> new QObject(parent));
     		QObject child = new QObject();
-    		try {
-    			child.setParent(parent);
-    			fail("QThreadAffinityException expected to be thrown.");
-    		}catch(QThreadAffinityException e) {}
+    		assertThrows(QThreadAffinityException.class, () -> child.setParent(parent));
     		
     		parent.setObjectName("ThreadAffine");
     		
-    		try{
-    			parent.setProperty("objectName", "");
-    			fail("QThreadAffinityException expected to be thrown.");
-    		}catch(QThreadAffinityException e) {}
-    		try{
-    			parent.setParent(null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-    		try{
+    		assertThrows(QThreadAffinityException.class, () -> parent.setProperty("objectName", ""));
+    		assertThrows(QThreadAffinityException.class, () -> parent.setParent(null));
+    		assertThrows(QThreadAffinityException.class, () -> {
     			QObject filteredObj = new QObject();
     			filteredObj.installEventFilter(parent);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-    		try{
+    		});
+    		assertThrows(QThreadAffinityException.class, () -> {
     			QObject filterObj = new QObject();
     			parent.installEventFilter(filterObj);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-    		try{
-    			parent.removeEventFilter(null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QtUtilities.threadCheck(parent);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+    		});
+    		assertThrows(QThreadAffinityException.class, () -> parent.removeEventFilter(null));
+			assertThrows(QThreadAffinityException.class, () -> QtUtilities.threadCheck(parent));
     	}finally {
     		parent.disposeLater();
     		thread.quit();
@@ -304,22 +277,10 @@ public class TestThreadAffinity extends ApplicationInitializer{
 		QGraphicsProxyWidget widget = new QGraphicsProxyWidget();
 		QEventLoop loop = new QEventLoop();
 		QThread thread = QThread.create(()->{
-			try{
-				widget.addAction(new QAction());
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.addActions(QList.of(new QAction()));
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.setWidget(comboBox);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QtUtilities.uiThreadCheck();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> widget.addAction(new QAction()));
+			assertThrows(QThreadAffinityException.class, () -> widget.addActions(QList.of(new QAction())));
+			assertThrows(QThreadAffinityException.class, () -> widget.setWidget(comboBox));
+			assertThrows(QThreadAffinityException.class, () -> QtUtilities.uiThreadCheck());
 		});
 		thread.setUncaughtExceptionHandler((Thread t, Throwable e)->throwable = e);
 		thread.finished.connect(loop::quit);
@@ -344,199 +305,61 @@ public class TestThreadAffinity extends ApplicationInitializer{
 		QEventLoop loop = new QEventLoop();
 		QDialogButtonBox buttonBox = new QDialogButtonBox();
 		QThread thread = QThread.create(()->{
-			try{
-				comboBox.showPopup();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				menu.addAction("test2");
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				menu.exec();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				menu.exec(new QPoint());
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QMenu.exec(Arrays.asList(new QAction()), new QPoint());
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.setVisible(true);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.show();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showFullScreen();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showMaximized();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showMinimized();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showNormal();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.setWindowState(Qt.WindowState.WindowFullScreen);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				new QLabel();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				comboBox.setDisabled(true);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				comboBox.addAction(new QAction());
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				comboBox.addActions(QList.of(new QAction()));
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				dialog.exec();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				dialog.open();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				dialog.setVisible(true);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				menuBar.addAction("test");
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				menuBar.addSeparator();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QMessageBox.aboutQt(null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QMessageBox.about(null, "", "");
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QApplication.aboutQt();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QMessageBox.information(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QMessageBox.question(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QMessageBox.critical(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QInputDialog.getDouble(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QInputDialog.getInt(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QInputDialog.getMultiLineText(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QInputDialog.getText(null, null, null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QColorDialog.getColor();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getExistingDirectory();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getExistingDirectoryUrl();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> comboBox.showPopup());
+			assertThrows(QThreadAffinityException.class, () -> menu.addAction("test2"));
+			assertThrows(QThreadAffinityException.class, () -> menu.exec());
+			assertThrows(QThreadAffinityException.class, () -> menu.exec(new QPoint()));
+			assertThrows(QThreadAffinityException.class, () -> QMenu.exec(Arrays.asList(new QAction()), new QPoint()));
+			assertThrows(QThreadAffinityException.class, () -> widget.setVisible(true));
+			assertThrows(QThreadAffinityException.class, () -> widget.show());
+			assertThrows(QThreadAffinityException.class, () -> widget.showFullScreen());
+			assertThrows(QThreadAffinityException.class, () -> widget.showMaximized());
+			assertThrows(QThreadAffinityException.class, () -> widget.showMinimized());
+			assertThrows(QThreadAffinityException.class, () -> widget.showNormal());
+			assertThrows(QThreadAffinityException.class, () -> widget.setWindowState(Qt.WindowState.WindowFullScreen));
+			assertThrows(QThreadAffinityException.class, () -> new QLabel());
+			assertThrows(QThreadAffinityException.class, () -> comboBox.setDisabled(true));
+			assertThrows(QThreadAffinityException.class, () -> comboBox.addAction(new QAction()));
+			assertThrows(QThreadAffinityException.class, () -> comboBox.addActions(QList.of(new QAction())));
+			assertThrows(QThreadAffinityException.class, () -> dialog.exec());
+			assertThrows(QThreadAffinityException.class, () -> dialog.open());
+			assertThrows(QThreadAffinityException.class, () -> dialog.setVisible(true));
+			assertThrows(QThreadAffinityException.class, () -> menuBar.addAction("test"));
+			assertThrows(QThreadAffinityException.class, () -> menuBar.addSeparator());
+			assertThrows(QThreadAffinityException.class, () -> QMessageBox.aboutQt(null));
+			assertThrows(QThreadAffinityException.class, () -> QMessageBox.about(null, "", ""));
+			assertThrows(QThreadAffinityException.class, () -> QApplication.aboutQt());
+			assertThrows(QThreadAffinityException.class, () -> QMessageBox.information(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QMessageBox.question(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QMessageBox.critical(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QInputDialog.getDouble(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QInputDialog.getInt(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QInputDialog.getMultiLineText(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QInputDialog.getText(null, null, null));
+			assertThrows(QThreadAffinityException.class, () -> QColorDialog.getColor());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getExistingDirectory());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getExistingDirectoryUrl());
 //			try{
 //				QFileDialog.getOpenFileContent((String)null, null);
 //				fail("QThreadAffinityException expected to be thrown.");
 //			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getOpenFileName();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getOpenFileUrl();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getOpenFileUrls();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getOpenFileNames();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getSaveFileName();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFileDialog.getSaveFileUrl();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QFontDialog.getFont((QWidget)null);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				QErrorMessage.qtHandler();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				errorMessage.showMessage("test");
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getOpenFileName());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getOpenFileUrl());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getOpenFileUrls());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getOpenFileNames());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getSaveFileName());
+			assertThrows(QThreadAffinityException.class, () -> QFileDialog.getSaveFileUrl());
+			assertThrows(QThreadAffinityException.class, () -> QFontDialog.getFont((QWidget)null));
+			assertThrows(QThreadAffinityException.class, () -> QErrorMessage.qtHandler());
+			assertThrows(QThreadAffinityException.class, () -> errorMessage.showMessage("test"));
 			for(QWizard.WizardButton b : QWizard.WizardButton.values()) {
-				try{
-					wizard.button(b);
-					fail("QThreadAffinityException expected to be thrown.");
-				}catch(QThreadAffinityException e) {}
+				assertThrows(QThreadAffinityException.class, () -> wizard.button(b));
 			}
 			for(QDialogButtonBox.StandardButton b : QDialogButtonBox.StandardButton.values()) {
-				try{
-					buttonBox.addButton(b);
-					fail("QThreadAffinityException expected to be thrown.");
-				}catch(QThreadAffinityException e) {}
+				assertThrows(QThreadAffinityException.class, () -> buttonBox.addButton(b));
 			}
 			for(QDialogButtonBox.ButtonRole r : QDialogButtonBox.ButtonRole.values()) {
-				try{
-					buttonBox.addButton(r.name(), r);
-					fail("QThreadAffinityException expected to be thrown.");
-				}catch(QThreadAffinityException e) {}
+				assertThrows(QThreadAffinityException.class, () -> buttonBox.addButton(r.name(), r));
 			}
 		});
 		thread.setUncaughtExceptionHandler((Thread t, Throwable e)->throwable = e);
@@ -553,34 +376,13 @@ public class TestThreadAffinity extends ApplicationInitializer{
 		QWindow widget = new QWindow();
 		QEventLoop loop = new QEventLoop();
 		QThread thread = QThread.create(()->{
-			try{
-				widget.setVisible(true);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.show();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showFullScreen();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showMaximized();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showMinimized();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.showNormal();
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-				widget.setWindowState(Qt.WindowState.WindowFullScreen);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> widget.setVisible(true));
+			assertThrows(QThreadAffinityException.class, () -> widget.show());
+			assertThrows(QThreadAffinityException.class, () -> widget.showFullScreen());
+			assertThrows(QThreadAffinityException.class, () -> widget.showMaximized());
+			assertThrows(QThreadAffinityException.class, () -> widget.showMinimized());
+			assertThrows(QThreadAffinityException.class, () -> widget.showNormal());
+			assertThrows(QThreadAffinityException.class, () -> widget.setWindowState(Qt.WindowState.WindowFullScreen));
 		});
 		thread.setUncaughtExceptionHandler((Thread t, Throwable e)->throwable = e);
 		thread.finished.connect(loop::quit);
@@ -619,7 +421,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
 	}
 	
 	public void testQThreadAffinityExceptionOnMoveToThread() throws InterruptedException{
-		Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,7,0))<0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,7,0))<0);
 		AtomicReference<QObject> object = new AtomicReference<>();
 		QThread jthread = QThread.create(()->{
 			object.set(new QObject());
@@ -637,7 +439,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
 				Thread.sleep(50);
 			}
 			object.get().moveToThread(QThread.currentThread());
-			Assert.fail("QThreadAffinityException expected to be thrown");
+			Assertions.fail("QThreadAffinityException expected to be thrown");
 		}catch(QThreadAffinityException e) {
 		}finally {
 			synchronized(TestQThread.class) {
@@ -649,27 +451,23 @@ public class TestThreadAffinity extends ApplicationInitializer{
 	
     public void run_affinity_breach()
     {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,7,0))<0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,7,0))<0);
     	QObject object = new QObject();
     	QThread thread = new QThread();
-    	try {
+    	assertThrows(QThreadAffinityException.class, () -> {
 	    	object.moveToThread(thread);
 	    	object.startTimer(90);
-			fail("QThreadAffinityException expected to be thrown.");
-		}catch(QThreadAffinityException e) {
-    	}
+    	});
     }
     
     public void run_affinity_breach_parent()
     {
     	QObject object = new QObject();
     	QThread thread = new QThread();
-    	try {
+    	assertThrows(QThreadAffinityException.class, () -> {
 	    	object.moveToThread(thread);
 	    	new QObject(object);
-			fail("QThreadAffinityException expected to be thrown.");
-		}catch(QThreadAffinityException e) {
-    	}
+    	});
     }
     
     public void run_widget_affinity_breach()
@@ -684,7 +482,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
     	});
     	thread.start();
     	thread.join(2000);
-    	assertTrue(exn[0] instanceof QThreadAffinityException);
+    	assertInstanceOf(QThreadAffinityException.class, exn[0]);
     }
     
     public void run_affinity_breach_no_native() throws Exception
@@ -693,11 +491,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
     	QThread thread = new QThread();
     	object.moveToThread(thread);
     	object.dispose();
-    	try{
-	    	object.setObjectName("test");
-			fail("QNoNativeResourcesException expected to be thrown.");
-		}catch(QNoNativeResourcesException e) {
-	    }
+    	assertThrows(QNoNativeResourcesException.class, () -> object.setObjectName("test"));
     }
     
     @Test
@@ -720,7 +514,7 @@ public class TestThreadAffinity extends ApplicationInitializer{
     	thread.start();
     	thread.join(2000);
     	QCoreApplication.sendPostedEvents();
-    	assertTrue(t[0] instanceof QThreadAffinityException);
+    	assertInstanceOf(QThreadAffinityException.class, t[0]);
     	assertEquals("TEST", result[0]);
     }
     
@@ -740,28 +534,22 @@ public class TestThreadAffinity extends ApplicationInitializer{
 		});
     	thread.start();
     	thread.join(2000);
-    	Assert.assertTrue(occurred[0] instanceof QThreadAffinityException);
+    	Assertions.assertInstanceOf(QThreadAffinityException.class, occurred[0]);
     	occurred[0] = null;
-    	thread = QThread.create(()->{
-			obj.startTimer(0);
-		});
+    	thread = QThread.create(()->
+			obj.startTimer(0));
     	thread.setUncaughtExceptionHandler((t,e)->{occurred[0] = e;});
     	thread.start();
     	thread.join(2000);
-    	Assert.assertTrue(occurred[0] instanceof QThreadAffinityException);
+    	Assertions.assertInstanceOf(QThreadAffinityException.class, occurred[0]);
     	occurred[0] = null;
     	
-    	thread = QThread.create(()->{
-			obj.startTimer(0);
-		});
+    	thread = QThread.create(()->
+			obj.startTimer(0));
     	thread.setUncaughtExceptionHandler((t,e)->{occurred[0] = e;});
     	thread.start();
     	thread.join(2000);
-    	Assert.assertTrue(occurred[0] instanceof QThreadAffinityException);
+    	Assertions.assertInstanceOf(QThreadAffinityException.class, occurred[0]);
     	occurred[0] = null;
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestThreadAffinity.class.getName());
     }
 }

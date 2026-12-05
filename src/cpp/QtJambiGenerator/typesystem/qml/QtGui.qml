@@ -43,7 +43,11 @@ TypeSystem{
         position: Position.Position1
         Text{content: "void initialize_meta_info_gui();"}
     }
-
+    
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QGradient"
+    }
+    
     InjectCode{
         target: CodeClass.MetaInfo
         Text{content: "initialize_meta_info_gui();"}
@@ -1085,10 +1089,6 @@ TypeSystem{
                 }
                 since: [6, 4]
             }
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
 
         ModifyFunction{
@@ -1209,10 +1209,11 @@ TypeSystem{
                 }
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Position1
-            Text{content: "registerInterfaceID(typeId, QAccessibleBridgeFactoryInterface_iid);"}
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambiGui/hashes.h"
+                location: Include.Global
+            }
         }
     }
     
@@ -1232,30 +1233,12 @@ TypeSystem{
                 }
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Position1
-            Text{content: "registerInterfaceID(typeId, QIconEngineFactoryInterface_iid);"}
-        }
-    }
-    
-    InterfaceType{
-        name: "QIconEngineFactoryInterface"
-    }
-    
-    InterfaceType{
-        name: "QUrlResourceProvider"
-        ModifyFunction{
-            signature: "setDefaultProvider(QUrlResourceProvider *)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    variableName: "__rcDefaultProvider"
-                    action: ReferenceCount.Set
-                }
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambiGui/hashes.h"
+                location: Include.Global
             }
         }
-        since: [6, 1]
     }
     
     ObjectType{
@@ -1268,13 +1251,6 @@ TypeSystem{
                     codeClass: CodeClass.Shell
                     ownership: Ownership.Java
                 }
-            }
-        }
-        ModifyFunction{
-            signature: "notifyAccessibilityUpdate(QAccessibleEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
         }
     }
@@ -1291,13 +1267,6 @@ TypeSystem{
         }
         Rejection{
             functionName: "interface_cast"
-        }
-        ModifyFunction{
-            signature: "indexOfChild(const QAccessibleInterface*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "actionInterface()"
@@ -1402,27 +1371,6 @@ TypeSystem{
     
     InterfaceType{
         name: "QAccessibleSelectionInterface"
-        ModifyFunction{
-            signature: "isSelected(QAccessibleInterface*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "select(QAccessibleInterface*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "unselect(QAccessibleInterface*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
         since: [6,5]
     }
     
@@ -1449,13 +1397,6 @@ TypeSystem{
     
     InterfaceType{
         name: "QAccessibleTableInterface"
-        ModifyFunction{
-            signature: "modelChange(QAccessibleTableModelChangeEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
         ModifyFunction{
             signature: "caption()const"
             ModifyArgument{
@@ -1487,10 +1428,6 @@ TypeSystem{
     
     InterfaceType{
         name: "QAccessibleEditableTextInterface"
-    }
-    
-    InterfaceType{
-        name: "QAccessibleSimpleEditableTextInterface"
     }
     
     InterfaceType{
@@ -2553,20 +2490,6 @@ TypeSystem{
                     codeClass: CodeClass.Native
                     ownership: Ownership.Ignore
                 }
-            }
-        }
-        ModifyFunction{
-            signature: "draw(QPainter*,QAbstractTextDocumentLayout::PaintContext)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawInlineObject(QPainter*,QRectF,QTextInlineObject,int,QTextFormat)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
         }
         InjectCode{
@@ -4135,38 +4058,45 @@ TypeSystem{
     
     ObjectType{
         name: "QGuiApplication"
-        Rejection{
-            functionName: "nativeInterface"
+        ExtraIncludes{
+            Include{
+                fileName: "QtCore/private/qthread_p.h"
+                location: Include.Global
+            }
         }
+        Rejection{functionName: "nativeInterface"}
         ExtraIncludes{
             Include{
                 fileName: "QtJambi/CoreAPI"
                 location: Include.Global
             }
             Include{
-                fileName: "QBasicTimer"
+                fileName: "QtJambi/JavaAPI"
                 location: Include.Global
             }
             Include{
-                fileName: "QFont"
+                fileName: "QtCore/private/qthread_p.h"
+                suppressed: true
                 location: Include.Global
             }
-            Include{
-                fileName: "QFontMetrics"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QPalette"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QIcon"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QLocale"
-                location: Include.Global
-            }
+        }
+        InjectCode{
+            target: CodeClass.ShellDeclaration
+            position: Position.Beginning
+            Text{content: String.raw`public:
+    bool notify(QObject* receiver, QEvent* event) override;`}
+        }
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.Beginning
+            Text{content: String.raw`
+bool QGuiApplication_shell::notify(QObject* receiver, QEvent* event)
+{
+    QtJambiExceptionNonRaisingBlocker __qj_exceptionBlocker;
+    bool  __qt_return_value = QGuiApplication::notify(receiver, event);
+    __qj_exceptionBlocker.release();
+    return __qt_return_value;
+}`}
         }
         ModifyFunction{
             signature: "topLevelAt(const QPoint &)"
@@ -4201,24 +4131,6 @@ TypeSystem{
                 name: ":/io/qtjambi/generator/typesystem/QtJambiGui.java"
                 quoteAfterLine: "class QGuiApplication___"
                 quoteBeforeLine: "}// class"
-            }
-        }
-        ExtraIncludes{
-            Include{
-                fileName: "QtCore/private/qthread_p.h"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QtJambi/CoreAPI"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QtJambi/JavaAPI"
-                location: Include.Global
-            }
-            Include{
-                fileName: "utils_p.h"
-                location: Include.Local
             }
         }
         ModifyFunction{
@@ -4373,13 +4285,6 @@ const char* %out = info.name;
             }
             since: [6, 2]
         }
-        ModifyFunction{
-            signature: "notify(QObject *, QEvent *)"
-            ModifyArgument{
-                index: 1
-                threadAffinity: true
-            }
-        }
     }
     
     ValueType{
@@ -4436,27 +4341,6 @@ const char* %out = info.name;
         }
         ValueType{
             name: "ScaledPixmapArgument"
-        }
-        ModifyFunction{
-            signature: "paint(QPainter*,QRect,QIcon::Mode,QIcon::State)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "read(QDataStream&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "write(QDataStream&)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "virtual_hook(int,void*)"
@@ -4916,10 +4800,11 @@ default:
                 }
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Position1
-            Text{content: "registerInterfaceID(typeId, QImageIOHandlerFactoryInterface_iid);"}
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambiGui/hashes.h"
+                location: Include.Global
+            }
         }
     }
     
@@ -5882,13 +5767,6 @@ default:
             remove: RemoveFlag.All
             since: 6.8
         }
-        ModifyFunction{
-            signature: "initPainter(QPainter*)const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
         ExtraIncludes{
             Include{
                 fileName: "utils_p.h"
@@ -6035,20 +5913,6 @@ if(QPainter* painter = reinterpret_cast<PaintDeviceAccess*>(device)->getSharedPa
 
         Rejection{
             functionName: "fix_neg_rect"
-        }
-        ModifyFunction{
-            signature: "begin(QPaintDevice*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "drawTextItem(QPointF,QTextItem)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
         }
         ExtraIncludes{
             Include{
@@ -7465,16 +7329,6 @@ if(QPainter* painter = reinterpret_cast<PaintDeviceAccess*>(device)->getSharedPa
     }
     
     ObjectType{
-        name: "QRegExpValidator"
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambi/JavaAPI"
-                location: Include.Global
-            }
-        }
-    }
-    
-    ObjectType{
         name: "QScreen"
         ExtraIncludes{
             Include{
@@ -8225,13 +8079,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
     
     InterfaceType{
         name: "QTextObjectInterface"
-        ModifyFunction{
-            signature: "drawObject(QPainter*,QRectF,QTextDocument*,int,QTextFormat)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -9012,19 +8859,7 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
             }
         }
         ModifyFunction{
-            signature: "closeEvent(QCloseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            since: [6, 1]
-        }
-        ModifyFunction{
             signature: "paintEvent(QPaintEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9037,10 +8872,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "exposeEvent(QExposeEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9052,10 +8883,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "focusInEvent(QFocusEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9067,10 +8894,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "focusOutEvent(QFocusEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9082,10 +8905,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "hideEvent(QHideEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9097,10 +8916,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "keyPressEvent(QKeyEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9112,10 +8927,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "keyReleaseEvent(QKeyEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9127,10 +8938,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "mouseDoubleClickEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9142,10 +8949,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "mouseMoveEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9157,10 +8960,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "mousePressEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9172,10 +8971,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "mouseReleaseEvent(QMouseEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9187,10 +8982,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "moveEvent(QMoveEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9202,10 +8993,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "resizeEvent(QResizeEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9217,10 +9004,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "showEvent(QShowEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9232,10 +9015,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "tabletEvent(QTabletEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9247,10 +9026,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "touchEvent(QTouchEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9262,10 +9037,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "wheelEvent(QWheelEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9353,10 +9124,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
             }
             since: [6, 2]
         }
-    }
-    
-    ObjectType{
-        name: "QRangeCollection"
     }
     
     ObjectType{
@@ -9516,10 +9283,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
         }
         ModifyFunction{
             signature: "paintEvent(QPaintEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -9647,10 +9410,11 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
                 }
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Position1
-            Text{content: "registerInterfaceID(typeId, QGenericPluginFactoryInterface_iid);"}
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambiGui/hashes.h"
+                location: Include.Global
+            }
         }
     }
     
@@ -9864,13 +9628,6 @@ private native <QNativeInterface extends QtObjectInterface> QNativeInterface nat
     
     ObjectType{
         name: "QUndoCommand"
-        ModifyFunction{
-            signature: "mergeWith(const QUndoCommand*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -12769,6 +12526,20 @@ JObjectArrayPointer<void*> %out(%env, jobjectArray(%in),
         ppCondition: "defined(Q_OS_WIN)"
         isNativeInterface: true
         generate: "no-shell"
+
+        // the function pointer becomes the window procedure (WNDPROC) of a window class that stays registered
+        // until the Windows platform plugin ends (QWindowsWindowClassRegistry::unregisterWindowClasses()):
+        // a function pointer created by QFunctionPointer.of() passes to C++ ownership and is never collected
+        ModifyFunction{
+            signature: "createMessageWindow(QString,QString,QFunctionPointer)const"
+            ModifyArgument{
+                index: 3
+                DefineOwnership{
+                    codeClass: CodeClass.Java
+                    ownership: Ownership.Cpp
+                }
+            }
+        }
 
         Rejection{
             className: "TypeInfo"

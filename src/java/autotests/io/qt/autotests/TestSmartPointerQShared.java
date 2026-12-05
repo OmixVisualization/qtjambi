@@ -28,17 +28,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtObject;
 import io.qt.autotests.generated.General;
@@ -63,16 +64,9 @@ import io.qt.widgets.QSpacerItem;
 import io.qt.widgets.QWidget;
 import io.qt.widgets.QWidgetItem;
 
+@QtApplication(AppType.QApplication)
 public class TestSmartPointerQShared extends ApplicationInitializer {
 
-	public static void main(String args[]) {
-		org.junit.runner.JUnitCore.main(TestSmartPointerQShared.class.getName());
-	}
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	@Test
 	public void testSharedObject10() {
@@ -107,10 +101,19 @@ public class TestSmartPointerQShared extends ApplicationInitializer {
 				}
 			}
 		}
-		while(object.deletedSharedObjectName().isEmpty() && count++<100){
+		// until the deferred deletion is done, at most 10 seconds (slow or busy machines), with GC and short pauses
+		long deadline = System.currentTimeMillis() + 10000;
+		while(object.deletedSharedObjectName().isEmpty() && System.currentTimeMillis()<deadline){
 			QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+			if(object.deletedSharedObjectName().isEmpty()) {
+				ApplicationInitializer.runGC();
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+				}
+			}
 		}
-		assertEquals(null, weak.get());
+		assertNull(weak.get());
 		QApplication.processEvents();
 		QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		assertEquals("SharedObject1", object.deletedSharedObjectName());
@@ -150,10 +153,20 @@ public class TestSmartPointerQShared extends ApplicationInitializer {
 				}
 			}
 		}
-		while(object.deletedSharedObjectName().isEmpty() && count++<100){
+		// until the deferred deletion is done, at most 10 seconds (slow or busy machines), with GC and short pauses
+		long deadline = System.currentTimeMillis() + 10000;
+		while(object.deletedSharedObjectName().isEmpty() && System.currentTimeMillis()<deadline){
 			QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+			if(object.deletedSharedObjectName().isEmpty()) {
+				ApplicationInitializer.runGC();
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+				}
+			}
 		}
-		assertEquals("SharedObject2", object.deletedSharedObjectName());
+		// the message tells whether the Java wrapper was not collected or the native object not deleted
+		assertEquals("SharedObject2", object.deletedSharedObjectName(), "Java wrapper collected: " + (weak.get()==null));
 	}
 	
 	@Test
@@ -225,10 +238,20 @@ public class TestSmartPointerQShared extends ApplicationInitializer {
 				}
 			}
 		}
-		while(object.deletedSharedObjectName().isEmpty() && count++<100){
+		// until the deferred deletion is done, at most 10 seconds (slow or busy machines), with GC and short pauses
+		long deadline = System.currentTimeMillis() + 10000;
+		while(object.deletedSharedObjectName().isEmpty() && System.currentTimeMillis()<deadline){
 			QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+			if(object.deletedSharedObjectName().isEmpty()) {
+				ApplicationInitializer.runGC();
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+				}
+			}
 		}
-		assertEquals("SharedObject4", object.deletedSharedObjectName());
+		// the message tells whether the Java wrapper was not collected or the native object not deleted
+		assertEquals("SharedObject4", object.deletedSharedObjectName(), "Java wrapper collected: " + (weak.get()==null));
 	}
 	
 	@Test
@@ -326,7 +349,7 @@ public class TestSmartPointerQShared extends ApplicationInitializer {
 				Thread.sleep(5);
 			} catch (InterruptedException e) {}
 		}
-		assertTrue("Widget in QSharedPointer is not disposed", disposed.get());
+		assertTrue(disposed.get(), "Widget in QSharedPointer is not disposed");
 	}
 	
 	static class QAtomicInteger extends QObject{
@@ -364,16 +387,16 @@ public class TestSmartPointerQShared extends ApplicationInitializer {
 		
 		ioDevice.open(QIODevice.OpenModeFlag.ReadOnly);
 		ioDevice.dispose();
-		assertEquals("disposed signal received", 1, disposed.get());
-		assertEquals("QObject received aboutToClose", 1, qAboutToClose.get());
-		assertEquals("java object received aboutToClose", 1, jAoutToClose.get());
+		assertEquals(1, disposed.get(), "disposed signal received");
+		assertEquals(1, qAboutToClose.get(), "QObject received aboutToClose");
+		assertEquals(1, jAoutToClose.get(), "java object received aboutToClose");
 	}
 	
 	@Test
 	public void testSharedObject80() {
 		SmartPointerTest object = new SmartPointerTest();
 		List<String> sharedObject = object.createSharedObject8();
-		assertTrue(sharedObject instanceof QtObject);
+		assertInstanceOf(QtObject.class, sharedObject);
 		assertTrue(TestUtility.isSharedPointer((QtObject)sharedObject));
 		assertEquals(1, sharedObject.size());
 	}

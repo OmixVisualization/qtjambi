@@ -29,12 +29,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class TestInitializationDBus extends UnitTestInitializer {
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.dbus"));
+    	assumeNotAndroid("QtDBus");
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.dbus"));
     }
 }

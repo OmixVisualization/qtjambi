@@ -42,10 +42,8 @@ namespace QtRemoteObjects {
 }
 #endif
 
-#if !defined(QTJAMBI_NO_RO_PRIVATE)
 void qtjambi_qRegisterRemoteObjectsClient(JNIEnv *env, jclass type, const QString& id);
 void qtjambi_qRegisterRemoteObjectsServer(JNIEnv *env, jclass type, const QString& id);
-#endif
 void qtjambi_copyStoredProperties(JNIEnv *env, jclass type, jobject src, jobject dst);
 void qtjambi_copyStoredProperties(JNIEnv *env, jclass type, QDataStream& src, jobject dst);
 void qtjambi_copyStoredProperties(JNIEnv *env, jclass type, jobject src, QDataStream& dst);

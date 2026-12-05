@@ -36,6 +36,5 @@
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/RegistryAPI>
 #include "hashes.h"
-#include <QtJambi/Cast>
 
 #endif // PCH_P_H

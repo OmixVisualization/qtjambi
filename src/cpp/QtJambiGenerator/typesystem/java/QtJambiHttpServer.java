@@ -1911,15 +1911,23 @@ class QHttpServer_68__ {
         return new QHttpServerRouterRule(pathPattern, methods, context, handler);
     }
 
+    // QHttpServerRouter skips rules without context object.
+    // The context is taken from the handler lambda; if it cannot be analyzed (e.g. lambdas desugared by d8 on Android)
+    // the server itself is used, which is the object the handler lambda captures anyway.
+    private io.qt.core.QObject routerRuleContext(io.qt.httpserver.QHttpServerRouterRule.RouterHandler handler){
+        io.qt.core.QObject context = QtJambi_LibraryUtilities.internal.lambdaContext(handler);
+        return context!=null ? context : this;
+    }
+
     private QHttpServerRouterRule createHttpServerRouterRule(String pathPattern,
                                                             io.qt.httpserver.QHttpServerRouterRule.RouterHandler handler){
-        return new QHttpServerRouterRule(pathPattern, handler);
+        return new QHttpServerRouterRule(pathPattern, routerRuleContext(handler), handler);
     }
 
     private QHttpServerRouterRule createHttpServerRouterRule(String pathPattern,
                                                             io.qt.httpserver.QHttpServerRequest.Methods methods,
                                                             io.qt.httpserver.QHttpServerRouterRule.RouterHandler handler){
-        return new QHttpServerRouterRule(pathPattern, methods, handler);
+        return new QHttpServerRouterRule(pathPattern, methods, routerRuleContext(handler), handler);
     }
 
     private io.qt.core.QObject findContext(io.qt.core.QMetaObject.AbstractSlot slot){ return QtJambi_LibraryUtilities.internal.lambdaContext(slot); }

@@ -28,10 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QOperatingSystemVersion;
@@ -41,12 +40,8 @@ import io.qt.gui.nativeinterface.QXcbWindow;
 import io.qt.opengl.QOpenGLWindow;
 import io.qt.widgets.QApplication;
 
+@QtApplication(AppType.QApplication)
 public class TestNativeInterfacesQt65 extends ApplicationInitializer {
-	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-	}
 	
     @Test
     public void test() {
@@ -55,25 +50,21 @@ public class TestNativeInterfacesQt65 extends ApplicationInitializer {
     	QCoreApplication.processEvents();
     	QX11Application x11app = QApplication.instance().nativeInterface(QX11Application.class);
     	QWaylandApplication waylandapp = QApplication.instance().nativeInterface(QWaylandApplication.class);
-    	assertEquals("QApplication's nativeInterface is not QX11Application or QWaylandApplication", 
-    			!QOperatingSystemVersion.current().isAnyOfType( QOperatingSystemVersion.OSType.MacOS,
+    	assertEquals(!QOperatingSystemVersion.current().isAnyOfType( QOperatingSystemVersion.OSType.MacOS,
 												    			QOperatingSystemVersion.OSType.Android,
 												    			QOperatingSystemVersion.OSType.IOS,
 												    			QOperatingSystemVersion.OSType.TvOS,
 												    			QOperatingSystemVersion.OSType.WatchOS,
-												    			QOperatingSystemVersion.OSType.Windows), x11app!=null || waylandapp!=null);
+												    			QOperatingSystemVersion.OSType.Windows), 
+    			x11app!=null || waylandapp!=null, "QApplication's nativeInterface is not QX11Application or QWaylandApplication");
     	QXcbWindow xcbwin = window.nativeInterface(QXcbWindow.class);
-    	assertEquals("QWindow's nativeInterface is not QXcbWindow", 
-    			!QOperatingSystemVersion.current().isAnyOfType(
+    	assertEquals(!QOperatingSystemVersion.current().isAnyOfType(
     			QOperatingSystemVersion.OSType.MacOS,
     			QOperatingSystemVersion.OSType.Android,
     			QOperatingSystemVersion.OSType.IOS,
     			QOperatingSystemVersion.OSType.TvOS,
     			QOperatingSystemVersion.OSType.WatchOS,
-    			QOperatingSystemVersion.OSType.Windows), xcbwin!=null || waylandapp!=null);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNativeInterfacesQt65.class.getName());
+    			QOperatingSystemVersion.OSType.Windows), 
+    			xcbwin!=null || waylandapp!=null, "QWindow's nativeInterface is not QXcbWindow");
     }
 }

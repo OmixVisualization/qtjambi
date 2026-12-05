@@ -28,47 +28,33 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
-import io.qt.core.QTimer;
-import io.qt.core.QLibraryInfo;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QThread;
-import io.qt.gui.QGuiApplication;
-import io.qt.gui.QWindow;
 import io.qt.qml.QJSValue;
 import io.qt.qml.QQmlEngine;
 import io.qt.qml.QtQml;
 
 public class TestQmlThreadAffinityQt62 extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithGui();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -80,16 +66,8 @@ public class TestQmlThreadAffinityQt62 extends ApplicationInitializer{
 			Throwable[] exn = {null};
 			Runnable r = ()->{
 				try {
-					try {
-						engine.registerModule("", new QJSValue());
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.newSymbol("");
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.registerModule("", new QJSValue()));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.newSymbol(""));
 				}catch(Throwable e){
 					exn[0] = e;
 				}
@@ -103,8 +81,4 @@ public class TestQmlThreadAffinityQt62 extends ApplicationInitializer{
 			engine.dispose();
 		}
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQmlThreadAffinityQt62.class.getName());
-    }
 }

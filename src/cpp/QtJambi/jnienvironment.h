@@ -51,10 +51,10 @@ public:
     QTJAMBI_EXPORT JniEnvironment(int capacity = 0);
     QTJAMBI_EXPORT JniEnvironment(JniEnvironment&& other);
     QTJAMBI_EXPORT ~JniEnvironment();
-    QTJAMBI_EXPORT operator bool() const;
-    QTJAMBI_EXPORT operator JNIEnv *() const;
+    QTJAMBI_EXPORT operator bool() const noexcept;
+    QTJAMBI_EXPORT operator JNIEnv *() const noexcept;
     QTJAMBI_EXPORT JNIEnv * environment() const;
-    QTJAMBI_EXPORT JNIEnv *operator->() const;
+    QTJAMBI_EXPORT JNIEnv *operator->() const noexcept;
 #ifdef QTJAMBI_STACKTRACE
     QTJAMBI_EXPORT void checkException();
 #endif
@@ -98,6 +98,9 @@ public:
     void handleException(const JavaException& exn, const QObject* object, const char* methodName);
 //    void handleException(const JavaException& exn, const QtJambiShellInterface* object, const char* methodName);
     void handleException(const JavaException& exn, const void* object, const char* methodName);
+protected:
+    struct Protected{};
+    JniEnvironmentExceptionInhibitor(Protected);
 private:
     quint8 data;
     void* operator new(size_t) = delete;
@@ -105,6 +108,7 @@ private:
     void* operator new[](size_t) = delete;
     Q_DISABLE_COPY_MOVE(JniEnvironmentExceptionInhibitor)
     friend class JniEnvironmentExceptionInhibitorAndBlocker;
+    friend class JniEnvironmentExceptionNonRaisingBlocker;
 };
 
 class QTJAMBI_EXPORT JniEnvironmentExceptionHandlerAndBlocker : public JniEnvironmentExceptionHandler{
@@ -115,6 +119,7 @@ public:
     void* operator new(size_t) = delete;
     void* operator new(size_t,size_t) = delete;
     void* operator new[](size_t) = delete;
+    Q_DISABLE_COPY_MOVE(JniEnvironmentExceptionHandlerAndBlocker)
 };
 
 class QTJAMBI_EXPORT JniEnvironmentExceptionInhibitorAndBlocker : public JniEnvironmentExceptionInhibitor{
@@ -125,6 +130,18 @@ public:
     void* operator new(size_t) = delete;
     void* operator new(size_t,size_t) = delete;
     void* operator new[](size_t) = delete;
+    Q_DISABLE_COPY_MOVE(JniEnvironmentExceptionInhibitorAndBlocker)
+};
+
+class QTJAMBI_EXPORT JniEnvironmentExceptionNonRaisingBlocker : public JniEnvironmentExceptionInhibitorAndBlocker{
+public:
+    JniEnvironmentExceptionNonRaisingBlocker(int capacity = 0);
+    ~JniEnvironmentExceptionNonRaisingBlocker();
+private:
+    void* operator new(size_t) = delete;
+    void* operator new(size_t,size_t) = delete;
+    void* operator new[](size_t) = delete;
+    Q_DISABLE_COPY_MOVE(JniEnvironmentExceptionNonRaisingBlocker)
 };
 
 class QtJambiShell;

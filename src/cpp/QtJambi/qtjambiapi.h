@@ -39,6 +39,7 @@
 #include <QtCore/QMetaMethod>
 #include <QtCore/QMetaProperty>
 #include <typeinfo>
+#include <memory>
 
 #include "jnienvironment.h"
 #include "debugapi.h"
@@ -70,6 +71,26 @@ typedef const std::type_info* (*TypeInfoSupplier)(const void *object);
 void QTJAMBI_EXPORT checkNullPointer(JNIEnv *env, const void* ptr, const std::type_info& typeId);
 void QTJAMBI_EXPORT checkNullPointer(JNIEnv *env, const void* ptr, const std::type_info& typeId, TypeInfoSupplier typeInfoSupplier);
 void QTJAMBI_EXPORT checkDanglingPointer(JNIEnv *env, const void* ptr, const std::type_info& typeId, TypeInfoSupplier typeInfoSupplier);
+}//QtJambiAPI
+
+namespace QtJambiAPI{
+// ABI relevant description of a parameter or return type of a native function (see resolveJavaClosure).
+struct ClosureType{
+    enum Kind : unsigned char { Void, Integer, FloatingPoint, Pointer, Class };
+    Kind kind = Void;
+    unsigned size = 0;
+};
+
+// If object is a QFunctionPointer created by QFunctionPointer.of(), a Java function converted to a native
+// closure or an object derived from them (cast proxy), returns the closure address, checks the signature
+// (IllegalArgumentException on mismatch) and stores a global reference to the object keeping the closure
+// alive in owner (released with the last copy of owner; nothing is done after the end of the JVM).
+// A QFunctionPointer of a native function (unknown signature) returns its address, owner is the object.
+// Otherwise nullptr.
+QTJAMBI_EXPORT QFunctionPointer resolveJavaClosure(JNIEnv *env, jobject object, const ClosureType& returnType, const ClosureType* argumentTypes, size_t argumentCount, std::shared_ptr<_jobject>& owner);
+
+// Local reference to the Java object owning the closure at fp, or nullptr.
+QTJAMBI_EXPORT jobject findJavaClosureOwner(JNIEnv *env, QFunctionPointer fp);
 }//QtJambiAPI
 
 namespace QtJambiPrivate{

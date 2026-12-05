@@ -127,10 +127,8 @@ macx | ios:{
     contains(QT_CONFIG, arm64):CONFIG += arm64
     QMAKE_CXXFLAGS += -Wc++14-extensions
     QMAKE_CXXFLAGS_WARN_OFF += -Wdollar-in-identifier-extension -Woverloaded-virtual
-    greaterThan(QT_MAJOR_VERSION, 5):{
-        greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 1):{
-            QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
-        }
+    greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 1):{
+        QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
     }
 } else {
     !android:INCLUDEPATH += $$quote($$JAVA_HOME_TARGET/include)
@@ -159,12 +157,16 @@ isEmpty(VULKAN_HOME):{
 }
 
 !isEmpty(VULKAN_HOME):{
-    INCLUDEPATH += $$VULKAN_HOME/Include
+    # Windows SDK: Include, Linux/macOS SDK: include
+    exists($$VULKAN_HOME/include): INCLUDEPATH += $$VULKAN_HOME/include
+    else: INCLUDEPATH += $$VULKAN_HOME/Include
 }
 
 #lessThan(QT_MAJOR_VERSION, 6):{
     CONFIG += c++17
 #}
+
+include(android_strip.pri)
 
 contains(QT_CONFIG, release):contains(QT_CONFIG, debug) {
     win32-arm64-msvc* | win32-msvc* | !CONFIG(force_debug_info): {
@@ -205,7 +207,7 @@ GENERATED_SOURCES_BASE = $$clean_path($$PWD/../../../$$VERSION/generate/qtjambi/
 SOURCES_BASE = $$clean_path($$dirname(_PRO_FILE_)/..)
 
 # gcc reports some functions as unused when they are not.
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++* {
+linux-* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++* {
     QMAKE_CXXFLAGS_WARN_OFF += -Wdollar-in-identifier-extension -Woverloaded-virtual
     QMAKE_CXXFLAGS_WARN_ON += -Wno-unused-function
     QMAKE_LFLAGS_NOUNDEF   += -Wl,--no-undefined
@@ -218,9 +220,6 @@ linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netb
     PREFIXMAP += -fdebug-prefix-map=../../../qtjambi/cpp/=
     QMAKE_CXXFLAGS_DEBUG += $$PREFIXMAP
     QMAKE_CXXFLAGS_RELEASE_WITH_DEBUGINFO += $$PREFIXMAP
-    lessThan(QT_MAJOR_VERSION, 6):{
-        QMAKE_CXXFLAGS += -fno-sized-deallocation
-    }
 }
 
 linux-* {
@@ -249,23 +248,49 @@ win32-g++* {
 GENERATOR_PRI = $$clean_path($$GENERATED_SOURCES_BASE/$$QTJAMBI_PROJECT/generated.pri)
 exists($$GENERATOR_PRI): include($$GENERATOR_PRI)
 
+defineReplace(libraryName) {
+    lib = $$1
+    win32*:{
+        CONFIG(debug, debug|release) {
+            lib = $${lib}d$$QT_MAJOR_VERSION
+        }else{
+            lib = $${lib}$$QT_MAJOR_VERSION
+        }
+    }else{
+        android:{
+            lib = $${lib}_$${QT_ARCH}
+        }else{
+            CONFIG(debug, debug|release) {
+                lib = $${lib}_debug
+            }
+        }
+    }
+
+    result =
+    macx:{
+        if($$QTJAMBI_GENERATE_FRAMEWORKS):{
+            result = -framework $$lib
+        }else{
+            equals(QTJAMBI_EXTENSION_SHLIB,dylib) | isEmpty(QTJAMBI_EXTENSION_SHLIB):{
+                result = -l$$lib
+            }else{
+                result = $$QTJAMBI_LIB_PATH/lib$$member(lib, 0).$$QTJAMBI_EXTENSION_SHLIB
+            }
+        }
+    } else {
+        result = -l$$lib
+    }
+    return($$result)
+}
+
 !equals(QTJAMBI_PROJECT, "QtJambi"):!equals(QTJAMBI_PROJECT, "QtJambiLauncher"){
     isEmpty(QTJAMBI_LIB_PATH){
         QTJAMBI_LIB_PATH = $$DESTDIR
     }
-    win32*:{
-            CONFIG(debug, debug|release) {
-                    QTJAMBI_LIB_NAME = QtJambid$$QT_MAJOR_VERSION
-            }else{
-                    QTJAMBI_LIB_NAME = QtJambi$$QT_MAJOR_VERSION
-            }
-    }else{
-            CONFIG(debug, debug|release) {
-                    QTJAMBI_LIB_NAME = QtJambi_debug
-            }else{
-                    QTJAMBI_LIB_NAME = QtJambi
-                    CONFIG += optimize_full
-            }
+    !win32*:{
+        !CONFIG(debug, debug|release) {
+            CONFIG += optimize_full
+        }
     }
 
     GENERATED = $$clean_path($$GENERATED_SOURCES_BASE/$$QTJAMBI_PROJECT/$$QTJAMBI_PROJECT)
@@ -282,31 +307,28 @@ exists($$GENERATOR_PRI): include($$GENERATOR_PRI)
     macx:{
         if($$QTJAMBI_GENERATE_FRAMEWORKS):{
             LIBS += -F$$QTJAMBI_LIB_PATH
-            LIBS += -framework $$QTJAMBI_LIB_NAME
             INSTALL_HEADERS.version = Versions
             INSTALL_HEADERS.path = Headers/$$QTJAMBI_PROJECT
             QMAKE_BUNDLE_DATA += INSTALL_HEADERS
         }else{
             equals(QTJAMBI_EXTENSION_SHLIB,dylib) | isEmpty(QTJAMBI_EXTENSION_SHLIB):{
                 LIBS += -L$$QTJAMBI_LIB_PATH
-                LIBS += -l$$QTJAMBI_LIB_NAME
-            }else{
-                LIBS += $$QTJAMBI_LIB_PATH/lib$$member(QTJAMBI_LIB_NAME, 0).$$QTJAMBI_EXTENSION_SHLIB
             }
         }
     } else {
         INSTALLS += INSTALL_HEADERS
         LIBS += -L$$QTJAMBI_LIB_PATH
-        linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc*:{
+        # all non-Apple Unix targets including cross mkspecs (e.g. linux-aarch64-gnu-g++);
+        # no_qt_rpath keeps the build machine's Qt library path out of RUNPATH
+        unix:!macx:!ios:!android:{
+            CONFIG += no_default_rpath no_qt_rpath
             QMAKE_RPATHDIR = $ORIGIN/.
         }
-
-        android:{
-            LIBS += -l$${QTJAMBI_LIB_NAME}_$${QT_ARCH}
-        }else{
-            LIBS += -l$$QTJAMBI_LIB_NAME
-        }
     }
+
+    LIBS += $$libraryName(QtJambi)
+    # QtJambiCore exports the casts that QtJambi itself does not use
+    !equals(QTJAMBI_PROJECT, "QtJambiCore"): LIBS += $$libraryName(QtJambiCore)
 }
 
 ios: DEFINES += LIBRARY_NAME=$$member(TARGET, 0)

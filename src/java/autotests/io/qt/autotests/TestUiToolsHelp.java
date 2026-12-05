@@ -1,8 +1,9 @@
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QDir;
@@ -15,8 +16,8 @@ import io.qt.widgets.tools.QUiLoader;
 
 public class TestUiToolsHelp extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
     	ApplicationInitializer.testInitializeWithWidgets();
     }
@@ -39,7 +40,7 @@ public class TestUiToolsHelp extends ApplicationInitializer {
 	    	device.close();
     	}
     	ApplicationInitializer.runGC();
-    	Assert.assertTrue((widget==null ? "widget is null: "+errorString : "widget is "+widget.getClass().getName()), widget instanceof QHelpSearchQueryWidget);
-    	Assert.assertEquals(QHelpSearchQueryWidget.staticMetaObject, widget.metaObject());
+    	Assertions.assertInstanceOf(QHelpSearchQueryWidget.class, widget, (widget==null ? "widget is null: "+errorString : "widget is "+widget.getClass().getName()));
+    	Assertions.assertEquals(QHelpSearchQueryWidget.staticMetaObject, widget.metaObject());
     }
 }

@@ -29,8 +29,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.*;
 import io.qt.gui.QGuiApplication;
@@ -42,12 +42,13 @@ import io.qt.widgets.*;
 public class TestInitializationWebEngineWidgets extends UnitTestInitializer {
     @Test
     public void initialize() {
+    	assumeNotAndroid("QtWebEngine");
     	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
     			&& "x86_64".equals(System.getProperty("os.arch").toLowerCase())
     			&& QLibraryInfo.version().compareTo(new QVersionNumber(6,5,4))>=0) {
-    		Assert.assertTrue("env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64", "0".equals(System.getenv("SYSTEM_VERSION_COMPAT")));
+			Assertions.assertEquals("0", System.getenv("SYSTEM_VERSION_COMPAT"), "env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64");
     	}
-		Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.webengine.widgets"));
+		Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.webengine.widgets"));
         QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
     	QApplication.initialize(new String[0]);
     	QGuiApplication.setWindowIcon(new QIcon(":io/qt/autotests/icon.png"));
@@ -56,7 +57,7 @@ public class TestInitializationWebEngineWidgets extends UnitTestInitializer {
         QWebEngineProfile.defaultProfile().setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies);
         {
 	    	QWebEngineView window = new QWebEngineView();
-	    	window.setUrl("http://info.cern.ch");
+	    	window.setUrl("chrome://qt/"); // internal page, no internet access required
 	    	window.show();
 	    	QTimer.singleShot(500, QApplication.instance(), QApplication::quit);
 	    	QApplication.exec();

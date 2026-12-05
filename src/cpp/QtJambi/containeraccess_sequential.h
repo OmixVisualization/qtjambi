@@ -845,6 +845,7 @@ class QListAccess : public QtJambiPrivate::SequentialAccessSuperclassDecider<T,A
                                                                                          bool, qint8, qint16, qint32, qint64,
                                                                                          double, float, QChar, char16_t, char32_t>::value);
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QStringList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QStringListExport, T, QString>::value);
+    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QVariantList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QVariantListExport, T, QVariant>::value);
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QByteArrayList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QByteArrayListExport, T, QByteArray>::value);
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QObjectList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QObjectListExport, T, QObject*>::value);
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/ModelCast, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QModelListExport, T, QModelIndex, QPersistentModelIndex>::value);
@@ -889,10 +890,7 @@ class QListAccess : public QtJambiPrivate::SequentialAccessSuperclassDecider<T,A
 protected:
     QListAccess(){}
 public:
-    static QListAccess<T>* newInstance(){
-        static QListAccess<T> instance;
-        return &instance;
-    }
+    static QListAccess<T>* newInstance();
 
     AbstractListAccess* clone() override{
         return this;
@@ -1512,6 +1510,12 @@ public:
 };
 
 template<typename T>
+QListAccess<T>* QListAccess<T>::newInstance(){
+    static QListAccess<T> instance;
+    return &instance;
+}
+
+template<typename T>
 class QSetAccess : public QtJambiPrivate::SequentialAccessSuperclassDecider<T,AbstractSetAccess>::type{
     typedef typename QtJambiPrivate::SequentialAccessSuperclassDecider<T,AbstractSetAccess>::type Super;
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QSetExport, T,
@@ -1532,10 +1536,7 @@ class QSetAccess : public QtJambiPrivate::SequentialAccessSuperclassDecider<T,Ab
 protected:
     QSetAccess(){}
 public:
-    static QSetAccess<T>* newInstance(){
-        static QSetAccess<T> instance;
-        return &instance;
-    }
+    static QSetAccess<T>* newInstance();
 
     AbstractSetAccess* clone() override{
         return this;
@@ -1846,18 +1847,25 @@ public:
     }
 };
 
+template<typename T>
+QSetAccess<T>* QSetAccess<T>::newInstance(){
+    static QSetAccess<T> instance;
+    return &instance;
+}
+
 #if QT_VERSION >= QT_VERSION_CHECK(6,7,0)
 template<typename T, std::size_t E>
 class QSpanAccess : public QtJambiPrivate::SequentialAccessSuperclassDecider<T,AbstractSpanAccess>::type{
     typedef typename QtJambiPrivate::SequentialAccessSuperclassDecider<T,AbstractSpanAccess>::type Super;
-    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QList, E!=q20::dynamic_extent || QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QListExport, T,
+    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QListExport, T,
                                                                                                                        bool, qint8, qint16, qint32, qint64,
                                                                                                                        double, float, QChar, char16_t, char32_t,
                                                                                                                        const bool, const qint8, const qint16, const qint32, const qint64,
                                                                                                                        const double, const float, const QChar, const char16_t, const char32_t>::value);
-    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QStringList, E!=q20::dynamic_extent || QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QStringListExport, T, QString, const QString>::value);
-    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QByteArrayList, E!=q20::dynamic_extent || QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QByteArrayListExport, T, QByteArray, const QByteArray>::value);
-    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QObjectList, E!=q20::dynamic_extent || QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QObjectListExport, T, QObject*, const QObject*>::value);
+    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QStringList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QStringListExport, T, QString, const QString>::value);
+    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QVariantList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QVariantListExport, T, QVariant, const QVariant>::value);
+    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QByteArrayList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QByteArrayListExport, T, QByteArray, const QByteArray>::value);
+    QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QObjectList, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QObjectListExport, T, QObject*, const QObject*>::value);
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/ModelCast, QtJambiPrivate::SequentialAccessExportTest<QtJambiPrivate::QModelListExport, T, QModelIndex, QPersistentModelIndex, const QModelIndex, const QPersistentModelIndex>::value);
     using Container = QSpan<T,E>;
     ~QSpanAccess() override {}
@@ -1914,10 +1922,7 @@ class QSpanAccess : public QtJambiPrivate::SequentialAccessSuperclassDecider<T,A
 protected:
     QSpanAccess(){}
 public:
-    static QSpanAccess<T,E>* newInstance(){
-        static QSpanAccess<T,E> instance;
-        return &instance;
-    }
+    static QSpanAccess<T,E>* newInstance();
 
     AbstractSpanAccess* clone() override{
         return this;
@@ -2264,6 +2269,12 @@ public:
         return std::unique_ptr<AbstractSpanAccess::ElementIterator>(new ElementIterator<false>(this, *reinterpret_cast<QSpan<T,E>*>(container)));
     }
 };
+
+template<typename T, std::size_t E>
+QSpanAccess<T,E>* QSpanAccess<T,E>::newInstance(){
+    static QSpanAccess<T,E> instance;
+    return &instance;
+}
 
 template<typename T>
 AbstractSpanAccess* QListAccess<T>::createSpanAccess(bool isConst){

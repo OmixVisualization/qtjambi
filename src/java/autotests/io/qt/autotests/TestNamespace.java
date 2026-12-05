@@ -28,23 +28,23 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import io.qt.autotests.generated.NameSpace;
 
+import org.junit.jupiter.api.Test;
+
 public class TestNamespace extends ApplicationInitializer {
     @Test public void exists() throws ClassNotFoundException {
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$ObjectA") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$ObjectB") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$ValueA") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$InterfaceA") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$InterfaceA$Impl") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$ObjectC") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$ObjectD") != null);
-        assertTrue(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$ValueB") != null);
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$ObjectA"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$ObjectB"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$ValueA"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$InterfaceA"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$InterfaceA$Impl"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$ObjectC"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$ObjectD"));
+        assertNotNull(Class.forName("io.qt.autotests.generated.NameSpace$NameSpace2$NameSpace3$ValueB"));
     }
 
     @Test public void testInheritance() throws ClassNotFoundException {
@@ -86,8 +86,4 @@ public class TestNamespace extends ApplicationInitializer {
             assertEquals("fooBar", temp.str());
         }
    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNamespace.class.getName());
-    }
 }

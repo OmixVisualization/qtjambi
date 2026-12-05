@@ -28,239 +28,335 @@
 ****************************************************************************/
 package io.qt.autotests;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import io.qt.core.*;
+
+import org.junit.jupiter.api.Test;
 import io.qt.gui.*;
 
 public class TestDivideByZero extends ApplicationInitializer{
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQSize() {
-		QSize value = new QSize(1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QSize value = new QSize(1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQSizeF() {
-		QSizeF value = new QSizeF(1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QSizeF value = new QSizeF(1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQPoint() {
-		QPoint value = new QPoint(1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QPoint value = new QPoint(1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQPointF() {
-		QPointF value = new QPointF(1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QPointF value = new QPointF(1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMargins() {
-		QMargins value = new QMargins(1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMargins value = new QMargins(1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMarginsF() {
-		QMarginsF value = new QMarginsF(1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMarginsF value = new QMarginsF(1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQVector4D() {
-		QVector4D value = new QVector4D(1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector4D value = new QVector4D(1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQVector3D() {
-		QVector3D value = new QVector3D(1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector3D value = new QVector3D(1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQVector2D() {
-		QVector2D value = new QVector2D(1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector2D value = new QVector2D(1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDiv2QVector4D() {
-		QVector4D value = new QVector4D(1,1,1,1);
-		value.div(null);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector4D value = new QVector4D(1, 1, 1, 1);
+			value.div(null);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDiv2QVector3D() {
-		QVector3D value = new QVector3D(1,1,1);
-		value.div(null);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector3D value = new QVector3D(1, 1, 1);
+			value.div(null);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDiv2QVector2D() {
-		QVector2D value = new QVector2D(1,1);
-		value.div(null);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector2D value = new QVector2D(1, 1);
+			value.div(null);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQTransform() {
-		QTransform value = new QTransform(1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QTransform value = new QTransform(1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQQuaternion() {
-		QQuaternion value = new QQuaternion(1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QQuaternion value = new QQuaternion(1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix4x4() {
-		QMatrix4x4 value = new QMatrix4x4(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix4x4 value = new QMatrix4x4(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix4x3() {
-		QMatrix4x3 value = new QMatrix4x3(1,1,1,1,1,1,1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix4x3 value = new QMatrix4x3(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix4x2() {
-		QMatrix4x2 value = new QMatrix4x2(1,1,1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix4x2 value = new QMatrix4x2(1, 1, 1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix3x2() {
-		QMatrix3x2 value = new QMatrix3x2(1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix3x2 value = new QMatrix3x2(1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix3x3() {
-		QMatrix3x3 value = new QMatrix3x3(1,1,1,1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix3x3 value = new QMatrix3x3(1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix3x4() {
-		QMatrix3x4 value = new QMatrix3x4(1,1,1,1,1,1,1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix3x4 value = new QMatrix3x4(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix2x2() {
-		QMatrix2x2 value = new QMatrix2x2(1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix2x2 value = new QMatrix2x2(1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix2x3() {
-		QMatrix2x3 value = new QMatrix2x3(1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix2x3 value = new QMatrix2x3(1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivQMatrix2x4() {
-		QMatrix2x4 value = new QMatrix2x4(1,1,1,1,1,1,1,1);
-		value.div(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix2x4 value = new QMatrix2x4(1, 1, 1, 1, 1, 1, 1, 1);
+			value.div(0);
+		});
 	}
 	
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQSize() {
-		QSize value = new QSize(1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QSize value = new QSize(1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQSizeF() {
-		QSizeF value = new QSizeF(1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QSizeF value = new QSizeF(1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQPoint() {
-		QPoint value = new QPoint(1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QPoint value = new QPoint(1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQPointF() {
-		QPointF value = new QPointF(1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QPointF value = new QPointF(1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMargins() {
-		QMargins value = new QMargins(1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMargins value = new QMargins(1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMarginsF() {
-		QMarginsF value = new QMarginsF(1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMarginsF value = new QMarginsF(1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQVector4D() {
-		QVector4D value = new QVector4D(1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector4D value = new QVector4D(1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQVector3D() {
-		QVector3D value = new QVector3D(1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector3D value = new QVector3D(1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQVector2D() {
-		QVector2D value = new QVector2D(1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector2D value = new QVector2D(1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivide2QVector4D() {
-		QVector4D value = new QVector4D(1,1,1,1);
-		value.divide(null);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector4D value = new QVector4D(1, 1, 1, 1);
+			value.divide(null);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivide2QVector3D() {
-		QVector3D value = new QVector3D(1,1,1);
-		value.divide(null);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector3D value = new QVector3D(1, 1, 1);
+			value.divide(null);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivide2QVector2D() {
-		QVector2D value = new QVector2D(1,1);
-		value.divide(null);
+		assertThrows(ArithmeticException.class, () -> {
+			QVector2D value = new QVector2D(1, 1);
+			value.divide(null);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQTransform() {
-		QTransform value = new QTransform(1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QTransform value = new QTransform(1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQQuaternion() {
-		QQuaternion value = new QQuaternion(1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QQuaternion value = new QQuaternion(1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix4x4() {
-		QMatrix4x4 value = new QMatrix4x4(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix4x4 value = new QMatrix4x4(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix4x3() {
-		QMatrix4x3 value = new QMatrix4x3(1,1,1,1,1,1,1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix4x3 value = new QMatrix4x3(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix4x2() {
-		QMatrix4x2 value = new QMatrix4x2(1,1,1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix4x2 value = new QMatrix4x2(1, 1, 1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix3x2() {
-		QMatrix3x2 value = new QMatrix3x2(1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix3x2 value = new QMatrix3x2(1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix3x3() {
-		QMatrix3x3 value = new QMatrix3x3(1,1,1,1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix3x3 value = new QMatrix3x3(1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix3x4() {
-		QMatrix3x4 value = new QMatrix3x4(1,1,1,1,1,1,1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix3x4 value = new QMatrix3x4(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix2x2() {
-		QMatrix2x2 value = new QMatrix2x2(1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix2x2 value = new QMatrix2x2(1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix2x3() {
-		QMatrix2x3 value = new QMatrix2x3(1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix2x3 value = new QMatrix2x3(1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
-	@org.junit.Test(expected = ArithmeticException.class)
+	@Test
 	public void testDivideQMatrix2x4() {
-		QMatrix2x4 value = new QMatrix2x4(1,1,1,1,1,1,1,1);
-		value.divide(0);
+		assertThrows(ArithmeticException.class, () -> {
+			QMatrix2x4 value = new QMatrix2x4(1, 1, 1, 1, 1, 1, 1, 1);
+			value.divide(0);
+		});
 	}
 }

@@ -38,12 +38,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.NonNull;
 import io.qt.Nullable;
@@ -65,9 +66,9 @@ import io.qt.widgets.QTableView;
 
 public class TestPerformance extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.", Boolean.getBoolean("enable-performance-tests"));
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("enable-performance-tests"), "Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.");
 		System.setProperty("io.qt.experimental.fast-jni", "true");
 		System.setProperty("io.qt.experimental.fast-jni-for-overrides", "true");
     	ApplicationInitializer.testInitializeWithWidgets();
@@ -85,7 +86,7 @@ public class TestPerformance extends ApplicationInitializer {
 		format.setDecimalFormatSymbols(DecimalFormatSymbols.getInstance(Locale.ENGLISH));
 	}
 	
-	@Before
+	@BeforeEach
 	public void initialized() {
 		host1 = PerformanceTests.createNativeHost();
 		host2 = new VirtualHost(){
@@ -143,7 +144,7 @@ public class TestPerformance extends ApplicationInitializer {
     	};
 	}
 	
-	@After
+	@AfterEach
 	public void cleanup() {
 		host1 = null;
 		host2 = null;
@@ -221,7 +222,7 @@ public class TestPerformance extends ApplicationInitializer {
 //		QApplication.processEvents();
 		window.close();
 		window.dispose();
-		Assert.assertTrue("headerData called with role: "+roles, roles.size()>1);
+		Assertions.assertTrue(roles.size()>1, "headerData called with role: "+roles);
     }
     
     @Test
@@ -495,9 +496,5 @@ public class TestPerformance extends ApplicationInitializer {
     	System.out.println("Calling class with local reference:  "+format.format(duration.toNanos()*0.001)+"\u00b5s");
     	duration = PerformanceTests.testClassCallLocalFromGlobalRef(count, new QByteArray(TestPerformance.class.getName().replace('.', '/')), new QByteArray("test"));
     	System.out.println("Calling class with local reference from global:  "+format.format(duration.toNanos()*0.001)+"\u00b5s");
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPerformance.class.getName());
     }
 }

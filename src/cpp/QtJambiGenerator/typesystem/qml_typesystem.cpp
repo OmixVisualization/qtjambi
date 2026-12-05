@@ -257,6 +257,84 @@ void RequiredPackage::setName(const QString &newName)
     emit nameChanged();
 }
 
+RequiredPackage::Mode RequiredPackage::getMode() const
+{
+    return mode;
+}
+
+void RequiredPackage::setMode(Mode newMode)
+{
+    if (mode == newMode)
+        return;
+    mode = newMode;
+    emit modeChanged();
+}
+
+const QString &NativeLibrary::getTargetName() const
+{
+    return targetName;
+}
+
+void NativeLibrary::setTargetName(const QString &newTargetName)
+{
+    if (targetName == newTargetName)
+        return;
+    targetName = newTargetName;
+    emit targetNameChanged();
+}
+
+const QString &NativeFunctions::getClassName() const
+{
+    return className;
+}
+
+void NativeFunctions::setClassName(const QString &newClassName)
+{
+    if (className == newClassName)
+        return;
+    className = newClassName;
+    emit classNameChanged();
+}
+
+const QStringList &NativeFunctions::getSignatures() const
+{
+    return signatures;
+}
+
+void NativeFunctions::setSignatures(const QStringList &newSignatures)
+{
+    if (signatures == newSignatures)
+        return;
+    signatures = newSignatures;
+    emit signaturesChanged();
+}
+
+const QStringList &NativeFunctions::getIncludes() const
+{
+    return includes;
+}
+
+void NativeFunctions::setIncludes(const QStringList &newIncludes)
+{
+    if (includes == newIncludes)
+        return;
+    includes = newIncludes;
+    emit includesChanged();
+}
+
+const QStringList &NativeFunctions::getFields() const
+{
+    return fields;
+}
+
+void NativeFunctions::setFields(const QStringList &newFields)
+{
+    if (fields == newFields)
+        return;
+    fields = newFields;
+    emit fieldsChanged();
+}
+
 const QString &ForwardDeclaration::getClassName() const
 {
     return className;

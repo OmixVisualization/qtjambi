@@ -30,7 +30,6 @@
 package io.qt.internal;
 
 import java.io.Serializable;
-import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -574,7 +573,7 @@ class AccessUtility implements io.qt.InternalAccess{
 	}
 	
 	@Override
-	public SerializedLambda serializeLambdaExpression(Serializable slotObject) {
+	public InternalAccess.LambdaDescriptor serializeLambdaExpression(Serializable slotObject) {
 		return ClassAnalyzerUtility.serializeLambdaExpression(slotObject);
 	}
 

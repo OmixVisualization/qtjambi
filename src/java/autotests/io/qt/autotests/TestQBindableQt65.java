@@ -28,11 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import io.qt.core.QBindable;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QObject;
 import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.Qt;
@@ -66,13 +67,13 @@ public class TestQBindableQt65 extends ApplicationInitializer {
     	@SuppressWarnings("unchecked")
 		QBindable<QColor> receivedValueBindable = (QBindable<QColor>)receiver.metaObject().property("receivedValue").bindable(receiver);
     	QBindable<QColor> legacyPropertyBindable;
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+    	if(!hasSerializableLambdas) {
     		legacyPropertyBindable = new QBindable<>(sender, "legacyProperty", QColor.class);
     	}else {
     		legacyPropertyBindable = QBindable.fromProperty(sender::getLegacyProperty);
     	}
-    	assertTrue(receivedValueBindable!=null);
-    	assertTrue(legacyPropertyBindable!=null);
+    	assertNotNull(receivedValueBindable);
+    	assertNotNull(legacyPropertyBindable);
     	assertEquals(new QColor(), receivedValueBindable.value());
     	receivedValueBindable.setBinding(legacyPropertyBindable.makeBinding());
     	assertEquals(new QColor(Qt.GlobalColor.black), legacyPropertyBindable.value());

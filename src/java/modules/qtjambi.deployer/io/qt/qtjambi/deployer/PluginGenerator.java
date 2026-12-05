@@ -29,38 +29,26 @@
 ****************************************************************************/
 package io.qt.qtjambi.deployer;
 
-import static io.qt.qtjambi.deployer.QMLGenerator.isCompatible;
+import static io.qt.qtjambi.deployer.NativeLibraries.isCompatible;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
 
 import io.qt.core.QByteArray;
 import io.qt.core.QCborMap;
@@ -190,87 +178,12 @@ final class PluginGenerator {
 		List<Map.Entry<String,URL>> libraries = new ArrayList<>();
 		boolean generateSource = parser.isSet(pluginSourceOption);
 		if(parser.isSet(pluginLibraryOption)) {
-			String[] libinfo = parser.value(pluginLibraryOption).split(File.pathSeparator);
-			if(libinfo.length==2){
-				File libFile = new File(libinfo[1]);
-				if(!libFile.isFile())
-					throw new Error("Specified QtJambiPlugin library does not exist: "+libinfo[1]);
-				
-				libraries.add(new SimpleEntry<>(libinfo[0], libFile.toURI().toURL()));
-			}else {
-				String os = null;
-				if(libinfo[0].endsWith(".dll")) {
-					os = "windows";
-				}else if(libinfo[0].endsWith(".dylib")) {
-					os = "macos";
-                }else if(libinfo[0].endsWith("_x86_64.so")) {
-                    os = "android-x64";
-                }else if(libinfo[0].endsWith("_x86.so")) {
-                    os = "android-x86";
-                }else if(libinfo[0].endsWith("_arm64-v8a.so")) {
-                    os = "android-arm64";
-                }else if(libinfo[0].endsWith("_armeabi-v7a.so")) {
-                    os = "android-arm";
-				}else if(libinfo[0].endsWith(".so")) {
-					os = "linux_unix";
-				}
-				if(os!=null) {
-					File libFile = new File(libinfo[0]);
-					if(!libFile.isFile()) {
-						throw new Error("Specified QtJambiPlugin library does not exist: "+libinfo[0]);
-					}
-					libraries.add(new SimpleEntry<>(os, libFile.toURI().toURL()));
-				}else {
-					throw new Error("Unable to determine platform for library "+libinfo[0]+". Please use --plugin-library=<platform>"+File.pathSeparatorChar+"<path to library>");
-				}
-			}
+			libraries.addAll(NativeLibraries.fromOption(parser.value(pluginLibraryOption), "QtJambiPlugin", "plugin-library"));
 		}else if(parser.isSet(pluginLibraryLocationOption)) {
-			File location = new File(parser.value(pluginLibraryLocationOption));
             if(isDebug==null){
                 throw new Error("Please specify --configuration=debug or --configuration=release prior to --plugin-library-location");
             }
-            if(location.isDirectory())
-			for(File entry : location.listFiles()) {
-				if(!entry.isFile())
-					continue;
-                String os = null;
-                if(isDebug){
-                    if(entry.getName().equals("QtJambiPlugind.dll")) {
-                        os = "windows";
-                    }else if(entry.getName().equals("libQtJambiPlugin_debug.dylib")) {
-                        os = "macos";
-                    }else if(entry.getName().equals("libQtJambiPlugin_debug_x86_64.so") || entry.getName().equals("libQtJambiPlugin_x86_64.so")) {
-                        os = "android-x64";
-                    }else if(entry.getName().equals("libQtJambiPlugin_debug_x86.so") || entry.getName().equals("libQtJambiPlugin_x86.so")) {
-                        os = "android-x86";
-                    }else if(entry.getName().equals("libQtJambiPlugin_debug_arm64-v8a.so") || entry.getName().equals("libQtJambiPlugin_arm64-v8a.so")) {
-                        os = "android-arm64";
-                    }else if(entry.getName().equals("libQtJambiPlugin_debug_armeabi-v7a.so") || entry.getName().equals("libQtJambiPlugin_armeabi-v7a.so")) {
-                        os = "android-arm";
-                    }else if(entry.getName().equals("libQtJambiPlugin_debug.so")) {
-                        os = "linux_unix";
-                    }
-                }else{
-                    if(entry.getName().equals("QtJambiPlugin.dll")) {
-                        os = "windows";
-                    }else if(entry.getName().equals("libQtJambiPlugin.dylib")) {
-                        os = "macos";
-                    }else if(entry.getName().equals("libQtJambiPlugin_x86_64.so")) {
-                        os = "android-x64";
-                    }else if(entry.getName().equals("libQtJambiPlugin_x86.so")) {
-                        os = "android-x86";
-                    }else if(entry.getName().equals("libQtJambiPlugin_arm64-v8a.so")) {
-                        os = "android-arm64";
-                    }else if(entry.getName().equals("libQtJambiPlugin_armeabi-v7a.so")) {
-                        os = "android-arm";
-                    }else if(entry.getName().equals("libQtJambiPlugin.so")) {
-                        os = "linux_unix";
-                    }
-                }
-                if(os!=null && entry.getName().contains("QtJambiPlugin")) {
-                    libraries.add(new SimpleEntry<>(os, entry.toURI().toURL()));
-                }
-			}
+			libraries.addAll(NativeLibraries.fromLocation(new File(parser.value(pluginLibraryLocationOption)), "QtJambiPlugin", isDebug));
 		}
         
 		if(className==null || metaData==null || pluginName==null) {
@@ -300,49 +213,7 @@ final class PluginGenerator {
 			throw new Error("Missing metadata. Please use --meta-data=...");
 		
 		if(libraries.isEmpty() && !generateSource) {
-        	Enumeration<URL> specsFound = Main.findSpecs();
-
-            Set<URL> specsUrls = new HashSet<>();
-            while (specsFound.hasMoreElements()) {
-                URL url = specsFound.nextElement();
-                if(specsUrls.contains(url))
-                	continue;
-                specsUrls.add(url);
-                String protocol = url.getProtocol();
-                if (protocol.equals("jar")) {
-                	String eform = url.toExternalForm();
-                	int start = 4;
-                	int end = eform.indexOf("!/", start);
-                	if (end != -1) {
-                		try {
-	                        Document doc;
-	                        try(InputStream inStream = url.openStream()){
-	                        	DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-	                        	factory.setValidating(false);
-	                			DocumentBuilder builder = factory.newDocumentBuilder();
-	                			doc = builder.parse(inStream);
-	                        }
-	                        String system = doc.getDocumentElement().getAttribute("system");
-	                        String configuration = doc.getDocumentElement().getAttribute("configuration");
-	                        if(isDebug==null || isDebug.booleanValue()=="debug".equals(configuration)) {
-		                        for(int i=0; i<doc.getDocumentElement().getChildNodes().getLength(); ++i) {
-		                        	Node child = doc.getDocumentElement().getChildNodes().item(i);
-		                        	if(child instanceof Element && child.getNodeName().equals("library")) {
-		                        		Element element = (Element)child;
-		                        		String library = element.getAttribute("name");
-		                        		if(library.contains("QtJambiPlugin")) {
-		                        			URL libraryURL = Main.createURL(eform.substring(0, end+2)+library);
-		                        			libraries.add(new SimpleEntry<>(system, libraryURL));
-		                        		}
-		                        	}
-		                        }
-	                        }
-                		}catch (Exception e) {
-            				Logger.getLogger("io.qt").log(Level.WARNING, "", e);
-            			}
-                	}
-                }
-            }
+			libraries.addAll(NativeLibraries.fromDeploymentSpecs(isDebug, "QtJambiPlugin"));
 			if(libraries.isEmpty())
 				throw new Error("Missing paths to QtJambiPlugin library. Please use --plugin-library=<path to library>, --plugin-library=<platform>"+File.pathSeparatorChar+"<path to library> or --plugin-library-location=<path> in combination with --configuration=debug/release");
 		}
@@ -507,106 +378,48 @@ final class PluginGenerator {
 				if(cborData.size()>QTMETADATA.size()) {
 					throw new Error("Plugin metadata exceeds maximum size of "+QTMETADATA.size()+" byte.");
 				}else if(cborData.size()<QTMETADATA.size()) {
-					cborData.resize(QTMETADATA.size());
+					// pad with zeros: resize(long) leaves the new bytes uninitialized,
+					// which would write arbitrary process memory into the plugin library
+					cborData.resize(QTMETADATA.size(), (byte)0);
 				}
 				
 				for(Map.Entry<String,URL> entry : libraries) {
 					String os = entry.getKey();
-					if(os!=null && (platform==null || isCompatible(platform, os))) {
+					String family = NativeLibraries.platformFamily(os);
+					if(family!=null && (platform==null || isCompatible(platform, os))) {
 						File newFile;
-						String _os = os.toLowerCase();
-						if(os.contains("bsd-") || os.startsWith("solaris-")) {
-							_os = "linux_unix";
-						}
-						if(_os.startsWith("android-")) {
-							subdirectory = dir;
+						String abi = NativeLibraries.androidAbi(family);
+						if(abi!=null) {
+							if(subdir!=null) {
+								subdirectory = new File(new File(dir, "lib"), abi);
+								subdirectory.mkdirs();
+								newFile = new File(subdirectory, "libplugins_" + subdir + "_" + pluginName + "_" + abi + ".so");
+							}else {
+								newFile = new File(dir, "libplugins_" + dir.getName() + "_" + pluginName + "_" + abi + ".so");
+							}
 						}else {
 							if(subdir!=null) {
 								subdirectory = new File(new File(dir, "plugins"), subdir);
 								subdirectory.mkdirs();
 							} else
 								subdirectory = dir;
-						}
-	                    switch(_os) {
-						case "win32":
-						case "win64":
-						case "windows":
-						case "windows-arm":
-						case "windows-arm32":
-						case "windows-aarch64":
-						case "windows-arm64":
-						case "windows-x86":
-						case "windows-x64":
-						case "windows-mingw-x64":
-						case "windows-llvm-mingw-x64":
-	                        if(isDebug==null){
-								newFile = new File(subdirectory, pluginName + (entry.getValue().toExternalForm().endsWith("d.dll") ? "d.dll" : ".dll"));
-							}else{
-								newFile = new File(subdirectory, pluginName + (isDebug ? "d.dll" : ".dll"));
-	                        }
-							System.gc();
-							break;
-						case "macos":
-						case "osx":
-//	                        if(isDebug==null){
-//								newFile = new File(dir, "lib" + pluginName + (entry.getValue().toExternalForm().endsWith("_debug.dylib") ? "_debug.dylib" : ".dylib"));
-//							}else{
-//								newFile = new File(dir, "lib" + pluginName + (isDebug ? "_debug.dylib" : ".dylib"));
-//	                        }
-							newFile = new File(subdirectory, "lib" + pluginName + ".dylib");
-	                        break;
-						case "linux_unix":
-						case "linux":
-						case "linux32":
-						case "linux64":
-						case "linux-arm64":
-						case "linux-aarch64":
-						case "linux-x86":
-						case "linux-x64":
-//	                        if(isDebug==null){
-//								newFile = new File(dir, "lib" + pluginName + (entry.getValue().toExternalForm().endsWith("_debug.so") ? "_debug.so" : ".so"));
-//							}else{
-//								newFile = new File(dir, "lib" + pluginName + (isDebug ? "_debug.so" : ".so"));
-//	                        }
-							newFile = new File(subdirectory, "lib" + pluginName + ".so");
-							break;
-						case "android-x64":
-							if(subdir!=null) {
-								subdirectory = new File(new File(dir, "lib"), "x86_64");
-								subdirectory.mkdirs();
-								newFile = new File(subdirectory, "libplugins_" + subdir + "_" + pluginName + "_x86_64.so");
-							}else {
-								newFile = new File(subdirectory, "libplugins_" + dir.getName() + "_" + pluginName + "_x86_64.so");
-							}
-							break;
-						case "android-x86":
-							if(subdir!=null) {
-								subdirectory = new File(new File(dir, "lib"), "x86");
-								subdirectory.mkdirs();
-								newFile = new File(subdirectory, "libplugins_" + subdir + "_" + pluginName + "_x86.so");
-							}else {
-								newFile = new File(subdirectory, "libplugins_" + dir.getName() + "_" + pluginName + "_x86.so");
-							}
-							break;
-						case "android-arm64":
-							if(subdir!=null) {
-								subdirectory = new File(new File(dir, "lib"), "arm64-v8a");
-								subdirectory.mkdirs();
-								newFile = new File(subdirectory, "libplugins_" + subdir + "_" + pluginName + "_arm64-v8a.so");
-							}else {
-								newFile = new File(subdirectory, "libplugins_" + dir.getName() + "_" + pluginName + "_arm64-v8a.so");
-							}
-							break;
-						case "android-arm":
-							if(subdir!=null) {
-								subdirectory = new File(new File(dir, "lib"), "armeabi-v7a");
-								subdirectory.mkdirs();
-								newFile = new File(subdirectory, "libplugins_" + subdir + "_" + pluginName + "_armeabi-v7a.so");
-							}else {
-								newFile = new File(subdirectory, "libplugins_" + dir.getName() + "_" + pluginName + "_armeabi-v7a.so");
-							}
-							break;
+							switch(family) {
+							case NativeLibraries.WINDOWS:
+								if(isDebug==null){
+									newFile = new File(subdirectory, pluginName + (entry.getValue().toExternalForm().endsWith("d.dll") ? "d.dll" : ".dll"));
+								}else{
+									newFile = new File(subdirectory, pluginName + (isDebug ? "d.dll" : ".dll"));
+								}
+								System.gc();
+								break;
+							case NativeLibraries.MACOS:
+								newFile = new File(subdirectory, "lib" + pluginName + ".dylib");
+								break;
+							case NativeLibraries.LINUX_UNIX:
+								newFile = new File(subdirectory, "lib" + pluginName + ".so");
+								break;
 							default: continue;
+							}
 						}
 	                    try{
 							QIODevice device = QIODevice.fromInputStream(entry.getValue().openStream());
@@ -614,21 +427,31 @@ final class PluginGenerator {
                             device.close();
                             int idx = (int)libData.indexOf(QTMETADATA);
                             if(idx>0) {
-                            	QFile _newFile = new QFile(QDir.fromNativeSeparators(newFile.getAbsolutePath()));
-                                if(_newFile.open(QIODevice.OpenModeFlag.WriteOnly)) {
-                                    _newFile.write(libData);
-                                	while(idx>0) {
-	                                    _newFile.seek(idx);
-	                                    _newFile.write(cborData);
-                                    	idx = (int)libData.indexOf(QTMETADATA, idx+QTMETADATA.size());
-                                	}
-                                    _newFile.close();
-//	                                if(_newFile.fileName().endsWith("_debug.dylib")) {
-//	                                 	QFile.copy(_newFile.fileName(), _newFile.fileName().replace("_debug.dylib", ".dylib"));
-//	                                }
-                                }else{
-                                    throw new Error("Unable to write file "+_newFile.fileName());
-                                }
+                            	byte[] bytes = libData.toArray();
+                            	byte[] cborBytes = cborData.toArray();
+                            	while(idx>0) {
+                            		System.arraycopy(cborBytes, 0, bytes, idx, cborBytes.length);
+                            		idx = (int)libData.indexOf(QTMETADATA, idx+QTMETADATA.size());
+                            	}
+                            	// Patching invalidates the page hashes of the Mach-O code signature.
+                            	// macOS refuses to load such libraries, thus, the hashes have to be recomputed.
+                            	if(MachOCodeSignature.isMachO(bytes)) {
+                            		try {
+	                            		if(MachOCodeSignature.updatePageHashes(bytes)==MachOCodeSignature.Result.UpdatedNeedsResign) {
+	                            			Logger.getLogger("io.qt").log(Level.WARNING, "QtJambiPlugin library "+entry.getValue().toExternalForm()+" is not ad-hoc signed. Generated plugin "+newFile.getName()+" needs to be re-signed: codesign --force --sign - "+newFile.getName());
+	                            		}
+                            		}catch(IllegalArgumentException e) {
+                            			throw new Error("Unable to update code signature of "+newFile.getAbsolutePath(), e);
+                            		}
+                            	}
+                            	// Write a new file instead of overwriting the existing one in place:
+                            	// macOS caches code signatures per file node.
+                            	try {
+                            		Files.deleteIfExists(newFile.toPath());
+                            		Files.write(newFile.toPath(), bytes);
+                            	}catch(IOException e) {
+                            		throw new Error("Unable to write file "+newFile.getAbsolutePath(), e);
+                            	}
                             }else{
                                 throw new Error("Unable to find plugin meta data in file "+entry.getValue().toExternalForm());
                             }

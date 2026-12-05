@@ -715,8 +715,8 @@ void AutoHashAccess::Span::freeData(const AutoHashAccess& access){
             }
         }
 #ifdef __cpp_sized_deallocation
-        const size_t increment = NEntries / 8;
-        size_t alloc = allocated + increment;
+        // entries holds exactly 'allocated' nodes (see addStorage)
+        size_t alloc = allocated;
 #endif
         if (access.m_align > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
 #ifdef __cpp_sized_deallocation
@@ -764,18 +764,21 @@ void AutoHashAccess::Span::addStorage(const AutoHashAccess& access){
     for (size_t i = allocated; i < allocated + increment; ++i) {
         *reinterpret_cast<unsigned char *>(newEntries + i * access.m_size) = uchar(i + 1);
     }
-    if (access.m_align > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
+    if (entries) {
+        // the old storage holds 'allocated' nodes
+        if (access.m_align > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
 #ifdef __cpp_sized_deallocation
-        operator delete(entries, alloc * access.m_size, std::align_val_t(access.m_align));
+            operator delete(entries, size_t(allocated) * access.m_size, std::align_val_t(access.m_align));
 #else
-        operator delete(entries, std::align_val_t(access.m_align));
+            operator delete(entries, std::align_val_t(access.m_align));
 #endif
-    } else {
+        } else {
 #ifdef __cpp_sized_deallocation
-        operator delete(entries, alloc * access.m_size);
+            operator delete(entries, size_t(allocated) * access.m_size);
 #else
-        operator delete(entries);
+            operator delete(entries);
 #endif
+        }
     }
     entries = newEntries;
     allocated = uchar(alloc);
@@ -1211,8 +1214,9 @@ AutoHashAccess::QHashData* AutoHashAccess::QHashData::detached(const AutoHashAcc
     if (!d)
         return new QHashData(access, size);
     QHashData *dd = new QHashData(access, *d, size);
+    // QHashData has no destructor freeing the spans; destroy does
     if (!d->ref.deref())
-        delete d;
+        d->destroy(access);
     return dd;
 }
 
@@ -1502,7 +1506,11 @@ void AutoHashAccess::swap(JNIEnv *, const ContainerInfo& container, const Contai
 
 void AutoHashAccess::clear(void* container)
 {
-    const QHashData* empty = nullptr;
+    // assign is virtual: AutoMultiHashAccess::assign also reads the size stored behind the data pointer
+    struct{
+        const QHashData* d = nullptr;
+        qsizetype size = 0;
+    } empty;
     assign(container, &empty);
 }
 
@@ -1548,7 +1556,7 @@ jobject AutoHashAccess::key(JNIEnv *env, const void* container, jobject value, j
     if(m_valueExternalToInternalConverter(env, &scope, jv, avalue, jValueType::l)){
         iterator i{d->begin(*this)};
         while (i != iterator(d->end(*this))) {
-            if (m_valueMetaType.equals(&i.value(), value)){
+            if (m_valueMetaType.equals(&i.value(), avalue)){
                 jvalue jv;
                 jv.l = nullptr;
                 m_keyInternalToExternalConverter(env, nullptr, &i.key(), jv, true);
@@ -1655,36 +1663,35 @@ bool AutoHashAccess::equal(const void* a, const void* b){
 jboolean AutoHashAccess::equal(JNIEnv *env, const void* container, jobject other)
 {
     void* ptr{nullptr};
+    // temporary container: QHash is {d}, QMultiHash is {d, size}
+    struct{
+        QHashData* d = nullptr;
+        qsizetype size = 0;
+    } tmp;
     bool deleteSet = false;
     if (!(*getIsBiContainerFunction())(env, other, keyMetaType(), valueMetaType(), ptr)) {
         deleteSet = true;
-        if (m_align > __STDCPP_DEFAULT_NEW_ALIGNMENT__)
-            ptr = operator new(m_size, std::align_val_t(m_align));
-        else
-            ptr = operator new(m_size);
+        ptr = &tmp;
         constructContainer(ptr);
         jobject iterator = QtJambiAPI::entrySetIteratorOfJavaMap(env, other);
         while(QtJambiAPI::hasJavaIteratorNext(env, iterator)){
             jobject entry = QtJambiAPI::nextOfJavaIterator(env, iterator);
-            insert(env, ContainerInfo{nullptr, ptr}, QtJambiAPI::keyOfJavaMapEntry(env, entry), QtJambiAPI::valueOfJavaMapEntry(env, entry));
+            jobject key = QtJambiAPI::keyOfJavaMapEntry(env, entry);
+            jobject value = QtJambiAPI::valueOfJavaMapEntry(env, entry);
+            if(isMulti() && Java::Runtime::Collection::isInstanceOf(env, value)){
+                // a Java representation of a multi hash maps each key to a collection of values
+                jobject iterator2 = QtJambiAPI::iteratorOfJavaIterable(env, value);
+                while(QtJambiAPI::hasJavaIteratorNext(env, iterator2)){
+                    insert(env, ContainerInfo{nullptr, ptr}, key, QtJambiAPI::nextOfJavaIterator(env, iterator2));
+                }
+            }else{
+                insert(env, ContainerInfo{nullptr, ptr}, key, value);
+            }
         }
     }
     bool result = equal(container, ptr);
     if(deleteSet){
         destructContainer(ptr);
-        if (m_align > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
-#ifdef __cpp_sized_deallocation
-            operator delete(ptr, m_size, std::align_val_t(m_align));
-#else
-            operator delete(ptr, std::align_val_t(m_align));
-#endif
-        } else {
-#ifdef __cpp_sized_deallocation
-            operator delete(ptr, m_size);
-#else
-            operator delete(ptr);
-#endif
-        }
     }
     return result;
 }
@@ -1918,21 +1925,28 @@ QtMetaContainerPrivate::QMetaAssociationInterface* AutoHashAccess::createMetaAss
             return;
         QHashData ** map = reinterpret_cast<QHashData **>(c);
         QHashData*& d = *map;
+        if(!d || d->size==0)
+            return;
         auto it = d->find(*access, k);
         access->detach(map);
         it = d->detachedIterator(*access, it);
 
         if (!it.isUnused()){
-            d->erase(*access, it);
+            qsizetype count = 0;
+            d->erase(*access, it, &count);
+            if(access->isMulti())
+                reinterpret_cast<AutoMultiHashAccess::MultiHashData*>(c)->m_size -= count;
         }
     }, size_t(newMetaType.iface()));
     metaAssociationInterface->containsKeyFn = qtjambi_function_pointer<16,bool(const void *, const void*)>([newMetaType](const void *c, const void* k) -> bool {
         if(!c)
             return false;
         QSharedPointer<class AutoHashAccess> access = getHashAccess(newMetaType.iface());
+        if(!access)
+            return false;
         QHashData *const* map = reinterpret_cast<QHashData *const*>(c);
         QHashData* d = *map;
-        return d->findNode(*access, k) != nullptr;
+        return d && d->findNode(*access, k) != nullptr;
     }, size_t(newMetaType.iface()));
     metaAssociationInterface->mappedAtKeyFn = access->isMulti() ? QMetaAssociationInterface::MappedAtKeyFn(nullptr) : qtjambi_function_pointer<16,void(const void *, const void *, void *)>([newMetaType](const void *c, const void *k, void *r) {
         if(!c)
@@ -1942,6 +1956,8 @@ QtMetaContainerPrivate::QMetaAssociationInterface* AutoHashAccess::createMetaAss
             return;
         QHashData *const* map = reinterpret_cast<QHashData *const*>(c);
         QHashData* d = *map;
+        if(!d || d->size==0)
+            return;
         QHashData::iterator iter = d->find(*access, k);
         if (!iter.isUnused()){
             access->m_valueMetaType.destruct(r);
@@ -1967,7 +1983,9 @@ QtMetaContainerPrivate::QMetaAssociationInterface* AutoHashAccess::createMetaAss
         QHashData ** map = reinterpret_cast<QHashData **>(c);
         access->detach(map);
         QHashData*& d = *map;
-        return new iterator(d->find(*access, k));
+        // find returns an unused bucket for a missing key; return end() instead
+        QHashData::iterator it = d->find(*access, k);
+        return new iterator(it.isUnused() ? d->end(*access) : it);
     }, size_t(newMetaType.iface()));
     metaAssociationInterface->createConstIteratorAtKeyFn = qtjambi_function_pointer<16,void*(const void *, const void *)>([newMetaType](const void *c, const void *k) ->void* {
         if(!c)
@@ -1977,7 +1995,11 @@ QtMetaContainerPrivate::QMetaAssociationInterface* AutoHashAccess::createMetaAss
             return nullptr;
         QHashData *const* map = reinterpret_cast<QHashData *const*>(c);
         QHashData* d = *map;
-        return new iterator(d->find(*access, k));
+        if(!d || d->size==0)
+            return new iterator(*access);
+        // find returns an unused bucket for a missing key; return end() instead
+        QHashData::iterator it = d->find(*access, k);
+        return new iterator(it.isUnused() ? d->end(*access) : it);
     }, size_t(newMetaType.iface()));
     metaAssociationInterface->keyAtIteratorFn = [](const void *i, void *k) {
         const iterator* it = reinterpret_cast<const iterator*>(i);
@@ -2003,8 +2025,12 @@ QtMetaContainerPrivate::QMetaAssociationInterface* AutoHashAccess::createMetaAss
         QHashData*& d = *map;
         access->detach(map);
         QHashData::iterator _i = d->detachedIterator(*access, it->i);
-        if (!_i.isUnused())
-            d->erase(*access, _i);
+        if (!_i.isUnused()){
+            qsizetype count = 0;
+            d->erase(*access, _i, &count);
+            if(access->isMulti())
+                reinterpret_cast<AutoMultiHashAccess::MultiHashData*>(c)->m_size -= count;
+        }
     };
     return metaAssociationInterface;
 }
@@ -2043,18 +2069,20 @@ ContainerAndAccessInfo AutoHashAccess::keys(JNIEnv *env, const ConstContainerInf
         result.object = ContainerAPI::objectFromQList(env, result.container, listAccess);
         result.access = listAccess;
         qsizetype idx = listAccess->size(env, result.container);
-        iterator e{d->end(*this)};
-        iterator n{d->begin(*this)};
-        while (n != e) {
-            if(listAccess->append(result.container, &n.key())){
-                idx++;
-            }else{
-                jvalue jv;
-                jv.l = nullptr;
-                m_keyInternalToExternalConverter(env, nullptr, &n.key(), jv, true);
-                listAccess->insert(env, result, idx++, 1, jv.l);
+        if(d && d->size>0){
+            iterator e{d->end(*this)};
+            iterator n{d->begin(*this)};
+            while (n != e) {
+                if(listAccess->append(result.container, &n.key())){
+                    idx++;
+                }else{
+                    jvalue jv;
+                    jv.l = nullptr;
+                    m_keyInternalToExternalConverter(env, nullptr, &n.key(), jv, true);
+                    listAccess->insert(env, result, idx++, 1, jv.l);
+                }
+                ++n;
             }
-            ++n;
         }
     }
     return result;
@@ -2201,18 +2229,20 @@ ContainerAndAccessInfo AutoHashAccess::values(JNIEnv *env, const ConstContainerI
         result.access = listAccess;
         QHashData* d = *map;
         qsizetype idx = listAccess->size(env, result.container);
-        iterator e{d->end(*this)};
-        iterator n{d->begin(*this)};
-        while (n != e) {
-            if(listAccess->append(result.container, &n.value())){
-                idx++;
-            }else{
-                jvalue jv;
-                jv.l = nullptr;
-                m_valueInternalToExternalConverter(env, nullptr, &n.value(), jv, true);
-                listAccess->insert(env, result, idx++, 1, jv.l);
+        if(d && d->size>0){
+            iterator e{d->end(*this)};
+            iterator n{d->begin(*this)};
+            while (n != e) {
+                if(listAccess->append(result.container, &n.value())){
+                    idx++;
+                }else{
+                    jvalue jv;
+                    jv.l = nullptr;
+                    m_valueInternalToExternalConverter(env, nullptr, &n.value(), jv, true);
+                    listAccess->insert(env, result, idx++, 1, jv.l);
+                }
+                ++n;
             }
-            ++n;
         }
     }
     return result;
@@ -2427,20 +2457,20 @@ bool AutoHashAccess::findIterator(const void* iter, AbstractSequentialConstItera
 qsizetype AutoHashAccess::capacity(JNIEnv *, const void* container){
     QHashData *const* map = reinterpret_cast<QHashData *const*>(container);
     QHashData* d = *map;
-    return d ? d->numBuckets : 0;
+    // like QHash::capacity
+    return d ? qsizetype(d->numBuckets >> 1) : 0;
 }
-void AutoHashAccess::reserve(JNIEnv *, const ContainerInfo& container, qsizetype asize){
-    QHashData ** map = reinterpret_cast<QHashData **>(container.container);
-    QHashData*& d = *map;
-    if (isDetached(container.container))
-        d->rehash(*this, size_t(asize));
-    else
-        d = QHashData::detached(*this, d, size_t(asize));
+void AutoHashAccess::reserve(JNIEnv *env, const ContainerInfo& container, qsizetype asize){
+    Q_UNUSED(env)
+    reserve(container.container, asize);
 }
 
 void AutoHashAccess::reserve(void* container, qsizetype size) {
     QHashData ** map = reinterpret_cast<QHashData **>(container);
     QHashData*& d = *map;
+    // like QHash::reserve; reserve(0) is used by squeeze
+    if (size && d && qsizetype(d->numBuckets >> 1) >= size)
+        return;
     if (isDetached(container))
         d->rehash(*this, size_t(size));
     else
@@ -2491,9 +2521,8 @@ void KeyPointerRCAutoHashAccess::updateRC(JNIEnv * env, const ContainerInfo& con
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.first)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.first)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -2580,9 +2609,8 @@ void ValuePointerRCAutoHashAccess::updateRC(JNIEnv * env, const ContainerInfo& c
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.second)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.second)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -2674,9 +2702,8 @@ void PointersRCAutoHashAccess::updateRC(JNIEnv * env, const ContainerInfo& conta
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.first)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.first)){
                 key = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -2699,9 +2726,8 @@ void PointersRCAutoHashAccess::updateRC(JNIEnv * env, const ContainerInfo& conta
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.second)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.second)){
                 value = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -2833,11 +2859,8 @@ jobject NestedPointersRCAutoHashAccess::take(JNIEnv *env, const ContainerInfo& c
     return result;
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QHashAccess<qint32,QByteArray>;
-template class QTJAMBI_EXPORT QHashAccess<QString,QVariant>;
-template class QTJAMBI_EXPORT QHashAccess<QByteArray,QByteArray>;
-#endif
+template QTJAMBI_EXPORT QHashAccess<qint32,QByteArray>* QHashAccess<qint32,QByteArray>::newInstance();
+template QTJAMBI_EXPORT QHashAccess<QByteArray,QByteArray>* QHashAccess<QByteArray,QByteArray>::newInstance();
 
 AbstractHashAccess* createHashAccess(const QMetaType& memberMetaType1, const QMetaType& memberMetaType2){
 #if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)

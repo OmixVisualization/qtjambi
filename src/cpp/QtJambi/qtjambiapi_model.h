@@ -32,9 +32,9 @@
 
 #include "global.h"
 
-class QModelIndex;
-class QModelRoleData;
-class QModelRoleDataSpan;
+#include <QtCore/QModelIndex>
+
+class QtJambiScope;
 
 namespace QtJambiAPI {
 QTJAMBI_EXPORT jobject convertModelIndexToJavaObject(JNIEnv *env, QModelIndex&& index);

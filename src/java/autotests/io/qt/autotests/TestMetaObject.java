@@ -29,11 +29,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.*;
 import java.util.concurrent.atomic.*;
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+
 import io.qt.*;
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
@@ -111,7 +118,7 @@ public class TestMetaObject extends ApplicationInitializer {
         }
     }
 
-    @Test public void regularEnumDeclarations() {
+    @org.junit.jupiter.api.Test public void regularEnumDeclarations() {
         SignalsAndSlotsSubclass sass = new SignalsAndSlotsSubclass();
 
         assertEquals(4, sass.metaObject().enumeratorCount());
@@ -133,7 +140,7 @@ public class TestMetaObject extends ApplicationInitializer {
         assertEquals(2, ((QtEnumerator)enumYoYoYo.entry(2)).value());
     }
 
-    @Test public void qtEnumeratorDeclarations() {
+    @org.junit.jupiter.api.Test public void qtEnumeratorDeclarations() {
         SignalsAndSlotsSubclass sass = new SignalsAndSlotsSubclass();
 
         QMetaEnum enumHeyYo = sass.metaObject().enumerator("HeyYo");
@@ -149,7 +156,7 @@ public class TestMetaObject extends ApplicationInitializer {
         assertEquals(1123, ((QtEnumerator)enumHeyYo.entry(1)).value());
     }
 
-    @Test public void flagsDeclarations() {
+    @org.junit.jupiter.api.Test public void flagsDeclarations() {
         SignalsAndSlotsSubclass sass = new SignalsAndSlotsSubclass();
 
         QMetaEnum enumFlipModeSquads = sass.metaObject().enumerator("FlipModeSquads");
@@ -176,14 +183,14 @@ public class TestMetaObject extends ApplicationInitializer {
     	}
     }
     
-    @Test 
+    @org.junit.jupiter.api.Test 
     public void testDisposeLater() throws NoSuchMethodException, SecurityException {
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+    	if(!hasSerializableLambdas) {
 	    	QMetaMethod method = QMetaMethod.fromReflectedMethod(QObject.class.getMethod("disposeLater"));
-	    	assertTrue(method!=null);    		
+	    	assertNotNull(method);    		
     	}else {
 	    	QMetaMethod method = QMetaMethod.fromMethod(QObject::disposeLater);
-	    	assertTrue(method!=null);
+	    	assertNotNull(method);
     	}
     	class _QObject extends QObject{
     		int _receivers(io.qt.core.QMetaObject.AbstractSignal signalObject){
@@ -195,9 +202,9 @@ public class TestMetaObject extends ApplicationInitializer {
     	}
     	_QObject sender = new _QObject();
     	QObject receiver = new QObject();
-    	assertTrue(QObject.connect(sender, "destroyed(QObject)", receiver, "disposeLater()")!=null);
+    	assertNotNull(QObject.connect(sender, "destroyed(QObject)", receiver, "disposeLater()"));
     	assertTrue(sender.destroyed.disconnect(receiver));
-    	assertTrue(sender.destroyed.connect(receiver, "disposeLater()")!=null);
+    	assertNotNull(sender.destroyed.connect(receiver, "disposeLater()"));
     	assertEquals(1, sender._receivers(sender.destroyed));
     	assertEquals(1, sender._receivers("destroyed(QObject)"));
     }
@@ -441,9 +448,9 @@ public class TestMetaObject extends ApplicationInitializer {
     	}
     }
     
-    @Test 
+    @org.junit.jupiter.api.Test 
     public void testForeignMetaObject() throws NoSuchMethodException {
-    	assertEquals(null, QObject.staticMetaObject.constructors().get(0).returnClassType());
+    	assertNull(QObject.staticMetaObject.constructors().get(0).returnClassType());
     	assertEquals(0, QObject.staticMetaObject.constructors().get(0).returnType());
     	assertEquals("", QObject.staticMetaObject.constructors().get(0).typeName());
 //    	System.out.println(QObject.staticMetaObject.constructors());
@@ -451,7 +458,7 @@ public class TestMetaObject extends ApplicationInitializer {
     	QMetaObject subQObjectMO = QMetaObject.forType(SubQObject.class);
     	QMetaObject subQtObjectMO = QMetaObject.forType(SubQtObject.class);
 //    	System.out.println(subQObjectMO.constructors());
-    	assertEquals(null, subQObjectMO.constructors().get(0).returnClassType());
+    	assertNull(subQObjectMO.constructors().get(0).returnClassType());
     	assertEquals(0, subQObjectMO.constructors().get(0).returnType());
     	assertEquals("", subQObjectMO.constructors().get(0).typeName());
 //    	System.out.println(subQObjectMO.methods());
@@ -460,11 +467,11 @@ public class TestMetaObject extends ApplicationInitializer {
 //    	System.out.println(QMetaObject.forType(NonQtType.class).constructors());
 //    	System.out.println(QMetaObject.forType(NonQtType.class).methods());
 		Object instance = subQObjectMO.newInstance(1, false);
-		assertTrue(instance instanceof SubQObject);
-		Assert.assertTrue(General.internalAccess.isJavaOwnership((QObject)instance));
+		assertInstanceOf(SubQObject.class, instance);
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership((QObject)instance));
     	try {
     		instance = subQtObjectMO.newInstance(1, false);
-    		assertTrue("RuntimeException expected to be thrown", false);
+    		fail("RuntimeException expected to be thrown");
 		} catch (Exception e) {
 			assertEquals("Type io::qt::autotests::TestMetaObject::SubQtObject does not inherit QObject", e.getMessage());
 		}
@@ -473,10 +480,10 @@ public class TestMetaObject extends ApplicationInitializer {
     	for(QMetaProperty prop : mo.properties()) {
     		switch(prop.name()) {
     		case "integerNumber":
-    			assertEquals("property integerNumber", 8, prop.readOnGadget(object));
+    			assertEquals(8, prop.readOnGadget(object), "property integerNumber");
     			break;
     		case "text":
-    			assertEquals("property text", "test", prop.readOnGadget(object));
+    			assertEquals("test", prop.readOnGadget(object), "property text");
     			break;
     		}
     	}
@@ -485,7 +492,7 @@ public class TestMetaObject extends ApplicationInitializer {
     	assertEquals(Double.toHexString(d), mo.method("formatNumber", double.class).invokeOnGadget(object, d));
     }
     
-    @Test public void slotHidesSignal() {
+    @org.junit.jupiter.api.Test public void slotHidesSignal() {
     	assertEquals(QMetaMethod.MethodType.Signal, QMetaObject.forType(SignalTest.class).method("quit").methodType());
     }
     
@@ -501,21 +508,21 @@ public class TestMetaObject extends ApplicationInitializer {
         }
     }
     
-    @Test public void testPairMetaType() {
+    @org.junit.jupiter.api.Test public void testPairMetaType() {
     	PairSlotObject object = new PairSlotObject();
     	QMetaMethod invokablePairSupplier = object.metaObject().method("invokablePairSupplier");
-    	Assert.assertTrue(invokablePairSupplier.isValid());
-    	Assert.assertTrue(invokablePairSupplier.returnType()!=0);
+    	Assertions.assertTrue(invokablePairSupplier.isValid());
+    	Assertions.assertTrue(invokablePairSupplier.returnType()!=0);
     	QMetaMethod uninvokable = object.metaObject().method("uninvokable");
-    	Assert.assertFalse(uninvokable.isValid());
+    	Assertions.assertFalse(uninvokable.isValid());
     }
     
-    @Test public void testMetaObjectFromNamespace() {
-    	Assert.assertEquals(Qt.staticMetaObject, QMetaObject.forType(Qt.class));
-    	Assert.assertEquals(null, QMetaObject.forType(QtAlgorithms.class));
+    @org.junit.jupiter.api.Test public void testMetaObjectFromNamespace() {
+    	Assertions.assertEquals(Qt.staticMetaObject, QMetaObject.forType(Qt.class));
+    	Assertions.assertNull(QMetaObject.forType(QtAlgorithms.class));
     }
     
-    @Test public void testMetaObjectForUnreadableProperty() {
+    @org.junit.jupiter.api.Test public void testMetaObjectForUnreadableProperty() {
     	// must not lead to NullPointerException
     	QMetaObject.forType(SignalCarrier.class);
     }
@@ -547,21 +554,21 @@ public class TestMetaObject extends ApplicationInitializer {
 		}
     }
     
-    @Test public void testPropertyMethodNamingCollisions() {
+    @org.junit.jupiter.api.Test public void testPropertyMethodNamingCollisions() {
     	QMetaObject mo = QMetaObject.forType(PropertyCarrier.class);
     	QMetaProperty isEnabledP = mo.property("isEnabled");
-    	Assert.assertTrue(isEnabledP.isValid());
-    	Assert.assertTrue(isEnabledP.isReadable());
-    	Assert.assertFalse(isEnabledP.isWritable());
+    	Assertions.assertTrue(isEnabledP.isValid());
+    	Assertions.assertTrue(isEnabledP.isReadable());
+    	Assertions.assertFalse(isEnabledP.isWritable());
     	QMetaMethod isEnabledM = mo.method("isEnabled()");
-    	Assert.assertTrue(isEnabledM.isValid());
+    	Assertions.assertTrue(isEnabledM.isValid());
     	
     	QMetaProperty visibleP = mo.property("visible");
-    	Assert.assertTrue(visibleP.isValid());
-    	Assert.assertTrue(visibleP.isReadable());
-    	Assert.assertTrue(visibleP.isWritable());
+    	Assertions.assertTrue(visibleP.isValid());
+    	Assertions.assertTrue(visibleP.isReadable());
+    	Assertions.assertTrue(visibleP.isWritable());
     	QMetaMethod visibleM = mo.method("visible()");
-    	Assert.assertTrue(visibleM.isValid());
+    	Assertions.assertTrue(visibleM.isValid());
     }
     
     static class PropertyMemberCarrier extends QObject {
@@ -576,12 +583,12 @@ public class TestMetaObject extends ApplicationInitializer {
 		}
     }
     
-    @Test public void testPublicMember() {
+    @org.junit.jupiter.api.Test public void testPublicMember() {
     	// not throwing QPropertyDeclarationException
     	new PropertyMemberCarrier();
     }
     
-    @Test public void testInvokeSignal() {
+    @org.junit.jupiter.api.Test public void testInvokeSignal() {
     	QStringListModel model = new QStringListModel();
     	model.insertRow(5);
     	model.layoutChanged.connect(()->{
@@ -602,7 +609,7 @@ public class TestMetaObject extends ApplicationInitializer {
     	QCoreApplication.sendPostedEvents();
     }
     
-    @Test public void testInvokeDefaultSignal() {
+    @org.junit.jupiter.api.Test public void testInvokeDefaultSignal() {
     	class StringListModel extends QStringListModel{
     	    public final Signal2Default2<List<QPersistentModelIndex>, QAbstractItemModel.LayoutChangeHint> layoutChanged2 = 
     	    		new Signal2Default2<>(()->java.util.Collections.singletonList(new QPersistentModelIndex()), ()->QAbstractItemModel.LayoutChangeHint.VerticalSortHint);
@@ -623,89 +630,85 @@ public class TestMetaObject extends ApplicationInitializer {
     	receivedIndexes.set(null);
 		receivedHints.set(null);
     	QMetaObject.invokeMethod(model.layoutChanged);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
-    	Assert.assertEquals(java.util.Collections.emptyList(), receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
+    	Assertions.assertEquals(java.util.Collections.emptyList(), receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		QList<QPersistentModelIndex> list = QList.of(new QPersistentModelIndex(model.index(0, 0)));
     	QMetaObject.invokeMethod(model.layoutChanged, list);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)), new QPersistentModelIndex(model.index(0, 1)));
     	QMetaObject.invokeMethod(model.layoutChanged, list, QAbstractItemModel.LayoutChangeHint.HorizontalSortHint);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		QMetaMethod layoutChanged = model.metaObject().method("layoutChanged()");
-		Assert.assertTrue(layoutChanged.isValid());
+		Assertions.assertTrue(layoutChanged.isValid());
 		layoutChanged.invoke(model);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
-    	Assert.assertEquals(java.util.Collections.emptyList(), receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
+    	Assertions.assertEquals(java.util.Collections.emptyList(), receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		layoutChanged = model.metaObject().method("layoutChanged(QList<QPersistentModelIndex>)");
-		Assert.assertTrue(layoutChanged.isValid());
+		Assertions.assertTrue(layoutChanged.isValid());
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)));
 		layoutChanged.invoke(model, list);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.NoLayoutChangeHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		layoutChanged = model.metaObject().method("layoutChanged(QList<QPersistentModelIndex>,QAbstractItemModel::LayoutChangeHint)");
-		Assert.assertTrue(layoutChanged.isValid());
+		Assertions.assertTrue(layoutChanged.isValid());
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)), new QPersistentModelIndex(model.index(0, 1)));
 		layoutChanged.invoke(model, list, QAbstractItemModel.LayoutChangeHint.HorizontalSortHint);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	
     	receivedIndexes.set(null);
 		receivedHints.set(null);
     	QMetaObject.invokeMethod(model.layoutChanged2);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
-    	Assert.assertEquals(java.util.Collections.singletonList(new QPersistentModelIndex()), receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
+    	Assertions.assertEquals(java.util.Collections.singletonList(new QPersistentModelIndex()), receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)));
     	QMetaObject.invokeMethod(model.layoutChanged2, list);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)), new QPersistentModelIndex(model.index(0, 1)));
     	QMetaObject.invokeMethod(model.layoutChanged2, list, QAbstractItemModel.LayoutChangeHint.HorizontalSortHint);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		QMetaMethod layoutChanged2 = model.metaObject().method("layoutChanged2()");
-		Assert.assertTrue(layoutChanged2.isValid());
+		Assertions.assertTrue(layoutChanged2.isValid());
 		layoutChanged2.invoke(model);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
-    	Assert.assertEquals(java.util.Collections.singletonList(new QPersistentModelIndex()), receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
+    	Assertions.assertEquals(java.util.Collections.singletonList(new QPersistentModelIndex()), receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		layoutChanged2 = model.metaObject().method("layoutChanged2(QList<QPersistentModelIndex>)");
-		Assert.assertTrue(layoutChanged2.isValid());
+		Assertions.assertTrue(layoutChanged2.isValid());
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)));
 		layoutChanged2.invoke(model, list);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.VerticalSortHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     	receivedIndexes.set(null);
 		receivedHints.set(null);
 		layoutChanged2 = model.metaObject().method("layoutChanged2(QList<QPersistentModelIndex>,QAbstractItemModel::LayoutChangeHint)");
-		Assert.assertTrue(layoutChanged2.isValid());
+		Assertions.assertTrue(layoutChanged2.isValid());
 		list = QList.of(new QPersistentModelIndex(model.index(0, 0)), new QPersistentModelIndex(model.index(0, 1)));
 		layoutChanged2.invoke(model, list, QAbstractItemModel.LayoutChangeHint.HorizontalSortHint);
-    	Assert.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
-    	Assert.assertEquals(list, receivedIndexes.get());
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetaObject.class.getName());
+    	Assertions.assertEquals(QAbstractItemModel.LayoutChangeHint.HorizontalSortHint, receivedHints.get());
+    	Assertions.assertEquals(list, receivedIndexes.get());
     }
 }

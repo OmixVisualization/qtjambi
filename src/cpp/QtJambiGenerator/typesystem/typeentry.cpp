@@ -232,12 +232,29 @@ const FunctionModificationList& ComplexTypeEntry::functionModifications() const 
 }
 void ComplexTypeEntry::setFunctionModifications(const FunctionModificationList &functionModifications) {
     m_function_mods = functionModifications;
+    m_function_mod_index.invalidate();
 }
 void ComplexTypeEntry::addFunctionModifications(const FunctionModificationList &functionModifications) {
     m_function_mods << functionModifications;
+    m_function_mod_index.invalidate();
 }
 void ComplexTypeEntry::addFunctionModification(const FunctionModification &functionModification) {
     m_function_mods << functionModification;
+    m_function_mod_index.invalidate();
+}
+
+QList<qsizetype> ComplexTypeEntry::functionModificationPositions(const QString &signature) const {
+    QMutexLocker locker(&m_function_mod_index.mutex);
+    if(!m_function_mod_index.valid){
+        for(qsizetype i=0, n=m_function_mods.size(); i<n; ++i){
+            const FunctionModification& mod = m_function_mods.at(i);
+            m_function_mod_index.positions[mod.signature] << i;
+            if(!mod.originalSignature.isEmpty() && mod.originalSignature!=mod.signature)
+                m_function_mod_index.positions[mod.originalSignature] << i;
+        }
+        m_function_mod_index.valid = true;
+    }
+    return m_function_mod_index.positions.value(signature);
 }
 
 void ComplexTypeEntry::setFieldModifications(const FieldModificationList &mods) {
@@ -334,13 +351,6 @@ bool ComplexTypeEntry::isQFuturing() const {
 }
 void ComplexTypeEntry::setQFuturing(bool qw) {
     m_attributes.setFlag(IsQFuturing, qw);
-}
-
-bool ComplexTypeEntry::isQMediaControl() const {
-    return m_attributes.testFlag(IsQMediaControl);
-}
-void ComplexTypeEntry::setQMediaControl(bool qw) {
-    m_attributes.setFlag(IsQMediaControl, qw);
 }
 
 bool ComplexTypeEntry::isQCoreApplication() const {
@@ -783,10 +793,10 @@ void ComplexTypeEntry::addImplicitCast(const QString& cast){
 
 FunctionModificationList ComplexTypeEntry::functionModifications(const QString &signature) const {
     FunctionModificationList lst;
-    for (const FunctionModification& mod : m_function_mods) {
-        if (mod.signature == signature || (!mod.originalSignature.isEmpty() && mod.originalSignature == signature)) {
-            lst << mod;
-        }
+    const QList<qsizetype> positions = functionModificationPositions(signature);
+    lst.reserve(positions.size());
+    for (qsizetype i : positions) {
+        lst << m_function_mods.at(i);
     }
     return lst;
 }
@@ -1140,14 +1150,13 @@ IteratorTypeEntry* IteratorTypeEntry::clone(const ComplexTypeEntry* containerTyp
 }
 
 bool ComplexTypeEntry::hasFunctionCodeInjections(const QString &methodSignature, TS::Language language, const QSet<CodeSnip::Position>& positions) const{
-    for (const FunctionModification& mod : m_function_mods) {
-        if (mod.signature == methodSignature || (!mod.originalSignature.isEmpty() && mod.originalSignature == methodSignature)) {
-            for(const CodeSnip& snip : mod.snips) {
-                if (positions.contains(snip.position)
-                    && (snip.language & language)
-                    && !snip.code().isEmpty())
-                    return true;
-            }
+    for (qsizetype i : functionModificationPositions(methodSignature)) {
+        const FunctionModification& mod = m_function_mods.at(i);
+        for(const CodeSnip& snip : mod.snips) {
+            if (positions.contains(snip.position)
+                && (snip.language & language)
+                && !snip.code().isEmpty())
+                return true;
         }
     }
     return false;

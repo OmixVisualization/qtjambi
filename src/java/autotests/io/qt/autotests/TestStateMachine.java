@@ -1,18 +1,14 @@
 package io.qt.autotests;
 
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.statemachine.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestStateMachine extends ApplicationInitializer{
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	static class StateSwitchEvent extends QEvent {
 
@@ -126,7 +122,7 @@ public class TestStateMachine extends ApplicationInitializer{
 	}
 
 	
-	@org.junit.Test
+	@Test
 	public void test() {
 		QGraphicsRectWidget button1 = new QGraphicsRectWidget();
 		QGraphicsRectWidget button2 = new QGraphicsRectWidget();
@@ -145,6 +141,9 @@ public class TestStateMachine extends ApplicationInitializer{
 		scene.addItem(button4);
 
 		GraphicsView window = new GraphicsView(scene, null);
+		// The view does not own the scene: without a parent the scene (and with it the
+		// animation targets) may be garbage collected while the event loop is running.
+		scene.setParent(window);
 		window.setFrameStyle(0);
 		window.setAlignment(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignTop);
 		window.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);
@@ -155,7 +154,7 @@ public class TestStateMachine extends ApplicationInitializer{
 		QState group = new QState();
 		group.setObjectName("group");
 
-		QTimer timer = new QTimer();
+		QTimer timer = new QTimer(machine);
 		timer.setInterval(1250);
 		timer.setSingleShot(true);
 
@@ -205,7 +204,8 @@ public class TestStateMachine extends ApplicationInitializer{
 
 		group.setInitialState(state1);
 
-		QParallelAnimationGroup animationGroup = new QParallelAnimationGroup();
+		// QAbstractTransition::addAnimation does not take ownership: keep the group alive via the machine.
+		QParallelAnimationGroup animationGroup = new QParallelAnimationGroup(machine);
 
 		QPropertyAnimation anim = new QPropertyAnimation(button4, "geometry");
 		anim.setDuration(1000);
@@ -262,5 +262,11 @@ public class TestStateMachine extends ApplicationInitializer{
 
 	    QApplication.exec();
 	    machine.stop();
+	    // deterministic cleanup while all objects are still alive:
+	    // stop the animations before their targets are deleted together with the scene
+	    animationGroup.stop();
+	    machine.dispose();
+	    window.close();
+	    window.dispose();
 	}
 }

@@ -29,12 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.MetaObjectQtMetaCast;
 import io.qt.core.QObject;
@@ -52,12 +51,8 @@ import io.qt.widgets.QLabel;
 import io.qt.widgets.QLayoutItem;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestMetaObjectQtMetaCast extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     // Not used
     @SuppressWarnings("unused")
@@ -182,9 +177,5 @@ public class TestMetaObjectQtMetaCast extends ApplicationInitializer {
     	QRect geometry = MetaObjectQtMetaCast.layoutItemGeometry(test);
     	assertEquals(new QRect(3, 6, 9, 12), test.geometry());
     	assertEquals(new QRect(3, 6, 9, 12), geometry);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetaObjectQtMetaCast.class.getName());
     }
 }

@@ -76,14 +76,9 @@ TypeSystem{
             `}
     }
     
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.End
-        Text{content: String.raw`
-            #if defined(Q_OS_WIN)
-            RegistryAPI::registerMetaType<HRESULT>("HRESULT");
-            RegistryAPI::registerPrimitiveTypeInfo<HRESULT>("HRESULT", "int");
-            #endif`}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_HRESULT"
+        ppCondition: "defined(Q_OS_WIN)"
     }
     
     RequiredLibrary{

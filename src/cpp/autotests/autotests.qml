@@ -689,13 +689,6 @@ constexpr inline bool HasQHashSingleArgOverload<QMap<QString,QPoint>> = false;
     
     ObjectType{
         name: "ImageIOHandlerSubclass"
-        ModifyFunction{
-            signature: "callRead(QImage*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -951,20 +944,6 @@ constexpr inline bool HasQHashSingleArgOverload<QMap<QString,QPoint>> = false;
     
     ObjectType{
         name: "AbstractSocketSubclass"
-        ModifyFunction{
-            signature: "emitProxyAuthenticationRequired(QAbstractSocket *, const QNetworkProxy &, QAuthenticator *)"
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "emitSignalAccessor(const QNetworkProxy &, QAuthenticator *)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ValueType{
@@ -1138,46 +1117,18 @@ if(java.util.logging.Logger.getLogger("io.qt.autotests").isLoggable(java.util.lo
     
     ObjectType{
         name: "InvalidatorPolymorphicOwnedObjectType"
-        ModifyFunction{
-            signature: "overrideMe(PolymorphicOwnedObjectType*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
         name: "InvalidatorNonPolymorphicOwnedObjectType"
-        ModifyFunction{
-            signature: "overrideMe(NonPolymorphicOwnedObjectType*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
         name: "InvalidatorPolymorphicObjectType"
-        ModifyFunction{
-            signature: "overrideMe(PolymorphicObjectType*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
         name: "InvalidatorNonPolymorphicObjectType"
-        ModifyFunction{
-            signature: "overrideMe(NonPolymorphicObjectType*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{

@@ -115,7 +115,7 @@ public abstract class AbstractInitializeTask extends Task {
 
         if((verboseMode == -1 && verboseLevel > 0) || (verboseMode > 0)) {
             String prettyCurrentValue = prettyValue(currentValue);
-            getProject().log(this, attrName + ": " + prettyCurrentValue + sourceValue, Project.MSG_INFO);
+            AntUtil.log(this, attrName + ": " + prettyCurrentValue + sourceValue, Project.MSG_INFO);
         }
 
         return currentValue;
@@ -328,38 +328,7 @@ public abstract class AbstractInitializeTask extends Task {
 		} catch (Exception e) {
 		}
         String sourceValue = null;
-        String s = AntUtil.getPropertyAsString(propertyHelper, Constants.JAVA8_HOME_TARGET);
-        if(s == null || s.isEmpty()) {
-            try {
-                s = System.getenv("JAVA8_HOME_TARGET");
-                if(s != null) {
-            		File includeDir = new File(s, "include");
-            		File jni_h = new File(includeDir, "jni.h");
-            		if(jni_h.isFile()) {
-                    	sourceValue = " (from envvar:JAVA8_HOME_TARGET)";
-            		}else {
-            			s = null;
-            		}
-                }
-            } catch(SecurityException eat) {
-            }
-        }
-        if(s == null || s.isEmpty()) {
-            try {
-                s = System.getenv("JAVA8_HOME");
-                if(s != null) {
-            		File includeDir = new File(s, "include");
-            		File jni_h = new File(includeDir, "jni.h");
-            		if(jni_h.isFile()) {
-            			sourceValue = " (from envvar:JAVA8_HOME)";
-            		}else {
-            			s = null;
-            		}
-                }
-            } catch(SecurityException eat) {
-            }
-        }
-        mySetProperty(-1, Constants.JAVA8_HOME_TARGET, sourceValue, s, true);
+        String s = null;
         switch(osInfo.crossOS()) {
         case Linux:
         case MacOS:

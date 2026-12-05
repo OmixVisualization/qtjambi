@@ -29,13 +29,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.qt.autotests.generated.AbstractSocketSubclass;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QCoreApplication;
 import io.qt.core.QObject;
 import io.qt.network.QAbstractSocket;
@@ -262,9 +262,5 @@ public class TestNetworkInjectedCode extends ApplicationInitializer {
         QHostAddress address = new QHostAddress(QHostAddress.SpecialAddress.Any);
         assertTrue(server.listen(address, 0));
         assertFalse(server.waitForNewConnection(100));
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNetworkInjectedCode.class.getName());
     }
 }

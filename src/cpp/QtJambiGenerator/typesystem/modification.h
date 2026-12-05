@@ -90,6 +90,7 @@ struct ArgumentModification {
             reset_after_use(false),
             value_as_pointer(false),
             no_implicit_calls(false),
+            auto_type(false),
             type(_type),
             thread_affine(ThreadAffinity::None),
             index(std::numeric_limits<int>::max()),
@@ -106,6 +107,7 @@ struct ArgumentModification {
             reset_after_use(false),
             value_as_pointer(false),
             no_implicit_calls(false),
+            auto_type(false),
             type(_type),
             thread_affine(ThreadAffinity::None),
             index(idx),
@@ -123,6 +125,9 @@ struct ArgumentModification {
     uint reset_after_use : 1;
     uint value_as_pointer : 1;
     uint no_implicit_calls : 1;
+    //! The native variable of this argument (index 0: the return value) is declared with auto instead of its
+    //! parsed type, e.g. when the real type differs from the one the generator sees (PFN_vkVoidFunction)
+    uint auto_type : 1;
     Type type;
     ThreadAffinity thread_affine;
 

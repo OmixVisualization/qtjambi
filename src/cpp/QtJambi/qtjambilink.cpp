@@ -36,6 +36,7 @@ QT_WARNING_DISABLE_DEPRECATED
 
 #include <algorithm>
 #include <cstring>
+#include <QtCore/QVarLengthArray>
 
 #include <QtCore/private/qobject_p.h>
 #include <QtCore/private/qmetaobject_p.h>
@@ -66,6 +67,22 @@ if(!QtJambiLink::isDebugMessagingDisabled())\
 
 namespace DebugAPI{
 void printCleanupArgs(const char *file, int line, const char *function, const char *format,...);
+}
+
+// Native non-QObject objects that report their deletion by CoreAPI::reportDeletion.
+// Java wrappers created for them are registered for lookup by pointer: since the deletion is reported,
+// a registered wrapper never outlives the native object.
+// Only evaluated when creating a link; afterwards QtJambiLink::isDeletionReporting() holds the result.
+static bool reportsDeletion(const void* pointer){
+    if(!pointer)
+        return false;
+    if(QtJambiStorageOptional storage{}){
+        if(storage->deletionReportingObjectCount().loadRelaxed()==0)
+            return false;
+        QReadLocker locker(storage->deletionReportingLock());
+        return storage->deletionReportingObjects().contains(pointer);
+    }
+    return false;
 }
 
 class SelfDeletingThread : public QThread
@@ -102,6 +119,17 @@ private:
     QWriteLocker locker;
 };
 
+// Serializes the writers of m_pointer/m_smartPointer of one link. Readers of these members never lock.
+// Uses a striped mutex instead of linkLock(), so these writers do not contend with readers of
+// QObject user data or the dependency manager.
+struct QtJambiLinkPointerLock{
+    QtJambiLinkPointerLock(const QtJambiLink* link) : storage(), locker(storage ? storage->linkPointerLock(link) : nullptr) {
+    }
+private:
+    QtJambiStorageOptional storage;
+    QMutexLocker<QMutex> locker;
+};
+
 struct QtJambiLinkReadLock{
     QtJambiLinkReadLock() : storage(), locker(storage ? storage->linkLock() : nullptr) {
     }
@@ -134,10 +162,18 @@ protected:
         if(ocurredException){
             m_pointer = nullptr;
             QtJambiLink::m_flags.setFlag(QtJambiLink::Flag::IsJavaLinkDetached);
-        }else if constexpr(!is_qobject){
-            if(created_by_java){
-                registerPointer(m_pointer);
+        }else{
+            if constexpr(!is_qobject){
+                if(created_by_java){
+                    registerPointer(m_pointer);
+                }else if(reportsDeletion(m_pointer)){
+                    QtJambiLink::m_flags.setFlag(QtJambiLink::Flag::IsDeletionReporting);
+                    registerPointer(m_pointer);
+                }
             }
+            // InterfaceLink and DanglingPointerCheckingLink reset it in their constructors
+            if(m_pointer && !enabledDanglingPointerCheck(env))
+                setFastPointer(m_pointer);
         }
     }
 public:
@@ -192,20 +228,35 @@ public:
         invalidateDependentObjects(env);
         releaseJavaObject(env);
         void* pointer;
-        {
-            QtJambiLinkWriteLock locker;
+        bool needsLock = true;
+        if constexpr(!is_qobject){
+            // The lock only makes taking and clearing m_pointer exclusive among the writers of this link
+            // (readers of m_pointer never lock). A link that is not in the pointer table (e.g. a wrapper
+            // created for an argument that is invalidated after use) only uses the pointer below for
+            // unregisterPointer/unregisterOffsets, which are no-ops then; deleting writers keep the lock.
+            // Skipping the lock saves its cost on this frequent path.
+            needsLock = m_flags.testFlag(QtJambiLink::Flag::IsPointerRegistered);
+        }
+        if(needsLock){
+            QtJambiLinkPointerLock locker(this);
             pointer = m_pointer;
-            if constexpr(!is_qobject){
-                m_flags.setFlag(QtJambiLink::Flag::IsPointerRegistered, false);
-            }
+            clearFastPointer();
+            m_pointer = nullptr;
+        }else{
+            pointer = m_pointer;
+            clearFastPointer();
             m_pointer = nullptr;
         }
         if(pointer){
             QTJAMBI_DEBUG_PRINT_WITH_ARGS("invalidate object %p of link %p", pointer, this)
             if constexpr(!is_qobject){
+                // unregisterPointer only acts while IsPointerRegistered is set, so reset the flag afterwards
                 unregisterPointer(pointer);
             }
             unregisterOffsets(pointer);
+        }
+        if constexpr(!is_qobject){
+            m_flags.setFlag(QtJambiLink::Flag::IsPointerRegistered, false);
         }
         dispose();
     }
@@ -214,7 +265,8 @@ public:
         if constexpr(is_qobject){
             QTJAMBI_DEBUG_PRINT_WITH_ARGS("QtJambiLink::setAsQObjectDeleted() object %p of link %p", m_pointer, this)
             {
-                QtJambiLinkWriteLock locker;
+                QtJambiLinkPointerLock locker(this);
+                clearFastPointer();
                 m_pointer = nullptr;
             }
         }
@@ -236,21 +288,22 @@ public:
 
     void setJavaOwnership(JNIEnv *env) override
     {
-        if(!m_flags.testFlag(Flag::JavaOwnership) && env){
+        if(m_ownership!=QtJambiLink::Ownership::Java && env){
             if(m_flags.testFlag(Flag::NoGlobalRef)){
                 if(!Java::QtJambi::NativeUtility$NativeLink::releaseOwnershipForID(env, jlong(reinterpret_cast<void*>(this))))
                     return;
-            }else{
+            }else if(m_ownership==QtJambiLink::Ownership::Cpp){
+                // referent__strong is only set by takeOwnership (setCppOwnership), otherwise it is null already
                 Java::QtJambi::NativeUtility$NativeLink::releaseOwnership(env, m_nativeLink);
             }
-            m_flags.setFlag(Flag::OwnershipMask, false);
-            m_flags.setFlag(Flag::JavaOwnership);
+            m_ownership = Ownership::Java;
             if constexpr(!is_qobject)
                 registerPointer(m_pointer);
         }
     }
 protected:
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
     using QtJambiLink::setJavaOwnership;
     using QtJambiLink::detachJavaLink;
     using QtJambiLink::releaseJavaObject;
@@ -288,6 +341,7 @@ protected:
     using Super::Super;
     using Super::m_pointer;
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
     using QtJambiLink::isQThread;
     using QtJambiLink::releaseJavaObject;
     using QtJambiLink::detachJavaLink;
@@ -341,7 +395,7 @@ protected:
             if(!isShell())
                 clearAllDependencies(env);
 
-            if (!m_flags.testFlag(Flag::NoNativeDeletion) && (m_flags.testFlag(Flag::JavaOwnership) || forced)) {
+            if (!m_flags.testFlag(Flag::NoNativeDeletion) && (m_ownership==QtJambiLink::Ownership::Java || forced)) {
                 bool isCurrentThread = false;
                 QThread *objectThread = m_pointer->thread();
                 // Explicit dispose from current thread, delete object
@@ -354,6 +408,7 @@ protected:
                                 m_pointer->parent()->metaObject()->className());
                     }else{
                         QtJambiExceptionBlocker __qt_exceptionBlocker;
+                        clearFastPointer();
                         delete m_pointer;
                         m_pointer = nullptr;
                         __qt_exceptionBlocker.release(env);
@@ -386,11 +441,13 @@ protected:
                     }
                     if(isCurrentThread){
                         QtJambiExceptionBlocker __qt_exceptionBlocker;
+                        clearFastPointer();
                         delete m_pointer;
                         m_pointer = nullptr;
                         __qt_exceptionBlocker.release(env);
                     }else if(!objectThread->isRunning() && !m_pointer->parent() && !m_pointer->isWidgetType()){
                         QtJambiExceptionBlocker __qt_exceptionBlocker;
+                        clearFastPointer();
                         delete m_pointer;
                         m_pointer = nullptr;
                         __qt_exceptionBlocker.release(env);
@@ -400,6 +457,7 @@ protected:
                                     qPrintable(m_pointer->objectName()));
                         }
                         QtJambiExceptionBlocker __qt_exceptionBlocker;
+                        clearFastPointer();
                         delete m_pointer;
                         m_pointer = nullptr;
                         __qt_exceptionBlocker.release(env);
@@ -440,6 +498,7 @@ protected:
                 }
             }else{
                 // trust me it is possible that pointer is null
+                clearFastPointer();
                 m_pointer = nullptr;
                 dispose();
             }
@@ -456,6 +515,7 @@ private:
 protected:
     using Super::m_pointer;
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
     using QtJambiLink::releaseJavaObject;
     using QtJambiLink::detachJavaLink;
 };
@@ -535,12 +595,17 @@ public:
     }
 protected:
     void setInterfaceOffsetInfo(const InterfaceOffsetInfo& interfaceOffsetInfo){
+        // typedPointer() depends on interface offsets: no fast pointer.
+        // Without interface offset info typedPointer() equals pointer(), so the fast pointer may stay.
+        this->clearFastPointer();
         if(m_interfaceOffsetInfo.inheritedInterfaces.isEmpty()){
             m_interfaceOffsetInfo = interfaceOffsetInfo;
             m_availableInterfaces = interfaceOffsetInfo.interfaces;
-            quintptr pointer = quintptr(plainPointer());
-            for(auto i = m_interfaceOffsetInfo.offsets.keyValueBegin(); i!=m_interfaceOffsetInfo.offsets.keyValueEnd(); ++i){
-                QtJambiLink::registerPointer(reinterpret_cast<void*>( pointer + i.base().value() ));
+            // The pointer is null if the constructor failed: unregisterOffsets would skip the entries then.
+            if(quintptr pointer = quintptr(plainPointer())){
+                for(auto i = m_interfaceOffsetInfo.offsets.keyValueBegin(); i!=m_interfaceOffsetInfo.offsets.keyValueEnd(); ++i){
+                    QtJambiLink::registerPointer(reinterpret_cast<void*>( pointer + i.base().value() ));
+                }
             }
         }
     }
@@ -552,6 +617,7 @@ protected:
     using Super::clearAllDependencies;
     using Super::unregisterPointers;
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
 private:
     InterfaceOffsetInfo m_interfaceOffsetInfo;
     QSet<size_t> m_availableInterfaces;
@@ -723,19 +789,24 @@ public:
 private:
     OwnerInfo<Super> clearPointer(bool prepareDeletion){
         OwnerInfo<Super> ownerInfo;
-        QtJambiLinkWriteLock locker;
-        if constexpr(Super::IS_SMART_POINTER){
-            if constexpr(std::is_same_v<typename Super::SmartPointerType,QWeakPointer<char>>
-                    || std::is_same_v<typename Super::SmartPointerType,std::weak_ptr<char>>){
-                ownerInfo.shared_pointer = this->m_smartPointer.lock();
-            }else{
-                ownerInfo.shared_pointer = this->m_smartPointer;
+        {
+            QtJambiLinkPointerLock locker(this);
+            if constexpr(Super::IS_SMART_POINTER){
+                if constexpr(std::is_same_v<typename Super::SmartPointerType,QWeakPointer<char>>
+                        || std::is_same_v<typename Super::SmartPointerType,std::weak_ptr<char>>){
+                    ownerInfo.shared_pointer = this->m_smartPointer.lock();
+                }else{
+                    ownerInfo.shared_pointer = this->m_smartPointer;
+                }
+                this->m_smartPointer = typename Super::SmartPointerType();
             }
-            this->m_smartPointer = typename Super::SmartPointerType();
+            ownerInfo.pointer = this->m_pointer;
+            this->clearFastPointer();
+            this->m_pointer = nullptr;
         }
-        ownerInfo.pointer = this->m_pointer;
-        this->m_pointer = nullptr;
         if(prepareDeletion){
+            // The owner's user data (ValueOwnerObjectData) is still guarded by linkLock().
+            QtJambiLinkReadLock locker;
             if(const QObject* owner = getOwner(ownerInfo.pointer)){
                 const QObjectPrivate* p = QObjectPrivate::get(owner);
                 Q_ASSERT(p);
@@ -761,6 +832,7 @@ private:
 protected:
     using Super::getOwner;
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
     using QtJambiLink::isInitialized;
 private:
     using Super::Super;
@@ -844,6 +916,7 @@ protected:
     using Super::m_pointer;
     friend QtJambiLink;
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
 };
 
 template<template<typename> class SmartPointer>
@@ -955,6 +1028,7 @@ private:
 protected:
     using Super::m_pointer;
     using QtJambiLink::m_flags;
+    using QtJambiLink::m_ownership;
     using QtJambiLink::setInDestructor;
 };
 
@@ -1210,6 +1284,7 @@ public:
         return ptr;
     }
 private:
+    // only created if dangling pointer check is enabled, then QtJambiLinkImpl never sets a fast pointer
     using Super::Super;
     using Super::m_pointer;
     TypeInfoSupplier m_typeInfoSupplier = nullptr;
@@ -1330,7 +1405,7 @@ int QtJambiLink::dumpLinks(JNIEnv * env)
                     static_cast<void*>(obj), qPrintable(jclassName),
                     static_cast<void*>(nativeLink),
                     nativeLink ? qPrintable(QStringLiteral(u"%1").arg((native_link==jlong(_link) ? "attached" : (native_link==0 ? "detached" : "dangled")))) : "detached",
-                    _link->m_flags.testFlag(Flag::CppOwnership) ? "Cpp" : (_link->m_flags.testFlag(Flag::SplitOwnership) ? "Split" : "Java"),
+                    (_link->m_ownership==QtJambiLink::Ownership::Cpp) ? "Cpp" : ((_link->m_ownership==QtJambiLink::Ownership::Split) ? "Split" : "Java"),
                     static_cast<void*>(_link->pointer()), _link->isDeleteLater() ? "true" : "false",
                     !_link->m_qtTypeName ? "<unknown>" : _link->m_qtTypeName,
                     qPrintable(objectName),
@@ -1343,7 +1418,7 @@ int QtJambiLink::dumpLinks(JNIEnv * env)
                     static_cast<void*>(obj), qPrintable(jclassName),
                     static_cast<void*>(nativeLink),
                     nativeLink ? qPrintable(QStringLiteral(u"%1").arg((native_link==jlong(_link) ? "attached" : (native_link==0 ? "detached" : "dangled")))) : "detached",
-                    _link->m_flags.testFlag(Flag::CppOwnership) ? "Cpp" : (_link->m_flags.testFlag(Flag::SplitOwnership) ? "Split" : "Java"),
+                    (_link->m_ownership==QtJambiLink::Ownership::Cpp) ? "Cpp" : ((_link->m_ownership==QtJambiLink::Ownership::Split) ? "Split" : "Java"),
                     _link->pointer(), _link->isDeleteLater() ? "true" : "false",
                     !_link->m_qtTypeName ? "<unknown>" : _link->m_qtTypeName,
                     _link->debugFlagsToString(buf));
@@ -1440,6 +1515,11 @@ ThreadLinkObjectData::~ThreadLinkObjectData(){
         }else{
             reinterpret_cast<QObjectPointerLink*>(link.data())->setAsQObjectDeleted();
         }
+        {
+            // Release barrier: wait for readers of QObject user data (e.g. findLinkForQObject)
+            // that may still dereference this object under the read lock.
+            QtJambiLinkWriteLock barrier;
+        }
         // only reset the link when not a shell. Shells do this operation during shell destruction.
         // => QtJambiShellImpl::deleteShell()
         if(!link->isShell()){
@@ -1503,6 +1583,11 @@ LinkObjectData::~LinkObjectData()
             }else{
                 reinterpret_cast<QObjectPointerLink*>(link.data())->setAsQObjectDeleted();
             }
+            {
+                // Release barrier: wait for readers of QObject user data (e.g. findLinkForQObject)
+                // that may still dereference this object under the read lock.
+                QtJambiLinkWriteLock barrier;
+            }
             // only reset the link when not a shell. Shells do this operation during shell destruction.
             // => QtJambiShellImpl::deleteShell()
             if(!link->isShell()){
@@ -1529,6 +1614,7 @@ LinkObjectData::~LinkObjectData()
                     ThreadPrivate::purgeLink(std::move(link));
             }
         }else{
+            // Release barrier, see above.
             QtJambiLinkWriteLock locker;
         }
     } catch (const std::exception& e) {
@@ -5852,42 +5938,88 @@ QSharedPointer<QtJambiLink> QtJambiLink::createLinkForNativeObject(JNIEnv *env, 
     }
 }
 
-jobject QtJambiLink::findObjectForPointer(JNIEnv* env, jclass clazz, const void *ptr){
-    jobject result = nullptr;
+// Read lock for the pointer lookups. The timeout guards against deadlocks, but tryLockForRead(int)
+// builds a QDeadlineTimer and reads the clock on every call. Hence try without timeout first.
+// A null lock (replacement storage or before setup) means no locking, like QReadLocker(nullptr).
+static inline bool tryLockLinksForRead(QReadWriteLock* lock){
+    return !lock || lock->tryLockForRead() || lock->tryLockForRead(2000);
+}
+
+// Calls f for each entry of ptr until f returns false. Only the chain of ptr is visited:
+// QMultiHash::equal_range() and ++it after the last entry of a key step forward to the next used bucket.
+// QHash never shrinks, so after many registrations the shards are large and sparsely filled,
+// and that step scans thousands of empty buckets (measured: several microseconds per call).
+template<typename F>
+static inline void forEachPointerEntry(const QtJambiStorage::UserObjectHash& cache, const void *ptr, F f){
+    qsizetype n = cache.count(ptr);
+    if(n == 0)
+        return;
+    auto it = cache.constFind(ptr);
+    for(;;){
+        if(!f(it.value()))
+            return;
+        if(--n == 0)
+            return;
+        ++it;
+    }
+}
+
+// Collects the living links for ptr without heap allocation. The weak pointers are promoted under the
+// read lock. The strong references are released by the caller after unlocking, so a ~QtJambiLink
+// (which takes the write lock in unregisterPointer) never runs while the read lock is held.
+static inline void collectLinksForPointer(QtJambiStorage* storage, const void *ptr, QtJambiLink::LinksForPointer& result){
+    QtJambiStorage::PointerShard& shard = storage->pointerShard(ptr);
+    if(tryLockLinksForRead(shard.lock)){
+        forEachPointerEntry(shard.cache, ptr, [&result](const QWeakPointer<QtJambiLink>& wp) -> bool {
+            if(QSharedPointer<QtJambiLink> link = wp)
+                result.append(std::move(link));
+            return true;
+        });
+        if(shard.lock)
+            shard.lock->unlock();
+    }
+}
+
+jobject QtJambiLink::findObjectForPointer(JNIEnv* env, jclass clazz, const void *ptr, QSharedPointer<QtJambiLink>& link){
     Q_ASSERT(ptr);
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        if(storage->linkLock()->tryLockForRead(2000)){
-            const QList<QWeakPointer<QtJambiLink>> values = storage->userObjectCache().values(ptr);
-            storage->linkLock()->unlock();
-            for(const QWeakPointer<QtJambiLink>& wlink : values){
-                if(QSharedPointer<QtJambiLink> link = wlink){
-                    jobject obj = link->getJavaObjectLocalRef(env);
-                    if(obj && env->IsInstanceOf(obj, clazz)){
-                        result = obj;
-                        break;
-                    }
-                }
-            }
+    LinksForPointer links;
+    collectLinksForPointer(getQtJambiStorage(), ptr, links);
+    for(QSharedPointer<QtJambiLink>& candidate : links){
+        jobject obj = candidate->getJavaObjectLocalRef(env);
+        if(obj && env->IsInstanceOf(obj, clazz)){
+            link = std::move(candidate);
+            return obj;
         }
+    }
+    return nullptr;
+}
+
+jobject QtJambiLink::findObjectForPointer(JNIEnv* env, jclass clazz, const void *ptr){
+    QSharedPointer<QtJambiLink> link;
+    return findObjectForPointer(env, clazz, ptr, link);
+}
+
+QtJambiLink::LinksForPointer QtJambiLink::findLinksForPointer(const void *ptr)
+{
+    LinksForPointer result;
+    if (Q_LIKELY(ptr)){
+        collectLinksForPointer(getQtJambiStorage(), ptr, result);
     }
     return result;
 }
 
-QList<QSharedPointer<QtJambiLink>> QtJambiLink::findLinksForPointer(const void *ptr)
+QSharedPointer<QtJambiLink> QtJambiLink::findFirstLinkForPointer(const void *ptr)
 {
-    QList<QSharedPointer<QtJambiLink>> result;
+    QSharedPointer<QtJambiLink> result;
     if (Q_LIKELY(ptr)){
-        QtJambiStorage* storage = getQtJambiStorage();
-        {
-            if(storage->linkLock()->tryLockForRead(2000)){
-                const QList<QWeakPointer<QtJambiLink>> values = storage->userObjectCache().values(ptr);
-                storage->linkLock()->unlock();
-                for(const QWeakPointer<QtJambiLink>& wlink : values){
-                    if(QSharedPointer<QtJambiLink> link = wlink)
-                        result << link;
-                }
-            }
+        QtJambiStorage::PointerShard& shard = getQtJambiStorage()->pointerShard(ptr);
+        if(tryLockLinksForRead(shard.lock)){
+            forEachPointerEntry(shard.cache, ptr, [&result](const QWeakPointer<QtJambiLink>& wp) -> bool {
+                result = wp;
+                return !result;
+            });
+            if(shard.lock)
+                shard.lock->unlock();
         }
     }
     return result;
@@ -5908,7 +6040,7 @@ QSharedPointer<QtJambiLink> QtJambiLink::findLinkForQObject(const QObject *o)
     return {};
 }
 
-QSharedPointer<QtJambiLink> QtJambiLink::fromNativeId(QtJambiNativeID native_id){
+QSharedPointer<QtJambiLink> QtJambiLink::fromNativeId(QtJambiNativeID native_id) noexcept{
     if(!native_id){
         return {};
     }else{
@@ -5916,31 +6048,25 @@ QSharedPointer<QtJambiLink> QtJambiLink::fromNativeId(QtJambiNativeID native_id)
     }
 }
 
-QSharedPointer<QtJambiLink> QtJambiLink::findLinkForJavaInterface(JNIEnv *env, jobject java)
+QSharedPointer<QtJambiLink> QtJambiLink::findLinkForJavaInterface(JNIEnv *env, jobject java, bool forceCreation, bool initialize)
 {
     if(env->ExceptionCheck()){
         env->ExceptionDescribe();
         env->ExceptionClear();
     }
     QSharedPointer<QtJambiLink> ptr;
-    if(Java::QtJambi::QtObjectInterface::isInstanceOf(env, java)){
-        Java::QtJambi::NativeUtility::findAndAssignInterfaceLink(env, java, true, true, jlong(&ptr));
+    if(Java::QtJambi::NativeUtility$Object::isInstanceOf(env, java)){
+        Java::QtJambi::NativeUtility$Object::assignNativeLink(env, java, jlong(&ptr));
+    }else if(Java::QtJambi::QtObjectInterface::isInstanceOf(env, java)){
+        Java::QtJambi::NativeUtility::findAndAssignInterfaceLink(env, java, forceCreation, initialize, jlong(&ptr));
     }else if(Java::QtCore::SmartPointer::isInstanceOf(env, java)){
         java = Java::QtCore::SmartPointer::get(env, java);
-        if (!env->IsSameObject(nullptr, java)){
-            if(Java::QtJambi::QtObject::isInstanceOf(env, java))
-                Java::QtJambi::NativeUtility$Object::assignNativeLink(env, java, jlong(&ptr));
-            if(Java::QtJambi::QtObjectInterface::isInstanceOf(env, java))
-                Java::QtJambi::NativeUtility::findAndAssignInterfaceLink(env, java, true, true, jlong(&ptr));
-        }
+        ptr = QtJambiLink::findLinkForJavaInterface(env, java, forceCreation, initialize);
+        env->DeleteLocalRef(java);
     }else if(Java::Runtime::Reference::isInstanceOf(env, java)){
         java = Java::Runtime::Reference::get(env, java);
-        if (!env->IsSameObject(nullptr, java)){
-            if(Java::QtJambi::QtObject::isInstanceOf(env, java))
-                Java::QtJambi::NativeUtility$Object::assignNativeLink(env, java, jlong(&ptr));
-            if(Java::QtJambi::QtObjectInterface::isInstanceOf(env, java))
-                Java::QtJambi::NativeUtility::findAndAssignInterfaceLink(env, java, true, true, jlong(&ptr));
-        }
+        ptr = QtJambiLink::findLinkForJavaInterface(env, java, forceCreation, initialize);
+        env->DeleteLocalRef(java);
     }
     return ptr;
 }
@@ -6036,6 +6162,43 @@ bool QtJambiLink::isDeleteLater() const { return m_flags.testFlag(Flag::IsDelete
 bool QtJambiLink::isCleanedUp() const { return m_flags.testFlag(Flag::HasBeenCleaned); }
 void QtJambiLink::setDeleteLater(){ m_flags.setFlag(Flag::IsDeleteLater); }
 
+bool QtJambiLink::scheduleInvalidation(){
+    if(m_flags.testFlag(Flag::IsScheduledForInvalidation))
+        return false;
+    m_flags.setFlag(Flag::IsScheduledForInvalidation);
+    return true;
+}
+
+void QtJambiLink::unscheduleInvalidation(){ m_flags.setFlag(Flag::IsScheduledForInvalidation, false); }
+
+bool QtJambiLink::isScheduledForInvalidation() const { return m_flags.testFlag(Flag::IsScheduledForInvalidation); }
+
+void QtJambiLink::invalidateBorrowed(JNIEnv *env){
+    if(!m_flags.testFlag(Flag::IsJavaLinkDetached) && !m_flags.testFlag(Flag::JavaObjectIsReleased) && env){
+        // NativeLink.detachBorrowed sets native__id = 0 and referent__strong = null in one synchronized block
+        // like detach, but does not pass the link to the cleanup thread
+        m_flags.setFlag(Flag::IsJavaLinkDetached);
+        QTJAMBI_DEBUG_METHOD_PRINT_LINKNAME(this, "QtJambiLink::invalidateBorrowed(JNIEnv *env)")
+        QTJAMBI_INCREASE_COUNTER_THIS(objectInvalidatedCount)
+        if(m_flags.testFlag(Flag::NoGlobalRef)){
+            Java::QtJambi::NativeUtility$NativeLink::detachBorrowedForID(env, jlong(reinterpret_cast<void*>(this)), hasDisposedSignal());
+        }else if(m_nativeLink){
+            Java::QtJambi::NativeUtility$NativeLink::detachBorrowed(env, m_nativeLink, jlong(reinterpret_cast<void*>(this)), hasDisposedSignal());
+        }
+        m_flags.setFlag(Flag::JavaObjectIsReleased);
+    }
+    invalidate(env);
+    // After detach the global reference is only used by the destructor (reset, which would be a no-op,
+    // and DeleteGlobalRef). Releasing it here lets the destructor skip the JNI environment entirely.
+    if(m_flags.testFlag(Flag::IsJavaLinkDetached)
+            && m_flags.testFlag(Flag::JavaObjectIsReleased)
+            && !m_flags.testFlag(Flag::NoGlobalRef)
+            && m_nativeLink){
+        env->DeleteGlobalRef(m_nativeLink);
+        m_nativeLink = nullptr;
+    }
+}
+
 bool QtJambiLink::isQThread() const{ return m_flags.testFlag(Flag::IsQThread); }
 
 void QtJambiLink::setIsQThread(bool n) { m_flags.setFlag(Flag::IsQThread, n); }
@@ -6091,14 +6254,35 @@ void QtJambiLink::onClean(JNIEnv *env){
             m_flags.setFlag(QtJambiLink::Flag::BlockDeletion, true);
             QTJAMBI_DEBUG_METHOD_PRINT_LINKNAME(this, "QtJambiLink::onClean(JNIEnv *)")
             QTJAMBI_INCREASE_COUNTER_THIS(cleanCallerCount)
-            releaseJavaObject(env);
+            // onClean is only called by NativeLink.clean(), which holds the monitor of the NativeLink
+            // and has cleared referent__strong itself. So releaseOwnership would be a no-op: only mark
+            // the Java object as released. (Usually the garbage collector cleared the referent, then
+            // referent__strong was null anyway. A NativeLink that was enqueued by detach and then
+            // re-linked to a new QtJambiLink would reach clean() with native__id != 0 and a live
+            // referent; this is covered as well.)
+            m_flags.setFlag(Flag::JavaObjectIsReleased);
             deleteNativeObject(env);
             if(env->ExceptionCheck()){
                 jthrowable t = env->ExceptionOccurred();
                 env->ExceptionClear();
                 throwable = JavaException(env, t);
             }
-            detachJavaLink(env);
+            if(!m_flags.testFlag(Flag::HasDisposedSignal) && !m_flags.testFlag(Flag::NoGlobalRef) && m_nativeLink){
+                // Without disposed signal, NativeLink.detach only sets native__id = 0 here:
+                // referent__strong is null and enqueue() returns false for a reference already
+                // taken from the queue. The caller holds the monitor, so writing the field directly
+                // is equivalent (fences as in the constructor). Afterwards reset is a no-op as well,
+                // which lets the destructor skip all Java calls (see ~QtJambiLink).
+                if(!m_flags.testFlag(Flag::IsJavaLinkDetached)){
+                    m_flags.setFlag(Flag::IsJavaLinkDetached);
+                    QTJAMBI_INCREASE_COUNTER_THIS(objectInvalidatedCount)
+                }
+                std::atomic_thread_fence(std::memory_order_release);
+                Java::QtJambi::NativeUtility$NativeLink::set_native__id(env, m_nativeLink, 0);
+                std::atomic_thread_fence(std::memory_order_seq_cst);
+            }else{
+                detachJavaLink(env);
+            }
             m_flags.setFlag(QtJambiLink::Flag::HasBeenCleaned);
             m_flags.setFlag(QtJambiLink::Flag::BlockDeletion, false);
             throwable.raise();
@@ -6116,15 +6300,14 @@ jobject QtJambiLink::nativeLink(JNIEnv* env) const {
 
 void QtJambiLink::setCppOwnership(JNIEnv *env)
 {
-    if(!m_flags.testFlag(Flag::CppOwnership) && env){
+    if(m_ownership!=QtJambiLink::Ownership::Cpp && env){
         if(m_flags.testFlag(Flag::NoGlobalRef)){
             if(!Java::QtJambi::NativeUtility$NativeLink::takeOwnershipForID(env, jlong(reinterpret_cast<void*>(this))))
                 return;
         }else{
             Java::QtJambi::NativeUtility$NativeLink::takeOwnership(env, m_nativeLink);
         }
-        m_flags.setFlag(Flag::OwnershipMask, false);
-        m_flags.setFlag(Flag::CppOwnership);
+        m_ownership = Ownership::Cpp;
     }
 }
 
@@ -6140,15 +6323,17 @@ void QtJambiLink::setDefaultOwnership(JNIEnv *env)
 
 void QtJambiLink::setJavaOwnership(JNIEnv *env)
 {
-    if(!m_flags.testFlag(Flag::JavaOwnership) && env){
+    if(m_ownership!=QtJambiLink::Ownership::Java && env){
         if(m_flags.testFlag(Flag::NoGlobalRef)){
             if(!Java::QtJambi::NativeUtility$NativeLink::releaseOwnershipForID(env, jlong(reinterpret_cast<void*>(this))))
                 return;
-        }else{
+        }else if(m_ownership==QtJambiLink::Ownership::Cpp){
+            // NativeLink.referent__strong is only set by takeOwnership, i.e. by setCppOwnership.
+            // Leaving CppOwnership always clears it (setJavaOwnership, setSplitOwnership, reset),
+            // so without CppOwnership it is null and releaseOwnership would be a no-op.
             Java::QtJambi::NativeUtility$NativeLink::releaseOwnership(env, m_nativeLink);
         }
-        m_flags.setFlag(Flag::OwnershipMask, false);
-        m_flags.setFlag(Flag::JavaOwnership);
+        m_ownership = Ownership::Java;
         if(!isQObject())
             registerPointer(plainPointer());
     }
@@ -6156,15 +6341,15 @@ void QtJambiLink::setJavaOwnership(JNIEnv *env)
 
 void QtJambiLink::setSplitOwnership(JNIEnv *env)
 {
-    if(!m_flags.testFlag(Flag::SplitOwnership) && env){
+    if(m_ownership!=QtJambiLink::Ownership::Split && env){
         if(m_flags.testFlag(Flag::NoGlobalRef)){
             if(!Java::QtJambi::NativeUtility$NativeLink::releaseOwnershipForID(env, jlong(reinterpret_cast<void*>(this))))
                 return;
-        }else{
+        }else if(m_ownership==QtJambiLink::Ownership::Cpp){
+            // see setJavaOwnership: without CppOwnership referent__strong is null already
             Java::QtJambi::NativeUtility$NativeLink::releaseOwnership(env, m_nativeLink);
         }
-        m_flags.setFlag(Flag::OwnershipMask, false);
-        m_flags.setFlag(Flag::SplitOwnership);
+        m_ownership = Ownership::Split;
     }
 }
 
@@ -6175,8 +6360,7 @@ void QtJambiLink::reset(JNIEnv *env)
     }else{
         Java::QtJambi::NativeUtility$NativeLink::reset(env, m_nativeLink, jlong(reinterpret_cast<void*>(this)), hasDisposedSignal());
     }
-    m_flags.setFlag(Flag::OwnershipMask, false);
-    m_flags.setFlag(Flag::SplitOwnership);
+    m_ownership = Ownership::Split;
 }
 
 bool QtJambiLink::createdByJava() const {
@@ -6196,7 +6380,7 @@ void QtJambiLink::setNeedsReferenceCounting(bool b){
 }
 
 QtJambiLink::Ownership QtJambiLink::ownership() const {
-    return Ownership(int(m_flags & Flag::OwnershipMask));
+    return m_ownership;
 }
 
 jobject QtJambiLink::getJavaObjectLocalRef(JNIEnv *env) const
@@ -6226,6 +6410,7 @@ void QtJambiLink::setHasDisposedSignal()
 
 void QtJambiLink::setInDestructor()
 {
+    clearFastPointer();
     m_flags.setFlag(Flag::IsInDestructor);
 }
 
@@ -6279,9 +6464,9 @@ QString QtJambiLink::describe() const{
             .arg(createdByJava() ? "true" : "false",
                      m_flags.testFlag(QtJambiLink::Flag::HasBeenCleaned) ? "true" : "false",
                      m_flags.testFlag(QtJambiLink::Flag::IsJavaLinkDetached) ? "true" : "false");
-    if(m_flags.testFlag(QtJambiLink::Flag::JavaOwnership)) strg = strg.arg("Java");
-    else if(m_flags.testFlag(QtJambiLink::Flag::CppOwnership)) strg = strg.arg("Cpp");
-    else if(m_flags.testFlag(QtJambiLink::Flag::SplitOwnership)) strg = strg.arg("Split");
+    if(m_ownership==QtJambiLink::Ownership::Java) strg = strg.arg("Java");
+    else if(m_ownership==QtJambiLink::Ownership::Cpp) strg = strg.arg("Cpp");
+    else if(m_ownership==QtJambiLink::Ownership::Split) strg = strg.arg("Split");
     else strg = strg.arg("InvalidOwnership");
     return QString("[%1]").arg(strg);
 }
@@ -6296,21 +6481,87 @@ void QtJambiLink::LinkDisposer::operator()(QtJambiLink* link){
     link->dispose();
 }
 
+// Link and reference counter in one allocation:
+//   [ExternalRefCountData (with deleter extra) | padding][most derived link object]
+// The counter has to start the block because Qt releases it with ::operator delete(counter)
+// once the last weak reference is gone (QWeakPointer/QSharedPointer, ExternalRefCountData::operator delete).
+// So the link's operator delete only drops the link's own weak reference; the memory of the link
+// stays allocated until the counter is released.
+// operator new leaves the counter unconstructed (destroyer == nullptr). The QtJambiLink constructor
+// adopts it only if its object is the one just allocated in this thread (QtJambiLink at offset 0
+// of the most derived object, no other link allocated in between); otherwise it falls back to a
+// separately allocated counter, and operator delete frees the unused header with the block.
+namespace{
+constexpr std::size_t linkBlockAlignment = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
+thread_local void* pendingLinkObject = nullptr;
+constexpr std::size_t linkBlockHeaderSize(std::size_t counterSize){
+    return (counterSize + linkBlockAlignment - 1) / linkBlockAlignment * linkBlockAlignment;
+}
+}
+
+// Not inlined: GCC would otherwise pair the inner ::operator new with QtJambiLink::operator delete
+// of the new-expression and report -Wmismatched-new-delete.
+Q_NEVER_INLINE void* QtJambiLink::operator new(std::size_t size){
+    constexpr std::size_t headerSize = linkBlockHeaderSize(sizeof(ExternalRefCountData));
+    char* block = static_cast<char*>(::operator new(headerSize + size));
+    // not yet a counter: marks the header as unused until the constructor adopts it
+    QtSharedPointer::ExternalRefCountData* header = new (block) QtSharedPointer::ExternalRefCountData(Qt::Uninitialized);
+    header->destroyer = nullptr;
+    void* object = block + headerSize;
+    pendingLinkObject = object;
+    return object;
+}
+
+Q_NEVER_INLINE void QtJambiLink::operator delete(void* ptr){
+    if(!ptr)
+        return;
+    constexpr std::size_t headerSize = linkBlockHeaderSize(sizeof(ExternalRefCountData));
+    if(pendingLinkObject==ptr) // constructor did not run (exception during allocation/argument evaluation)
+        pendingLinkObject = nullptr;
+    QtSharedPointer::ExternalRefCountData* header = reinterpret_cast<QtSharedPointer::ExternalRefCountData*>(static_cast<char*>(ptr) - headerSize);
+    if(!header->destroyer){
+        // the counter was allocated separately (see createRefCount)
+        ::operator delete(header);
+    }else if (!header->weakref.deref()){
+        // drops the weak reference held by the link itself; releases the whole block if it was the last one
+        delete header;
+    }
+}
+
+QtSharedPointer::ExternalRefCountData* QtJambiLink::createRefCount(QtJambiLink* link){
+# ifdef QT_SHAREDPOINTER_TRACK_POINTERS
+    constexpr ExternalRefCountData::DestroyerFn destroyer = &ExternalRefCountData::safetyCheckDeleter;
+# else
+    constexpr ExternalRefCountData::DestroyerFn destroyer = &ExternalRefCountData::deleter;
+# endif
+    if(pendingLinkObject==link){
+        pendingLinkObject = nullptr;
+        constexpr std::size_t headerSize = linkBlockHeaderSize(sizeof(ExternalRefCountData));
+        ExternalRefCountData* d = reinterpret_cast<ExternalRefCountData*>(reinterpret_cast<char*>(link) - headerSize);
+        // same initialization as ExternalRefCountData::create, but in the preallocated header
+        new (&d->extra) QtSharedPointer::CustomDeleter<QtJambiLink, LinkDeleter>(link, LinkDeleter{});
+        new (d) QtSharedPointer::ExternalRefCountData(destroyer); // can't throw
+        return d;
+    }
+    return ExternalRefCountData::create(link, {}, destroyer);
+}
+
+bool QtJambiLink::hasEmbeddedRefCount() const{
+    constexpr std::size_t headerSize = linkBlockHeaderSize(sizeof(ExternalRefCountData));
+    return reinterpret_cast<const char*>(m_refCount) + headerSize == reinterpret_cast<const char*>(this);
+}
+
 QtJambiLink::QtJambiLink(JNIEnv *env, jobject nativeLink,
                                  LINK_NAME_ARG(const char *qt_name)
                                  SafeBool created_by_java, SafeBool is_shell, JavaException& ocurredException) :
-# ifdef QT_SHAREDPOINTER_TRACK_POINTERS
-    m_refCount(ExternalRefCountData::create(this, {}, &ExternalRefCountData::safetyCheckDeleter)),
-# else
-    m_refCount(ExternalRefCountData::create(this, {}, &ExternalRefCountData::deleter)),
-# endif
+    m_refCount(createRefCount(this)),
     m_nativeLink(nullptr),
     m_flags(QtJambiLink::Flag::None) // Default to split, because it's safest
 #if defined(QTJAMBI_DEBUG_TOOLS) || defined(QTJAMBI_LINK_NAME) || !defined(QT_NO_DEBUG)
     ,m_qtTypeName(qt_name)
 #endif
 {
-    m_flags.setFlag(QtJambiLink::Flag::SplitOwnership);
+    m_ownership = QtJambiLink::Ownership::Split;
     if(is_shell){
         m_flags.setFlag(QtJambiLink::Flag::IsShell);
     }
@@ -6322,8 +6573,14 @@ QtJambiLink::QtJambiLink(JNIEnv *env, jobject nativeLink,
 
     // Set the native__id field of the java object
     // We continue to use the hard local reference to java object in preference to the weak one we just created
+    // The field is written directly instead of calling NativeLink.initialize(long), which does the same
+    // without synchronization (set if 0). The fences give the write the semantics of a volatile store.
     try{
-        Java::QtJambi::NativeUtility$NativeLink::initialize(env, nativeLink, jlong(reinterpret_cast<void*>(this)));
+        if(Java::QtJambi::NativeUtility$NativeLink::native__id(env, nativeLink)==0){
+            std::atomic_thread_fence(std::memory_order_release);
+            Java::QtJambi::NativeUtility$NativeLink::set_native__id(env, nativeLink, jlong(reinterpret_cast<void*>(this)));
+            std::atomic_thread_fence(std::memory_order_seq_cst);
+        }
     } catch (const JavaException& exn) {
         ocurredException.addSuppressed(env, exn);
         return;
@@ -6346,7 +6603,14 @@ QtJambiLink::~QtJambiLink(){
     ON_DEBUG_TOOLS_ENABLED(unregisterLink(this))
     QTJAMBI_INCREASE_COUNTER_THIS(linkDestroyedCount)
     if(m_flags.testFlag(Flag::NoGlobalRef) || m_nativeLink){
-        if(JniEnvironment env = isQThread() ? JniEnvironment{300} : DefaultJniEnvironment{300}){
+        // After onClean without disposed signal the Java side is completely detached
+        // (released, native__id = 0, see onClean). Then reset would be a no-op and only
+        // the global reference remains to be deleted, which needs no local frame.
+        const bool javaSideCleaned = m_flags.testFlag(Flag::HasBeenCleaned)
+                                     && !m_flags.testFlag(Flag::HasDisposedSignal)
+                                     && !m_flags.testFlag(Flag::NoGlobalRef);
+        const int capacity = javaSideCleaned ? 0 : 300;
+        if(JniEnvironment env = isQThread() ? JniEnvironment{capacity} : DefaultJniEnvironment{capacity}){
             if(m_flags.testFlag(Flag::NoGlobalRef)){
                 try{
                     if (!m_flags.testFlag(Flag::JavaObjectIsReleased))
@@ -6363,14 +6627,16 @@ QtJambiLink::~QtJambiLink(){
                     exn.report(env);
                 }
             }else{
-                try{
-                    if (!m_flags.testFlag(Flag::JavaObjectIsReleased))
-                        Java::QtJambi::NativeUtility$NativeLink::releaseOwnership(env, m_nativeLink);
-                    if(!m_flags.testFlag(Flag::IsJavaLinkDetached))
-                        Java::QtJambi::NativeUtility$NativeLink::detach(env, m_nativeLink, jlong(reinterpret_cast<void*>(this)), m_flags.testFlag(Flag::HasDisposedSignal));
-                    Java::QtJambi::NativeUtility$NativeLink::reset(env, m_nativeLink, jlong(reinterpret_cast<void*>(this)), hasDisposedSignal());
-                } catch (const JavaException& exn) {
-                    exn.report(env);
+                if(!javaSideCleaned){
+                    try{
+                        if (!m_flags.testFlag(Flag::JavaObjectIsReleased))
+                            Java::QtJambi::NativeUtility$NativeLink::releaseOwnership(env, m_nativeLink);
+                        if(!m_flags.testFlag(Flag::IsJavaLinkDetached))
+                            Java::QtJambi::NativeUtility$NativeLink::detach(env, m_nativeLink, jlong(reinterpret_cast<void*>(this)), m_flags.testFlag(Flag::HasDisposedSignal));
+                        Java::QtJambi::NativeUtility$NativeLink::reset(env, m_nativeLink, jlong(reinterpret_cast<void*>(this)), hasDisposedSignal());
+                    } catch (const JavaException& exn) {
+                        exn.report(env);
+                    }
                 }
                 env->DeleteGlobalRef(m_nativeLink);
                 m_nativeLink = nullptr;
@@ -6406,7 +6672,9 @@ QtJambiLink::~QtJambiLink(){
             m_nativeLink = nullptr;
         }
     }
-    if (!m_refCount->weakref.deref())
+    // An embedded counter shares the memory of this link: the link's weak reference
+    // is dropped in operator delete, after the destructor has finished.
+    if (!hasEmbeddedRefCount() && !m_refCount->weakref.deref())
         delete m_refCount;
 }
 
@@ -6457,30 +6725,46 @@ void QtJambiLink::unregisterOffsets(void *) {
 }
 
 void QtJambiLink::registerPointer(void *ptr) {
-    QtJambiStorage* storage = getQtJambiStorage();
+    // A null pointer is never looked up and unregisterPointer skips it, so its entry would remain forever
+    // (e.g. setJavaOwnership on a link whose pointer has been cleared already).
+    if(!ptr)
+        return;
+    QtJambiStorage::PointerShard& shard = getQtJambiStorage()->pointerShard(ptr);
     {
-        QWriteLocker locker(storage->linkLock());
+        QWriteLocker locker(shard.lock);
         QWeakPointer<QtJambiLink> wp = *this;
-        if(!storage->userObjectCache().contains(ptr, wp)){
-            storage->userObjectCache().insert(ptr, wp);
+        if(!shard.cache.contains(ptr, wp)){
+            shard.cache.insert(ptr, wp);
             m_flags.setFlag(Flag::IsPointerRegistered);
         }
     }
+}
+
+// Removes the entries of this link and all expired entries for ptr. Must be called with the shard's write lock held.
+// The weak pointers are compared and checked directly: promoting them to strong references could release
+// the last reference under the write lock and run ~QtJambiLink there.
+// remove(key, value) only walks the chain of ptr; erase(it) would step to the next used bucket
+// after the last entry of a key (see forEachPointerEntry).
+static inline void removePointerEntries(QtJambiStorage::UserObjectHash& cache, const void *ptr, const QWeakPointer<QtJambiLink>& wp){
+    cache.remove(ptr, wp);
+    QVarLengthArray<QWeakPointer<QtJambiLink>, 4> expired;
+    forEachPointerEntry(cache, ptr, [&expired](const QWeakPointer<QtJambiLink>& entry) -> bool {
+        if(entry.isNull())
+            expired.append(entry);
+        return true;
+    });
+    for(const QWeakPointer<QtJambiLink>& entry : expired)
+        cache.remove(ptr, entry);
 }
 
 void QtJambiLink::unregisterPointer(void *ptr) {
     if(m_flags.testFlag(Flag::IsPointerRegistered)) {
         QtJambiStorageRef storage;
         if(ptr){
-            QWriteLocker locker(storage->linkLock());
-            const QList<QWeakPointer<QtJambiLink>> values = storage->userObjectCache().values(ptr);
+            QtJambiStorage::PointerShard& shard = storage->pointerShard(ptr);
+            QWriteLocker locker(shard.lock);
             QWeakPointer<QtJambiLink> wp = *this;
-            for(const QWeakPointer<QtJambiLink>& wlink : values){
-                QSharedPointer<QtJambiLink> link(wlink);
-                if(!link || link==wp){
-                    storage->userObjectCache().remove(ptr, link.toWeakRef());
-                }
-            }
+            removePointerEntries(shard.cache, ptr, wp);
         }
     }
 }
@@ -6488,16 +6772,12 @@ void QtJambiLink::unregisterPointer(void *ptr) {
 void QtJambiLink::unregisterPointers(const QVector<void*>& pointers){
     QtJambiStorageRef storage;
     if(!pointers.isEmpty()){
-        QWriteLocker locker(storage->linkLock());
         QWeakPointer<QtJambiLink> wp = *this;
+        // Each pointer is removed under the lock of its own shard; no two shard locks are held at once.
         for(void* ptr : pointers){
-            const QList<QWeakPointer<QtJambiLink>> values = storage->userObjectCache().values(ptr);
-            for(const QWeakPointer<QtJambiLink>& wlink : values){
-                QSharedPointer<QtJambiLink> link(wlink);
-                if(!link || link==wp){
-                    storage->userObjectCache().remove(ptr, link.toWeakRef());
-                }
-            }
+            QtJambiStorage::PointerShard& shard = storage->pointerShard(ptr);
+            QWriteLocker locker(shard.lock);
+            removePointerEntries(shard.cache, ptr, wp);
         }
     }
 }
@@ -6662,6 +6942,95 @@ void DependencyManagerObjectData::removeDependentObject(const QSharedPointer<QtJ
     }
 }
 
+void CoreAPI::registerDeletionReportingObject(const void* pointer){
+    if(pointer){
+        if(QtJambiStorageOptional storage{}){
+            QWriteLocker locker(storage->deletionReportingLock());
+            if(!storage->deletionReportingObjects().contains(pointer)){
+                storage->deletionReportingObjects().insert(pointer);
+                storage->deletionReportingObjectCount().ref();
+            }
+        }
+    }
+}
+
+void CoreAPI::unregisterDeletionReportingObject(const void* pointer){
+    if(!pointer)
+        return;
+    bool registered = false;
+    if(QtJambiStorageOptional storage{}){
+        if(storage->deletionReportingObjectCount().loadRelaxed()==0)
+            return;
+        QWriteLocker locker(storage->deletionReportingLock());
+        registered = storage->deletionReportingObjects().remove(pointer);
+        if(registered)
+            storage->deletionReportingObjectCount().deref();
+    }
+    if(registered){
+        // The existing wrappers are treated like any other wrapper from now on.
+        for(const QSharedPointer<QtJambiLink>& link : QtJambiLink::findLinksForPointer(pointer)){
+            if(link && !link->isQObject())
+                link->clearDeletionReporting();
+        }
+    }
+}
+
+void CoreAPI::reportDeletion(const void* pointer){
+    if(!pointer)
+        return;
+    bool registered = false;
+    if(QtJambiStorageOptional storage{}){
+        if(storage->deletionReportingObjectCount().loadRelaxed()==0)
+            return;
+        QWriteLocker locker(storage->deletionReportingLock());
+        registered = storage->deletionReportingObjects().remove(pointer);
+        if(registered)
+            storage->deletionReportingObjectCount().deref();
+    }
+    if(!registered)
+        return;
+    const QtJambiLink::LinksForPointer links = QtJambiLink::findLinksForPointer(pointer);
+    if(!links.isEmpty()){
+        if(JniEnvironment env{200}){
+            for(const QSharedPointer<QtJambiLink>& link : links){
+                // A link deleting the object has already cleared its pointer.
+                if(link && !link->isQObject() && link->pointer()==pointer)
+                    link->invalidate(env);
+            }
+        }
+    }
+}
+
+QList<QSharedPointer<QtJambiLink>> DependencyManagerObjectData::takeDependentObjects(const void* pointer){
+    QList<QSharedPointer<QtJambiLink>> result;
+    if(pointer){
+        QtJambiLinkWriteLock locker;
+        auto it = m_dependentObjects.begin();
+        while (it != m_dependentObjects.end()) {
+            QSharedPointer<QtJambiLink> link = (*it).toStrongRef();
+            if(!link){
+                it = m_dependentObjects.erase(it);
+            }else if(!link->isQObject() && link->pointer()==pointer){
+                if(DependentLinkInterface* dlink = dynamic_cast<DependentLinkInterface*>(link.data())){
+                    dlink->setDependencyManager(nullptr);
+                }
+                if(link->ownership()==QtJambiLink::Ownership::Java){
+                    // A Java-owned wrapper has been handed over to Java (e.g. the result of takeAt
+                    // whose ownership is set before), so it is only released from the dependency and keeps being valid.
+                    link->m_flags.setFlag(QtJambiLink::Flag::NoNativeDeletion, false);
+                    link->m_flags.setFlag(QtJambiLink::Flag::IsDependent, false);
+                }else{
+                    result << link;
+                }
+                it = m_dependentObjects.erase(it);
+            }else{
+                ++it;
+            }
+        }
+    }
+    return result;
+}
+
 void DependencyManagerObjectData::addConDestroyedObject(const QSharedPointer<QtJambiLink>& link){
     auto locker = QtJambiObjectData::writeLock();
     m_condestroyedObjects.insert(link.toWeakRef());
@@ -6757,7 +7126,7 @@ void QtJambiLink::unregisterConDestroyedObject(JNIEnv * env, const QObject* obje
 }
 
 void QtJambiLink::registerDependentObject(const QObject* object, const QSharedPointer<QtJambiLink>& link){
-    if(object && !link->isShell() && !link->isSmartPointer() && !link->m_flags.testFlag(Flag::IsDependent)){
+    if(object &&!link->isShell() && !link->isSmartPointer() && !link->m_flags.testFlag(Flag::IsDependent)){
         if(!link->isQObject()){
             DependencyManagerObjectData* dm = DependencyManagerObjectData::instance(object);
             dm->addDependentObject(link);
@@ -7111,15 +7480,16 @@ void PlainObjectLink::deleteNativeObject(JNIEnv *env, bool forced)
             clearAllDependencies(env);
         void* pointer;
         {
-            QtJambiLinkWriteLock locker;
+            QtJambiLinkPointerLock locker(this);
             pointer = m_pointer;
+            clearFastPointer();
             m_pointer = nullptr;
         }
         if(pointer){
             unregisterPointer(pointer);
             unregisterOffsets(pointer);
             m_flags.setFlag(Flag::IsPointerRegistered, false);
-            if(!m_flags.testFlag(Flag::NoNativeDeletion) && (m_flags.testFlag(Flag::JavaOwnership) || forced)){
+            if(!m_flags.testFlag(Flag::NoNativeDeletion) && (m_ownership==QtJambiLink::Ownership::Java || forced)){
                 deleteNow(env, pointer);
                 pointer = nullptr;
             }
@@ -7136,7 +7506,7 @@ void OwnedObjectLink<Super>::deleteNativeObject(JNIEnv *env, bool forced)
         if(!this->isShell())
             this->clearAllDependencies(env);
         bool nativeDeletion = !m_flags.testFlag(QtJambiLink::Flag::NoNativeDeletion)
-                && (m_flags.testFlag(QtJambiLink::Flag::JavaOwnership) || forced);
+                && (m_ownership==QtJambiLink::Ownership::Java || forced);
         OwnerInfo<Super> ownerInfo = clearPointer(nativeDeletion);
         this->unregisterPointer(ownerInfo.pointer);
         this->unregisterOffsets(ownerInfo.pointer);
@@ -7282,8 +7652,27 @@ void QObjectPlainPointerLink<pending>::init(JNIEnv* env, QSharedPointer<QtJambiL
             }
             QtJambiLink::resetDataLink(lud);
         }
+        ValueOwnerObjectData* newVud{nullptr};
         if(_isValueOwner && !vud)
-            vud = new ValueOwnerObjectData(object);
+            vud = newVud = new ValueOwnerObjectData(object);
+        // Another thread may link the same object between the check above (read lock) and
+        // setting the link data (write lock), e.g. a native thread attaching to the JVM while
+        // the creating thread wraps the returned QThread. Overwriting the other link data would
+        // delete it and invalidate the other thread's Java wrapper. Instead, use the other link
+        // as replacement if possible.
+        auto acceptConcurrentLink = [&](const QSharedPointer<QtJambiLink>& other) -> bool {
+            if(!replacement || !other)
+                return false;
+            if constexpr(pending){
+                jobject obj1 = this->getJavaObjectLocalRef(env);
+                jobject obj2 = other->getJavaObjectLocalRef(env);
+                if(!obj1 || !obj2 || env->IsSameObject(obj1, obj2)
+                        || !env->IsSameObject(env->GetObjectClass(obj1), env->GetObjectClass(obj2)))
+                    return false;
+            }
+            *replacement = other;
+            return true;
+        };
         if(this->isQThread() && object!=QCoreApplicationPrivate::theMainThread.loadRelaxed()){
             QThread* thread = static_cast<QThread*>(object);
             QSharedPointer<QtJambiLink> _this = *this;
@@ -7300,15 +7689,38 @@ void QObjectPlainPointerLink<pending>::init(JNIEnv* env, QSharedPointer<QtJambiL
                 }
                 lud = nullptr; // don't delete
             }else{
-                if constexpr(pending){
-                    lud = new ThreadLinkObjectData(thread, _this);
-                }else{
-                    lud = new MetaObjectThreadLinkObjectData(thread, _this, metaObject);
-                }
+                // The link data is only created when it is set: deleting an unset ThreadLinkObjectData
+                // would invalidate this link.
+                auto newLinkData = [&]() -> QtJambiLinkObjectData* {
+                    if constexpr(pending){
+                        return new ThreadLinkObjectData(thread, _this);
+                    }else{
+                        return new MetaObjectThreadLinkObjectData(thread, _this, metaObject);
+                    }
+                };
+                QSharedPointer<QtJambiLink> concurrentLink;
                 {
                     auto locker = QtJambiObjectData::writeLock();
                     data = QtJambiObjectData::userData<QThreadObjectData>(thread);
-                    lud = QtJambiObjectData::setUserData<QtJambiLinkObjectData>(thread, lud);
+                    if(replacement){
+                        if(QtJambiLinkObjectData* other = QtJambiObjectData::userData<QtJambiLinkObjectData>(thread))
+                            concurrentLink = other->link();
+                    }
+                    if(!concurrentLink){
+                        lud = QtJambiObjectData::setUserData<QtJambiLinkObjectData>(thread, newLinkData());
+                        if(vud)
+                            vud = QtJambiObjectData::setUserData<ValueOwnerObjectData>(object, vud);
+                    }
+                }
+                if(concurrentLink){
+                    if(acceptConcurrentLink(concurrentLink)){
+                        delete newVud;
+                        return;
+                    }
+                    // not replaceable: previous behavior
+                    QtJambiLinkObjectData* linkData = newLinkData();
+                    auto locker = QtJambiObjectData::writeLock();
+                    lud = QtJambiObjectData::setUserData<QtJambiLinkObjectData>(thread, linkData);
                     if(vud)
                         vud = QtJambiObjectData::setUserData<ValueOwnerObjectData>(object, vud);
                 }
@@ -7323,14 +7735,37 @@ void QObjectPlainPointerLink<pending>::init(JNIEnv* env, QSharedPointer<QtJambiL
                 }
                 lud = nullptr; // don't delete
             }else{
-                if constexpr(pending){
-                    lud = new LinkObjectData(*this);
-                }else{
-                    lud = new MetaObjectLinkObjectData(*this, metaObject);
-                }
+                // The link data is only created when it is set: deleting an unset LinkObjectData
+                // would invalidate this link.
+                auto newLinkData = [&]() -> QtJambiLinkObjectData* {
+                    if constexpr(pending){
+                        return new LinkObjectData(*this);
+                    }else{
+                        return new MetaObjectLinkObjectData(*this, metaObject);
+                    }
+                };
+                QSharedPointer<QtJambiLink> concurrentLink;
                 {
                     auto locker = QtJambiObjectData::writeLock();
-                    lud = QtJambiObjectData::setUserData<QtJambiLinkObjectData>(object, lud);
+                    if(replacement){
+                        if(QtJambiLinkObjectData* other = QtJambiObjectData::userData<QtJambiLinkObjectData>(object))
+                            concurrentLink = other->link();
+                    }
+                    if(!concurrentLink){
+                        lud = QtJambiObjectData::setUserData<QtJambiLinkObjectData>(object, newLinkData());
+                        if(vud)
+                            vud = QtJambiObjectData::setUserData<ValueOwnerObjectData>(object, vud);
+                    }
+                }
+                if(concurrentLink){
+                    if(acceptConcurrentLink(concurrentLink)){
+                        delete newVud;
+                        return;
+                    }
+                    // not replaceable: previous behavior
+                    QtJambiLinkObjectData* linkData = newLinkData();
+                    auto locker = QtJambiObjectData::writeLock();
+                    lud = QtJambiObjectData::setUserData<QtJambiLinkObjectData>(object, linkData);
                     if(vud)
                         vud = QtJambiObjectData::setUserData<ValueOwnerObjectData>(object, vud);
                 }
@@ -7547,8 +7982,9 @@ void PlainObjectSmartPointerLink<SmartPointer>::deleteNativeObject(JNIEnv *env, 
         }
         void* pointer;
         {
-            QtJambiLinkWriteLock locker;
+            QtJambiLinkPointerLock locker(this);
             pointer = this->m_pointer;
+            this->clearFastPointer();
             this->m_pointer = nullptr;
             this->m_smartPointer = SmartPointer<char>();
         }
@@ -7714,7 +8150,7 @@ void QObjectSmartPointerLink<SmartPointer>::deleteNativeObject(JNIEnv *env, bool
     QObject* obj;
     SharedPointerT shared_pointer;
     {
-        QtJambiLinkWriteLock locker;
+        QtJambiLinkPointerLock locker(this);
         if constexpr(std::is_same<SmartPointer<QObject>,QWeakPointer<QObject>>::value
                 || std::is_same<SmartPointer<QObject>,std::weak_ptr<QObject>>::value){
             shared_pointer = this->m_smartPointer.lock();
@@ -7723,6 +8159,7 @@ void QObjectSmartPointerLink<SmartPointer>::deleteNativeObject(JNIEnv *env, bool
         }
         this->m_smartPointer = SmartPointer<QObject>();
         obj = m_pointer;
+        this->clearFastPointer();
         m_pointer = nullptr;
     }
     if (obj && !isDeleteLater()){

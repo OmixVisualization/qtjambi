@@ -54,6 +54,17 @@ final class LibraryBundle {
     static void deployQml() {
     	List<String> paths = new ArrayList<>();
     	for(Library e : new ArrayList<>(libraryMap.values())) {
+    		// QML code may import modules of Qt libraries which are never used from Java (e.g. "import QtQuick").
+    		// Therefore, Qt libraries providing QML modules are extracted together with their QML modules
+    		// as soon as QtQml is loaded, not only when their Java classes are loaded.
+    		if(e.bundle().module()!=null && e.bundle().module().startsWith("qt.")
+    				&& !e.isLoaded() && e.isQmlExtracting() && e.isExtracting()) {
+        		try {
+					e.extract();
+				} catch (Throwable e1) {
+					throw new QLibraryNotLoadedError("Unable to extract library "+e.getName(), e1);
+				}
+    		}
         	if((e.isLoaded() || !e.isExtracting()) && e.isQmlExtracting()) {
         		try {
 					e.extractQml();
@@ -78,8 +89,12 @@ final class LibraryBundle {
 		    		String[] ipaths = importPath.split(File.pathSeparator);
 		    		allPaths.addAll(Arrays.asList(ipaths));
 		    	}
-		    	allPaths.addAll(paths);
-		    	QtUtilities.putenv("QML_IMPORT_PATH", String.join(File.pathSeparator, paths));
+		    	// keep the user's import paths (they take precedence) and append the extracted ones
+		    	for(String p : paths) {
+		    		if(!allPaths.contains(p))
+		    			allPaths.add(p);
+		    	}
+		    	QtUtilities.putenv("QML_IMPORT_PATH", String.join(File.pathSeparator, allPaths));
 			} catch (Throwable e1) {}
     	}
     }
@@ -98,17 +113,6 @@ final class LibraryBundle {
         		entry = eTarget;
         }
     	return entry;
-    }
-    
-    static void deploy(String path) {
-    	Library entry = libraryMap.get(path);
-    	if(entry!=null) {
-    		try {
-				entry.extract();
-			} catch (Throwable e) {
-				logger.throwing(LibraryUtility.class.getName(), "extracting library", e);
-			}
-    	}
     }
     
     private String compiler;
@@ -231,21 +235,16 @@ final class LibraryBundle {
 				case "library":
 					libraryEntry = new Library(name, depl);
 					depl.addLibrary(libraryEntry);
-					if(name.startsWith("plugins/containeraccess/")) {
-    	                if (libraryMap.get(name)==null)
-    		                libraryMap.put(name, libraryEntry);
-                	}else {
-	                	if(name.startsWith("lib/") || name.startsWith("bin/"))
-	                		name = name.substring(4);
-	                	Library old = libraryMap.get(name);
-	                	if (old != null && !old.depl.url.equals(sourceUrl)) {
-		                    throw new SpecificationException(String.format(
-		                    		"<library> '%1$s' is duplicated. Present in both '%2$s' and '%3$s'.", 
-		                    		name, sourceUrl, old.depl.url));
-		                }
-		                if (old==null)
-			                libraryMap.put(name, libraryEntry);
-                	}
+                	if(name.startsWith("lib/") || name.startsWith("bin/"))
+                		name = name.substring(4);
+                	Library old = libraryMap.get(name);
+                	if (old != null && !old.depl.url.equals(sourceUrl)) {
+	                    throw new SpecificationException(String.format(
+	                    		"<library> '%1$s' is duplicated. Present in both '%2$s' and '%3$s'.",
+	                    		name, sourceUrl, old.depl.url));
+	                }
+	                if (old==null)
+		                libraryMap.put(name, libraryEntry);
 					break;
 				case "qmllib":
 					depl.addQmlLibrary(name);
@@ -349,32 +348,35 @@ final class LibraryBundle {
 		private boolean loaded;
 	    
 	    public boolean isExtracting() {
-	    	synchronized(currentlyExtracting) {
-	    		Thread extractor = currentlyExtracting.get(this);
-	    		if(extractor!=null && extractor!=Thread.currentThread()) {
-	    			try {
-						this.wait();
-					} catch (InterruptedException e) {
-					}
-	    		}
-	    	}
+	    	awaitOtherExtractor();
 	    	synchronized(this.extractionFunctions) {
 	    		return !extractionFunctions.isEmpty();
 	    	}
 	    }
-	    
+
 	    public boolean isQmlExtracting() {
+	    	awaitOtherExtractor();
+	    	synchronized(this.qmlExtractionFunctions) {
+	    		return !qmlExtractionFunctions.isEmpty();
+	    	}
+	    }
+
+	    /**
+	     * Waits until no other thread is extracting this library.
+	     * extract() notifies on currentlyExtracting, so waiting has to happen on that monitor
+	     * (waiting on this without owning its monitor threw IllegalMonitorStateException).
+	     */
+	    private void awaitOtherExtractor() {
 	    	synchronized(currentlyExtracting) {
-	    		Thread extractor = currentlyExtracting.get(this);
-	    		if(extractor!=null && extractor!=Thread.currentThread()) {
+	    		Thread extractor;
+	    		while((extractor = currentlyExtracting.get(this))!=null && extractor!=Thread.currentThread()) {
 	    			try {
 	    				currentlyExtracting.wait();
 					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						break;
 					}
 	    		}
-	    	}
-	    	synchronized(this.qmlExtractionFunctions) {
-	    		return !qmlExtractionFunctions.isEmpty();
 	    	}
 	    }
 	    
@@ -395,6 +397,46 @@ final class LibraryBundle {
 	    
 	    interface ExtractionFunction{
 	    	void extract() throws Throwable;
+	    }
+
+	    /**
+	     * Runs the wrapped extraction at most once successfully, even if it is registered for several
+	     * libraries (e.g. a module's util files) or invoked by several threads at the same time.
+	     * Concurrent callers wait until the running extraction has finished, so two threads never
+	     * write the same file. A failed extraction may be retried by the next caller.
+	     */
+	    static final class OnceExtraction implements ExtractionFunction{
+	    	private final ExtractionFunction function;
+	    	private Thread running;
+	    	private boolean done;
+
+	    	OnceExtraction(ExtractionFunction function) {
+	    		this.function = Objects.requireNonNull(function);
+	    	}
+
+	    	@Override
+	    	public void extract() throws Throwable {
+	    		synchronized(this) {
+	    			while(running!=null && running!=Thread.currentThread()) {
+	    				this.wait();
+	    			}
+	    			// done, or reentrant call from the running thread
+	    			if(done || running!=null)
+	    				return;
+	    			running = Thread.currentThread();
+	    		}
+	    		boolean success = false;
+	    		try {
+	    			function.extract();
+	    			success = true;
+	    		}finally {
+	    			synchronized(this) {
+	    				done = success;
+	    				running = null;
+	    				this.notifyAll();
+	    			}
+	    		}
+	    	}
 	    }
 
 	    private final List<ExtractionFunction> extractionFunctions = new LinkedList<>();
@@ -447,16 +489,20 @@ final class LibraryBundle {
 						currentlyExtracting.put(this, Thread.currentThread());
 					}
 				}
-				first.extract();
-				if(extractor==null) {
-					synchronized(currentlyExtracting) {
-						currentlyExtracting.remove(this);
-						currentlyExtracting.notifyAll();
+				try {
+					first.extract();
+				}finally {
+					// also on failure, otherwise threads waiting in awaitOtherExtractor() would wait forever
+					if(extractor==null) {
+						synchronized(currentlyExtracting) {
+							currentlyExtracting.remove(this);
+							currentlyExtracting.notifyAll();
+						}
 					}
 				}
 			}
 		}
-		
+
 		public void extractQml() throws Throwable {
 			ExtractionFunction first = null;
 			while(true){
@@ -474,11 +520,14 @@ final class LibraryBundle {
 						currentlyExtracting.put(this, Thread.currentThread());
 					}
 				}
-				first.extract();
-				if(extractor==null) {
-					synchronized(currentlyExtracting) {
-						currentlyExtracting.remove(this);
-						currentlyExtracting.notifyAll();
+				try {
+					first.extract();
+				}finally {
+					if(extractor==null) {
+						synchronized(currentlyExtracting) {
+							currentlyExtracting.remove(this);
+							currentlyExtracting.notifyAll();
+						}
 					}
 				}
 			}

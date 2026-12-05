@@ -131,7 +131,13 @@ public class QNoSuchSlotException extends QConnectionException {
 
     private static Vector<Method> findPossibleFunctionRecursiveHelper(Class<?> cls,
             String functionName, String argumentTypes[], Vector<Method> res) {
-        Method methods[] = cls.getDeclaredMethods();
+        Method methods[];
+        try {
+            methods = cls.getDeclaredMethods();
+        }catch(LinkageError | TypeNotPresentException e) {
+            // types of a module required static which is not resolved at runtime
+            methods = new Method[0];
+        }
 
         for (Method m : methods) {
             if (!m.getName().equalsIgnoreCase(functionName))

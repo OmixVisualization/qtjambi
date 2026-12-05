@@ -141,6 +141,19 @@ void ModifyArgument::setNoImplicitCalls(bool newNoImplicitCalls)
     emit noImplicitCallsChanged();
 }
 
+bool ModifyArgument::getAutoType() const
+{
+    return autoType;
+}
+
+void ModifyArgument::setAutoType(bool newAutoType)
+{
+    if (autoType == newAutoType)
+        return;
+    autoType = newAutoType;
+    emit autoTypeChanged();
+}
+
 QString ModifyArgument::getComment() const
 {
     return comment;

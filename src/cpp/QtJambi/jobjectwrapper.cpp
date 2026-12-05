@@ -1123,7 +1123,7 @@ bool JObjectWrapper::operator<(jobject otherObject) const
     return false;
 }
 
-JObjectWrapper::JObjectWrapper() : m_data()
+JObjectWrapper::JObjectWrapper() noexcept : m_data()
 {
 }
 
@@ -1131,7 +1131,7 @@ JObjectWrapper::JObjectWrapper(const JObjectWrapper &wrapper) : m_data(wrapper.m
 {
 }
 
-JObjectWrapper::JObjectWrapper(JObjectWrapper &&wrapper) : m_data(std::move(wrapper.m_data))
+JObjectWrapper::JObjectWrapper(JObjectWrapper &&wrapper) noexcept : m_data(std::move(wrapper.m_data))
 {
 }
 
@@ -1202,7 +1202,7 @@ void JObjectWrapper::commitArray(){
         data->commitArray();
 }
 
-void JObjectWrapper::swap(JObjectWrapper& other){
+void JObjectWrapper::swap(JObjectWrapper& other) noexcept {
     m_data.swap(other.m_data);
 }
 
@@ -1453,7 +1453,7 @@ JCollectionWrapper& JCollectionWrapper::operator=(const JCollectionWrapper &wrap
     return *this;
 }
 
-JCollectionWrapper& JCollectionWrapper::operator=(JCollectionWrapper &&wrapper) {
+JCollectionWrapper& JCollectionWrapper::operator=(JCollectionWrapper &&wrapper) noexcept {
     m_data = std::move(wrapper.m_data);
     return *this;
 }
@@ -1597,7 +1597,7 @@ JMapWrapper& JMapWrapper::operator=(const JMapWrapper &wrapper) {
     return *this;
 }
 
-JMapWrapper& JMapWrapper::operator=(JMapWrapper &&wrapper) {
+JMapWrapper& JMapWrapper::operator=(JMapWrapper &&wrapper) noexcept {
     m_data = std::move(wrapper.m_data);
     return *this;
 }
@@ -1887,7 +1887,7 @@ JObjectArrayWrapper& JObjectArrayWrapper::operator=(const JObjectArrayWrapper &w
     return *this;
 }
 
-JObjectArrayWrapper& JObjectArrayWrapper::operator=(JObjectArrayWrapper &&wrapper) {
+JObjectArrayWrapper& JObjectArrayWrapper::operator=(JObjectArrayWrapper &&wrapper) noexcept {
     assign(std::move(wrapper));
     return *this;
 }
@@ -1942,11 +1942,10 @@ JObjectWrapperRef JObjectArrayWrapper::operator[](jsize index){
 }
 
 QDataStream &operator<<(QDataStream &out, const JObjectWrapper &myObj){
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         QtJambiExceptionHandler __exnhandler;
         try{
-            jobject jstream = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &out, typeid(QDataStream));
-            QTJAMBI_INVALIDATE_AFTER_USE(env, jstream);
+            jobject jstream = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &out, typeid(QDataStream));
             Java::QtJambi::MetaTypeUtility::writeSerializableJavaObject(env, jstream, myObj.object(env));
         }catch(const JavaException& exn){
             if(noExceptionForwarding(env)){
@@ -1964,11 +1963,10 @@ QDataStream &operator<<(QDataStream &out, const JObjectWrapper &myObj){
 }
 
 QDataStream &operator>>(QDataStream &in, JObjectWrapper &myObj){
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         QtJambiExceptionHandler __exnhandler;
         try{
-            jobject jstream = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &in, typeid(QDataStream));
-            QTJAMBI_INVALIDATE_AFTER_USE(env, jstream);
+            jobject jstream = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &in, typeid(QDataStream));
             jobject res = Java::QtJambi::MetaTypeUtility::readSerializableJavaObject(env, jstream);
             if(!res){
                 myObj = JObjectWrapper();
@@ -2019,11 +2017,10 @@ QDataStream &operator>>(QDataStream &in, JObjectWrapper &myObj){
 }
 
 QDebug operator<<(QDebug out, const JObjectWrapper &myObj){
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         QtJambiExceptionHandler __exnhandler;
         try{
-            jobject dstream = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &out, typeid(QDebug));
-            QTJAMBI_INVALIDATE_AFTER_USE(env, dstream);
+            jobject dstream = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &out, typeid(QDebug));
             Java::QtJambi::MetaTypeUtility::debugObject(env, dstream, myObj.object(env));
         }catch(const JavaException& exn){
             if(noExceptionForwarding(env)){
@@ -2070,7 +2067,7 @@ template<typename ArrayType>
 JArrayWrapper<ArrayType>::JArrayWrapper(const JArrayWrapper& other): JObjectWrapper(other) {}
 
 template<typename ArrayType>
-JArrayWrapper<ArrayType>::JArrayWrapper(JArrayWrapper&& other): JObjectWrapper(std::move(other)) {}
+JArrayWrapper<ArrayType>::JArrayWrapper(JArrayWrapper&& other) noexcept : JObjectWrapper(std::move(other)) {}
 
 template<typename ArrayType>
 JArrayWrapper<ArrayType>::JArrayWrapper(const JObjectWrapper& wrapper): JObjectWrapper() {

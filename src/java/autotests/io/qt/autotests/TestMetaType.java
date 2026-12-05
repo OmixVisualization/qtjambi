@@ -28,13 +28,22 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.*;
 import java.net.*;
 import java.util.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -42,14 +51,10 @@ import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestMetaType extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		testInitializeWithWidgets();
-    }
-	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQVariant() {
     	assertEquals(QMetaType.Type.Int.value(), QMetaType.qMetaTypeId(int.class));
     	assertEquals(QMetaType.Type.LongLong.value(), QMetaType.qMetaTypeId(long.class));
@@ -135,10 +140,10 @@ public class TestMetaType extends ApplicationInitializer {
     	c.dispose();
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testFromClassLoader() throws Exception {
-		Assume.assumeTrue("Qt version >= 6.0", QLibraryInfo.version().compareTo(new QVersionNumber(6,0))>=0);
-		Assume.assumeTrue("no qtjambi.antcontrib set", System.getProperties().stringPropertyNames().contains("qtjambi.antcontrib"));
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0))>=0, "Qt version >= 6.0");
+		Assumptions.assumeTrue(System.getProperties().stringPropertyNames().contains("qtjambi.antcontrib"), "no qtjambi.antcontrib set");
 		try(URLClassLoader cl = new URLClassLoader(new URL[]{new File(System.getProperty("qtjambi.antcontrib", ".")).toURI().toURL()})){
 			Class<?> cls2 = cl.loadClass("org.apache.tools.ant.taskdefs.Echo");
 			QtUtilities.usePackageContentAsGadgets(cls2.getPackage().getName());
@@ -150,7 +155,7 @@ public class TestMetaType extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testFlagsConnect() {
 		class Receiver extends QObject{
 			void onWindowStateChanged(Qt.WindowStates oldState, Qt.WindowStates newState) {
@@ -167,13 +172,13 @@ public class TestMetaType extends ApplicationInitializer {
 //		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testOwnership() {
 		QByteArray ba = (QByteArray)new QMetaType(QMetaType.Type.QByteArray).create();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(ba));
+		assertTrue(General.internalAccess.isJavaOwnership(ba), "not java ownership");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testWellTyped() {
 		assertEquals(new QMetaType(QMetaType.Type.QString), QMetaType.fromType(QString.class));
 		assertEquals(new QMetaType(QMetaType.Type.QVariant), QMetaType.fromType(QVariant.class));
@@ -181,7 +186,7 @@ public class TestMetaType extends ApplicationInitializer {
 		assertEquals(new QMetaType(QMetaType.Type.QVariant), QMetaType.fromObject(new QVariant()));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testRegisterStreams() {
     	try {
 			QMetaType.registerDataStreamOperators((QDataStream s, MetaValue value)->{
@@ -195,13 +200,9 @@ public class TestMetaType extends ApplicationInitializer {
 				value.s = s.readString();
 				return value;
 			});
-			try {
-				QMetaType.registerDataStreamOperators((QDataStream s, MetaValue value)->{}, s->null);
-				fail("RuntimeException expected to be thrown.");
-			} catch (RuntimeException e) {
-			}
+			assertThrows(RuntimeException.class, () -> QMetaType.registerDataStreamOperators((QDataStream s, MetaValue value)->{}, s->null));
 		} catch (IllegalArgumentException e1) {
-			if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+			if(!hasSerializableLambdas) {
 				QMetaType.registerDataStreamOperators(new QMetaType.DataStreamInFn<MetaValue>(){
 					private static final long serialVersionUID = 1L;
 					@Override
@@ -249,16 +250,11 @@ public class TestMetaType extends ApplicationInitializer {
 													}
 												});
     	try {
-	    	QMetaType.registerDebugStreamOperator((QDebug d, MetaValue value)->{
-	    		d.append("MetaValue [i=" + value.i + ", d=" + value.d + ", s=" + value.s + "]");
-	    	});
-	    	try {
-				QMetaType.registerDebugStreamOperator((QDebug s, MetaValue value)->{});
-				fail("RuntimeException expected to be thrown.");
-			} catch (RuntimeException e) {
-			}
+	    	QMetaType.registerDebugStreamOperator((QDebug d, MetaValue value)->
+	    		d.append("MetaValue [i=" + value.i + ", d=" + value.d + ", s=" + value.s + "]"));
+	    	assertThrows(RuntimeException.class, () -> QMetaType.registerDebugStreamOperator((QDebug s, MetaValue value)->{}));
 		} catch (IllegalArgumentException e1) {
-			if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+			if(!hasSerializableLambdas) {
 				QMetaType.registerDebugStreamOperator(new QMetaType.DebugStreamFn<MetaValue>(){
 					private static final long serialVersionUID = 1L;
 					@Override
@@ -289,7 +285,7 @@ public class TestMetaType extends ApplicationInitializer {
     	stream = new QDataStream(buffer, QIODevice.OpenModeFlag.ReadOnly);
     	MetaValue restored = stream.readObject(MetaValue.class);
     	stream.dispose();
-    	assertTrue(restored!=null);
+    	assertNotNull(restored);
     	assertEquals(mvalue.i, restored.i);
     	assertEquals(mvalue.d, restored.d, 0.01);
     	assertEquals(mvalue.s, restored.s);
@@ -310,7 +306,7 @@ public class TestMetaType extends ApplicationInitializer {
     	stream = new QDataStream(buffer, QIODevice.OpenModeFlag.ReadOnly);
     	SerializableMetaValue srestored = stream.readObject(SerializableMetaValue.class);
     	stream.dispose();
-    	assertTrue(srestored!=null);
+    	assertNotNull(srestored);
     	assertEquals(svalue.i, srestored.i);
     	assertEquals(svalue.d, srestored.d, 0.01);
     	assertEquals(svalue.s, srestored.s);
@@ -320,45 +316,23 @@ public class TestMetaType extends ApplicationInitializer {
     	}
     	assertEquals("SerializableMetaValue [i=" + svalue.i + ", d=" + svalue.d + ", s=" + svalue.s + "]", string.toString());
     	
-    	try {
-			QMetaType.registerDataStreamOperators((QDataStream s, QRect value)->{}, s->(QRect)null);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			QMetaType.registerDataStreamOperators((QDataStream s, QWindow value)->{}, s->(QWindow)null);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			QMetaType.registerDataStreamOperators((QDataStream s, QCoreApplication value)->{}, s->(QCoreApplication)null);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			QMetaType.registerDataStreamOperators((QDataStream s, MyObject value)->{}, s->(MyObject)null);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
-			QMetaType.registerDataStreamOperators((QDataStream s, int[] value)->{}, s->(int[])null);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-		}
-    	try {
+    	assertThrows(IllegalArgumentException.class, () -> QMetaType.registerDataStreamOperators((QDataStream s, QRect value)->{}, s->(QRect)null));
+    	assertThrows(IllegalArgumentException.class, () -> QMetaType.registerDataStreamOperators((QDataStream s, QWindow value)->{}, s->(QWindow)null));
+    	assertThrows(IllegalArgumentException.class, () -> QMetaType.registerDataStreamOperators((QDataStream s, QCoreApplication value)->{}, s->(QCoreApplication)null));
+    	assertThrows(IllegalArgumentException.class, () -> QMetaType.registerDataStreamOperators((QDataStream s, MyObject value)->{}, s->(MyObject)null));
+    	assertThrows(IllegalArgumentException.class, () -> QMetaType.registerDataStreamOperators((QDataStream s, int[] value)->{}, s->(int[])null));
+    	assertThrows(IllegalArgumentException.class, () -> {
     		@SuppressWarnings({ "unchecked", "rawtypes" })
 			QMetaType.DataStreamInFn<Object> infn = (QMetaType.DataStreamInFn)(QMetaType.DataStreamInFn<T1>)(QDataStream s, T1 value)->{};
     		@SuppressWarnings({ "unchecked", "rawtypes" })
 			QMetaType.DataStreamOutFn<Object> outfn = (QMetaType.DataStreamOutFn)(QMetaType.DataStreamOutFn<T2>)s->(T2)null;
 			QMetaType.registerDataStreamOperators(infn, outfn);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-		}
+    	});
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testMetaTypeMetaObject() {
-		Assume.assumeTrue("Qt version >= 6.0", QLibraryInfo.version().compareTo(new QVersionNumber(6,0))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0))>=0, "Qt version >= 6.0");
 		QMetaObject mo = QMetaObject.forType(MyObject.class);
 		QMetaMethod mtd = mo.method("subObject");
 		QMetaType returnMetaType = new QMetaType(mtd.returnType());
@@ -367,7 +341,7 @@ public class TestMetaType extends ApplicationInitializer {
 		assertEquals(QMetaObject.forType(SubObject.class), rmo);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testMetaTypeOfJavaMap() {
 		QMetaType hashType = QMetaType.fromType(QHash.class, QMetaType.fromType(ThreadGroup.class), QMetaType.fromType(String.class));
 		assertTrue(hashType.isValid());
@@ -375,71 +349,71 @@ public class TestMetaType extends ApplicationInitializer {
 		QMetaObject.forType(JavaMapCarrier.class).properties().forEach(p->System.out.println(p.typeName()+" "+p.name()+": Readable="+p.isReadable()+", Writable="+p.isWritable()+", Bindable="+p.isBindable()+", Notify="+p.notifySignal()));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testScopedPointer() {
 		QMetaType smartPointerType = QMetaType.fromType(QScopedPointer.class, QMetaType.fromType(QObject.class));
-		assertFalse(""+smartPointerType.name(), smartPointerType.isValid());
+		assertFalse(smartPointerType.isValid(), ""+smartPointerType.name());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testScopedArrayPointer() {
 		QMetaType smartPointerType = QMetaType.fromType(QScopedArrayPointer.class, QMetaType.fromType(QSize.class));
-		assertFalse(""+smartPointerType.name(), smartPointerType.isValid());
+		assertFalse(smartPointerType.isValid(), ""+smartPointerType.name());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQPointer() {
 		QMetaType smartPointerType = QMetaType.fromType(QPointer.class, QMetaType.fromType(QObject.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QObject qobj = new QObject();
 		QVariant variant = TestQVariant.createVariant(smartPointerType, qobj);
 		assertEquals(qobj, variant.value());
 		smartPointerType = QMetaType.fromType(QPointer.class, QMetaType.fromType(QSize.class));
 		assertFalse(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		smartPointerType = QMetaType.fromType(QPointer.class, QMetaType.fromType(QGraphicsItem.class));
 		assertFalse(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testSharedPointer() {
 		QMetaType smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QObject.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QObject qobj = new QObject();
 		QVariant variant = TestQVariant.createVariant(smartPointerType, qobj);
 		assertEquals(qobj, variant.value());
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QSize.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QSize size = new QSize(1,2);
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, size);
-		assertTrue(size==variant.value());
+		assertSame(size,variant.value());
 		assertEquals(size, variant.value(QSize.class));
 		assertTrue(variant.convert(QSize.class));
 		assertEquals(size, variant.value());
-		assertFalse(size==variant.value());
+		assertNotSame(size,variant.value());
 		variant.dispose();
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QGraphicsItem.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QGraphicsItem item = new QGraphicsPathItem();
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, item);
-		assertTrue(item==variant.value());
-		assertTrue(item==variant.value(QGraphicsItem.class));
+		assertSame(item,variant.value());
+		assertSame(item,variant.value(QGraphicsItem.class));
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(int.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, 5);
 		assertEquals(5, variant.value());
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(String.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, "Test");
 		assertEquals("Test", ""+variant.value());
@@ -447,12 +421,12 @@ public class TestMetaType extends ApplicationInitializer {
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, qstring);
 		assertEquals(qstring, variant.value());
-		assertTrue(qstring==variant.value());
+		assertSame(qstring,variant.value());
 		assertEquals(qstring, variant.value(QString.class));
 		variant.dispose();
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QVariant.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, "Test3");
 		assertEquals(new QVariant("Test3"), variant.value());
@@ -464,48 +438,48 @@ public class TestMetaType extends ApplicationInitializer {
 		qstring = new QString("Test4");
 		variant = TestQVariant.createVariant(smartPointerType, qstring);
 		assertEquals(qstring, ((QVariant)variant.value()).value());
-		assertFalse(qstring==((QVariant)variant.value()).value());
-		assertTrue(variant.value(QVariant.class)!=null);
+		assertNotSame(qstring,((QVariant)variant.value()).value());
+		assertNotNull(variant.value(QVariant.class));
 		variant.dispose();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testWeakPointer() {
 		QMetaType smartPointerType = QMetaType.fromType(QWeakPointer.class, QMetaType.fromType(QObject.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QObject qobj = new QObject();
 		QVariant variant = TestQVariant.createVariant(smartPointerType, qobj);
 		assertEquals(qobj, variant.value());
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QSize.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QSize size = new QSize(1,2);
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, size);
-		assertTrue(size==variant.value());
+		assertSame(size,variant.value());
 		assertEquals(size, variant.value(QSize.class));
 		assertTrue(variant.convert(QSize.class));
 		assertEquals(size, variant.value());
-		assertFalse(size==variant.value());
+		assertNotSame(size,variant.value());
 		variant.dispose();
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QGraphicsItem.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		QGraphicsItem item = new QGraphicsPathItem();
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, item);
-		assertTrue(item==variant.value());
-		assertTrue(item==variant.value(QGraphicsItem.class));
+		assertSame(item,variant.value());
+		assertSame(item,variant.value(QGraphicsItem.class));
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(int.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, 5);
 		assertEquals(5, variant.value());
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(String.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, "Test");
 		assertEquals("Test", ""+variant.value());
@@ -513,12 +487,12 @@ public class TestMetaType extends ApplicationInitializer {
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, qstring);
 		assertEquals(qstring, variant.value());
-		assertTrue(qstring==variant.value());
+		assertSame(qstring,variant.value());
 		assertEquals(qstring, variant.value(QString.class));
 		variant.dispose();
 		smartPointerType = QMetaType.fromType(QSharedPointer.class, QMetaType.fromType(QVariant.class));
 		assertTrue(smartPointerType.isValid());
-		assertEquals(null, smartPointerType.create());
+		assertNull(smartPointerType.create());
 		variant.dispose();
 		variant = TestQVariant.createVariant(smartPointerType, "Test3");
 		assertEquals(new QVariant("Test3"), variant.value());
@@ -530,10 +504,10 @@ public class TestMetaType extends ApplicationInitializer {
 		qstring = new QString("Test4");
 		variant = TestQVariant.createVariant(smartPointerType, qstring);
 		assertEquals(qstring, ((QVariant)variant.value()).value());
-		assertFalse(qstring==((QVariant)variant.value()).value());
-		assertTrue(variant.value(QVariant.class)!=null);
+		assertNotSame(qstring,((QVariant)variant.value()).value());
+		assertNotNull(variant.value(QVariant.class));
 		variant.dispose();
-	}@Test
+	}@org.junit.jupiter.api.Test
     public void testRegisterValueType() {
     	QMetaType metaType = QMetaType.fromType(CloneableMetaValue.class);
     	CloneableMetaValue v1 = (CloneableMetaValue)metaType.create();
@@ -541,9 +515,9 @@ public class TestMetaType extends ApplicationInitializer {
     	v1.i = 9;
     	v1.s = "TEST";
     	CloneableMetaValue v2 = (CloneableMetaValue)metaType.create(v1);
-    	Assert.assertEquals(v1.i, v2.i);
-    	Assert.assertEquals(0.000001, v1.d, v2.d);
-    	Assert.assertEquals(v1.s, v2.s);
+    	Assertions.assertEquals(v1.i, v2.i);
+    	Assertions.assertEquals(0.000001, v1.d, v2.d);
+    	Assertions.assertEquals(v1.s, v2.s);
     	
     	try {
 	    	QMetaType.registerDataStreamOperators((QDataStream s, CloneableMetaValue value)->{
@@ -558,7 +532,7 @@ public class TestMetaType extends ApplicationInitializer {
 				return value;
 			});
 		} catch (IllegalArgumentException e1) {
-			if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+			if(!hasSerializableLambdas) {
 				QMetaType.registerDataStreamOperators(new QMetaType.DataStreamInFn<CloneableMetaValue>(){
 					private static final long serialVersionUID = 1L;
 					@Override
@@ -585,16 +559,11 @@ public class TestMetaType extends ApplicationInitializer {
 		}
     	
     	try {
-	    	QMetaType.registerDebugStreamOperator((QDebug d, CloneableMetaValue value)->{
-	    		d.append("CloneableMetaValue [i=" + value.i + ", d=" + value.d + ", s=" + value.s + "]");
-	    	});
-	    	try {
-				QMetaType.registerDebugStreamOperator((QDebug s, CloneableMetaValue value)->{});
-				fail("RuntimeException expected to be thrown.");
-			} catch (RuntimeException e) {
-			}
+	    	QMetaType.registerDebugStreamOperator((QDebug d, CloneableMetaValue value)->
+	    		d.append("CloneableMetaValue [i=" + value.i + ", d=" + value.d + ", s=" + value.s + "]"));
+	    	assertThrows(RuntimeException.class, () -> QMetaType.registerDebugStreamOperator((QDebug s, CloneableMetaValue value)->{}));
 		} catch (IllegalArgumentException e1) {
-			if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+			if(!hasSerializableLambdas) {
 				QMetaType.registerDebugStreamOperator(new QMetaType.DebugStreamFn<CloneableMetaValue>(){
 					private static final long serialVersionUID = 1L;
 					@Override
@@ -613,7 +582,7 @@ public class TestMetaType extends ApplicationInitializer {
     	stream = new QDataStream(buffer, QIODevice.OpenModeFlag.ReadOnly);
     	CloneableMetaValue restored = stream.readObject(CloneableMetaValue.class);
     	stream.dispose();
-    	assertTrue(restored instanceof CloneableMetaValue);
+    	assertInstanceOf(CloneableMetaValue.class, restored);
     	assertEquals(v2.i, restored.i);
     	assertEquals(v2.d, restored.d, 0.01);
     	assertEquals(v2.s, restored.s);
@@ -621,11 +590,11 @@ public class TestMetaType extends ApplicationInitializer {
     	QList<CloneableMetaValue> list = new QList<>(CloneableMetaValue.class);
     	list.resize(10);
     	for (CloneableMetaValue v : list) {
-			assertTrue(v!=null);
+			assertNotNull(v);
 		}
     	
     	QMetaObject mo = QMetaObject.forType(CloneableMetaValue.class);
-    	Assert.assertEquals(3, mo.properties().size());
+    	Assertions.assertEquals(3, mo.properties().size());
     	
     	class CloneableMetaValueHolder extends QObject{
     		public final Signal1<CloneableMetaValue> metaValueChanged = new Signal1<>();
@@ -636,22 +605,22 @@ public class TestMetaType extends ApplicationInitializer {
     	CloneableMetaValueHolder holder = new CloneableMetaValueHolder();
     	QMetaProperty prop = holder.metaObject().property("metaValue");
     	assertTrue(prop!=null && prop.isValid());
-    	Assert.assertEquals(metaType, prop.metaType());
+    	Assertions.assertEquals(metaType, prop.metaType());
     	QMetaMethod signal = holder.metaObject().method("metaValueChanged", CloneableMetaValue.class);
     	assertTrue(signal!=null && signal.isValid());
-    	Assert.assertEquals(metaType, signal.parameterMetaType(0));
-    	assertTrue(holder.metaValue.value()!=null);
+    	Assertions.assertEquals(metaType, signal.parameterMetaType(0));
+    	assertNotNull(holder.metaValue.value());
     	CloneableMetaValue[] received = {null};
     	holder.metaValueChanged.connect(c->{received[0] = c;});
     	holder.metaValue.setValue(v2);
-    	assertTrue(v2!=received[0]);
-    	Assert.assertEquals(v2, received[0]);
+    	assertNotSame(v2,received[0]);
+    	Assertions.assertEquals(v2, received[0]);
     	holder.metaValue2Changed.connect(()->{received[0] = null;});
     	holder.metaValue2.setValue(v2);
-    	Assert.assertEquals(null, received[0]);
+    	Assertions.assertNull(received[0]);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testRegisterIOValueType() {
     	QMetaType metaType = QMetaType.fromType(IOCloneableMetaValue.class);
     	IOCloneableMetaValue v1 = (IOCloneableMetaValue)metaType.create();
@@ -659,9 +628,9 @@ public class TestMetaType extends ApplicationInitializer {
     	v1.i = 9;
     	v1.s = "TEST";
     	IOCloneableMetaValue v2 = (IOCloneableMetaValue)metaType.create(v1);
-    	Assert.assertEquals(v1.i, v2.i);
-    	Assert.assertEquals(0.000001, v1.d, v2.d);
-    	Assert.assertEquals(v1.s, v2.s);
+    	Assertions.assertEquals(v1.i, v2.i);
+    	Assertions.assertEquals(0.000001, v1.d, v2.d);
+    	Assertions.assertEquals(v1.s, v2.s);
     	QByteArray buffer = new QByteArray();
     	QDataStream stream = new QDataStream(buffer, QIODevice.OpenModeFlag.WriteOnly);
     	stream.writeObject(v2);
@@ -669,7 +638,7 @@ public class TestMetaType extends ApplicationInitializer {
     	stream = new QDataStream(buffer, QIODevice.OpenModeFlag.ReadOnly);
     	IOCloneableMetaValue restored = stream.readObject(IOCloneableMetaValue.class);
     	stream.dispose();
-    	assertTrue(restored!=null);
+    	assertNotNull(restored);
     	assertEquals(v2.i, restored.i);
     	assertEquals(v2.d, restored.d, 0.01);
     	assertEquals(v2.s, restored.s);
@@ -677,18 +646,18 @@ public class TestMetaType extends ApplicationInitializer {
     	QList<IOCloneableMetaValue> list = new QList<>(IOCloneableMetaValue.class);
     	list.resize(10);
     	for (IOCloneableMetaValue v : list) {
-			assertTrue(v!=null);
+			assertNotNull(v);
 		}
     	list.at(0).s = "TEST";
-    	assertEquals(list.at(0).s, null);
+    	assertNull(list.at(0).s);
     	list.insert(0, v1);
-		assertTrue(v1!=list.at(0));
-    	Assert.assertEquals(v1.i, list.at(0).i);
-    	Assert.assertEquals(0.000001, v1.d, list.at(0).d);
-    	Assert.assertEquals(v1.s, list.at(0).s);
+		assertNotSame(v1,list.at(0));
+    	Assertions.assertEquals(v1.i, list.at(0).i);
+    	Assertions.assertEquals(0.000001, v1.d, list.at(0).d);
+    	Assertions.assertEquals(v1.s, list.at(0).s);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testRegisterSerializableValueType() {
     	QMetaType metaType = QMetaType.fromType(SerializableCloneableMetaValue.class);
     	SerializableCloneableMetaValue v1 = (SerializableCloneableMetaValue)metaType.create();
@@ -696,9 +665,9 @@ public class TestMetaType extends ApplicationInitializer {
     	v1.i = 9;
     	v1.s = "TEST";
     	SerializableCloneableMetaValue v2 = (SerializableCloneableMetaValue)metaType.create(v1);
-    	Assert.assertEquals(v1.i, v2.i);
-    	Assert.assertEquals(0.000001, v1.d, v2.d);
-    	Assert.assertEquals(v1.s, v2.s);
+    	Assertions.assertEquals(v1.i, v2.i);
+    	Assertions.assertEquals(0.000001, v1.d, v2.d);
+    	Assertions.assertEquals(v1.s, v2.s);
     	QByteArray buffer = new QByteArray();
     	QDataStream stream = new QDataStream(buffer, QIODevice.OpenModeFlag.WriteOnly);
     	stream.writeObject(v2);
@@ -706,7 +675,7 @@ public class TestMetaType extends ApplicationInitializer {
     	stream = new QDataStream(buffer, QIODevice.OpenModeFlag.ReadOnly);
     	SerializableCloneableMetaValue restored = stream.readObject(SerializableCloneableMetaValue.class);
     	stream.dispose();
-    	assertTrue(restored!=null);
+    	assertNotNull(restored);
     	assertEquals(v2.i, restored.i);
     	assertEquals(v2.d, restored.d, 0.01);
     	assertEquals(v2.s, restored.s);
@@ -714,18 +683,18 @@ public class TestMetaType extends ApplicationInitializer {
     	QList<SerializableCloneableMetaValue> list = new QList<>(SerializableCloneableMetaValue.class);
     	list.resize(10);
     	for (SerializableCloneableMetaValue v : list) {
-			assertTrue(v!=null);
+			assertNotNull(v);
 		}
     	list.at(0).s = "TEST";
-    	assertEquals(list.at(0).s, null);
+    	assertNull(list.at(0).s);
     	list.insert(0, v1);
-		assertTrue(v1!=list.at(0));
-    	Assert.assertEquals(v1.i, list.at(0).i);
-    	Assert.assertEquals(0.000001, v1.d, list.at(0).d);
-    	Assert.assertEquals(v1.s, list.at(0).s);
+		assertNotSame(v1,list.at(0));
+    	Assertions.assertEquals(v1.i, list.at(0).i);
+    	Assertions.assertEquals(0.000001, v1.d, list.at(0).d);
+    	Assertions.assertEquals(v1.s, list.at(0).s);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testRegisterContainerMetaType() {
     	QMetaType type = QMetaType.fromObject(new QHash<>(String.class, Iface.class));
     	System.out.println(type);
@@ -743,9 +712,6 @@ public class TestMetaType extends ApplicationInitializer {
 		}
     }
     
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetaType.class.getName());
-    }
 	
 	static class SubObject extends QObject{
 	}

@@ -31,200 +31,94 @@
 #define QTJAMBILOCATION_HASHES_H
 
 #include <QtJambiCore/hashes.h>
-#include <QtLocation/QtLocation>
+#include <QtLocation/QPlaceUser>
+#include <QtLocation/QPlaceContentRequest>
+#include <QtLocation/QPlaceRatings>
+#include <QtLocation/QPlaceIcon>
+#include <QtLocation/QPlaceSearchResult>
+#include <QtLocation/QPlaceContactDetail>
+#include <QtLocation/QPlaceCategory>
+#include <QtLocation/QPlaceAttribute>
+#include <QtLocation/QGeoRouteRequest>
+#include <QtLocation/QPlace>
+#include <QtLocation/QPlaceMatchRequest>
+#include <QtLocation/QPlaceSearchRequest>
+#include <QtLocation/QGeoRouteSegment>
+#include <QtLocation/QGeoRoute>
+#include <QtLocation/QGeoManeuver>
 #include <QtJambiPositioning/hashes.h>
 
 inline size_t qHash(const QPlaceUser &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.userId());
-    return seed;
+    return qHashMulti(seed, value.name(), value.userId());
 }
 
 inline size_t qHash(const QPlaceContentRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.placeId());
-    seed = hash(seed, value.limit());
-    seed = hash(seed, value.contentType());
-    return seed;
+    return qHashMulti(seed, value.placeId(), value.limit(), value.contentType());
 }
 
 inline size_t qHash(const QPlaceRatings &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.count());
-    seed = hash(seed, value.average());
-    seed = hash(seed, value.maximum());
-    return seed;
+    return qHashMulti(seed, value.isEmpty(), value.count(), value.average(), value.maximum());
 }
 
 inline size_t qHash(const QPlaceIcon &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.url());
-    return seed;
+    return qHashMulti(seed, value.isEmpty(), value.url());
 }
 
 inline size_t qHash(const QPlaceSearchResult &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.icon());
-    seed = hash(seed, value.type());
-    seed = hash(seed, value.title());
-    return seed;
+    return qHashMulti(seed, value.icon(), value.type(), value.title());
 }
 
 inline size_t qHash(const QPlaceContactDetail &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.label());
-    seed = hash(seed, value.value());
-    return seed;
+    return qHashMulti(seed, value.label(), value.value());
 }
 
 inline size_t qHash(const QPlaceCategory &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.icon());
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.categoryId());
-    seed = hash(seed, value.visibility());
-    return seed;
+    return qHashMulti(seed, value.icon(), value.name(), value.isEmpty(), value.categoryId(), value.visibility());
 }
 
 inline size_t qHash(const QPlaceAttribute &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.text());
-    seed = hash(seed, value.label());
-    seed = hash(seed, value.isEmpty());
-    return seed;
+    return qHashMulti(seed, value.text(), value.label(), value.isEmpty());
 }
 
 inline size_t qHash(const QPlaceSupplier &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.url());
-    seed = hash(seed, value.icon());
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.supplierId());
-    seed = hash(seed, value.isEmpty());
-    return seed;
+    return qHashMulti(seed, value.url(), value.icon(), value.name(),
+                      value.supplierId(), value.isEmpty());
 }
 
 inline size_t qHash(const QGeoRouteRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.waypoints());
-    seed = hash(seed, value.travelModes());
-    seed = hash(seed, value.excludeAreas());
-    seed = hash(seed, value.featureTypes());
-    seed = hash(seed, value.departureTime());
-    seed = hash(seed, value.segmentDetail());
-    seed = hash(seed, value.maneuverDetail());
-    seed = hash(seed, value.routeOptimization());
-    seed = hash(seed, value.numberAlternativeRoutes());
-    return seed;
+    return qHashMulti(seed, value.waypoints(), value.travelModes(), value.excludeAreas(),
+                      value.featureTypes(), value.departureTime(), value.segmentDetail(),
+                      value.maneuverDetail(), value.routeOptimization(), value.numberAlternativeRoutes());
 }
 
 inline size_t qHash(const QPlace &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.icon());
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.placeId());
-    seed = hash(seed, value.ratings());
-    seed = hash(seed, value.location());
-    seed = hash(seed, value.supplier());
-    seed = hash(seed, value.categories());
-    seed = hash(seed, value.primaryFax());
-    seed = hash(seed, value.visibility());
-    seed = hash(seed, value.attribution());
-    seed = hash(seed, value.contactTypes());
-    seed = hash(seed, value.primaryEmail());
-    seed = hash(seed, value.primaryPhone());
-    seed = hash(seed, value.detailsFetched());
-    seed = hash(seed, value.primaryWebsite());
-    seed = hash(seed, value.extendedAttributeTypes());
-    return seed;
+    return qHashMulti(seed, value.icon(), value.name(), value.isEmpty(), value.placeId(),
+                      value.ratings(), value.location(), value.supplier(), value.categories(),
+                      value.primaryFax(), value.visibility(), value.attribution(), value.contactTypes(),
+                      value.primaryEmail(), value.primaryPhone(), value.detailsFetched(), value.primaryWebsite(),
+                      value.extendedAttributeTypes());
 }
 
 inline size_t qHash(const QPlaceMatchRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.places());
-    return seed;
+    return qHash(value.places(), seed);
 }
 
 inline size_t qHash(const QPlaceSearchRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.limit());
-    seed = hash(seed, value.categories());
-    seed = hash(seed, value.searchArea());
-    seed = hash(seed, value.searchTerm());
-    seed = hash(seed, value.relevanceHint());
-    seed = hash(seed, value.visibilityScope());
-    seed = hash(seed, value.recommendationId());
-    return seed;
+    return qHashMulti(seed, value.limit(), value.categories(), value.searchArea(),
+                      value.searchTerm(), value.relevanceHint(), value.visibilityScope(), value.recommendationId());
 }
 
 #if !defined(QTJAMBI_GENERATOR_RUNNING)
@@ -233,135 +127,28 @@ size_t variantHash(const QVariant& v, size_t seed = 0);
 }
 #endif
 
-inline size_t qHash(const QPlaceContent &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.type());
-    for(QPlaceContent::DataTag tag : value.dataTags()){
-        seed = hash(seed, tag);
-        QVariant variant = value.value(tag);
-        if(variant.isValid()){
-            switch(tag){
-            case QPlaceContent::ContentSupplier:
-                seed = hash(seed, variant.value<QPlaceSupplier>());
-                break;
-            case QPlaceContent::ContentUser:
-                seed = hash(seed, variant.value<QPlaceUser>());
-                break;
-            case QPlaceContent::ReviewTitle:
-            case QPlaceContent::ReviewText:
-            case QPlaceContent::ReviewLanguage:
-            case QPlaceContent::ReviewRating:
-            case QPlaceContent::ReviewId:
-            case QPlaceContent::EditorialLanguage:
-            case QPlaceContent::EditorialTitle:
-            case QPlaceContent::EditorialText:
-            case QPlaceContent::ImageId:
-            case QPlaceContent::ImageUrl:
-            case QPlaceContent::ImageMimeType:
-            case QPlaceContent::ContentAttribution:
-                seed = hash(seed, variant.value<QString>());
-                break;
-             break;
-            case QPlaceContent::ReviewDateTime:
-                seed = hash(seed, variant.value<QDateTime>());
-                break;
-            default:
-                if(variant.metaType()==QMetaType::fromType<QString>()){
-                    seed = hash(seed, variant.value<QString>());
-                } else if(variant.metaType()==QMetaType::fromType<char>()){
-                    seed = hash(seed, variant.value<char>());
-                } else if(variant.metaType()==QMetaType::fromType<uchar>()){
-                    seed = hash(seed, variant.value<uchar>());
-                } else if(variant.metaType()==QMetaType::fromType<signed char>()){
-                    seed = hash(seed, variant.value<signed char>());
-                } else if(variant.metaType()==QMetaType::fromType<qint16>()){
-                    seed = hash(seed, variant.value<qint16>());
-                } else if(variant.metaType()==QMetaType::fromType<quint16>()){
-                    seed = hash(seed, variant.value<quint16>());
-                } else if(variant.metaType()==QMetaType::fromType<qint32>()){
-                    seed = hash(seed, variant.value<qint32>());
-                } else if(variant.metaType()==QMetaType::fromType<quint32>()){
-                    seed = hash(seed, variant.value<quint32>());
-                } else if(variant.metaType()==QMetaType::fromType<float>()){
-                    seed = hash(seed, variant.value<float>());
-                } else if(variant.metaType()==QMetaType::fromType<double>()){
-                    seed = hash(seed, variant.value<double>());
-                } else if(variant.metaType()==QMetaType::fromType<QChar>()){
-                    seed = hash(seed, variant.value<QChar>());
-                } else if(variant.metaType()==QMetaType::fromType<QDateTime>()){
-                    seed = hash(seed, variant.value<QDateTime>());
-                } else if(variant.metaType()==QMetaType::fromType<QDate>()){
-                    seed = hash(seed, variant.value<QDate>());
-                } else if(variant.metaType()==QMetaType::fromType<QTime>()){
-                    seed = hash(seed, variant.value<QTime>());
-                } else if(variant.metaType()==QMetaType::fromType<QUrl>()){
-                    seed = hash(seed, variant.value<QUrl>());
-                }else{
-                    seed = QtJambiLocationPrivate::variantHash(variant, seed);
-                }
-                break;
-            }
-        }
-    }
-    return seed;
-}
+size_t qHash(const QPlaceContent &value, size_t seed = 0);
 
 inline size_t qHash(const QGeoManeuver &value, size_t seed = 0)
 {
     if(!value.isValid())
         return seed;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.position());
-    seed = hash(seed, value.waypoint());
-    seed = hash(seed, value.instructionText());
-    seed = hash(seed, value.timeToNextInstruction());
-    seed = hash(seed, value.distanceToNextInstruction());
-    return seed;
+    return qHashMulti(seed, value.position(), value.waypoint(), value.instructionText(),
+                      value.timeToNextInstruction(), value.distanceToNextInstruction());
 }
 
 inline size_t qHash(const QGeoRouteSegment &value, size_t seed = 0)
 {
     if(!value.isValid())
         return seed;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.path());
-    seed = hash(seed, value.maneuver());
-    seed = hash(seed, value.travelTime());
-    seed = hash(seed, value.distance());
-    seed = hash(seed, value.isLegLastSegment());
-    return seed;
+    return qHashMulti(seed, value.path(), value.maneuver(), value.travelTime(), value.distance(), value.isLegLastSegment());
 }
 
 inline size_t qHash(const QGeoRoute &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.path());
-    seed = hash(seed, value.bounds());
-    seed = hash(seed, value.request());
-    seed = hash(seed, value.routeId());
-    seed = hash(seed, value.distance());
-    seed = hash(seed, value.routeLegs());
-    seed = hash(seed, value.travelMode());
-    seed = hash(seed, value.travelTime());
-    seed = hash(seed, value.firstRouteSegment());
-    return seed;
+    return qHashMulti(seed, value.path(), value.bounds(), value.request(), value.routeId(),
+                      value.distance(), value.routeLegs(), value.travelMode(), value.travelTime(),
+                      value.firstRouteSegment());
 }
 
 #endif // QTJAMBI_LOCATION_HASHES_H

@@ -175,7 +175,7 @@ public class QMakeTask extends Task {
 
         if(qtjambiModules != null) {
             if(qtjambiModules.indexOf('{') >= 0) // windows name does not like (unescaped) "{" character this creates
-                getProject().log(this, "QTJAMBI_MODULE not exported as value is: " + qtjambiModules, Project.MSG_INFO);
+                AntUtil.log(this, "QTJAMBI_MODULE not exported as value is: " + qtjambiModules, Project.MSG_INFO);
             else {
             	for(String cfg : qtjambiModules.split(","))
             		parameters.add("QTJAMBI_MODULE+=" + cfg);
@@ -192,6 +192,9 @@ public class QMakeTask extends Task {
         	}
         }
         
+        // Android release libraries: stripping and debug info files (src/cpp/QtJambi/android_strip.pri)
+        if(OSInfo.instance(project).crossOS()==OSInfo.OperationSystem.Android)
+        	parameters.add("QTJAMBI_ANDROID_STRIP=" + Constants.androidStrip(getProject()));
         parameters.add("QTJAMBI_PATCH_VERSION=" + getProject().getProperty("qtjambi.patchversion"));
         parameters.add("QTJAMBI_PLATFORM_BUILDDIR=" + getProject().getProperty("qtjambi.builddir"));
         parameters.add("QTJAMBI_GENERATOR_OUTPUT_DIR=" + getProject().getProperty("qtjambi.generator.outputdir"));
@@ -237,7 +240,7 @@ public class QMakeTask extends Task {
 
     @Override
     public void execute() throws NullPointerException {
-        getProject().log(this, msg, Project.MSG_INFO);
+        AntUtil.log(this, msg, Project.MSG_INFO);
 
         PropertyHelper propertyHelper = PropertyHelper.getPropertyHelper(getProject());
         String error = AntUtil.getPropertyAsString(propertyHelper, "qtjambi.compiler.error");
@@ -254,9 +257,9 @@ public class QMakeTask extends Task {
                 else if(Constants.CONFIG_TEST.equals(thisQtjambiConfig))
                     qtjambiConfig = thisQtjambiConfig;
                 else
-                    getProject().log(this, "WARNING: QTJAMBI_CONFIG will not be exported as value " + thisQtjambiConfig + " is not recognised (from " + Constants.CONFIG + ")", Project.MSG_INFO);
+                    AntUtil.log(this, "WARNING: QTJAMBI_CONFIG will not be exported as value " + thisQtjambiConfig + " is not recognised (from " + Constants.CONFIG + ")", Project.MSG_INFO);
                 if(thisQtjambiConfig != null)
-                    getProject().log(this, "QTJAMBI_CONFIG will be exported as " + qtjambiConfig + " (from " + Constants.CONFIG + ")", Project.MSG_INFO);
+                    AntUtil.log(this, "QTJAMBI_CONFIG will be exported as " + qtjambiConfig + " (from " + Constants.CONFIG + ")", Project.MSG_INFO);
             }
         }
 
@@ -287,19 +290,9 @@ public class QMakeTask extends Task {
 //        	command.add(AntUtil.getPropertyAsString(propertyHelper, Constants.TOOLS_QMAKESPEC));
         	String binpath = AntUtil.getPropertyAsString(propertyHelper, Constants.TOOLS_BINDIR);
         	String compilerbinpath = AntUtil.getPropertyAsString(propertyHelper, "tools.compiler.path");
-        	String pathKey = "PATH";
-        	String path = System.getenv(pathKey);
-        	if(path==null || path.isEmpty()) {
-        		pathKey = "Path";
-        		path = System.getenv(pathKey);
-        	}
-        	if(path==null || path.isEmpty()) {
-        		pathKey = "path";
-        		path = System.getenv(pathKey);
-        	}
-        	if(path==null || path.isEmpty()) {
-        		pathKey = "PATH";
-        	}
+        	// environment of the host toolchain (e.g. MSVC loaded from vcvarsall.bat)
+        	Map<String,String> env = Toolchain.environment(getProject(), true);
+        	String path = env.get("PATH");
         	if(path==null) {
         		path = "";
         	}
@@ -312,27 +305,38 @@ public class QMakeTask extends Task {
         	if(compilerbinpath!=null) {
         		path += new File(compilerbinpath).getAbsolutePath() + File.pathSeparator;
         	}
-        	Map<String,String> env = new HashMap<>();
-        	env.put(pathKey, path);
+        	env.put("PATH", path);
         	Exec.execute(this, command, dirExecute, getProject(), null, null, env);
         }else {
         	command.add(0, AntUtil.getPropertyAsString(propertyHelper, Constants.QMAKE_ABSPATH));
+        	// additional arguments of the build target (e.g. -qtconf and sysroot flags), options right after qmake
+        	command.addAll(1, CrossHost.qmakeArgs(getProject()));
 //        	command.add("-spec");
 //        	command.add(AntUtil.getPropertyAsString(propertyHelper, Constants.QT_SPEC));
         	String binpath = AntUtil.getPropertyAsString(propertyHelper, Constants.BINDIR);
         	Map<String,String> env = null;
         	if(OSInfo.instance(getProject()).crossOS()==OperationSystem.Android) {
-        		System.out.println("Preparing NDK for android...");
+        		AntUtil.log(this, "Preparing NDK for android...", Project.MSG_INFO);
         		String ndkRoot = AntUtil.getPropertyAsString(propertyHelper, "qtjambi.android.ndk");
         		if(ndkRoot!=null) {
-            		System.out.println("Preparing NDK for android: "+ndkRoot);
+            		AntUtil.log(this, "Preparing NDK for android: "+ndkRoot, Project.MSG_INFO);
 	            	env = new HashMap<>();
 	            	File nrkRootFile = new File(ndkRoot);
 	            	env.put("ANDROID_NDK_ROOT", nrkRootFile.getAbsolutePath().replace('\\', '/'));
-	            	command.add("\"ANDROID_ABIS="+AntUtil.getPropertyAsString(propertyHelper, Constants.QTJAMBI_ABIS)+"\"");
+	            	// one argument without quotes: the quotes would reach qmake literally outside Windows
+	            	command.add("ANDROID_ABIS="+AntUtil.getPropertyAsString(propertyHelper, Constants.QTJAMBI_ABIS));
         		}else {
-        			System.out.println("...failed");
+        			AntUtil.log(this, "...failed", Project.MSG_WARN);
         		}
+        	}
+        	CrossHost crossHost = CrossHost.of(getProject());
+        	if(crossHost!=null) {
+        		// qmake is an executable on the cross host; the local environment is not passed through
+        		File workDir = Util.makeCanonical(dirExecute==null ? new File(".") : dirExecute);
+        		crossHost.pushBuildInputs(getProject()); // sources and generator output into the host's working directory
+        		crossHost.mkdirs(workDir);
+        		Exec.execute(this, crossHost.command(workDir, crossHost.buildEnvironment(getProject()), command), dirExecute, getProject(), null, null, new HashMap<>());
+        		return;
         	}
         	Exec.execute(this, command, dirExecute, getProject(), binpath, null, env);
         }
@@ -382,14 +386,29 @@ public class QMakeTask extends Task {
     
 	// Run "qmake -query"
 	public static Map<String,String> query(OSInfo osInfo, Task task, String _qmakeExe) {
-		return queries.computeIfAbsent(_qmakeExe, qmakeExe->{
+		CrossHost crossHost = CrossHost.of(task.getProject());
+		// options of the build target (e.g. -qtconf) change the query result; assignments do not matter
+		List<String> options = new ArrayList<>();
+		for(String arg : CrossHost.qmakeArgs(task.getProject())) {
+			if(arg.startsWith("-") || (!options.isEmpty() && options.get(options.size()-1).equals("-qtconf")))
+				options.add(arg);
+		}
+		String key = (crossHost==null ? "" : crossHost.url() + "|") + _qmakeExe + "|" + String.join(" ", options);
+		return queries.computeIfAbsent(key, k->{
+			String qmakeExe = _qmakeExe;
 			Map<String,String> result = new TreeMap<>();
 			if(qmakeExe==null) {
 				qmakeExe = AntUtil.getPropertyAsString(PropertyHelper.getPropertyHelper(task.getProject()), "qmake.binary");
 				qmakeExe = QMakeTask.resolveExecutableAbsolutePath(task.getProject(), qmakeExe);
 			}
+			List<String> command = new ArrayList<>();
+			command.add(qmakeExe);
+			command.addAll(options);
+			command.add("-query");
+			if(crossHost!=null)
+				command = crossHost.command(null, crossHost.buildEnvironment(task.getProject()), command);
 			try {
-				String[] sA = Exec.executeCaptureOutput(task, Arrays.asList(qmakeExe, "-query"), new File("."), task.getProject(), osInfo, null, null, false);
+				String[] sA = Exec.executeCaptureOutput(task, command, new File("."), task.getProject(), osInfo, null, null, false);
 				Util.emitDebugLog(task.getProject(), sA);
 				if (sA != null && sA.length == 2 && sA[0] != null) {
 					for(String line : sA[0].split(sA[0].contains("\r\n") ? "\\\r\\\n" : "\\\n")) {

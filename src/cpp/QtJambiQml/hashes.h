@@ -64,38 +64,17 @@ inline size_t qHash(const QJSPrimitiveValue &value, size_t seed = 0)
 
 inline size_t qHash(const QQmlScriptString &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.isNullLiteral());
-    seed = hash(seed, value.isUndefinedLiteral());
-    seed = hash(seed, value.stringLiteral());
-    bool ok = false;
-    seed = hash(seed, value.numberLiteral(&ok));
-    seed = hash(seed, ok);
-    ok = false;
-    seed = hash(seed, value.booleanLiteral(&ok));
-    seed = hash(seed, ok);
-    return seed;
+    bool n_ok = false;
+    qreal n = value.numberLiteral(&n_ok);
+    bool b_ok = false;
+    bool b = value.booleanLiteral(&b_ok);
+    return qHashMulti(seed, value.isEmpty(), value.isNullLiteral(), value.isUndefinedLiteral(),
+                      value.stringLiteral(), n, n_ok, b, b_ok);
 }
 
 inline size_t qHash(const QQmlError &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.url());
-    seed = hash(seed, value.description());
-    seed = hash(seed, value.line());
-    seed = hash(seed, value.column());
-    seed = hash(seed, quintptr(value.object()));
-    seed = hash(seed, value.messageType());
-    return seed;
+    return qHashMulti(seed, value.url(), value.description(), value.line(), value.column(), quintptr(value.object()), value.messageType());
 }
 
 size_t qHash(const QQmlListReference &value, size_t seed = 0);
@@ -118,13 +97,7 @@ int qmlRegisterSingletonType(
 
 inline size_t qHash(const QJSValue &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, reinterpret_cast<const quint64&>(value));
-    return seed;
+    return qHash(reinterpret_cast<const quint64&>(value), seed);
 }
 
 #endif // QTJAMBIQML_HASHES_H

@@ -120,198 +120,193 @@ QString QtJambiAPI::getObjectClassName(JNIEnv *env, jobject java_object)
 }
 
 #ifndef Q_CC_MSVC
+// Simplified demangler for the type names of std::type_info::name() (Itanium C++ ABI).
+// types is the substitution table: every substitutable component in the order of its completion,
+// i.e. names, nested name prefixes, template names and instantiations, cv-qualified types,
+// pointers, references and function types (builtin types and substitutions themselves are no candidates).
+// S_ refers to the first entry, S<seq-id>_ (base 36) to the entry seq-id+1.
 QByteArray analyze_type_name(QByteArray& typeName, QList<QByteArray>& types);
-QByteArray analyze_functionpointer(QByteArray& typeName, QList<QByteArray>& types);
-QByteArray analyze_functiondecl(QByteArray& typeName, QList<QByteArray>& types);
-QByteArrayList analyze_namespace(QByteArray& typeName, QList<QByteArray>& types);
+QByteArray analyze_nested_name(QByteArray& typeName, QList<QByteArray>& types);
 QByteArrayList analyze_instantiations(QByteArray& typeName, QList<QByteArray>& types);
+bool analyze_function(QByteArray& typeName, QList<QByteArray>& types, QByteArray& returnType, QByteArray& arguments);
 
-QByteArray analyze_type_name(QByteArray& typeName, QList<QByteArray>& types){
-    if(!typeName.isEmpty()){
-        if(typeName.startsWith("PF")){
-            return analyze_functionpointer(typeName, types);
-        }else if(typeName.startsWith("F")){
-            return analyze_functiondecl(typeName, types);
-        }else if(typeName.startsWith("PK")){
-            typeName = typeName.mid(2);
-            QByteArray result = analyze_type_name(typeName, types);
-            types << result + "*";
-            types << result + " const*";
-            return result + " const*";
-        }else if(typeName.startsWith("P")){
-            typeName = typeName.mid(1);
-            QByteArray result = analyze_type_name(typeName, types);
-            types << result + "*";
-            return result + "*";
-        }else if(typeName.startsWith("RK")){
-            typeName = typeName.mid(2);
-            QByteArray result = analyze_type_name(typeName, types);
-            types << result + "&";
-            types << result + " const&";
-            return result + " const&";
-        }else if(typeName.startsWith("R")){
-            typeName = typeName.mid(1);
-            QByteArray result = analyze_type_name(typeName, types);
-            types << result + "&";
-            return result + "&";
-        }
-        if(!typeName.isEmpty()){
-            QByteArray result;
-            if(typeName.startsWith("St3__1")){
-                typeName = typeName.mid(6);
-                result = "std::";
-            }else if(typeName.startsWith("St")){
-                typeName = typeName.mid(2);
-                result = "std::";
-            }
-            switch(typeName[0]){
-            case '1':
-            case '2':
-            case '3':
-            case '4':
-            case '5':
-            case '6':
-            case '7':
-            case '8':
-            case '9':
-                {
-                    QString number;
-                    number += typeName[0];
-                    typeName = typeName.mid(1);
-                    while(!typeName.isEmpty() && typeName[0]>='0' && typeName[0]<='9'){
-                        number += typeName[0];
-                        typeName = typeName.mid(1);
-                    }
-                    int count = number.toInt();
-                    result += typeName.mid(0, count);
-                    typeName = typeName.mid(count);
-                }
-                break;
-            case 'S':{
-                int idx = typeName.indexOf('_');
-                if(idx>0){
-                    typeName = typeName.mid(1);
-                    --idx;
-                    QString number = QLatin1String(typeName.mid(0, idx));
-                    typeName = typeName.mid(idx+1);
-                    if(number.isEmpty()){
-                        if(!types.isEmpty()){
-                            return types[0];
-                        }
-                    }else{
-                        bool ok = false;
-                        int n = number.toInt(&ok) + 1;
-                        if(ok && n>0 && types.size()>n){
-                            return types[n];
-                        }
-                    }
-                    return "";
-                }
-            }
-                break;
-            case 'b':
-                result = "bool";
-                typeName = typeName.mid(1);
-                break;
-            case 'a':
-                result = "signed char";
-                typeName = typeName.mid(1);
-                break;
-            case 'c':
-                result = "char";
-                typeName = typeName.mid(1);
-                break;
-            case 'h':
-                result = "unsigned char";
-                typeName = typeName.mid(1);
-                break;
-            case 'f':
-                result = "float";
-                typeName = typeName.mid(1);
-                break;
-            case 'd':
-                result = "double";
-                typeName = typeName.mid(1);
-                break;
-            case 'i':
-                result = "int";
-                typeName = typeName.mid(1);
-                break;
-            case 'j':
-                result = "unsigned int";
-                typeName = typeName.mid(1);
-                break;
-            case 'x':
-                result = "long long";
-                typeName = typeName.mid(1);
-                break;
-            case 'y':
-                result = "unsigned long long";
-                typeName = typeName.mid(1);
-                break;
-            case 's':
-                result = "short";
-                typeName = typeName.mid(1);
-                break;
-            case 't':
-                result = "unsigned short";
-                typeName = typeName.mid(1);
-                break;
-            case 'v':
-                result = "void";
-                typeName = typeName.mid(1);
-                break;
-            case 'N':
-                result = analyze_namespace(typeName, types).join("::");
-                break;
-            default:break;
-            }
-            if(!result.isEmpty()){
-                if(!typeName.isEmpty() && typeName[0]=='I'){
-                    QByteArrayList instantiations = analyze_instantiations(typeName, types);
-                    if(!instantiations.isEmpty()){
-                        result += "<" + instantiations.join(",") + ">";
-                    }
-                }
-                return result;
-            }
-        }
-    }
-    return typeName;
+namespace{
+// skips everything up to and including the next 'E' (unsupported part of a name)
+void skip_to_end(QByteArray& typeName){
+    auto idx = typeName.indexOf('E');
+    if(idx<0)
+        typeName.clear();
+    else
+        typeName = typeName.mid(idx+1);
 }
 
-QByteArray analyze_functionpointer(QByteArray& typeName, QList<QByteArray>& types){
-    QByteArrayList funtypes;
-    typeName = typeName.mid(2);//PF
-    while(!typeName.isEmpty()){
-        if(typeName[0]=='E'){
-            typeName = typeName.mid(1);
-            break;
-        }else{
-            auto size1 = typeName.size();
-            funtypes << analyze_type_name(typeName, types);
-            auto size2 = typeName.size();
-            if(size1==size2){
-                auto idx = typeName.indexOf('E');
-                if(idx<0)
-                    typeName.clear();
-                else
-                    typeName = typeName.mid(idx+1);
-            }
-        }
+// <source-name> ::= <length> <identifier>
+QByteArray analyze_source_name(QByteArray& typeName){
+    int length = 0;
+    int i = 0;
+    while(i<typeName.size() && typeName[i]>='0' && typeName[i]<='9'){
+        length = length*10 + (typeName[i]-'0');
+        ++i;
     }
+    QByteArray name = typeName.mid(i, length);
+    typeName = typeName.mid(i+length);
+    return name;
+}
+
+// Consumes a substitution (S_, S<seq-id>_ or a standard abbreviation like Sa) and stores it in result.
+// Returns false if typeName does not start with a substitution. St (std:: prefix) is no substitution.
+bool analyze_substitution(QByteArray& typeName, const QList<QByteArray>& types, QByteArray& result){
+    if(typeName.size()<2 || typeName[0]!='S')
+        return false;
+    switch(typeName[1]){
+    case 'a': result = "std::allocator"; typeName = typeName.mid(2); return true;
+    case 'b': result = "std::basic_string"; typeName = typeName.mid(2); return true;
+    case 's': result = "std::string"; typeName = typeName.mid(2); return true;
+    case 'i': result = "std::istream"; typeName = typeName.mid(2); return true;
+    case 'o': result = "std::ostream"; typeName = typeName.mid(2); return true;
+    case 'd': result = "std::iostream"; typeName = typeName.mid(2); return true;
+    case 't': return false;
+    default: break;
+    }
+    auto idx = typeName.indexOf('_');
+    if(idx<1)
+        return false;
+    QByteArray number = typeName.mid(1, idx-1);
+    for(char c : number){
+        if(!((c>='0' && c<='9') || (c>='A' && c<='Z')))
+            return false;
+    }
+    typeName = typeName.mid(idx+1);
+    qsizetype n = 0;
+    if(!number.isEmpty()){
+        bool ok = false;
+        n = number.toInt(&ok, 36) + 1;
+        if(!ok)
+            n = -1;
+    }
+    result = n>=0 && n<types.size() ? types[n] : QByteArray();
+    return true;
+}
+
+QByteArray function_type_name(const QByteArray& returnType, const QByteArray& arguments, bool pointer){
+    return returnType + (pointer ? "(*)(" : "(") + arguments + ")";
+}
+}
+
+QByteArray analyze_type_name(QByteArray& typeName, QList<QByteArray>& types){
+    if(typeName.isEmpty())
+        return typeName;
     QByteArray result;
-    if(!funtypes.isEmpty()){
-        result += funtypes.takeFirst() + "(*)(";
-        if(funtypes.size()>1 || funtypes[0]!="void"){
-            result += funtypes.join(",");
+    switch(typeName[0]){
+    case 'P':
+        typeName = typeName.mid(1);
+        if(typeName.startsWith('F')){
+            QByteArray returnType, arguments;
+            if(!analyze_function(typeName, types, returnType, arguments))
+                return typeName;
+            // the function type is a candidate before the pointer to it
+            types << function_type_name(returnType, arguments, false);
+            result = function_type_name(returnType, arguments, true);
+        }else{
+            result = analyze_type_name(typeName, types) + "*";
         }
-        result += ")";
+        types << result;
+        return result;
+    case 'R':
+        typeName = typeName.mid(1);
+        result = analyze_type_name(typeName, types) + "&";
+        types << result;
+        return result;
+    case 'O':
+        typeName = typeName.mid(1);
+        result = analyze_type_name(typeName, types) + "&&";
+        types << result;
+        return result;
+    case 'K':
+        typeName = typeName.mid(1);
+        result = analyze_type_name(typeName, types) + " const";
+        types << result;
+        return result;
+    case 'F':{
+            QByteArray returnType, arguments;
+            if(!analyze_function(typeName, types, returnType, arguments))
+                return typeName;
+            result = function_type_name(returnType, arguments, false);
+            types << result;
+            return result;
+        }
+    case 'N':
+        result = analyze_nested_name(typeName, types);
+        return result;
+    case 'S':
+        if(typeName.startsWith("St")){
+            typeName = typeName.mid(2);
+            if(typeName.startsWith("3__1"))
+                typeName = typeName.mid(4);
+            if(typeName.isEmpty() || typeName[0]<'1' || typeName[0]>'9')
+                return typeName;
+            result = "std::" + analyze_source_name(typeName);
+            types << result;
+        }else if(analyze_substitution(typeName, types, result)){
+            // a substitution is no new candidate, but its template instantiation is
+            if(!typeName.isEmpty() && typeName[0]=='I'){
+                QByteArrayList instantiations = analyze_instantiations(typeName, types);
+                if(!instantiations.isEmpty()){
+                    result += "<" + instantiations.join(",") + ">";
+                    types << result;
+                }
+            }
+            return result;
+        }else{
+            return typeName;
+        }
+        break;
+    case '1':
+    case '2':
+    case '3':
+    case '4':
+    case '5':
+    case '6':
+    case '7':
+    case '8':
+    case '9':
+        result = analyze_source_name(typeName);
+        types << result;
+        break;
+    // builtin types are no substitution candidates
+    case 'b': typeName = typeName.mid(1); return "bool";
+    case 'a': typeName = typeName.mid(1); return "signed char";
+    case 'c': typeName = typeName.mid(1); return "char";
+    case 'h': typeName = typeName.mid(1); return "unsigned char";
+    case 'w': typeName = typeName.mid(1); return "wchar_t";
+    case 'f': typeName = typeName.mid(1); return "float";
+    case 'd': typeName = typeName.mid(1); return "double";
+    case 'e': typeName = typeName.mid(1); return "long double";
+    case 'i': typeName = typeName.mid(1); return "int";
+    case 'j': typeName = typeName.mid(1); return "unsigned int";
+    case 'l': typeName = typeName.mid(1); return "long";
+    case 'm': typeName = typeName.mid(1); return "unsigned long";
+    case 'x': typeName = typeName.mid(1); return "long long";
+    case 'y': typeName = typeName.mid(1); return "unsigned long long";
+    case 's': typeName = typeName.mid(1); return "short";
+    case 't': typeName = typeName.mid(1); return "unsigned short";
+    case 'v': typeName = typeName.mid(1); return "void";
+    default:
+        return typeName;
+    }
+    // unscoped template: the template name is a candidate (added above), then its instantiation
+    if(!typeName.isEmpty() && typeName[0]=='I'){
+        QByteArrayList instantiations = analyze_instantiations(typeName, types);
+        if(!instantiations.isEmpty()){
+            result += "<" + instantiations.join(",") + ">";
+            types << result;
+        }
     }
     return result;
 }
 
-QByteArray analyze_functiondecl(QByteArray& typeName, QList<QByteArray>& types){
+// <function-type> ::= F <return type> <parameter types> E
+bool analyze_function(QByteArray& typeName, QList<QByteArray>& types, QByteArray& returnType, QByteArray& arguments){
     QByteArrayList funtypes;
     typeName = typeName.mid(1);//F
     while(!typeName.isEmpty()){
@@ -322,48 +317,56 @@ QByteArray analyze_functiondecl(QByteArray& typeName, QList<QByteArray>& types){
             auto size1 = typeName.size();
             funtypes << analyze_type_name(typeName, types);
             auto size2 = typeName.size();
-            if(size1==size2){
-                auto idx = typeName.indexOf('E');
-                if(idx<0)
-                    typeName.clear();
-                else
-                    typeName = typeName.mid(idx+1);
-            }
+            if(size1==size2)
+                skip_to_end(typeName);
         }
     }
-    QByteArray result;
-    if(!funtypes.isEmpty()){
-        result += funtypes.takeFirst() + "(";
-        if(funtypes.size()>1 || funtypes[0]!="void"){
-            result += funtypes.join(",");
-        }
-        result += ")";
-    }
-    return result;
+    if(funtypes.isEmpty())
+        return false;
+    returnType = funtypes.takeFirst();
+    if(funtypes.size()>1 || (funtypes.size()==1 && funtypes[0]!="void"))
+        arguments = funtypes.join(",");
+    else
+        arguments.clear();
+    return true;
 }
 
-QByteArrayList analyze_namespace(QByteArray& typeName, QList<QByteArray>& types){
-    QByteArrayList result;
+// <nested-name> ::= N <prefix> <unqualified-name> E; every prefix is a candidate
+QByteArray analyze_nested_name(QByteArray& typeName, QList<QByteArray>& types){
+    QByteArray prefix;
     typeName = typeName.mid(1);//N
+    // cv-qualifiers of member functions
+    while(!typeName.isEmpty() && (typeName[0]=='K' || typeName[0]=='V' || typeName[0]=='r'))
+        typeName = typeName.mid(1);
     while(!typeName.isEmpty()){
-        if(typeName=="St3__1"){
-        }else if(typeName[0]=='E'){
+        char c = typeName[0];
+        if(c=='E'){
             typeName = typeName.mid(1);
             break;
-        }else{
-            auto size1 = typeName.size();
-            result << analyze_type_name(typeName, types);
-            auto size2 = typeName.size();
-            if(size1==size2){
-                auto idx = typeName.indexOf('E');
-                if(idx<0)
-                    typeName.clear();
-                else
-                    typeName = typeName.mid(idx+1);
+        }else if(c=='I'){
+            QByteArrayList instantiations = analyze_instantiations(typeName, types);
+            prefix += "<" + instantiations.join(",") + ">";
+            types << prefix;
+        }else if(c>='1' && c<='9'){
+            QByteArray name = analyze_source_name(typeName);
+            prefix = prefix.isEmpty() ? name : prefix + "::" + name;
+            types << prefix;
+        }else if(typeName.startsWith("St")){
+            // std:: itself is no candidate
+            typeName = typeName.mid(2);
+            prefix = "std";
+            if(typeName.startsWith("3__1")){
+                // libc++'s inline namespace std::__1 is a candidate but it is not displayed
+                typeName = typeName.mid(4);
+                types << prefix;
             }
+        }else if(c=='S' && analyze_substitution(typeName, types, prefix)){
+        }else{
+            skip_to_end(typeName);
+            break;
         }
     }
-    return result;
+    return prefix;
 }
 
 QByteArrayList analyze_instantiations(QByteArray& typeName, QList<QByteArray>& types){
@@ -549,28 +552,22 @@ bool QtJambiAPI::isCppOwnership(const QObject* object)
 
 bool QtJambiAPI::isSplitOwnership(const void* object)
 {
-    const QList<QSharedPointer<QtJambiLink>> links = QtJambiLink::findLinksForPointer(object);
-    for(const QSharedPointer<QtJambiLink>& link : links){
+    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(object))
         return link->ownership()==QtJambiLink::Ownership::Split;
-    }
     return false;
 }
 
 bool QtJambiAPI::isJavaOwnership(const void* object)
 {
-    const QList<QSharedPointer<QtJambiLink>> links = QtJambiLink::findLinksForPointer(object);
-    for(const QSharedPointer<QtJambiLink>& link : links){
+    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(object))
         return link->ownership()==QtJambiLink::Ownership::Java;
-    }
     return false;
 }
 
 bool QtJambiAPI::isCppOwnership(const void* object)
 {
-    const QList<QSharedPointer<QtJambiLink>> links = QtJambiLink::findLinksForPointer(object);
-    for(const QSharedPointer<QtJambiLink>& link : links){
+    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(object))
         return link->ownership()==QtJambiLink::Ownership::Cpp;
-    }
     return false;
 }
 
@@ -681,7 +678,9 @@ void *QtJambiAPI::fromNativeId(QtJambiNativeID nativeId, const std::type_info& t
     //     AbstractSequentialConstIteratorAccess* access = static_cast<AbstractSequentialConstIteratorAccess*>(link->containerAccess());
     //     return access->asIterator(link->pointer());
     // }
-    return link->typedPointer(typeId);
+    void* ptr = link->typedPointer(typeId);
+    Q_ASSERT(!link->fastPointer() || link->fastPointer()==ptr);
+    return ptr;
 }
 
 uint QtJambiAPI::getJavaObjectIdentity(JNIEnv *env, jobject object){
@@ -1155,10 +1154,8 @@ jobject QtJambiAPI::valueOfJavaMapEntry(JNIEnv *env, jobject entry)
 
 jobject QtJambiAPI::findObject(JNIEnv *env, const void * pointer)
 {
-    for(const QSharedPointer<QtJambiLink>& link : QtJambiLink::findLinksForPointer(pointer)){
-        if(link)
-            return link->getJavaObjectLocalRef(env);
-    }
+    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(pointer))
+        return link->getJavaObjectLocalRef(env);
     return nullptr;
 }
 
@@ -2073,6 +2070,33 @@ void QtJambiAPI::registerDependency(JNIEnv *env, jobject dependentObject, QtJamb
                             return false;
                         };
                 }catch(const JavaException&){
+                }
+                // no attachment field (e.g. Android's DirectByteBuffer): a copy of a container sharing its data
+                // stays reachable as long as the buffer is reachable, like the attachment does.
+                // NativeUtility.keepAliveWhileReachable is resolved here and not in the class repository: only
+                // needed without attachment field, and a missing method (older qtjambi jar) keeps the former behavior.
+                jclass nativeUtility = Java::QtJambi::NativeUtility::getClass(env);
+                jmethodID keepAliveWhileReachable = env->GetStaticMethodID(nativeUtility, "keepAliveWhileReachable", "(Ljava/lang/Object;Ljava/lang/Object;)V");
+                if(env->ExceptionCheck())
+                    env->ExceptionClear();
+                if(keepAliveWhileReachable){
+                    static jclass _nativeUtility;
+                    static jmethodID _keepAliveWhileReachable;
+                    // getClass may return a local reference, which is invalid in later calls
+                    _nativeUtility = getGlobalClassRef(env, nativeUtility);
+                    _keepAliveWhileReachable = keepAliveWhileReachable;
+                    return [](JNIEnv *env, jobject dependentObject, const QSharedPointer<QtJambiLink>& _ownerLink) -> bool {
+                        jobject ownerObject = _ownerLink->getJavaObjectLocalRef(env);
+                        if(ownerObject
+                            && (Java::QtCore::QList::isInstanceOf(env, ownerObject)
+                                || Java::QtCore::QByteArray::isInstanceOf(env, ownerObject)
+                                || Java::QtCore::QString::isInstanceOf(env, ownerObject))){
+                            env->CallStaticVoidMethod(_nativeUtility, _keepAliveWhileReachable, dependentObject, Java::Runtime::Object::clone(env, ownerObject));
+                            JavaException::check(env QTJAMBI_STACKTRACEINFO );
+                            return true;
+                        }
+                        return false;
+                    };
                 }
                 return [](JNIEnv *, jobject, const QSharedPointer<QtJambiLink>&) -> bool {return false;};
             }(env);

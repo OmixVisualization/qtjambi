@@ -30,8 +30,22 @@
 #ifndef QTJAMBIMULTIMEDIA_HASHES_H
 #define QTJAMBIMULTIMEDIA_HASHES_H
 
-#include <QtCore/QtCore>
-#include <QtMultimedia/QtMultimedia>
+#include <QtMultimedia/QAudioFormat>
+#include <QtMultimedia/QVideoFrame>
+#include <QtMultimedia/QVideoFrameFormat>
+#include <QtMultimedia/QAudioDevice>
+#include <QtMultimedia/QCameraFormat>
+#include <QtMultimedia/QMediaTimeRange>
+#include <QtMultimedia/QMediaFormat>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QtMultimedia/QPlaybackOptions>
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+#include <QtMultimedia/QCapturableWindow>
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+#include <QtMultimedia/QMediaMetaData>
+#endif
 #include <QtJambi/Global>
 #include <QtJambiGui/hashes.h>
 #include <QtJambiNetwork/hashes.h>
@@ -119,15 +133,11 @@ inline size_t qHash(const QPlaybackOptions& value, size_t seed = 0){
 }
 #endif
 
-
-inline size_t qHash(const QVideoFrame& value, size_t seed = 0){
+inline size_t qHash(const QVideoFrame& value, size_t seed = 0)
+{
     if(!value.isValid())
         return seed;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
+    HASHCOMBINE(hash,seed,Commutative);
     seed = hash(seed, value.size());
     seed = hash(seed, value.width());
     seed = hash(seed, value.height());
@@ -151,42 +161,17 @@ inline size_t qHash(const QVideoFrame& value, size_t seed = 0){
 }
 
 inline size_t qHash(const QMediaTimeRange& value, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.intervals());
-    seed = hash(seed, value.latestTime());
-    seed = hash(seed, value.earliestTime());
-    seed = hash(seed, value.isContinuous());
-    return seed;
+    return qHashMulti(seed, value.isEmpty(), value.intervals(), value.latestTime(), value.earliestTime(), value.isContinuous());
 }
 
 inline size_t qHash(const QAudioFormat& value, size_t seed){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.sampleRate());
-    seed = hash(seed, value.channelCount());
-    seed = hash(seed, value.bytesPerFrame());
-    return seed;
+    return qHashMulti(seed, value.sampleRate(), value.channelCount(), value.bytesPerFrame());
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 inline size_t qHash(const QCapturableWindow &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.description());
-    return seed;
+    return qHashMulti(seed, value.isValid(), value.description());
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 1) && defined(QTJAMBI_GENERATOR_RUNNING)
@@ -199,11 +184,7 @@ using QtAudio::State = QAudio::State;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
 inline size_t qHash(const QMediaMetaData &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+    HASHCOMBINE(hash,seed,Commutative);
     for(QMediaMetaData::Key key : value.keys()){
         QVariant v = value.value(key);
         seed = hash(seed, CoreAPI::computeHash(v.metaType(), v.constData(), 0));

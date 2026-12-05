@@ -33,9 +33,36 @@
         <if>
             <istrue value="${qtjambi.testbuild}"/>
             <then>
+                <!-- Batch mode: instead of starting one deployer JVM per QML module and configuration, every module build appends
+                     its job to a job file and a single deployer call processes all of them afterwards. Only used where nothing in
+                     the module build depends on the deployer's output (test build, no Android). Disable with -Dqtjambi.deployer.batch=false. -->
+                <condition property="deployer.batch" value="true" else="false">
+                    <and>
+                        <not><istrue value="${qtjambi.qml.bundle}"/></not>
+                        <not><equals arg1="${qtjambi.osplatform}" arg2="android"/></not>
+                        <not><equals arg1="${qtjambi.deployer.batch}" arg2="false" casesensitive="false"/></not>
+                    </and>
+                </condition>
+                <property name="deployer.batch.file" location="${outputDir}/${qtjambi.osname}/deployer-jobs-qml.txt"/>
+                <if>
+                    <istrue value="${deployer.batch}"/>
+                    <then>
+                        <delete file="${deployer.batch.file}" quiet="true"/>
+                    </then>
+                </if>
                 <subant target="build" inheritall="true" verbose="true">
                     <filelist dir="${basedir}/src/java/qml" files="testcar,testgarage"/>
                 </subant>
+                <if>
+                    <and>
+                        <istrue value="${deployer.batch}"/>
+                        <available file="${deployer.batch.file}" type="file"/>
+                    </and>
+                    <then>
+                        <antcall inheritrefs="true" target="-deployer.batch"/>
+                        <delete file="${deployer.batch.file}" quiet="true"/>
+                    </then>
+                </if>
             </then>
             <else>
                 <!--subant target="build" inheritall="true" verbose="true">
@@ -44,7 +71,7 @@
             </else>
         </if>
     </target>
-    <target name="jar_init">
+    <target name="-check.module">
         <fail message="'module' is not set!">
             <condition>
                 <not>
@@ -54,43 +81,19 @@
         </fail>
     </target>
     
-    <target name="copy-resources">
-        <mkdir dir="${java.outdir}/${module}"/>
-        <copy todir="${java.outdir}/${module}" includeemptydirs="false">
-            <fileset dir="${modulesrc}">
-                <include name="**/*"/>
-                <exclude name="**/.*"/>
-                <exclude name="build.xml"/>
-                <exclude name="**/*.java"/>
-                <exclude name="**/*.jui"/>
-                <exclude name="${jar.excludes}"/>
-            </fileset>
-        </copy>
-    </target>
-
-    <target name="copy-src-resources">
-        <mkdir dir="${java.outsrcdir}/${module}"/>
-        <copy todir="${java.outsrcdir}/${module}" includeemptydirs="false">
-            <fileset dir="${modulesrc}">
-                <include name="**/*"/>
-                <exclude name="build.xml"/>
-                <exclude name="${jar.excludes}"/>
-            </fileset>
-        </copy>
-    </target>
-
-    <target name="build-qml">
+    <target name="-qml.build">
+        <!-- nothing to do with qtjambi.qml.bundle: -qml.compile already created the module jar and its native jars
+             (-qml.jar, -qml.native.jar) -->
         <if>
-            <istrue value="${qtjambi.qml.bundle}"/>
+            <not>
+                <istrue value="${qtjambi.qml.bundle}"/>
+            </not>
             <then>
-                <antcall inheritrefs="true" target="bundle-qml"/>
+                <antcall inheritrefs="true" target="-qml.compile"/>
             </then>
-            <else>
-                <antcall inheritrefs="true" target="compile-qml"/>
-            </else>
         </if>
     </target>
-    <target name="compile-qml" depends="jar_init">
+    <target name="-qml.compile" depends="-check.module">
         <dependencies-to-classpath property="qtjambi.dependencies" jarversion="${qtjambi.jar.version}" dependencies="${qtjambi.required.modules}" module="${module}"/>
         <echo message="Compiling java classes: ${java.srcdir}/${module} excludes: ${module.excludes}"/>
         <pathconvert pathsep=","
@@ -166,16 +169,14 @@
         <if>
             <equals arg1="${qtjambi.configuration}" arg2="debug_and_release" />
             <then>
-                <antcall target="createjarimpl">
+                <antcall target="-qml.jar">
                     <param name="subdir" value="release"/>
-                    <param name="dbgsuffix" value=""/>
                     <param name="platformjar.debug.suffix" value=""/>
                     <param name="libisdebug" value="false"/>
 					<param name="qmldestdir" value="${platformBuildDir}/release"/>
                 </antcall>
-                <antcall target="createjarimpl">
+                <antcall target="-qml.jar">
                     <param name="subdir" value="debug"/>
-                    <param name="dbgsuffix" value="_debug"/>
                     <param name="platformjar.debug.suffix" value="-debug"/>
                     <param name="libisdebug" value="true"/>
 					<param name="qmldestdir" value="${platformBuildDir}/debug"/>
@@ -185,9 +186,8 @@
         <if>
             <equals arg1="${qtjambi.configuration}" arg2="release" />
             <then>
-                <antcall target="createjarimpl">
+                <antcall target="-qml.jar">
                     <param name="subdir" value="release"/>
-                    <param name="dbgsuffix" value=""/>
                     <param name="platformjar.debug.suffix" value=""/>
                     <param name="libisdebug" value="false"/>
 					<param name="qmldestdir" value="${platformBuildDir}/release"/>
@@ -198,9 +198,8 @@
         <if>
             <equals arg1="${qtjambi.configuration}" arg2="test" />
             <then>
-                <antcall target="createjarimpl">
+                <antcall target="-qml.jar">
                     <param name="subdir" value="release"/>
-                    <param name="dbgsuffix" value=""/>
                     <param name="platformjar.debug.suffix" value=""/>
                     <param name="libisdebug" value="false"/>
 					<param name="qmldestdir" value="${platformBuildDir}/release"/>
@@ -210,9 +209,8 @@
         <if>
             <equals arg1="${qtjambi.configuration}" arg2="debug" />
             <then>
-                <antcall target="createjarimpl">
+                <antcall target="-qml.jar">
                     <param name="subdir" value="debug"/>
-                    <param name="dbgsuffix" value="_debug"/>
                     <param name="platformjar.debug.suffix" value="-debug"/>
                     <param name="libisdebug" value="true"/>
 					<param name="qmldestdir" value="${platformBuildDir}/debug"/>
@@ -222,10 +220,14 @@
 		<register-finished-module module="${module}"/>
     </target>
 
-    <target name="bundle-qml">
+    <!-- Runs all QML jobs collected in ${deployer.batch.file} in a single deployer JVM (see target build). -->
+    <target name="-deployer.batch">
+		<qtjambi-deployer command="batch">
+			<arg value="--jobs=${deployer.batch.file}" />
+		</qtjambi-deployer>
     </target>
 
-    <target name="createjarimpl">
+    <target name="-qml.jar">
         <condition property="destdir" value="${qml.commondir}" else="${qml.commondir}">
             <istrue value="${qtjambi.testbuild}"/>
         </condition>
@@ -246,21 +248,6 @@
             </manifest>
             <fileset dir="${java.outdir}/${module}"/>
         </jar>
-        <pathconvert property="librarypath">
-            <path id="librarypath">
-                <pathelement location="${tools.qt.bindir}"/>
-                <pathelement location="${tools.qt.libdir}"/>
-            </path>
-        </pathconvert>
-        <if>
-            <os family="mac"/>
-            <then>
-                <property name="XstartOnFirstThread" value="-XstartOnFirstThread" />
-            </then>
-            <else>
-                <property name="XstartOnFirstThread" value="-Dx" />
-            </else>
-        </if>
         <if>
             <istrue value="${libisdebug}"/>
             <then>
@@ -270,92 +257,42 @@
                 <property name="debug.conf" value="release" />
             </else>
         </if>
-		<trycatch>
-			<try>
-				<delete dir="${outputDir}/${qtjambi.osname}/tmp" failonerror="false"/>
-				<if>
-					<istrue value="${java.module.based}"/>
-					<then>
-						<condition property="JVMArg.enable.native.access" value="-Dx" else="--enable-native-access=qtjambi">
-							<less arg1="${target.java.version}" arg2="21"/>
-						</condition>
-						<java fork="true" jvm="${tools.jvm}" module="qtjambi.deployer" failonerror="true">
-							<jvmarg value="-Djava.library.path=${librarypath}"/>
-							<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
-							<!--jvmarg value="-Dio.qt.no-deployment-spec=true"/-->
-							<!--jvmarg value="-Dio.qt.debug=${debug.conf}"/-->
-							<jvmarg value="${XstartOnFirstThread}"/>
-							<jvmarg value="${JVMArg.enable.native.access}"/>
-							<!--jvmarg value="-Xint"/>
-							<jvmarg value="-Xrs"/>
-							<jvmarg value="-Xcheck:jni"/-->
-							<arg value="qml" />
-							<arg value="--library=${qml.commondir}/${module}.jar" />
-							<arg value="--configuration=${debug.conf}" />
-							<arg value="--dir=${qmldestdir}" />
-							<arg value="--jarimport-location=${qtjambi.builddir}/lib/" />
-							<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
-							<modulepath>
-								<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar"/>
-							</modulepath>
-						</java>
-					</then>
-					<else>
-						<java fork="true" jvm="${tools.jvm}" classname="io.qt.qtjambi.deployer.Main" failonerror="true">
-							<jvmarg value="-Djava.library.path=${librarypath}"/>
-							<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
-							<!--jvmarg value="-Dio.qt.no-deployment-spec=true"/-->
-							<!--jvmarg value="-Dio.qt.debug=${debug.conf}"/-->
-							<jvmarg value="${XstartOnFirstThread}"/>
-							<!--jvmarg value="-Xint"/>
-							<jvmarg value="-Xrs"/>
-							<jvmarg value="-Xcheck:jni"/-->
-							<arg value="qml" />
-							<arg value="--library=${qml.commondir}/${module}.jar" />
-							<arg value="--configuration=${debug.conf}" />
-							<arg value="--dir=${qmldestdir}" />
-							<arg value="--jarimport-location=${qtjambi.builddir}/lib/" />
-							<env key="DYLD_LIBRARY_PATH" value="${librarypath}" />
-							<classpath>
-								<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar"/>
-							</classpath>
-						</java>
-					</else>
-				</if>
-			</try>
-			<finally>
-				<delete dir="${outputDir}/${qtjambi.osname}/tmp" failonerror="false"/>
-			</finally>
-		</trycatch>
+		<!-- batch mode (deployer.batch): the job is processed by -deployer.batch -->
+		<qtjambi-deployer command="qml" batch="${deployer.batch}" batchfile="${deployer.batch.file}">
+			<arg value="--library=${qml.commondir}/${module}.jar" />
+			<arg value="--configuration=${debug.conf}" />
+			<arg value="--dir=${qmldestdir}" />
+			<arg value="--jarimport-location=${qtjambi.builddir}/lib/" />
+		</qtjambi-deployer>
 		<if>
 			<equals arg1="${qtjambi.osname}" arg2="android"/>
 			<then>
-				<antcall inheritrefs="true" target="createjarimpl2">
+				<antcall inheritrefs="true" target="-qml.native.jar">
 					<param name="targetdirname" value="android"/>
 					<param name="qtjambi.osname" value="android-arm"/>
 				</antcall>
-				<antcall inheritrefs="true" target="createjarimpl2">
+				<antcall inheritrefs="true" target="-qml.native.jar">
 					<param name="targetdirname" value="android"/>
 					<param name="qtjambi.osname" value="android-arm64"/>
 				</antcall>
-				<antcall inheritrefs="true" target="createjarimpl2">
+				<antcall inheritrefs="true" target="-qml.native.jar">
 					<param name="targetdirname" value="android"/>
 					<param name="qtjambi.osname" value="android-x86"/>
 				</antcall>
-				<antcall inheritrefs="true" target="createjarimpl2">
+				<antcall inheritrefs="true" target="-qml.native.jar">
 					<param name="targetdirname" value="android"/>
 					<param name="qtjambi.osname" value="android-x64"/>
 				</antcall>
 			</then>
 			<else>
-				<antcall inheritrefs="true" target="createjarimpl2">
+				<antcall inheritrefs="true" target="-qml.native.jar">
 					<param name="targetdirname" value="${qtjambi.osname}"/>
 				</antcall>
 			</else>
 		</if>
     </target>
 
-    <target name="createjarimpl2">
+    <target name="-qml.native.jar">
 		<property name="qml-subdir" value="${module}"/>
 		<stringreplace property="qml-subdir" target="." replacement="/"/>
 		<property name="qml-usc" value="${module}"/>
@@ -375,7 +312,8 @@
 						<copy todir="${outputDir}/${targetdirname}/tests/qt-project.org/imports/${qml-subdir}">
 							  <fileset dir="${outputDir}/${targetdirname}/${subdir}/qml/${qml-subdir}" includes="*" excludes="*.class,*.jar,*.so"/>
 						</copy>
-						<copy todir="${outputDir}/${targetdirname}/tests/qt-project.org/imports/">
+						<!-- granularity: zip entry times are rounded up to 2 s, the jar has just been written ("modified in the future") -->
+						<copy todir="${outputDir}/${targetdirname}/tests/qt-project.org/imports/" granularity="2000">
 							<zipfileset includes="**" excludes="**/*.class" src="${qml.commondir}/${module}.jar"/>
 						</copy>
 						<delete dir="${outputDir}/${targetdirname}/tests/qt-project.org/imports/META-INF" failonerror="0"/>
@@ -413,62 +351,19 @@
 				<equals arg1="${qtjambi.osplatform}" arg2="android"/>
 			</or>
 			<then>
-				<condition property="qmltargetdir" value="${deploymentdir}/native" else="${deploymentdir}/native">
-					<istrue value="${qtjambi.testbuild}"/>
-				</condition>
-				<mkdir dir="${qmltargetdir}/${moduledash}"/>
-				<if>
-					<equals arg1="${qtjambi.osname}" arg2="android-arm"/>
-					<then>
-						<property name="jar-includes" value="lib/armeabi-v7a/libqml_${qml-usc}_jarimport${dbgsuffix}_armeabi-v7a.so"/>
-					</then>
-					<else>
-						<if>
-							<equals arg1="${qtjambi.osname}" arg2="android-arm64"/>
-							<then>
-								<property name="jar-includes" value="lib/arm64-v8a/libqml_${qml-usc}_jarimport${dbgsuffix}_arm64-v8a.so"/>
-							</then>
-							<else>
-								<if>
-									<equals arg1="${qtjambi.osname}" arg2="android-x64"/>
-									<then>
-										<property name="jar-includes" value="lib/x86_64/libqml_${qml-usc}_jarimport${dbgsuffix}_x86_64.so"/>
-									</then>
-									<else>
-										<if>
-											<equals arg1="${qtjambi.osname}" arg2="android-x86"/>
-											<then>
-												<property name="jar-includes" value="lib/x86/libqml_${qml-usc}_jarimport${dbgsuffix}_x86.so"/>
-											</then>
-											<else>
-												<property name="jar-includes" value="qml/${qml-usc}/*,META-INF/qtjambi-deployment.xml"/>
-												<create-native-deployment outputDirectory="${qmltargetdir}" 
-																			tempDirectory="${qmltargetdir}/${moduledash}"
-																			debug="${isdebug}" module="${moduledot}" 
-																			libraries="${qml-subdir}" plugin="true" 
-																			jarFile=""
-																			forcedebuginfo="${qtjambi.force.debug.info}"/>
-											</else>
-										</if>
-									</else>
-								</if>
-							</else>
-						</if>
-					</else>
-				</if>
-				<jar destfile="${deploymentdir}/native/${moduledash}-native-${qtjambi.osname}${platformjar.debug.suffix}-${qtjambi.jar.version}.jar">
-					<manifest>
-						<attribute name="Built-By" value="${qtjambi.user.name} &lt;${qtjambi.user.email}> - ${TODAY}"/>
-						<attribute name="Bundle-Name"      value="QtJambi ${module} plugin platform bundle"/>
-						<attribute name="Bundle-Description"      value="QtJambi ${module} plugin platform bundle"/>
-						<attribute name="Bundle-License"         value="GNU LESSER GENERAL PUBLIC LICENSE Version 2.1 February 1999"/>
-						<attribute name="Bundle-Version"         value="${qtjambi.jar.version}"/>
-						<attribute name="Bundle-ManifestVersion" value="2"/>
-					</manifest>
-					<fileset dir="${qmldestdir}/" includes="${jar-includes}"/>
-					<fileset dir="${qmltargetdir}/${moduledash}" includes="META-INF/*" erroronmissingdir="false"/>
-				</jar>
-				<delete dir="${qmltargetdir}/${moduledash}"/>
+				<qtjambi-native-plugin-bundle osname="${qtjambi.osname}"
+											  srcdir="${qmldestdir}"
+											  tempdir="${deploymentdir}/native/${moduledash}"
+											  destfile="${deploymentdir}/native/${moduledash}-native-${qtjambi.osname}${platformjar.debug.suffix}-${qtjambi.jar.version}.jar"
+											  title="QtJambi ${module} plugin platform bundle"
+											  androidname="libqml_${qml-usc}_jarimport"
+											  desktopincludes="qml/${qml-subdir}/*"
+											  desktopexcludes="qml/${qml-subdir}/*.pdb,qml/${qml-subdir}/*.debug"
+											  deploymentdir="${qmldestdir}"
+											  deploymentmodule="${moduledot}"
+											  deploymentlibraries="${qml-subdir}"
+											  debug="${libisdebug}"
+											  forcedebuginfo="${qtjambi.force.debug.info}"/>
 			</then>
 		</if>
     </target>

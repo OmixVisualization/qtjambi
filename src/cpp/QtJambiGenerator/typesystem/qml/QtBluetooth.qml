@@ -529,10 +529,6 @@ public final boolean listen(io.qt.bluetooth.@NonNull QBluetoothAddress address, 
             name: "Error"
         }
     }
-    
-    ObjectType{
-        name: "QBluetoothTransferManager"
-    }
 
     ObjectType{
         name: "QLowEnergyController"

@@ -1,11 +1,17 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.*;
 import java.util.function.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -14,16 +20,16 @@ import io.qt.widgets.*;
 
 public class TestQRangeModelQt611 extends ApplicationInitializer {
 	
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	QApplication.class.hashCode();
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		defaultRoleNames = (QHash<Integer,QByteArray>)new QStandardItemModel().roleNames();
 	}
     
-    @AfterClass
-    public static void testDispose() throws Exception {
+    @AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testDispose();
     	defaultRoleNames = null;
     }
@@ -512,7 +518,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
 		}
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test1DimensionQObject() {
      	Consumer<QRangeModel> singleColumnTest = model->{
         	assertEquals(1, model.columnCount());
@@ -547,13 +553,13 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	assertEquals("#ffff00", model.data(model.index(2,0), Qt.ItemDataRole.ToolTipRole));
     	assertEquals(new QColor("yellow"), model.data(model.index(2,0), Qt.ItemDataRole.DecorationRole));
     	assertFalse(model.setData(model.index(3,0), "yellow", Qt.ItemDataRole.DisplayRole));
-    	assertEquals(null, range.at(3));
+    	assertNull(range.at(3));
     	model.dispose();
     	range.at(2).setDisplay("blue");
     	range.remove(3);
     	model = new AcceesRangeModel(QSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(3, model.rowCount());
     	singleColumnTest.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -566,7 +572,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	range.at(2).setDisplay("blue");
     	model = new AcceesRangeModel(QConstSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(3, model.rowCount());
     	singleColumnTest.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -578,7 +584,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test1DimensionGadget() {
      	Consumer<QRangeModel> singleColumnTest = model->{
         	assertEquals(1, model.columnCount());
@@ -613,14 +619,14 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	assertEquals("#ffff00", model.data(model.index(2,0), Qt.ItemDataRole.ToolTipRole));
     	assertEquals(new QColor("yellow"), model.data(model.index(2,0), Qt.ItemDataRole.DecorationRole));
     	assertFalse(model.setData(model.index(3,0), "yellow", Qt.ItemDataRole.DisplayRole));
-    	assertEquals(null, range.at(3));
+    	assertNull(range.at(3));
     	model.dispose();
     	range.at(2).setDisplay("blue");
     	range.remove(3);
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test1DimensionValue() {
      	Consumer<QRangeModel> singleColumnTest = model->{
         	assertEquals(1, model.columnCount());
@@ -660,7 +666,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test2DimensionsQObject() {
 		Consumer<QRangeModel> test = model->{
         	assertEquals(2, model.columnCount());
@@ -701,7 +707,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	assertEquals("#ffff00", model.data(model.index(1,0), Qt.ItemDataRole.ToolTipRole));
     	assertEquals(new QColor("yellow"), model.data(model.index(1,0), Qt.ItemDataRole.DecorationRole));
     	assertFalse(model.setData(model.index(2,0), "yellow", Qt.ItemDataRole.DisplayRole));
-    	assertEquals(null, range.at(2).at(0));
+    	assertNull(range.at(2).at(0));
     	assertTrue(model.insertColumn(model.columnCount()));
     	assertEquals(3, range.at(0).size());
     	assertTrue(model.removeColumn(model.columnCount()-1));
@@ -710,7 +716,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	range.remove(2);
     	model = new AcceesRangeModel(QSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(2, model.rowCount());
     	test.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -722,7 +728,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	range.at(1).at(0).setDisplay("blue");
     	model = new AcceesRangeModel(QConstSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(2, model.rowCount());
     	test.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -734,7 +740,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test2DimensionsGadget() {
     	Consumer<QRangeModel> test = model->{
         	assertEquals(2, model.columnCount());
@@ -775,7 +781,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	assertEquals("#ffff00", model.data(model.index(1,0), Qt.ItemDataRole.ToolTipRole));
     	assertEquals(new QColor("yellow"), model.data(model.index(1,0), Qt.ItemDataRole.DecorationRole));
     	assertFalse(model.setData(model.index(2,0), "yellow", Qt.ItemDataRole.DisplayRole));
-    	assertEquals(null, range.at(2).at(0));
+    	assertNull(range.at(2).at(0));
     	assertTrue(model.insertColumn(model.columnCount()));
     	assertEquals(3, range.at(0).size());
     	assertTrue(model.removeColumn(model.columnCount()-1));
@@ -784,7 +790,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	range.remove(2);
     	model = new AcceesRangeModel(QSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(2, model.rowCount());
     	test.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -796,7 +802,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	range.at(1).at(0).setDisplay("blue");
     	model = new AcceesRangeModel(QConstSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(2, model.rowCount());
     	test.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -808,7 +814,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test2DimensionsValue() {
     	Consumer<QRangeModel> test = model->{
         	assertEquals(2, model.columnCount());
@@ -858,7 +864,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	range.remove(2);
     	model = new AcceesRangeModel(QSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(2, model.rowCount());
     	test.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -870,7 +876,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     	model = new AcceesRangeModel(QConstSpan.ofList(range));
     	assertEquals(defaultRoleNames, model.roleNames());
-    	assertEquals(null, model.parent());
+    	assertNull(model.parent());
     	assertEquals(2, model.rowCount());
     	test.accept(model);
     	assertFalse(model.insertRow(model.rowCount()));
@@ -882,7 +888,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testConstTreeEntryObject() {
     	QList<ColorConstTreeEntryObject> range = QList.of(new ColorConstTreeEntryObject("red"), new ColorConstTreeEntryObject("green"));
     	range.at(1).addChild("yellow");
@@ -936,7 +942,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testTreeEntryObject() {
     	QList<ColorTreeEntryObject> range = QList.of(new ColorTreeEntryObject("red"), new ColorTreeEntryObject("green"));
     	range.at(1).addChild("yellow");
@@ -1004,7 +1010,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testConstTreeEntryGadget() {
     	QList<ColorConstTreeEntryGadget> range = QList.of(new ColorConstTreeEntryGadget("red"), new ColorConstTreeEntryGadget("green"));
     	range.at(1).addChild("yellow");
@@ -1063,7 +1069,7 @@ public class TestQRangeModelQt611 extends ApplicationInitializer {
     	model.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testTreeEntryGadget() {
     	QList<ColorTreeEntryGadget> range = QList.of(new ColorTreeEntryGadget("red"), new ColorTreeEntryGadget("green"));
     	range.at(1).addChild("yellow");

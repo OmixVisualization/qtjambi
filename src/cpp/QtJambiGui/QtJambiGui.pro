@@ -31,6 +31,8 @@
 
 include(../QtJambi/configure.pri)
 
+DEFINES += QTJAMBIGUI_BUILD_LIB
+
 # because QActionEvent refers to qaction.h
 macx:{
     INCLUDEPATH += $$[QT_INSTALL_LIBS]/QtGui.framework/Headers/qpa
@@ -48,7 +50,9 @@ SOURCES += \
     impl.cpp
 
 HEADERS += \
+    global.h \
     hashes.h \
+    qtjambi_cast.h \
     utils_p.h
 
 macx:{

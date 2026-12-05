@@ -433,6 +433,54 @@ struct qtjambi_jobject_template1_cast<forward,
 #if defined(_FUNCTIONAL_) || defined(_FUNCTIONAL) || defined(_LIBCPP_FUNCTIONAL) || defined(_GLIBCXX_FUNCTIONAL)
 //template from any std::function to jobject
 
+// ABI relevant description of a parameter/return type for QtJambiAPI::resolveJavaClosure
+template<typename A>
+constexpr QtJambiAPI::ClosureType closureTypeOf(){
+    using D = std::remove_cv_t<A>;
+    if constexpr(std::is_void_v<D>){
+        return QtJambiAPI::ClosureType{QtJambiAPI::ClosureType::Void, 0};
+    }else if constexpr(std::is_reference_v<A> || std::is_pointer_v<D> || std::is_null_pointer_v<D>){
+        return QtJambiAPI::ClosureType{QtJambiAPI::ClosureType::Pointer, unsigned(sizeof(void*))};
+    }else if constexpr(std::is_floating_point_v<D>){
+        return QtJambiAPI::ClosureType{QtJambiAPI::ClosureType::FloatingPoint, unsigned(sizeof(D))};
+    }else if constexpr(std::is_integral_v<D> || std::is_enum_v<D>){
+        return QtJambiAPI::ClosureType{QtJambiAPI::ClosureType::Integer, unsigned(sizeof(D))};
+    }else{
+        return QtJambiAPI::ClosureType{QtJambiAPI::ClosureType::Class, unsigned(sizeof(D))};
+    }
+}
+
+// global reference to the Java object owning a closure (see QtJambiAPI::resolveJavaClosure)
+using closure_owner_t = std::shared_ptr<_jobject>;
+
+// Target of a std::function made of a QtJambi closure (QFunctionPointer.of): calls the closure and keeps
+// the Java object owning it alive as long as a copy of the std::function exists.
+template<typename Signature>
+struct QtJambiClosureFunctor;
+
+template<typename R, typename... A>
+struct QtJambiClosureFunctor<R(A...)>{
+    closure_owner_t owner;
+    QFunctionPointer function = nullptr;
+    R operator()(A... args) const {
+        return reinterpret_cast<R(*)(A...)>(function)(std::forward<A>(args)...);
+    }
+    static QFunctionPointer resolve(JNIEnv *env, jobject object, closure_owner_t& owner){
+        constexpr QtJambiAPI::ClosureType returnType = closureTypeOf<R>();
+        if constexpr(sizeof...(A)==0){
+            return QtJambiAPI::resolveJavaClosure(env, object, returnType, nullptr, 0, owner);
+        }else{
+            const QtJambiAPI::ClosureType argumentTypes[] = {closureTypeOf<A>()...};
+            return QtJambiAPI::resolveJavaClosure(env, object, returnType, argumentTypes, sizeof...(A), owner);
+        }
+    }
+};
+
+template<typename Signature>
+struct is_function_signature : std::false_type{};
+template<typename R, typename... A>
+struct is_function_signature<R(A...)> : std::true_type{};
+
 template<bool forward, typename JniType, bool is_pointer, bool is_const, bool is_reference, bool is_rvalue, typename T, typename... Args>
 struct qtjambi_jobject_template1_cast<forward,
                                       JniType,
@@ -457,6 +505,13 @@ struct qtjambi_jobject_template1_cast<forward,
                 else
                     return QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, in, typeid(NativeType), cast_var_args<Args...>::nativeTypeName(args...));
             }else{
+                if constexpr(is_function_signature<T>::value){
+                    // std::function made of a QtJambi closure: back to the Java object owning it
+                    if(const QtJambiClosureFunctor<T>* functor = in.template target<QtJambiClosureFunctor<T>>()){
+                        if(functor->owner)
+                            return env->NewLocalRef(functor->owner.get());
+                    }
+                }
                 return QtJambiAPI::convertNativeToJavaObjectAsCopy(env, &in, typeid(NativeType), cast_var_args<Args...>::nativeTypeName(args...));
             }
         }else{
@@ -467,6 +522,15 @@ struct qtjambi_jobject_template1_cast<forward,
                     return nullptr;
             }
             NativeType result;
+            if constexpr(is_function_signature<T>::value){
+                // QFunctionPointer created by QFunctionPointer.of() (or a cast proxy of it): the std::function
+                // calls the closure and keeps the QFunctionPointer alive; the signature is checked
+                closure_owner_t owner;
+                if(QFunctionPointer function = QtJambiClosureFunctor<T>::resolve(env, in, owner)){
+                    result = QtJambiClosureFunctor<T>{std::move(owner), function};
+                    return pointer_ref_or_clone_decider<is_pointer, is_const, is_reference, NativeType, Args...>::convert(std::move(result), args...);
+                }
+            }
             if(!QtJambiAPI::convertJavaToNative(env, in, &result, typeid(NativeType), cast_var_args<Args...>::nativeTypeName(args...))){
                 if constexpr(cast_var_args<Args...>::hasNativeTypeName){
                     JavaException::raiseIllegalArgumentException(env, QStringLiteral("Cannot cast object of type %1 to %2").arg(in ? QtJambiAPI::getObjectClassName(env, in) : QStringLiteral("null"), cast_var_args<Args...>::nativeTypeName(args...)) QTJAMBI_STACKTRACEINFO );

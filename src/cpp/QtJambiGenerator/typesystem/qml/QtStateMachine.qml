@@ -38,20 +38,6 @@ TypeSystem{
     
     ObjectType{
         name: "QAbstractState"
-        ModifyFunction{
-            signature: "onEntry(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "onExit(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -81,20 +67,6 @@ TypeSystem{
                 }
             }
             ppCondition: "QT_CONFIG(animation)"
-        }
-        ModifyFunction{
-            signature: "eventTest(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "onTransition(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "animations() const"
@@ -279,34 +251,6 @@ TypeSystem{
 
         ObjectType{
             name: "WrappedEvent"
-        }
-        ModifyFunction{
-            signature: "beginMicrostep(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "beginSelectTransitions(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "endMicrostep(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "endSelectTransitions(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "addDefaultAnimation(QAbstractAnimation*)"

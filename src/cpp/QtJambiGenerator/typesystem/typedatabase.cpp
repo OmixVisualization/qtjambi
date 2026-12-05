@@ -253,6 +253,12 @@ void TypeDatabase::initialize(const QString &filename, const QStringList &import
     m_entries.clear();
     m_class_name_counter.clear();
     m_rejections.clear();
+    m_rejectedClassNames.clear();
+    m_rejectedClassWildcards.clear();
+    m_functionRejections.clear();
+    m_fieldRejections.clear();
+    m_enumRejections.clear();
+    m_rejectedClasses.clear();
     m_rebuildClasses.clear();
     m_flags_entries.clear();
     m_templates.clear();
@@ -1152,6 +1158,25 @@ const QStringList &TypeDatabase::rebuildClasses() const
     return m_rebuildClasses;
 }
 
+QSet<const TypeSystemTypeEntry*> TypeDatabase::availableTypeSystems(const TypeSystemTypeEntry* typeSystem) const{
+    QSet<const TypeSystemTypeEntry*> result;
+    QList<const TypeSystemTypeEntry*> pending{typeSystem};
+    while(!pending.isEmpty()){
+        const TypeSystemTypeEntry* ts = pending.takeFirst();
+        if(!ts || result.contains(ts))
+            continue;
+        result.insert(ts);
+        pending << ts->requiredTypeSystems();
+        for(const Dependency& dep : ts->requiredQtLibraries()){
+            if(dep.mode==Dependency::Mandatory){
+                if(const TypeSystemTypeEntry* required = m_typeSystemsByQtLibrary.value(dep.entry))
+                    pending << required;
+            }
+        }
+    }
+    return result;
+}
+
 TypeSystemTypeEntry *TypeDatabase::findTypeSystem(const QString &name) const{
     TypeEntry *entry = findType(name);
     if (entry && entry->isTypeSystem())
@@ -1270,90 +1295,89 @@ void TypeDatabase::addRejection(const QString &class_name, const QString &functi
     r.enum_name = enum_name;
 
     m_rejections << r;
+
+    // Index the rejection. The filters correspond to the former linear search over m_rejections:
+    // a rejection counts for a member kind if the other member kinds are empty,
+    // the class name of member rejections is compared literally (or is "*"),
+    // only the member name and the class name of class rejections may contain wildcards.
+    auto addMember = [](MemberRejectionsByClass& rejections, const QString &class_name, const QString &member_name){
+        MemberRejections& entry = rejections[class_name];
+        if(member_name.contains(QLatin1Char('*'))){
+            entry.wildcardNames << QRegularExpression(QRegularExpression::wildcardToRegularExpression(member_name));
+        }else{
+            entry.exactNames.insert(member_name);
+        }
+    };
+    if(function_name.isEmpty() && field_name.isEmpty() && enum_name.isEmpty()){
+        if(class_name.contains(QLatin1Char('*'))){
+            m_rejectedClassWildcards << QRegularExpression(QRegularExpression::wildcardToRegularExpression(class_name));
+        }else{
+            m_rejectedClassNames.insert(class_name);
+        }
+    }
+    if(enum_name.isEmpty() && field_name.isEmpty())
+        addMember(m_functionRejections, class_name, function_name);
+    if(function_name.isEmpty() && enum_name.isEmpty())
+        addMember(m_fieldRejections, class_name, field_name);
+    if(function_name.isEmpty() && field_name.isEmpty())
+        addMember(m_enumRejections, class_name, enum_name);
+}
+
+bool TypeDatabase::MemberRejections::matches(const QString& name) const{
+    if(exactNames.contains(name))
+        return true;
+    for(const QRegularExpression& exp : wildcardNames){
+        if(exp.match(name).hasMatch())
+            return true;
+    }
+    return false;
+}
+
+bool TypeDatabase::isMemberRejected(const MemberRejectionsByClass& rejections, const QString &class_name, const QString &member_name){
+    auto i = rejections.constFind(class_name);
+    if(i!=rejections.constEnd() && i->matches(member_name))
+        return true;
+    i = rejections.constFind(QStringLiteral(u"*"));
+    return i!=rejections.constEnd() && i->matches(member_name);
 }
 
 bool TypeDatabase::isClassRejected(const QString &class_name) {
     if (!m_rebuildClasses.isEmpty())
         return !m_rebuildClasses.contains(class_name);
 
-    if(!m_rejectedClasses.contains(class_name)){
-        m_rejectedClasses[class_name] = false;
-        for(const TypeRejection &r : m_rejections){
-            if(r.function_name.isEmpty() && r.field_name.isEmpty() && r.enum_name.isEmpty()){
-                if(r.class_name.contains("*")){
-                    QRegularExpression exp(QRegularExpression::wildcardToRegularExpression(r.class_name));
-                    if(exp.match(class_name).hasMatch()){
-                        m_rejectedClasses[class_name] = true;
-                        break;
-                    }
-                }else if (r.class_name == class_name) {
-                    m_rejectedClasses[class_name] = true;
-                    break;
-                }
+    auto i = m_rejectedClasses.constFind(class_name);
+    if(i!=m_rejectedClasses.constEnd())
+        return *i;
+    bool rejected = m_rejectedClassNames.contains(class_name);
+    if(!rejected){
+        for(const QRegularExpression& exp : std::as_const(m_rejectedClassWildcards)){
+            if(exp.match(class_name).hasMatch()){
+                rejected = true;
+                break;
             }
         }
     }
-    return m_rejectedClasses[class_name];
+    m_rejectedClasses.insert(class_name, rejected);
+    return rejected;
 }
 
 bool TypeDatabase::isEnumRejected(const QString &class_name, const QString &enum_name) {
-    if(!m_rejectedClasses.contains(class_name + "::" + enum_name)){
-        m_rejectedClasses[class_name + "::" + enum_name] = false;
-        for(const TypeRejection &r : m_rejections) {
-            if(r.function_name.isEmpty() && r.field_name.isEmpty()) {
-                if(r.class_name == class_name || r.class_name == "*"){
-                    if(r.enum_name.contains("*")){
-                        QRegularExpression exp(QRegularExpression::wildcardToRegularExpression(r.enum_name));
-                        if(exp.match(enum_name).hasMatch()){
-                            m_rejectedClasses[class_name + "::" + enum_name] = true;
-                            break;
-                        }
-                    }else if (r.enum_name == enum_name) {
-                        m_rejectedClasses[class_name + "::" + enum_name] = true;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    return m_rejectedClasses[class_name + "::" + enum_name];
+    // The result is shared with isClassRejected: a rejected enum is also a rejected type when looked up by its qualified name.
+    const QString key = class_name + QLatin1String("::") + enum_name;
+    auto i = m_rejectedClasses.constFind(key);
+    if(i!=m_rejectedClasses.constEnd())
+        return *i;
+    bool rejected = isMemberRejected(m_enumRejections, class_name, enum_name);
+    m_rejectedClasses.insert(key, rejected);
+    return rejected;
 }
 
 bool TypeDatabase::isFunctionRejected(const QString &class_name, const QString &function_name) {
-    for(const TypeRejection &r : m_rejections){
-        if(r.enum_name.isEmpty() && r.field_name.isEmpty()){
-            if(r.class_name == class_name || r.class_name == "*"){
-                if(r.function_name.contains("*")){
-                    QRegularExpression exp(QRegularExpression::wildcardToRegularExpression(r.function_name));
-                    if(exp.match(function_name).hasMatch()){
-                        return true;
-                    }
-                }else if (r.function_name == function_name) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
+    return isMemberRejected(m_functionRejections, class_name, function_name);
 }
 
-
 bool TypeDatabase::isFieldRejected(const QString &class_name, const QString &field_name) {
-    for(const TypeRejection &r : m_rejections){
-        if(r.function_name.isEmpty() && r.enum_name.isEmpty()) {
-            if(r.class_name == class_name || r.class_name == "*"){
-                if(r.field_name.contains("*")){
-                    QRegularExpression exp(QRegularExpression::wildcardToRegularExpression(r.field_name));
-                    if(exp.match(field_name).hasMatch()){
-                        return true;
-                    }
-                }else if (r.field_name == field_name) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
+    return isMemberRejected(m_fieldRejections, class_name, field_name);
 }
 
 FlagsTypeEntry *TypeDatabase::findFlagsType(const QString &name) const {

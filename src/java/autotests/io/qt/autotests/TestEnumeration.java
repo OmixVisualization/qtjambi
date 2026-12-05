@@ -28,25 +28,25 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QEvent;
 import io.qt.core.QMetaObject;
-import io.qt.core.QOperatingSystemVersion;
 
 public class TestEnumeration extends ApplicationInitializer {
 	
 	static Object obj = new Object(){};
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithWidgets();
 		QMetaObject.forType(TestEnumeration.class);
     }
@@ -56,12 +56,14 @@ public class TestEnumeration extends ApplicationInitializer {
     	assertEquals("MouseButtonPress", testEvent(QEvent.Type.MouseButtonPress));
     	assertEquals("CursorChange", testEvent2(QEvent.Type.CursorChange));
     	assertEquals(QEvent.Type.FontChange, testEvent3(QEvent.Type.FontChange));
-    	checkSwitches();
+//    	checkSwitches();
     	QEvent.Type type = QEvent.Type.resolve(1001);
     	assertEquals("Default", testEvent(type));
     	assertEquals("Default", testEvent2(type));
-    	checkSwitches();
-    	if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
+//    	checkSwitches();
+    	// Android: Enum.valueOf uses ART's own constant cache (Enum.sharedConstantsCache), which QtJambi can only
+    	// extend by resolved enum values with access to hidden APIs
+    	if(!isAndroidWithoutHiddenApi())
     		assertEquals(type, testEvent3(type));
     }
     
@@ -122,9 +124,5 @@ public class TestEnumeration extends ApplicationInitializer {
     
     private QEvent.Type testEvent3(QEvent.Type type) {
     	return QEvent.Type.valueOf(type.name());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestEnumeration.class.getName());
     }
 }

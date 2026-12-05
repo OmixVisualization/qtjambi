@@ -30,9 +30,10 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QObject;
 import io.qt.graphs.QAreaSeries;
@@ -43,8 +44,8 @@ import io.qt.quick.QSGRendererInterface;
 
 public class TestGraphsQt611 extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL);
     	ApplicationInitializer.testInitializeWithWidgets();
     }
@@ -59,13 +60,13 @@ public class TestGraphsQt611 extends ApplicationInitializer {
 		  QQmlComponent component = new QQmlComponent(engine);
 		  component.setData("import QtQuick.Shapes 1.11\nLinearGradient{}", "qrc:");
 		  QObject gradient = component.create();
-		  Assert.assertTrue(gradient!=null);
-		  Assert.assertTrue(series.setProperty("gradient", gradient));
-		  Assert.assertEquals(gradient, received.get());
+		  Assertions.assertNotNull(gradient);
+		  Assertions.assertTrue(series.setProperty("gradient", gradient));
+		  Assertions.assertEquals(gradient, received.get());
 		  QObject other = new QObject();
-		  Assert.assertFalse(series.setProperty("gradient", other));
-		  Assert.assertTrue(series.setProperty("gradient", null));
-		  Assert.assertEquals(null, received.get());
+		  Assertions.assertFalse(series.setProperty("gradient", other));
+		  Assertions.assertTrue(series.setProperty("gradient", null));
+		  Assertions.assertNull(received.get());
 	  }finally {
 		  engine.dispose();
 	  }

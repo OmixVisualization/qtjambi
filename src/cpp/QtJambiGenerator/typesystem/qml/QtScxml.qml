@@ -327,10 +327,6 @@ TypeSystem{
         name: "QScxmlDynamicScxmlServiceFactory"
     }
     
-    ObjectType{
-        name: "QScxmlEcmaScriptDataModel"
-    }
-    
     ValueType{
         name: "QScxmlEvent"
 

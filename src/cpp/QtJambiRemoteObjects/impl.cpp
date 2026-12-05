@@ -36,7 +36,7 @@
 #include <QtRemoteObjects/qconnectionfactories.h>
 #include <QtRemoteObjects/QRemoteObjectPendingCall>
 
-#include <QtJambi/Cast>
+#include <QtJambiCore/Cast>
 #include "hashes.h"
 #include "utils_p.h"
 
@@ -78,7 +78,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_remoteobjects_QRemoteObjectPendingR
     }QTJAMBI_TRY_END
 }
 
-#if !defined(QTJAMBI_NO_RO_PRIVATE)
 void qtjambi_qRegisterRemoteObjectsClient(JNIEnv *env, jclass type, const QString& id){
     struct ROClientFactory{
         using CreatorFunc = ClientIoDevice * (*)(QObject *);
@@ -128,7 +127,6 @@ void qtjambi_qRegisterRemoteObjectsServer(JNIEnv *env, jclass type, const QStrin
         },
         hash);
 }
-#endif
 
 void qtjambi_copyStoredProperties(JNIEnv *env, jclass type, jobject src, jobject dst){
     if(Java::QtCore::QObject::isAssignableFrom(env, type)){
@@ -191,15 +189,33 @@ void qtjambi_copyStoredProperties(JNIEnv *env, jclass type, jobject src, QDataSt
 }
 
 
-void initialize_meta_info_RemoteObject(){
-    using namespace RegistryAPI;
-    const std::type_info& typeId = registerUnspecificTypeInfo<QRemoteObjectPendingReply<QVariant>>("QRemoteObjectPendingReply", "io/qt/remoteobjects/QRemoteObjectPendingReply");
-    RegistryAPI::registerOperators<QRemoteObjectPendingReply<QVariant>>();
-    QMetaType metaType = registerMetaType<QRemoteObjectPendingReply<QVariant>>("QRemoteObjectPendingReply<QVariant>");
-    QMetaType::registerNormalizedTypedef("QRemoteObjectPendingReply", metaType);
-    registerConstructorInfos(typeId, 0, &__qt_destruct_QRemoteObjectPendingCall, {
-    });
+// meta type QRemoteObjectPendingReply<QVariant>, also known as QRemoteObjectPendingReply (created without accessing the registry)
+// static QMetaType metaType_QRemoteObjectPendingReply(const RegistryAPI::StaticTypeEntry& entry){
+//     QMetaType metaType = RegistryAPI::Private::namedMetaTypeOf<QRemoteObjectPendingReply<QVariant>>("QRemoteObjectPendingReply<QVariant>");
+//     QMetaType::registerNormalizedTypedef(entry.qtName, metaType);
+//     return metaType;
+// }
+
+// details of QRemoteObjectPendingReply<QVariant>, loaded on demand
+static void load_meta_info_QRemoteObjectPendingReply(RegistryAPI::TypeRegistry& registry){
+    registry.setConstructorInfos(&__qt_destruct_QRemoteObjectPendingCall, {});
 }
+
+// static type entry of the hand written type QRemoteObjectPendingReply<QVariant>, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_RemoteObject{
+    &typeid(QRemoteObjectPendingReply<QVariant>), "QRemoteObjectPendingReply", "io/qt/remoteobjects/QRemoteObjectPendingReply", RegistryAPI::StaticTypeKind::UnspecificType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QRemoteObjectPendingReply<QVariant>), alignof(QRemoteObjectPendingReply<QVariant>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QRemoteObjectPendingReply<QVariant>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_QRemoteObjectPendingReply,
+    "QRemoteObjectPendingReply<QVariant>",
+    RegistryAPI::Private::metaTypeWithoutMetaObjectOf<QRemoteObjectPendingReply<QVariant>>,
+    RegistryAPI::Private::hashFunctionOf<QRemoteObjectPendingReply<QVariant>>()
+};
 
 #if QT_VERSION >= QT_VERSION_CHECK(6,4,0)
 int qRegisterNormalizedMetaType_QIntHash(class QByteArray const &name){

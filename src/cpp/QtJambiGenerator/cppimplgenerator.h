@@ -68,6 +68,9 @@ class CppImplGenerator : public CppGenerator {
         void write(QTextStream &s, const MetaFunctional *java_class, int nesting_level = 0) override;
 
         void writeExtraIncludes(QTextStream &s, const MetaClass *java_class, IncludeList includes, QSet<QString>& dedupe, bool skipQtJambi = false);
+        // removes the include lines a native library of the class is unable to use
+        // (classes with functions in native libraries of sub type systems, see NativeFunctions)
+        QString filterIncludes(const QString& preamble, const MetaClass *java_class, const TypeSystemTypeEntry* library) const;
 
         void writeExtraIncludes(QTextStream &s, const MetaFunctional *java_class, IncludeList includes, QSet<QString>& dedupe, bool skipQtJambi = false);
 
@@ -107,7 +110,7 @@ class CppImplGenerator : public CppGenerator {
         void writeMetaInfo(QTextStream &s, const MetaClass *java_class,
                            const QList<const MetaFunction *>& signalsInTargetLang,
                            bool isInterface);
-        void writeMetaInfo(QTextStream &s, const MetaEnum *java_enum);
+        void writeMetaInfo(QTextStream &s, QString& nestedRefs, const MetaEnum *java_enum);
         void writeMetaInfo(QTextStream &s, const MetaFunctional *java_class);
         void writeShellFunction(QTextStream &s, const MetaFunction *java_function,
                                 const MetaClass *implementor, int pos);
@@ -167,6 +170,7 @@ class CppImplGenerator : public CppGenerator {
         void writeFinalFunctionArguments(QTextStream &s,
                                                 const MetaFunction *java_function,
                                                 const QString &java_object_name) const;
+        void writeDirectLinkThis(QTextStream &s, const MetaFunction *java_function) const;
         void writeFinalFunctionSetup(QTextStream &s,
                                      const MetaFunction *java_function,
                                      const QString &qt_object_name,

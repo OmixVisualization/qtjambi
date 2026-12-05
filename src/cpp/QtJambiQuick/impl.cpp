@@ -105,7 +105,7 @@ void initialize_meta_info_registerParserStatusCaster(){
 }
 
 // QSGGeometry::vertexData() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_quick_QSGGeometry_vertexData__(JNIEnv *__jni_env, jobject _this){
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_quick_QSGGeometry_vertexData(JNIEnv *__jni_env, jobject _this){
     jobject _result{nullptr};
     QTJAMBI_TRY{
         QSGGeometry *__qt_this = QtJambiAPI::convertJavaObjectToNative<QSGGeometry>(__jni_env, _this);
@@ -311,33 +311,4 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/quick,QQuickWindow,
 }
 }
 
-template jobject qtjambi_cast<jobject,QInputMethodEvent*&>(JNIEnv *, QInputMethodEvent*&);
-template jobject qtjambi_cast<jobject,QActionEvent*&>(JNIEnv *, QActionEvent*&);
-template jobject qtjambi_cast<jobject,QCloseEvent*&>(JNIEnv *, QCloseEvent*&);
-template jobject qtjambi_cast<jobject,QContextMenuEvent*&>(JNIEnv *, QContextMenuEvent*&);
-template jobject qtjambi_cast<jobject,QDragEnterEvent*&>(JNIEnv *, QDragEnterEvent*&);
-template jobject qtjambi_cast<jobject,QDragLeaveEvent*&>(JNIEnv *, QDragLeaveEvent*&);
-template jobject qtjambi_cast<jobject,QDragMoveEvent*&>(JNIEnv *, QDragMoveEvent*&);
-template jobject qtjambi_cast<jobject,QDropEvent*&>(JNIEnv *, QDropEvent*&);
-template jobject qtjambi_cast<jobject,QEnterEvent*&>(JNIEnv *, QEnterEvent*&);
-template jobject qtjambi_cast<jobject,QHideEvent*&>(JNIEnv *, QHideEvent*&);
-template jobject qtjambi_cast<jobject,QKeyEvent*&>(JNIEnv *, QKeyEvent*&);
-template jobject qtjambi_cast<jobject,QMouseEvent*&>(JNIEnv *, QMouseEvent*&);
-template jobject qtjambi_cast<jobject,QMoveEvent*&>(JNIEnv *, QMoveEvent*&);
-template jobject qtjambi_cast<jobject,QPaintEvent*&>(JNIEnv *, QPaintEvent*&);
-template jobject qtjambi_cast<jobject,QResizeEvent*&>(JNIEnv *, QResizeEvent*&);
-template jobject qtjambi_cast<jobject,QShowEvent*&>(JNIEnv *, QShowEvent*&);
-template jobject qtjambi_cast<jobject,QTabletEvent*&>(JNIEnv *, QTabletEvent*&);
-
-template QWindow* qtjambi_cast<QWindow*,jobject&>(JNIEnv *, jobject&);
-template jobject qtjambi_cast<jobject,QWindow*&>(JNIEnv *, QWindow*&);
 template jobject qtjambi_cast<jobject,const QWindow*&>(JNIEnv *, const QWindow*&);
-
-template jobject qtjambi_cast<jobject,QColor>(JNIEnv *, QColor&&);
-template jobject qtjambi_cast<jobject,const QColor&>(JNIEnv *, const QColor&);
-
-template jobject qtjambi_cast<jobject,QImage>(JNIEnv *, QImage&&);
-template jobject qtjambi_cast<jobject,const QImage&>(JNIEnv *, const QImage&);
-
-template jobject qtjambi_cast<jobject,QFont>(JNIEnv *, QFont&&);
-template jobject qtjambi_cast<jobject,const QFont&>(JNIEnv *, const QFont&);

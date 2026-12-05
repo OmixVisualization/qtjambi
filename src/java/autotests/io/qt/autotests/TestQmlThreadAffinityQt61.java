@@ -28,20 +28,16 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
-import io.qt.core.QTimer;
-import io.qt.core.QLibraryInfo;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QThread;
-import io.qt.gui.QGuiApplication;
-import io.qt.gui.QWindow;
 import io.qt.qml.QJSManagedValue;
 import io.qt.qml.QJSValue;
 import io.qt.qml.QQmlEngine;
@@ -49,28 +45,18 @@ import io.qt.qml.QtQml;
 
 public class TestQmlThreadAffinityQt61 extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithGui();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -84,66 +70,18 @@ public class TestQmlThreadAffinityQt61 extends ApplicationInitializer{
 			Throwable[] exn = {null};
 			Runnable r = ()->{
 				try {
-					try {
-						mv.toVariant();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						mv.jsMetaInstantiate();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						mv.jsMetaType();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						mv.call();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						mv.callAsConstructor();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						mv.callWithInstance(new QJSValue());
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						new QJSManagedValue(0, engine);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.throwError(new QJSValue());
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.fromManagedValue(mv, QObject.class);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.toManagedValue("TEST");
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						new QJSValue(mv);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.catchError();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
+					Assertions.assertThrows(QThreadAffinityException.class, () -> mv.toVariant());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> mv.jsMetaInstantiate());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> mv.jsMetaType());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> mv.call());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> mv.callAsConstructor());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> mv.callWithInstance(new QJSValue()));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> new QJSManagedValue(0, engine));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.throwError(new QJSValue()));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.fromManagedValue(mv, QObject.class));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.toManagedValue("TEST"));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> new QJSValue(mv));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.catchError());
 				}catch(Throwable e){
 					exn[0] = e;
 				}
@@ -157,8 +95,4 @@ public class TestQmlThreadAffinityQt61 extends ApplicationInitializer{
 			engine.dispose();
 		}
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQmlThreadAffinityQt61.class.getName());
-    }
 }

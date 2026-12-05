@@ -84,7 +84,7 @@ struct qtjambi_cast_types{
 };
 
 template<class O, typename... Args>
-constexpr typename QtJambiPrivate::qtjambi_cast_result<O>::type qtjambi_cast_with_args(Args&&... args){
+typename QtJambiPrivate::qtjambi_cast_result<O>::type qtjambi_cast_with_args(Args&&... args){
     return qtjambi_cast_impl<O, Args...>::cast(std::forward<Args>(args)...);
 }
 

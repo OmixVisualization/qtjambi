@@ -54,8 +54,4 @@ TypeSystem{
     ObjectType{
         name: "Qt3DLogic::QFrameAction"
     }
-    
-    ObjectType{
-        name: "Qt3DInput::QLogicComponent"
-    }
 }

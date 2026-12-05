@@ -30,6 +30,8 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
+LIBS += $$libraryName(QtJambiWidgets)
 
 QT += gui widgets uiplugin designer
 

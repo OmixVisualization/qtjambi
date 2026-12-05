@@ -28,7 +28,7 @@
 == WARRANTY OF DESIGN, MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
 ==
 ================================================================================================-->
-<project name="cpp" default="library.native.bundle">
+<project name="cpp" default="-native.bundle">
 
   <!--
       ************************************************************
@@ -39,212 +39,155 @@
   <!-- 
       Runs qmake for Jambi source
   -->
-  <target name="library.native-impl" depends="library.native.qmake-impl, library.native.make-impl, library.native.bundle-impl"/>
-  <target name="library.native.qmake-impl">
+  <target name="-native.library" depends="-native.configure, -native.build, -native.bundle"/>
+  <!--
+      qtjambi.native.buildsystem (set by qtjambi-initialize-build, see CMakeTask.resolveBuildSystem): cmake (src/cpp/CMakeLists.txt,
+      default wherever supported) or qmake; -Dqtjambi.buildsystem=qmake|cmake (or -Dbuildsystem=qmake|cmake) overrides the default.
+      Both write the same outputs to ${qtjambi.builddir}/lib, bin and include.
+  -->
+  <target name="-native.configure">
       <mkdir dir="${qtjambi.builddir}"/>
 	  <create-function-pointer-qrc dir="${qtjambi.builddir}" module="qtjambi"/>
-      <qmake recursive="true"
-          dir="${qtjambi.builddir}"
-          pro="${basedir}/src/cpp/QtJambi.pro"
-          config="${qtjambi.configuration} ${qtjambi.config.jumptable}"
-          qtjambiModules="${qtjambi.modules}"
-          qmakebinary="${qtjambi.qt.qmake.abspath}"/>
-  </target>
-
-  <target name="library.native.make-impl">
       <if>
-			<not>
-				<available file="${qtjambi.builddir}/Makefile" type="file"/>
-			</not>
+			<equals arg1="${qtjambi.native.buildsystem}" arg2="cmake"/>
 			<then>
-				<antcall target="library.native.qmake-impl"/>
-			</then>
-      </if>
-      <make dir="${qtjambi.builddir}" target="${qtjambi.qmake.target.default}"/>
-      <make dir="${qtjambi.builddir}" target="install"/>
-  </target>
-  
-  <target name="library.native.plugins-impl">
-		<if>
-			<os family="mac"/>
-			<then>
-				<property name="XstartOnFirstThread" value="-XstartOnFirstThread" />
+				<cmake action="configure"
+					dir="${qtjambi.builddir}"
+					source="${basedir}/src/cpp"
+					qtjambiModules="${qtjambi.modules}"/>
 			</then>
 			<else>
-				<property name="XstartOnFirstThread" value="-Dx" />
+				<qmake recursive="true"
+					dir="${qtjambi.builddir}"
+					pro="${basedir}/src/cpp/QtJambi.pro"
+					config="${qtjambi.configuration} ${qtjambi.config.jumptable}"
+					qtjambiModules="${qtjambi.modules}"
+					qmakebinary="${qtjambi.qt.qmake.abspath}"/>
 			</else>
-		</if>
-		<return/>
-		<pathconvert property="librarypath">
-			<path>
-				<pathelement location="${tools.qt.bindir}"/>
-				<pathelement location="${tools.qt.libdir}"/>
-				<pathelement location="${qtjambi.builddir}/lib"/>
-			</path>
-		</pathconvert>
-		<trycatch>
-			<try>
-				<condition property="JVMArg.enable.native.access" value="-Dx" else="--enable-native-access=qtjambi,ALL-UNNAMED">
-					<less arg1="${target.java.version}" arg2="21"/>
-				</condition>
-				<if>
-					<istrue value="${java.module.based}"/>
-					<then>
-						<java fork="true" jvm="${tools.jvm}" module="qtjambi.deployer" failonerror="true">
-							<jvmarg value="-Djava.library.path=${librarypath}"/>
-							<jvmarg value="-Dio.qt.deploymentdir=${buildDir}/tmp"/>
-							<!--jvmarg value="-Dio.qt.verbose-loading=true"/-->
-							<jvmarg value="${XstartOnFirstThread}"/>
-							<jvmarg value="${JVMArg.enable.native.access}"/>
-							<!--jvmarg value="-Xint"/>
-							<jvmarg value="-Xrs"/>
-							<jvmarg value="-Xcheck:jni"/-->
-							<arg value="containeraccess" />
-							<arg value="--dir=${plugins.builddir}" />
-							<arg value="--specifications=analyze" />
-							<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
-							<modulepath>
-								<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-*-${qtjambi.jar.version}.jar" excludes="*-native-*"/>
-							</modulepath>
-						</java>
-					</then>
-					<else>
-						<java fork="true" jvm="${tools.jvm}" classname="io.qt.qtjambi.deployer.Main" failonerror="true">
-							<jvmarg value="-Djava.library.path=${librarypath}"/>
-							<jvmarg value="-Dio.qt.deploymentdir=${buildDir}/tmp"/>
-							<!--jvmarg value="-Dio.qt.verbose-loading=true"/-->
-							<jvmarg value="${XstartOnFirstThread}"/>
-							<!--jvmarg value="-Xint"/>
-							<jvmarg value="-Xrs"/>
-							<jvmarg value="-Xcheck:jni"/-->
-							<arg value="containeraccess" />
-							<arg value="--dir=${plugins.builddir}" />
-							<arg value="--specifications=analyze" />
-							<env key="DYLD_LIBRARY_PATH" value="${librarypath}" />
-							<classpath>
-								<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-*-${qtjambi.jar.version}.jar" excludes="*-native-*"/>
-							</classpath>
-						</java>
-					</else>
-				</if>
-			</try>
-			<finally>
-				<delete dir="${buildDir}/tmp"/>
-			</finally>
-		</trycatch>
-		<if>
-			<available file="${plugins.builddir}/containeraccess" type="dir"/>
-			<then>
-				<foreach target="library.native.plugins-build" param="containeraccess.dir" inheritall="true" maxThreads="5" parallel="true">
-					<path>
-						<dirset dir="${plugins.builddir}/containeraccess" includes="*"/>
-					</path>
-				</foreach>
-			</then>
-		</if>
+      </if>
   </target>
-  <target name="library.native.plugins-build">
-		<qmake dir="${containeraccess.dir}"
-				config="${qtjambi.configuration}"
-			  qmakebinary="${qtjambi.qt.qmake.abspath}"/>
-		<make dir="${containeraccess.dir}" target="${qtjambi.qmake.target.default}"/>
+
+  <target name="-native.build">
+      <if>
+			<equals arg1="${qtjambi.native.buildsystem}" arg2="cmake"/>
+			<then>
+				<create-function-pointer-qrc dir="${qtjambi.builddir}" module="qtjambi"/>
+				<cmake action="build"
+					dir="${qtjambi.builddir}"
+					source="${basedir}/src/cpp"
+					qtjambiModules="${qtjambi.modules}"/>
+				<cmake action="install" dir="${qtjambi.builddir}"/>
+			</then>
+			<else>
+				<if>
+					<not>
+						<available file="${qtjambi.builddir}/Makefile" type="file"/>
+					</not>
+					<then>
+						<antcall target="-native.configure"/>
+					</then>
+				</if>
+				<make dir="${qtjambi.builddir}" target="${qtjambi.qmake.target.default}"/>
+				<make dir="${qtjambi.builddir}" target="install"/>
+			</else>
+      </if>
   </target>
   
   <!--
       Runs make for Jambi source
   -->
-  <target name="library.native.compile-impl" depends="library.native.qmake-impl, library.native.make-impl">
+  <target name="-native.compile" depends="-native.configure, -native.build">
   </target>
   
-  <target name="library.native.makebundle-impl" depends="library.native.make-impl, library.native.bundle-impl">
+  <target name="-native.rebuild" depends="-native.build, -native.bundle">
   </target>
 
-  <target name="library.native.bundle-impl">
+  <target name="-native.bundle">
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="debug_and_release" />
         <then>
-            <antcall target="library.native.bundle.release"/>
-			<antcall target="library.native.bundle.debug"/>
+            <antcall target="-native.bundle.release"/>
+			<antcall target="-native.bundle.debug"/>
         </then>
       </if>
 
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="release" />
         <then>
-            <antcall target="library.native.bundle.release"/>
+            <antcall target="-native.bundle.release"/>
         </then>
       </if>
 
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="test" />
         <then>
-            <antcall target="library.native.bundle.release"/>
+            <antcall target="-native.bundle.release"/>
         </then>
       </if>
 
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="debug" />
         <then>
-            <antcall target="library.native.bundle.debug"/>
+            <antcall target="-native.bundle.debug"/>
         </then>
       </if>
   </target>
   
-  <target name="library.native.bundle.plugins-impl">
+  <target name="-native.bundle.plugins">
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="debug_and_release" />
         <then>
-            <antcall target="library.native.bundle.plugins.release"/>
-			<antcall target="library.native.bundle.plugins.debug"/>
+            <antcall target="-native.bundle.plugins.release"/>
+			<antcall target="-native.bundle.plugins.debug"/>
         </then>
       </if>
 
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="release" />
         <then>
-            <antcall target="library.native.bundle.plugins.release"/>
+            <antcall target="-native.bundle.plugins.release"/>
         </then>
       </if>
 
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="test" />
         <then>
-            <antcall target="library.native.bundle.plugins.release"/>
+            <antcall target="-native.bundle.plugins.release"/>
         </then>
       </if>
 
       <if>
         <equals arg1="${qtjambi.configuration}" arg2="debug" />
         <then>
-            <antcall target="library.native.bundle.plugins.debug"/>
+            <antcall target="-native.bundle.plugins.debug"/>
         </then>
       </if>
   </target>
 
-  <target name="library.native.bundle.release">
+  <target name="-native.bundle.release">
 	<if>
 		<equals arg1="${qtjambi.osname}" arg2="android"/>
 		<then>
-			<antcall target="library.native.bundle.release-impl">
+			<antcall target="-native.bundle.release.platform">
 				<param name="qtjambi.osname" value="android-arm"/>
 			</antcall>
-			<antcall target="library.native.bundle.release-impl">
+			<antcall target="-native.bundle.release.platform">
 				<param name="qtjambi.osname" value="android-arm64"/>
 			</antcall>
-			<antcall target="library.native.bundle.release-impl">
+			<antcall target="-native.bundle.release.platform">
 				<param name="qtjambi.osname" value="android-x86"/>
 			</antcall>
-			<antcall target="library.native.bundle.release-impl">
+			<antcall target="-native.bundle.release.platform">
 				<param name="qtjambi.osname" value="android-x64"/>
 			</antcall>
 		</then>
 		<else>
-			<antcall target="library.native.bundle.release-impl"/>
+			<antcall target="-native.bundle.release.platform"/>
 		</else>
 	</if>
   </target>
   
-  <target name="library.native.bundle.release-impl">
+  <target name="-native.bundle.release.platform">
 	<if>
 		<equals arg1="${qtjambi.osname}" arg2="android"/>
 		<then>
@@ -262,37 +205,37 @@
 		<property name="platformjar.debug" value="false"/>
 		<property name="platformjar.debug.suffix" value=""/>
 	</ant>
-	<antcall target="library.native.bundle.plugins.release"/>
-	<antcall target="create-qtlib-native-bundle">
+	<antcall target="-native.bundle.plugins.release"/>
+	<antcall target="-native.bundle.qtlib.create">
 		<param name="debug.conf" value="release"/>
 		<param name="platformjar.debug.suffix" value=""/>
 	</antcall>
   </target>
 
-  <target name="library.native.bundle.plugins.release">
+  <target name="-native.bundle.plugins.release">
 	<if>
 		<equals arg1="${qtjambi.osname}" arg2="android"/>
 		<then>
-			<antcall target="library.native.bundle.plugins.release-impl">
+			<antcall target="-native.bundle.plugins.release.platform">
 				<param name="qtjambi.osname" value="android-arm"/>
 			</antcall>
-			<antcall target="library.native.bundle.plugins.release-impl">
+			<antcall target="-native.bundle.plugins.release.platform">
 				<param name="qtjambi.osname" value="android-arm64"/>
 			</antcall>
-			<antcall target="library.native.bundle.plugins.release-impl">
+			<antcall target="-native.bundle.plugins.release.platform">
 				<param name="qtjambi.osname" value="android-x86"/>
 			</antcall>
-			<antcall target="library.native.bundle.plugins.release-impl">
+			<antcall target="-native.bundle.plugins.release.platform">
 				<param name="qtjambi.osname" value="android-x64"/>
 			</antcall>
 		</then>
 		<else>
-			<antcall target="library.native.bundle.plugins.release-impl"/>
+			<antcall target="-native.bundle.plugins.release.platform"/>
 		</else>
 	</if>
   </target>
 
-  <target name="library.native.bundle.plugins.release-impl">
+  <target name="-native.bundle.plugins.release.platform">
 	<ant antfile="${basedir}/src/java/plugins/plugins.xml" inheritrefs="true" target="build">
 		<property name="qtjambi-build" value="true"/>
 		<property name="qtjambi.testbuild" value="false"/>
@@ -310,37 +253,32 @@
 			</ant>
 		</then>
 	</if>
-	<antcall target="library.native.bundle.plugins-create">
-		<param name="platformjar.debug" value="false"/>
-		<param name="platformjar.configuration" value="release"/>
-		<param name="platformjar.debug.suffix" value=""/>
-	</antcall>
   </target>
 
-  <target name="library.native.bundle.debug">
+  <target name="-native.bundle.debug">
 	<if>
 		<equals arg1="${qtjambi.osname}" arg2="android"/>
 		<then>
-			<antcall target="library.native.bundle.debug-impl">
+			<antcall target="-native.bundle.debug.platform">
 				<param name="qtjambi.osname" value="android-arm"/>
 			</antcall>
-			<antcall target="library.native.bundle.debug-impl">
+			<antcall target="-native.bundle.debug.platform">
 				<param name="qtjambi.osname" value="android-arm64"/>
 			</antcall>
-			<antcall target="library.native.bundle.debug-impl">
+			<antcall target="-native.bundle.debug.platform">
 				<param name="qtjambi.osname" value="android-x86"/>
 			</antcall>
-			<antcall target="library.native.bundle.debug-impl">
+			<antcall target="-native.bundle.debug.platform">
 				<param name="qtjambi.osname" value="android-x64"/>
 			</antcall>
 		</then>
 		<else>
-			<antcall target="library.native.bundle.debug-impl"/>
+			<antcall target="-native.bundle.debug.platform"/>
 		</else>
 	</if>
   </target>
 
-  <target name="library.native.bundle.debug-impl">
+  <target name="-native.bundle.debug.platform">
 	<if>
 		<equals arg1="${qtjambi.osname}" arg2="android"/>
 		<then>
@@ -359,7 +297,7 @@
 		<property name="platformjar.debug.suffix" value="-debug"/>
 		<property name="platformjar.debug.suffix2" value="_debug"/>
 	</ant>
-	<antcall target="library.native.bundle.plugins.debug"/>
+	<antcall target="-native.bundle.plugins.debug"/>
 	<if>
 		<or>
 			<equals arg1="${qtjambi.osname}" arg2="mac"/>
@@ -369,7 +307,7 @@
 			<equals arg1="${qtjambi.osname}" arg2="windows-x64"/>
 		</or>
 		<then>
-			<antcall target="create-qtlib-native-bundle">
+			<antcall target="-native.bundle.qtlib.create">
 				<param name="debug.conf" value="debug"/>
 				<param name="platformjar.debug.suffix" value="-debug"/>
 			</antcall>
@@ -377,30 +315,30 @@
 	</if>
   </target>
 
-  <target name="library.native.bundle.plugins.debug">
+  <target name="-native.bundle.plugins.debug">
 	<if>
 		<equals arg1="${qtjambi.osname}" arg2="android"/>
 		<then>
-			<antcall target="library.native.bundle.plugins.debug-impl">
+			<antcall target="-native.bundle.plugins.debug.platform">
 				<param name="qtjambi.osname" value="android-arm"/>
 			</antcall>
-			<antcall target="library.native.bundle.plugins.debug-impl">
+			<antcall target="-native.bundle.plugins.debug.platform">
 				<param name="qtjambi.osname" value="android-arm64"/>
 			</antcall>
-			<antcall target="library.native.bundle.plugins.debug-impl">
+			<antcall target="-native.bundle.plugins.debug.platform">
 				<param name="qtjambi.osname" value="android-x86"/>
 			</antcall>
-			<antcall target="library.native.bundle.plugins.debug-impl">
+			<antcall target="-native.bundle.plugins.debug.platform">
 				<param name="qtjambi.osname" value="android-x64"/>
 			</antcall>
 		</then>
 		<else>
-			<antcall target="library.native.bundle.plugins.debug-impl"/>
+			<antcall target="-native.bundle.plugins.debug.platform"/>
 		</else>
 	</if>
   </target>
 
-  <target name="library.native.bundle.plugins.debug-impl">
+  <target name="-native.bundle.plugins.debug.platform">
 	<ant antfile="${basedir}/src/java/plugins/plugins.xml" inheritrefs="true" target="build">
 		<property name="qtjambi-build" value="true"/>
 		<property name="qtjambi.testbuild" value="false"/>
@@ -418,51 +356,23 @@
 			</ant>
 		</then>
 	</if>
-	<antcall target="library.native.bundle.plugins-create">
-		<param name="platformjar.debug" value="true"/>
-		<param name="platformjar.configuration" value="debug"/>
-		<param name="platformjar.debug.suffix" value="-debug"/>
-	</antcall>
   </target>
 
-  <target name="library.native.bundle.plugins-create">
-    <if>
-		<and>
-			<available file="${plugins.builddir}/${platformjar.configuration}/plugins/containeraccess" type="dir"/>
-			<or>
-				<isfalse value="${platformjar.debug}"/>
-				<istrue value="${qtjambi.debug.bundles}"/>
-			</or>
-		</and>
-        <then>
-			<create-native-deployment outputDirectory="${platformBuildDir}/${platformjar.configuration}" debug="${platformjar.debug}" module="containeraccess" plugin="true" forcedebuginfo="false"/>
-			<jar destfile="${deploymentdir}/qtjambi-plugin-containeraccess-native-${qtjambi.osname}${platformjar.debug.suffix}-${qtjambi.jar.version}.jar">
-				<manifest>
-					<attribute name="Built-By" value="${qtjambi.user.name} &lt;${qtjambi.user.email}> - ${TODAY}"/>
-					<attribute name="Bundle-Name"      value="QtJambi containeraccess plugin platform bundle"/>
-					<attribute name="Bundle-Description"      value="QtJambi containeraccess plugin platform bundle"/>
-					<attribute name="Bundle-License"         value="GNU LESSER GENERAL PUBLIC LICENSE Version 2.1 February 1999"/>
-					<attribute name="Bundle-Version"         value="${qtjambi.jar.version}"/>
-					<attribute name="Bundle-ManifestVersion" value="2"/>
-				</manifest>
-				<fileset dir="${platformBuildDir}/${platformjar.configuration}" includes="${library.includes}"/>
-			</jar>
-        </then>
-    </if>
-  </target>
-
-  <target name="bundle.qtlib-impl">
-      <antcall target="create-qtlib-native-bundle">
+  <target name="-native.bundle.qtlib">
+      <antcall target="-native.bundle.qtlib.create">
 		  <param name="debug.conf" value="release"/>
           <param name="platformjar.debug.suffix" value=""/>
 	  </antcall>
   </target>
-  <target name="create-qtlib-native-bundle">
+  <target name="-native.bundle.qtlib.create">
 		<if>
 			<and>
 				<not>
 					<available file="${deploymentdir}/native/qt-lib-core-native-${qtjambi.osname}${platformjar.debug.suffix}-${qtjambi.qtversion.bundle}.jar"/>
 				</not>
+				<!-- the deployer jar comes from the Java build: when -native.library runs ahead of it (fresh version, see
+				     Targets.javaBuildTargets) the Qt bundles are created later in the configuration's own run -->
+				<available file="${deploymentdir}/qtjambi-deployer-${qtjambi.jar.version}.jar"/>
 				<or>
 					<equals arg1="${debug.conf}" arg2="release"/>
 					<istrue value="${qtjambi.debug.bundles}"/>
@@ -481,22 +391,47 @@
 								<property name="XstartOnFirstThread" value="-Dx" />
 							</else>
 						</if>
+						<!-- The deployer loads QtJambi with the Qt it finds first. A Windows x64 desktop configuration runs
+						     here itself: use its own Qt, whose QtJambi natives were bundled just before. The tools kit's
+						     QtJambi need not be part of this build (e.g. LLVM-MinGW as tools kit on a host without MSVC
+						     while only windows-mingw-x64 is built). -->
+						<condition property="deployer.qt.bindir" value="${qtjambi.qt.bindir}" else="${tools.qt.bindir}">
+							<and>
+								<os family="windows" arch="amd64"/>
+								<matches string="${qtjambi.osname}" pattern="^windows-(x64|mingw-x64|llvm-mingw-x64)$"/>
+							</and>
+						</condition>
+						<condition property="deployer.qt.libdir" value="${qtjambi.qt.libdir}" else="${tools.qt.libdir}">
+							<and>
+								<os family="windows" arch="amd64"/>
+								<matches string="${qtjambi.osname}" pattern="^windows-(x64|mingw-x64|llvm-mingw-x64)$"/>
+							</and>
+						</condition>
 						<pathconvert property="librarypath">
 							<path>
-								<pathelement location="${tools.qt.bindir}"/>
-								<pathelement location="${tools.qt.libdir}"/>
+								<pathelement location="${deployer.qt.bindir}"/>
+								<pathelement location="${deployer.qt.libdir}"/>
 							</path>
 						</pathconvert>
 						<condition property="force" value="--force-debug-info" else="--">
 							<istrue value="${qtjambi.force.debug.info}"/>
 						</condition>
+						<!-- PATH with the tools Qt's bin directory first: Windows resolves the dependencies of Qt's DLLs
+						     (MinGW runtime: libstdc++, libgcc, libwinpthread) via PATH, foreign runtimes in PATH
+						     (e.g. Strawberry Perl's) make loading Qt6Core.dll fail -->
+						<property environment="qtjambi.hostenv"/>
+						<condition property="qtjambi.host.path" value="${qtjambi.hostenv.PATH}" else="${qtjambi.hostenv.Path}">
+							<isset property="qtjambi.hostenv.PATH"/>
+						</condition>
+						<property name="deployer.path" value="${deployer.qt.bindir}${path.separator}${qtjambi.host.path}"/>
 						<condition property="JVMArg.enable.native.access" value="-Dx" else="--enable-native-access=qtjambi">
 							<less arg1="${target.java.version}" arg2="21"/>
 						</condition>
 						<if>
 							<istrue value="${java.module.based}"/>
 							<then>
-								<java fork="true" jvm="${tools.jvm}" module="qtjambi.deployer" failonerror="true">
+								<!-- explicit classname: -m qtjambi.deployer/io.qt.qtjambi.deployer.Main works without ModuleMainClass -->
+								<java fork="true" jvm="${tools.jvm}" module="qtjambi.deployer" classname="io.qt.qtjambi.deployer.Main" failonerror="true">
 									<jvmarg value="-Djava.library.path=${librarypath}"/>
 									<jvmarg value="-Dio.qt.deploymentdir=${buildDir}/${qtjambi.osname}/tmp"/>
 									<jvmarg value="${XstartOnFirstThread}"/>
@@ -509,6 +444,8 @@
 									<arg value="--configuration=${debug.conf}" />
 									<arg value="--dir=${deploymentdir}/native" />
 									<arg value="--platform=${qtjambi.osname}" />
+									<!-- Qt version from the build: qmake in bins may not be runnable here (e.g. Linux Qt in WSL) -->
+									<arg value="--target-version=${qt.version}" />
 									<arg value="--bins=${qtjambi.qt.bindir}" />
 									<arg value="--libs=${qtjambi.qt.libdir}" />
 									<arg value="--libexecs=${qtjambi.qt.libexecdir}" />
@@ -518,6 +455,7 @@
 									<arg value="--qml=${qtjambi.qt.qmlmodulesdir}" />
 									<arg value="${force}" />
 									<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
+									<env key="PATH" value="${deployer.path}" />
 									<modulepath>
 										<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar"/>
 									</modulepath>
@@ -536,6 +474,8 @@
 									<arg value="--configuration=${debug.conf}" />
 									<arg value="--dir=${deploymentdir}/native" />
 									<arg value="--platform=${qtjambi.osname}" />
+									<!-- Qt version from the build: qmake in bins may not be runnable here (e.g. Linux Qt in WSL) -->
+									<arg value="--target-version=${qt.version}" />
 									<arg value="--bins=${qtjambi.qt.bindir}" />
 									<arg value="--libs=${qtjambi.qt.libdir}" />
 									<arg value="--libexecs=${qtjambi.qt.libexecdir}" />
@@ -545,6 +485,7 @@
 									<arg value="--qml=${qtjambi.qt.qmlmodulesdir}" />
 									<arg value="${force}" />
 									<env key="DYLD_LIBRARY_PATH" value="${librarypath}" />
+									<env key="PATH" value="${deployer.path}" />
 									<classpath>
 										<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar"/>
 									</classpath>

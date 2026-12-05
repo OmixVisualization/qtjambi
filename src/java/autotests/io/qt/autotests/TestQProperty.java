@@ -28,16 +28,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUtilities;
 import io.qt.core.QBindable;
@@ -1033,24 +1035,24 @@ public class TestQProperty extends ApplicationInitializer {
     	p.setValue(new QGraphicsPathItem());
     	assertEquals(2, signalCounter.get());
     	ApplicationInitializer.runGC();
-    	assertTrue(p.value() instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, p.value());
     	ApplicationInitializer.runGC();
-    	assertTrue(p.value() instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, p.value());
     	ApplicationInitializer.runGC();
-    	assertTrue(p.value() instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, p.value());
 		QBindable<QGraphicsItem> pBindable = new QBindable<>(p);
     	QProperty<QGraphicsItem> freeProperty = new QProperty<>(new QGraphicsProxyWidget(), QGraphicsItem.class);
     	assertEquals("QGraphicsItem*", new QBindable<>(freeProperty).metaType().name());
-    	assertTrue("freeProperty value is " + (freeProperty.value()==null ? "null" : freeProperty.value().getClass().getTypeName()), freeProperty.value() instanceof QGraphicsProxyWidget);
+    	assertInstanceOf(QGraphicsProxyWidget.class, freeProperty.value(), "freeProperty value is " + (freeProperty.value()==null ? "null" : freeProperty.value().getClass().getTypeName()));
     	QBooleanProperty decider = new QBooleanProperty(false);
     	pBindable.setBinding(()->{
     		return decider.value() ? freeProperty.value() : null;
     	});
-    	assertTrue(!pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull());
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
-    	assertEquals(null, p.value());
+    	assertNull(p.value());
     	decider.setValue(true);
-    	assertTrue(p.value() instanceof QGraphicsProxyWidget);
+    	assertInstanceOf(QGraphicsProxyWidget.class, p.value());
     	listener.dispose();
     	p.dispose();
     }
@@ -1058,7 +1060,7 @@ public class TestQProperty extends ApplicationInitializer {
     //this is expected to crash from time to time
     @Test
     public void testQPropertyChangeHandlerDelete() {
-    	Assume.assumeTrue("Disabled unless you specify test.enable.criticals=true", Boolean.getBoolean("test.enable.criticals"));
+    	Assumptions.assumeTrue(Boolean.getBoolean("test.enable.criticals"), "Disabled unless you specify test.enable.criticals=true");
     	QProperty<String> prop = new QProperty<>("");
     	List<QPropertyChangeHandler> handlers = new ArrayList<>();
 		for(int i=0; i<10000; ++i) {
@@ -1077,6 +1079,8 @@ public class TestQProperty extends ApplicationInitializer {
 			handler.dispose();			
 		}
     	thread.interrupt();
+    	// the setter thread must not outlive the property (nor this test)
+    	assertTrue(thread.join(10000), "setter thread does not end");
     	prop.dispose();
     }
 }

@@ -39,14 +39,13 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
-import org.junit.After;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEventLoop.ProcessEventsFlag;
@@ -69,17 +68,13 @@ import io.qt.widgets.QWidget;
 //base-class signal implementation is declared "private final".  What appeared
 //to happen is that all signals were disconnected and only the default baseclass
 //one was allowed.
+@QtApplication(AppType.QApplication)
 public class TestSlotSameMethodName extends ApplicationInitializer {
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-    	testInitializeWithWidgets();
-    }
-
-	@Before
+	@BeforeEach
 	public void setUp() {
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 	}
 
@@ -235,10 +230,10 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 	}
 
 	private void doSlotSameMethodNameSame(int switchTab, int mode, Qt.ConnectionType connectionType) {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		MyNotifiable myNotifiable = new MyNotifiable();
 		MySubclassedSameQTabWidget tabWidget = new MySubclassedSameQTabWidget(myNotifiable, switchTab, mode, connectionType);
-		assertEquals("before", 0, myNotifiable.getNotified());
+		assertEquals(0, myNotifiable.getNotified(), "before");
 
 		int i = foo(tabWidget, myNotifiable);
 		int expect = B_CLOSE | B_SHOW;  // We never hooked up our slots in this testcase
@@ -246,25 +241,25 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 			expect |= B_TAB1 | switchTab;	// Tab index=0 is signalled on first show
 		if((mode & 0x11) == 0x11)
 			expect |= cb2(B_TAB1) | cb2(switchTab);	// Tab index=0 is signalled on first show, callback2
-		assertEquals("i", expect, i);
-		assertEquals("at", expect, myNotifiable.getNotified());
+		assertEquals(expect, i, "i");
+		assertEquals(expect, myNotifiable.getNotified(), "at");
 
 		tabWidget.currentChanged.emit(Integer.valueOf(B_DIRECT));
 		if(mode != 0 && connectionType != Qt.ConnectionType.QueuedConnection)
 			expect |= B_DIRECT;  // AutoConnection || DirectConnection || BlockingQueuedConnection
-		assertEquals("during", expect, myNotifiable.getNotified());
+		assertEquals(expect, myNotifiable.getNotified(), "during");
 
 		QCoreApplication.processEvents();  // QuquedConnection happens after processEvents()
 		if(mode != 0)
 			expect |= B_DIRECT;  // AutoConnection || DirectConnection || BlockingQueuedConnection || QueuedConnection
-		assertEquals("after", expect, myNotifiable.getNotified());
+		assertEquals(expect, myNotifiable.getNotified(), "after");
 	}
 
 	private void doSlotSameMethodNameDiff(int switchTab, int mode, Qt.ConnectionType connectionType) {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		MyNotifiable myNotifiable = new MyNotifiable();
 		MySubclassedDiffQTabWidget tabWidget = new MySubclassedDiffQTabWidget(myNotifiable, switchTab, mode, connectionType);
-		assertEquals("before", 0, myNotifiable.getNotified());
+		assertEquals(0, myNotifiable.getNotified(), "before");
 
 		int i = foo(tabWidget, myNotifiable);
 		int expect = B_CLOSE | B_SHOW;  // We never hooked up our slots in this testcase
@@ -272,18 +267,18 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 			expect |= B_TAB1 | switchTab;	// Tab index=0 is signalled on first show
 		if((mode & 0x2) == 0x2)
 			expect |= cb2(B_TAB1) | cb2(switchTab);	// Tab index=0 is signalled on first show, callback2
-		assertEquals("i", expect, i);
-		assertEquals("at", expect, myNotifiable.getNotified());
+		assertEquals(expect, i, "i");
+		assertEquals(expect, myNotifiable.getNotified(), "at");
 
 		tabWidget.currentChanged.emit(Integer.valueOf(B_DIRECT));
 		if(mode != 0 && connectionType != Qt.ConnectionType.QueuedConnection)
 			expect |= B_DIRECT;  // AutoConnection || DirectConnection || BlockingQueuedConnection
-		assertEquals("during", expect, myNotifiable.getNotified());
+		assertEquals(expect, myNotifiable.getNotified(), "during");
 
 		QCoreApplication.processEvents();  // QuquedConnection happens after processEvents()
 		if(mode != 0)
 			expect |= B_DIRECT;  // AutoConnection || DirectConnection || BlockingQueuedConnection || QueuedConnection
-		assertEquals("after", expect, myNotifiable.getNotified());
+		assertEquals(expect, myNotifiable.getNotified(), "after");
 	}
 
 	@Test
@@ -434,7 +429,7 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 
 
 	private int foo(final MyBaseclassQTabWidget tabWidget, final MyNotifiable myNotifiable) {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		QWidget tab1 = new QWidget();
 		tab1.setAutoFillBackground(true);
 		tab1.setPalette(new QPalette(GlobalColor.darkCyan));
@@ -496,7 +491,7 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 
 	@SuppressWarnings("unused")
 	private void foo2(MyBaseclassQTabWidget tabWidget) {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		QWidget tab1 = new QWidget();
 		tab1.setAutoFillBackground(true);
 		tab1.setPalette(new QPalette(GlobalColor.darkCyan));
@@ -610,7 +605,7 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 						wait(left);  // we wake when delivery was performed
 					} catch (InterruptedException e) {
 						e.printStackTrace();
-						assertTrue(false);
+						fail();
 					}
 					if(didKind >= kind)
 						return true;
@@ -641,8 +636,4 @@ public class TestSlotSameMethodName extends ApplicationInitializer {
 
 	// Tests end
 	// ///////////////////////////////////////////////
-
-	public static void main(String[] args) {
-		org.junit.runner.JUnitCore.main(TestSlotSameMethodName.class.getName());
-	}
 }

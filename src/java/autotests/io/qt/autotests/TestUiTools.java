@@ -1,11 +1,13 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QDir;
@@ -26,8 +28,8 @@ import io.qt.widgets.tools.QUiLoader;
 
 public class TestUiTools extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
 		ApplicationInitializer.testInitializeWithWidgets();
 	}
@@ -46,14 +48,14 @@ public class TestUiTools extends ApplicationInitializer {
 	    	device.close();
     	}
     	ApplicationInitializer.runGC();
-    	assertTrue((widget==null ? "widget is null: "+errorString : "widget is "+widget.getClass().getName()), widget instanceof QDialog);
-    	assertEquals(null, widget.parent());
+    	assertInstanceOf(QDialog.class, widget, (widget==null ? "widget is null: "+errorString : "widget is "+widget.getClass().getName()));
+    	assertNull(widget.parent());
     	QDialog dialog = (QDialog)widget;
     	QList<QObject> chidren = dialog.children();
     	assertEquals(4, chidren.size());
-    	assertTrue(chidren.get(1) instanceof QGridLayout);
-    	assertTrue(chidren.get(2) instanceof QToolBox);
-    	assertTrue(chidren.get(3) instanceof QDialogButtonBox);
+    	assertInstanceOf(QGridLayout.class, chidren.get(1));
+    	assertInstanceOf(QToolBox.class, chidren.get(2));
+    	assertInstanceOf(QDialogButtonBox.class, chidren.get(3));
     	assertEquals("QFormInternal::TranslationWatcher", chidren.get(0).metaObject().className());
     	assertEquals("gridLayout", chidren.get(1).objectName());
     	assertEquals("toolBox", chidren.get(2).objectName());
@@ -74,17 +76,17 @@ public class TestUiTools extends ApplicationInitializer {
 				loader.addPluginPath(path);
 			}
 	    	QFile device = new QFile(":io/qt/autotests/ui/customwidgettest.ui");
-	    	Assert.assertTrue(device.open(QIODevice.OpenModeFlag.ReadOnly));
+	    	Assertions.assertTrue(device.open(QIODevice.OpenModeFlag.ReadOnly));
 	    	widget = loader.load(device);
 	    	errorString = loader.errorString();
 	    	device.close();
     	}
     	ApplicationInitializer.runGC();
-    	Assert.assertTrue((widget==null ? "widget is null: "+errorString : "widget is "+widget.getClass().getName()), widget instanceof QWidget);
-    	Assert.assertEquals("io::qt::designer::customwidgets::CustomWidget", widget.metaObject().className());
-    	Assert.assertEquals(new QRect(3, 6, 12, 24), widget.property("customRect"));
-    	Assert.assertEquals("This is custom text", widget.property("customText"));
-    	Assert.assertEquals(QKeySequence.fromString("CTRL+S"), widget.property("customKeySequence"));
-    	Assert.assertEquals(Qt.ArrowType.RightArrow, widget.property("customArrowType"));
+    	Assertions.assertInstanceOf(QWidget.class, widget, (widget==null ? "widget is null: "+errorString : "widget is "+widget.getClass().getName()));
+    	Assertions.assertEquals("io::qt::designer::customwidgets::CustomWidget", widget.metaObject().className());
+    	Assertions.assertEquals(new QRect(3, 6, 12, 24), widget.property("customRect"));
+    	Assertions.assertEquals("This is custom text", widget.property("customText"));
+    	Assertions.assertEquals(QKeySequence.fromString("CTRL+S"), widget.property("customKeySequence"));
+    	Assertions.assertEquals(Qt.ArrowType.RightArrow, widget.property("customArrowType"));
     }
 }

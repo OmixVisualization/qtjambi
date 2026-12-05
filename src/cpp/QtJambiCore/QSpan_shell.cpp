@@ -30,26 +30,17 @@
 #include <QtCore/qcompilerdetection.h>
 QT_WARNING_DISABLE_DEPRECATED
 #include "pch_p.h"
-#include <QtCore/QByteArrayList>
-#include <QtCore/QQueue>
-#include <QtCore/QQueue>
-#include <QtCore/QStringList>
-#include <QtCore/QVariant>
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
-#include <QtCore/QSpan>
-#endif
 
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/ContainerAPI>
 #include <QtJambi/CoreAPI>
 #include <QtJambi/JavaAPI>
 #include <QtJambi/BufferAPI>
-#include <QtJambi/Cast>
 #include <QtJambi/ArrayCast>
 #include <QtJambi/ContainerCast>
 #include <QtJambi/ArithmeticCast>
 #include <QtJambi/QList>
+#include "qtjambi_cast.h"
 
 // emitting (writeExtraFunctions)
 // emitting (writeToStringFunction)

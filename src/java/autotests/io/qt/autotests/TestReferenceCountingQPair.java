@@ -2,8 +2,8 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.Variants;
@@ -32,9 +32,9 @@ public class TestReferenceCountingQPair extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        variantHolder.setProperty("dynamicVariant", container);
-	        Assert.assertTrue(Variants.compare(variantHolder, "dynamicVariant", container));
+	        Assertions.assertTrue(Variants.compare(variantHolder, "dynamicVariant", container));
 	        container = null;
 	        for (int i = 0; i < 20 && counter.get()==0; i++) {
 	            ApplicationInitializer.runGC();
@@ -44,7 +44,7 @@ public class TestReferenceCountingQPair extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(variantHolder, counter::incrementAndGet);
 	        variantHolder = null;
 	    }
@@ -56,6 +56,6 @@ public class TestReferenceCountingQPair extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(3, counter.get());
+        Assertions.assertEquals(3, counter.get());
     }
 }

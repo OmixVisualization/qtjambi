@@ -74,7 +74,7 @@ public class MakeTask extends Task {
 				default:
 					break;
 		        }
-	        	return new File(compilerPathValue, "make.exe").getAbsolutePath();
+	        	return new File(compilerPathValue, osInfo.os()==OSInfo.OperationSystem.Windows ? "make.exe" : "make").getAbsolutePath();
         	}else {
         		switch(osInfo.os()) {
     	        case Windows:
@@ -104,7 +104,9 @@ public class MakeTask extends Task {
 	        if(make_tool!=null && !make_tool.isEmpty()){
 	            return make_tool;
 	        }
-	
+	        if(CrossHost.of(getProject())!=null)
+	        	return "make"; // make on the cross host
+
 	        if(osInfo.crossOS()!=osInfo.os() && osInfo.crossOS()==OperationSystem.Android) {
 	        	String ndkRoot = (String)PropertyHelper.getProperty(getProject(), "qtjambi.android.ndk");
 	        	if(ndkRoot!=null && !ndkRoot.isEmpty()) {
@@ -152,7 +154,7 @@ public class MakeTask extends Task {
     @Override
     public void execute() throws BuildException {
     	OSInfo osInfo = OSInfo.instance(getProject());
-        getProject().log(this, msg, Project.MSG_INFO);
+        AntUtil.log(this, msg, Project.MSG_INFO);
 
         String makeName = makeName(osInfo);
         List<String> commandArray = new ArrayList<String>();
@@ -188,8 +190,12 @@ public class MakeTask extends Task {
         			break;
         		}
         	}
-        	if(!hasJArg && !makeName.endsWith("nmake") && !makeName.endsWith("nmake.exe") && Runtime.getRuntime().availableProcessors()>1) {
-        		commandArray.add("-j"+Runtime.getRuntime().availableProcessors());
+        	// jobs@<spec> limits the job count (on a cross host the local processor count does not apply anyway)
+        	int jobs = Constants.buildJobs(getProject());
+        	if(jobs<=0)
+        		jobs = Runtime.getRuntime().availableProcessors();
+        	if(!hasJArg && !makeName.endsWith("nmake") && !makeName.endsWith("nmake.exe") && jobs>1) {
+        		commandArray.add("-j"+jobs);
         	}
         }
 
@@ -203,8 +209,24 @@ public class MakeTask extends Task {
                 dirExecute = new File(dir);
             if(isTools) {
             	String compilerPathValue = (String)PropertyHelper.getProperty(getProject(), "tools.compiler.path");
-            	Exec.execute(this, commandArray, dirExecute, getProject(), 
-            			compilerPathValue!=null && !compilerPathValue.isEmpty() ? new File(compilerPathValue).getAbsolutePath() : null, ldpath);
+            	// environment of the host toolchain (e.g. MSVC loaded from vcvarsall.bat)
+            	Map<String, String> env = Toolchain.environment(getProject(), true);
+            	if(compilerPathValue!=null && !compilerPathValue.isEmpty()) {
+            		String path = env.get("PATH");
+            		env.put("PATH", new File(compilerPathValue).getAbsolutePath() + (path==null || path.isEmpty() ? "" : File.pathSeparator + path));
+            	}
+            	Exec.execute(this, commandArray, dirExecute, getProject(), null, ldpath, env);
+            }else if(CrossHost.of(getProject())!=null) {
+            	// make runs on the cross host (e.g. inside of WSL); the local environment is not passed through
+            	CrossHost crossHost = CrossHost.of(getProject());
+            	File workDir = Util.makeCanonical(dirExecute==null ? new File(".") : dirExecute);
+            	crossHost.pushBuildInputs(getProject()); // sources and generator output into the host's working directory
+            	crossHost.mkdirs(workDir);
+            	try {
+            		Exec.execute(this, crossHost.command(workDir, crossHost.buildEnvironment(getProject()), commandArray), dirExecute, getProject(), null, null, new TreeMap<>());
+            	}finally {
+            		crossHost.pullBuildResults(getProject()); // libraries etc. back for bundling the native jars here
+            	}
             }else {
             	String path = null;
             	Map<String, String> newEnv = null;
@@ -214,18 +236,21 @@ public class MakeTask extends Task {
     	        		newEnv = new TreeMap<>();
     	        		newEnv.put("ANDROID_NDK_ROOT", ndkRoot.replace('\\', '/'));
     	        		File nrkRootFile = new File(ndkRoot);
+    	        		// NDK host tools of this machine (the NDK has x86_64 host binaries only, also for arm64 Macs)
+    	        		String hostTag = null;
     	    	        switch(osInfo.os()) {
-    	    	        case Windows:
-    	    	        	path = nrkRootFile.getAbsolutePath() + "\\prebuilt\\windows-x86_64\\bin;"
-    	    	        			+ nrkRootFile.getAbsolutePath() + "\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin";
-		    	        case MacOS:
-    	    	        	path = nrkRootFile.getAbsolutePath() + "/prebuilt/darwin-x86_64/bin;"
-    	    	        			+ nrkRootFile.getAbsolutePath() + "/toolchains/llvm/prebuilt/darwin-x86_64/bin";
-		    	        case Linux:
-    	    	        	path = nrkRootFile.getAbsolutePath() + "/prebuilt/linux-x86_64/bin;"
-    	    	        			+ nrkRootFile.getAbsolutePath() + "/toolchains/llvm/prebuilt/linux-x86_64/bin";
-    	    			default:
-    	    				break;
+    	    	        case Windows: hostTag = "windows-x86_64"; break;
+    	    	        case MacOS: hostTag = "darwin-x86_64"; break;
+    	    	        case Linux: hostTag = "linux-x86_64"; break;
+    	    			default: break;
+    	    	        }
+    	    	        if(hostTag!=null) {
+    	    	        	path = new File(nrkRootFile, "prebuilt" + File.separator + hostTag + File.separator + "bin").getAbsolutePath()
+    	    	        			+ File.pathSeparator
+    	    	        			+ new File(nrkRootFile, "toolchains" + File.separator + "llvm" + File.separator + "prebuilt" + File.separator + hostTag + File.separator + "bin").getAbsolutePath();
+    	    	        	// Exec ignores the path argument with an environment: the NDK tools first on the PATH of this process
+    	    	        	String systemPath = Toolchain.getEnv(System.getenv(), "PATH");
+    	    	        	newEnv.put("PATH", path + (systemPath==null || systemPath.isEmpty() ? "" : File.pathSeparator + systemPath));
     	    	        }
     	        	}
     	        }
@@ -235,7 +260,7 @@ public class MakeTask extends Task {
             if(failOnError)
                 throw e;
             else
-                getProject().log(this, e.getMessage() + "; failOnError=" + failOnError + "; continuing", e, Project.MSG_ERR);
+                AntUtil.log(this, e.getMessage() + "; failOnError=" + failOnError + "; continuing", e, Project.MSG_ERR);
         }
     }
 

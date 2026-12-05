@@ -45,7 +45,8 @@
 #define qAsConst std::as_const
 #endif
 
-static Indentor INDENT;
+// one indentation state per thread: generator instances run in parallel (see GeneratorApplication::generate)
+static thread_local Indentor INDENT;
 
 CppHeaderGenerator::CppHeaderGenerator(PriGenerator *pri)
     : CppGenerator(pri){
@@ -107,17 +108,17 @@ void CppHeaderGenerator::writeFieldAccessors(QTextStream &s, const MetaField *ja
     }
     if (mod.isWritable() && isWritable && setter->wasProtected()){
         if((hasPPS = !pps.isEmpty()))
-            s << Qt::endl << "#if " << pps.join(QStringLiteral(u" && ")) << Qt::endl;
+            s << '\n' << "#if " << pps.join(QStringLiteral(u" && ")) << '\n';
         writeFunction(s, setter, Option(EnumAsInts | UseNativeIds | JNIProxyFunction));
     }
 
     if (mod.isReadable() && getter->wasProtected()) {
         if(!hasPPS && (hasPPS = !pps.isEmpty()))
-            s << Qt::endl << "#if " << pps.join(QStringLiteral(u" && ")) << Qt::endl;
+            s << '\n' << "#if " << pps.join(QStringLiteral(u" && ")) << '\n';
         writeFunction(s, getter, Option(EnumAsInts | UseNativeIds | JNIProxyFunction));
     }
     if(hasPPS)
-        s << "#endif //" << pps.join(QStringLiteral(u" && ")) << Qt::endl << Qt::endl;
+        s << "#endif //" << pps.join(QStringLiteral(u" && ")) << '\n' << '\n';
 }
 
 void CppHeaderGenerator::write(QTextStream &s, const MetaFunctional *java_class, int) {
@@ -131,19 +132,27 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaFunctional *java_class,
         }
         if (file.open(flags)) {
             QTextStream s(&file);
-            s << java_class->typeEntry()->qualifiedCppName() << Qt::endl;
+            s << java_class->typeEntry()->qualifiedCppName() << '\n';
             file.close();
         }
     }
 #endif
     QString include_block = QStringLiteral(u"%1_SHELL_H").arg(java_class->name().replace(u'$', u'_').toUpper());
     const FunctionalTypeEntry *ftype = reinterpret_cast<const FunctionalTypeEntry *>(java_class->typeEntry());
-    s << "#ifndef " << include_block << Qt::endl
-      << "#define " << include_block << Qt::endl << Qt::endl;
+    s << "#ifndef " << include_block << '\n'
+      << "#define " << include_block << '\n' << '\n';
 
     QSet<QString> included;
-    if(!ftype->precompiledHeader().isEmpty())
+    if(java_class->hasDeprecation()){
+        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/qcompilerdetection.h")), included);
+        s << '\n' << "QT_WARNING_DISABLE_DEPRECATED" << '\n'
+          << "QT_WARNING_DISABLE_GCC(\"-Wdeprecated-declarations\")" << '\n' << '\n';
+    }
+    bool hasPch = !ftype->precompiledHeader().isEmpty();
+    if(hasPch)
         writeInclude(s, Include(Include::LocalPath, ftype->precompiledHeader()), included);
+    else
+        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/QtGlobal")), included);
     {
         IncludeList includes = java_class->typeEntry()->extraIncludes();
         if(java_class->typeEntry()->designatedInterface()){
@@ -154,50 +163,40 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaFunctional *java_class,
                 writeInclude(s, icl, included);
         }
     }
-    writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/QtGlobal")), included);
-    if(java_class->hasDeprecation()){
-        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/qcompilerdetection.h")), included);
-        s << Qt::endl << "QT_WARNING_DISABLE_DEPRECATED" << Qt::endl
-          << "QT_WARNING_DISABLE_GCC(\"-Wdeprecated-declarations\")" << Qt::endl << Qt::endl;
-    }
     writeInjectedCode(s, java_class, {CodeSnip::Position1});
-    if(java_class->enclosingClass()){
-        writeInclude(s, java_class->enclosingClass()->typeEntry()->include(), included);
+    if(!hasPch){
+        if(java_class->enclosingClass()){
+            writeInclude(s, java_class->enclosingClass()->typeEntry()->include(), included);
+        }
+        writeInclude(s, java_class->typeEntry()->include(), included);
     }
-    writeInclude(s, java_class->typeEntry()->include(), included);
     writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/QtJambiAPI")), included);
     writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/FunctionalBase")), included);
     if(ftype->isFunctionPointer() && !java_class->typeEntry()->getUsing().isEmpty()){
         writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/FunctionPointer")), included);
     }
-    IncludeList list = java_class->typeEntry()->extraIncludes();
-    std::sort(list.begin(), list.end());
-    for(const Include& inc : std::as_const(list)){
-        if (inc.type != Include::TargetLangImport)
-            writeInclude(s, inc, included);
-    }
-    s << Qt::endl;
+    s << '\n';
 
     if(java_class->enclosingClass() && !java_class->enclosingClass()->typeEntry()->ppCondition().isEmpty()){
-        s << Qt::endl << "#if " << java_class->enclosingClass()->typeEntry()->ppCondition() << Qt::endl;
+        s << '\n' << "#if " << java_class->enclosingClass()->typeEntry()->ppCondition() << '\n';
     }
     writeForwardDeclareSection(s, java_class);
     writeInjectedCode(s, java_class, {CodeSnip::Position2, CodeSnip::Beginning});
 
-    s << Qt::endl
-      << "class " << shellClassName(java_class) << " final : public FunctionalBase" << Qt::endl
-      << "{" << Qt::endl;
+    s << '\n'
+      << "class " << shellClassName(java_class) << " final : public FunctionalBase" << '\n'
+      << "{" << '\n';
     writeInjectedCode(s, java_class, {CodeSnip::Beginning});
-    s << "public:" << Qt::endl
-      << "    " << shellClassName(java_class) << "();" << Qt::endl
-      << "    ~" << shellClassName(java_class) << "() override;" << Qt::endl
-      << "    void getFunctional(JNIEnv*, void*) override;" << Qt::endl
-      << "    bool isFunctionPointer() override;" << Qt::endl
-      << "    static void operator delete(void * ptr) noexcept;" << Qt::endl << Qt::endl
-      << "    class Functor final : private FunctorBase{" << Qt::endl
-      << "    public:" << Qt::endl
-      << "        Functor(const Functor& functor);" << Qt::endl
-      << "        ~Functor() override;" << Qt::endl
+    s << "public:" << '\n'
+      << "    " << shellClassName(java_class) << "();" << '\n'
+      << "    ~" << shellClassName(java_class) << "() override;" << '\n'
+      << "    void getFunctional(JNIEnv*, void*) override;" << '\n'
+      << "    bool isFunctionPointer() override;" << '\n'
+      << "    static void operator delete(void * ptr) noexcept;" << '\n' << '\n'
+      << "    class Functor final : private FunctorBase{" << '\n'
+      << "    public:" << '\n'
+      << "        Functor(const Functor& functor);" << '\n'
+      << "        ~Functor() override;" << '\n'
       << "        ";
     if(java_class->type()){
         writeTypeInfo(s, java_class->type(), Option());
@@ -213,30 +212,30 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaFunctional *java_class,
         s << arg->indexedName();
         ++counter;
     }
-    s << ");" << Qt::endl
-      << "    private:" << Qt::endl
-      << "        Functor(" << shellClassName(java_class) << "& functional);" << Qt::endl
-      << "        friend class " << shellClassName(java_class) << ";" << Qt::endl
-      << "    };" << Qt::endl << Qt::endl
-      << "    static jobject resolveFunctional(JNIEnv *, const void*, bool* ok);" << Qt::endl << Qt::endl
-      << "private:" << Qt::endl
-      << "    QtJambiShell* __shell() const override final;" << Qt::endl
-      << "    friend class " << shellClassName(java_class) << "::Functor;" << Qt::endl;
+    s << ");" << '\n'
+      << "    private:" << '\n'
+      << "        Functor(" << shellClassName(java_class) << "& functional);" << '\n'
+      << "        friend class " << shellClassName(java_class) << ";" << '\n'
+      << "    };" << '\n' << '\n'
+      << "    static jobject resolveFunctional(JNIEnv *, const void*, bool* ok);" << '\n' << '\n'
+      << "private:" << '\n'
+      << "    QtJambiShell* __shell() const override final;" << '\n'
+      << "    friend class " << shellClassName(java_class) << "::Functor;" << '\n';
     if(ftype->isFunctionPointer()){
-        s << "    std::function<void()> m_functionPointerDeleter;" << Qt::endl
-          << "    static std::function<const Functor*(" << java_class->typeEntry()->qualifiedCppName() << ")> reverseFunctionGetter;" << Qt::endl;
+        s << "    std::function<void()> m_functionPointerDeleter;" << '\n'
+          << "    static std::function<const Functor*(" << java_class->typeEntry()->qualifiedCppName() << ")> reverseFunctionGetter;" << '\n';
     }
     writeInjectedCode(s, java_class, {CodeSnip::Position3, CodeSnip::End});
 
-    s  << "};" << Qt::endl << Qt::endl;
+    s  << "};" << '\n' << '\n';
 
     writeInjectedCode(s, java_class, {CodeSnip::Position4});
 
 
     if(java_class->enclosingClass() && !java_class->enclosingClass()->typeEntry()->ppCondition().isEmpty()){
-        s << "#endif // " << java_class->enclosingClass()->typeEntry()->ppCondition() << Qt::endl;
+        s << "#endif // " << java_class->enclosingClass()->typeEntry()->ppCondition() << '\n';
     }
-    s  << "#endif // " << include_block << Qt::endl;
+    s  << "#endif // " << include_block << '\n';
 
     QString pro_file_name = QStringLiteral(u"%1/generated.pri").arg(priGenerator->subDirectoryForClass(java_class, PriGenerator::CppDirectory));
 
@@ -254,15 +253,15 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
         }
         if (file.open(flags)) {
             QTextStream s(&file);
-            s << java_class->typeEntry()->qualifiedCppName() << Qt::endl;
+            s << java_class->typeEntry()->qualifiedCppName() << '\n';
             file.close();
         }
     }
 #endif
     QString include_block = QStringLiteral(u"%1_SHELL_H").arg(java_class->name().replace(u'$', u'_').toUpper());
 
-    s << "#ifndef " << include_block << Qt::endl
-      << "#define " << include_block << Qt::endl << Qt::endl;
+    s << "#ifndef " << include_block << '\n'
+      << "#define " << include_block << '\n' << '\n';
 
     QSet<QString> included;
     {
@@ -278,65 +277,63 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
 
     if(java_class->hasDeprecation()){
         writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/qcompilerdetection.h")), included);
-        s << Qt::endl << "QT_WARNING_DISABLE_DEPRECATED" << Qt::endl << Qt::endl;
+        s << '\n' << "QT_WARNING_DISABLE_DEPRECATED" << '\n' << '\n';
     }
-    if(!java_class->typeEntry()->precompiledHeader().isEmpty())
+    bool hasPch = !java_class->typeEntry()->precompiledHeader().isEmpty();
+    QString nonincludeBase;
+    if(hasPch){
         writeInclude(s, Include(Include::LocalPath, java_class->typeEntry()->precompiledHeader()), included);
-    writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/QtGlobal")), included);
+        if(auto ts = database()->findTypeSystem(java_class->typeEntry()->targetTypeSystem())){
+            nonincludeBase = ts->qtLibrary()+"/";
+        }
+    }else{
+        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtCore/QtGlobal")), included);
+    }
     writeInjectedCode(s, java_class, {CodeSnip::Position1});
 
     if(java_class->enclosingClass()){
-        writeInclude(s, java_class->enclosingClass()->typeEntry()->include(), included);
+        QStringView inc = java_class->enclosingClass()->typeEntry()->include().name;
+        if(!hasPch || nonincludeBase.isEmpty() || !(inc.startsWith(nonincludeBase) && !inc.mid(nonincludeBase.length()).contains('/'))){
+            if(!java_class->enclosingClass()->typeEntry()->ppCondition().isEmpty()){
+                writeFeatureIncludes(s, java_class->enclosingClass()->typeEntry()->ppCondition(), included);
+            }
+            writeInclude(s, java_class->enclosingClass()->typeEntry()->include(), included);
+        }
     }
-
-    writeInclude(s, java_class->typeEntry()->include(), included);
+    {
+        QStringView inc = java_class->typeEntry()->include().name;
+        if(!hasPch || nonincludeBase.isEmpty() || !(inc.startsWith(nonincludeBase) && !inc.mid(nonincludeBase.length()).contains('/'))){
+            if(!java_class->typeEntry()->ppCondition().isEmpty()){
+                writeFeatureIncludes(s, java_class->typeEntry()->ppCondition(), included);
+            }
+            writeInclude(s, java_class->typeEntry()->include(), included);
+        }
+    }
 
     writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/QtJambiAPI")), included);
-
-    IncludeList list = java_class->typeEntry()->extraIncludes();
-    std::sort(list.begin(), list.end());
-    for(const Include& inc : std::as_const(list)){
-        if (inc.type == Include::TargetLangImport)
-            continue;
-        writeInclude(s, inc, included);
-    }
-    if(java_class->isQWindow()
-        || java_class->isQWidget()
-        || java_class->isQAction()
-        || (java_class->typeEntry()->isThreadAffine() && java_class->typeEntry()->threadAffinity()==QStringLiteral(u"pixmap"))){
-        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/GuiAPI")), included);
-    }
-    if(java_class->isQWindow()){
-        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/QNativeEvent")), included);
-    }
-    if(java_class->hasPaintMethod())
-        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/AboutToPaint")), included);
-    if(java_class->typeEntry()->isQAbstractItemModel())
-        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/ModelAPI")), included);
-    if(java_class->typeEntry()->isQThread())
-        writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/ThreadAPI")), included);
-
-    writeInclude(s, Include(Include::IncludePath, QStringLiteral(u"QtJambi/RegistryAPI")), included);
-    s << Qt::endl;
+    s << '\n';
 
     if(!java_class->typeEntry()->ppCondition().isEmpty()){
-        s << Qt::endl << "#if " << java_class->typeEntry()->ppCondition() << Qt::endl;
+        s << "#if " << java_class->typeEntry()->ppCondition() << '\n';
     }
 
     writeForwardDeclareSection(s, java_class);
     writeInjectedCode(s, java_class, {CodeSnip::Position2});
 
+    if(java_class->typeEntry()->isQAbstractItemModel())
+        s << "class ModelData;" << '\n';
+
     if (java_class->generateShellClass()) {
         bool has_virtual_functions = !java_class->virtualFunctions().isEmpty();
         if(java_class->hasVirtualDestructor()){
-            s << Qt::endl
+            s << '\n'
               << "class " << shellClassName(java_class)
               << " : public " << java_class->qualifiedCppName()
               << ", public QtJambiShellInterface"
-              << Qt::endl
-              << "{" << Qt::endl;
+              << '\n'
+              << "{" << '\n';
             writeInjectedCode(s, java_class, {CodeSnip::Beginning});
-            s << "public:" << Qt::endl;
+            s << "public:" << '\n';
             if(!java_class->typeEntry()->isDestructorPrivate() && java_class->instantiateShellClass()){
                 for(const MetaFunction *function : java_class->functions()) {
                     if (function->isConstructor() && !function->wasPrivate()){
@@ -362,7 +359,7 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                                     ppConditions[i] = QStringLiteral(u"(%1)").arg(ppConditions[i]);
                                 }
                             }
-                            s << Qt::endl << "#if " << ppConditions.join(" && ") << Qt::endl << Qt::endl;
+                            s << '\n' << "#if " << ppConditions.join(" && ") << '\n' << '\n';
                         }
                         Option option = Option(SkipRemovedArguments | PlainShell);
                         //if(java_class->isQObject()){
@@ -372,7 +369,7 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                             option = Option(option | EnumAsInts);
                         writeFunction(s, function, option);
                         if(!ppConditions.isEmpty()){
-                            s << Qt::endl << "#endif //" << ppConditions.join(" && ") << Qt::endl << Qt::endl;
+                            s << '\n' << "#endif //" << ppConditions.join(" && ") << '\n' << '\n';
                         }
                     }
                 }
@@ -384,42 +381,42 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                 if(java_class->hasVirtualDestructor()){
                     s << " override";
                 }
-                s << ";" << Qt::endl;
+                s << ";" << '\n';
             }
             if(java_class->instantiateShellClass()){
                 if(!java_class->isAbstract())
-                    s << "    static void operator delete(void * ptr) noexcept;" << Qt::endl;
-                s << "private:" << Qt::endl
-                  << "    QtJambiShell* __shell() const override final;" << Qt::endl;
+                    s << "    static void operator delete(void * ptr) noexcept;" << '\n';
+                s << "private:" << '\n'
+                  << "    QtJambiShell* __shell() const override final;" << '\n';
                 if(java_class->isQObject()){
-                    s << "    friend class " << mshellClassName(java_class) << ";" << Qt::endl;
+                    s << "    friend class " << mshellClassName(java_class) << ";" << '\n';
                 }
                 if(has_virtual_functions){
-                    s << "    friend class " << oshellClassName(java_class) << ";" << Qt::endl;
+                    s << "    friend class " << oshellClassName(java_class) << ";" << '\n';
                 }
             }
             writeInjectedCode(s, java_class, {CodeSnip::Position3, CodeSnip::End});
-            s  << "};" << Qt::endl << Qt::endl;
+            s  << "};" << '\n' << '\n';
 
             if(java_class->isQObject()){
-                s << Qt::endl
+                s << '\n'
                   << "class " << mshellClassName(java_class)
                   << " : public " << shellClassName(java_class)
-                  << Qt::endl
-                  << "{" << Qt::endl
-                  << "public:" << Qt::endl
-                  << "    using " << shellClassName(java_class)<< "::" << shellClassName(java_class) << ";" << Qt::endl;
+                  << '\n'
+                  << "{" << '\n'
+                  << "public:" << '\n'
+                  << "    using " << shellClassName(java_class)<< "::" << shellClassName(java_class) << ";" << '\n';
                 if(!java_class->isAbstract())
-                    s << "    static void operator delete(void * ptr) noexcept;" << Qt::endl;
+                    s << "    static void operator delete(void * ptr) noexcept;" << '\n';
                 if(java_class->instantiateShellClass()) {
                     if(!java_class->hasMetaObjectFunction())
-                        s << "    const QMetaObject *metaObject() const override final;" << Qt::endl;
+                        s << "    const QMetaObject *metaObject() const override final;" << '\n';
                     if(!java_class->hasMetaCastFunction())
-                        s << "    void *qt_metacast(const char *) override final;" << Qt::endl;
+                        s << "    void *qt_metacast(const char *) override final;" << '\n';
                     if(!java_class->hasMetaCallFunction())
-                        s << "    int qt_metacall(QMetaObject::Call, int, void **) override final;" << Qt::endl;
+                        s << "    int qt_metacall(QMetaObject::Call, int, void **) override final;" << '\n';
                 }
-                s  << "};" << Qt::endl << Qt::endl;
+                s  << "};" << '\n' << '\n';
             }
         }
 
@@ -459,7 +456,7 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
         }
 
         if(has_virtual_functions || !java_class->hasVirtualDestructor()){
-            s << Qt::endl
+            s << '\n'
               << "class ";
             if(has_virtual_functions){
                 s << oshellClassName(java_class);
@@ -471,19 +468,19 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                 s << shellClassName(java_class)
                   << " : public " << java_class->qualifiedCppName();
             }
-            s << Qt::endl
-              << "{" << Qt::endl;
+            s << '\n'
+              << "{" << '\n';
             if(!has_virtual_functions){
                 writeInjectedCode(s, java_class, {CodeSnip::Beginning});
             }
-            s << "public:" << Qt::endl;
+            s << "public:" << '\n';
             if(has_virtual_functions){
                 if(java_class->isQObject())
-                    s << "    using " << mshellClassName(java_class)<< "::" << mshellClassName(java_class) << ";" << Qt::endl;
+                    s << "    using " << mshellClassName(java_class)<< "::" << mshellClassName(java_class) << ";" << '\n';
                 else
-                    s << "    using " << shellClassName(java_class)<< "::" << shellClassName(java_class) << ";" << Qt::endl;
+                    s << "    using " << shellClassName(java_class)<< "::" << shellClassName(java_class) << ";" << '\n';
                 if(java_class->needsOShellDestructor()){
-                    s << "    ~" << oshellClassName(java_class) << "() override;" << Qt::endl;
+                    s << "    ~" << oshellClassName(java_class) << "() override;" << '\n';
                 }
             }else if(!java_class->typeEntry()->isDestructorPrivate() && java_class->instantiateShellClass()){
                 for(const MetaFunction *function : java_class->functions()) {
@@ -510,7 +507,7 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                                     ppConditions[i] = QStringLiteral(u"(%1)").arg(ppConditions[i]);
                                 }
                             }
-                            s << Qt::endl << "#if " << ppConditions.join(" && ") << Qt::endl << Qt::endl;
+                            s << '\n' << "#if " << ppConditions.join(" && ") << '\n' << '\n';
                         }
                         Option option = Option(SkipRemovedArguments);
                         if(!has_virtual_functions){
@@ -523,13 +520,13 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                             option = Option(option | EnumAsInts);
                         writeFunction(s, function, option);
                         if(!ppConditions.isEmpty()){
-                            s << Qt::endl << "#endif //" << ppConditions.join(" && ") << Qt::endl << Qt::endl;
+                            s << '\n' << "#endif //" << ppConditions.join(" && ") << '\n' << '\n';
                         }
                     }
                 }
-                s << "    ~" << shellClassName(java_class) << "();" << Qt::endl;
+                s << "    ~" << shellClassName(java_class) << "();" << '\n';
             }else{
-                s << Qt::endl;
+                s << '\n';
             }
 
             // All functions in original class that should be reimplemented in shell class
@@ -545,29 +542,29 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                 }
             }
             if(java_class->instantiateShellClass()){
-                s << "    static void operator delete(void * ptr) noexcept;" << Qt::endl;
+                s << "    static void operator delete(void * ptr) noexcept;" << '\n';
             }
 
-            s << "private:" << Qt::endl;
+            s << "private:" << '\n';
             for(const MetaFunction *function : qAsConst(privatePureVirtuals)) {
                 writeFunction(s, function);
             }
             if(!has_virtual_functions){
                 if(java_class->instantiateShellClass()){
-                    s << "    QtJambiShell* __shell() const;" << Qt::endl;
+                    s << "    QtJambiShell* __shell() const;" << '\n';
                 }
             }
             if(has_virtual_functions){
-                s << "    jmethodID __shell_javaMethod(int pos) const;" << Qt::endl;
+                s << "    jmethodID __shell_javaMethod(int pos) const;" << '\n';
                 if(java_class->typeEntry()->isQAbstractItemModel())
-                    s << "    ModelData* __shell_modelData() const;" << Qt::endl;
+                    s << "    ModelData* __shell_modelData() const;" << '\n';
             }
             if(!has_virtual_functions){
                 //writeVariablesSection(s, java_class, interfaceClass!=nullptr);
                 writeInjectedCode(s, java_class, {CodeSnip::Position3, CodeSnip::End});
             }
 
-            s  << "};" << Qt::endl << Qt::endl;
+            s  << "};" << '\n' << '\n';
         }
 
         bool needsAccess = java_class->typeEntry()->isDestructorProtected();
@@ -644,8 +641,8 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
 
         if(needsAccess){
             s << "struct " << (java_class->typeEntry()->designatedInterface() ? java_class->extractInterface()->name() : java_class->name()) << "_access"
-              << " : public " << java_class->qualifiedCppName() << Qt::endl
-              << "{" << Qt::endl;
+              << " : public " << java_class->qualifiedCppName() << '\n'
+              << "{" << '\n';
             {
                 INDENTATION(INDENT);
                 // Public call throughs for protected functions
@@ -664,60 +661,18 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                         writeFieldAccessors(s, field);
                 }
 
+                // public aliases of protected enums for their static type entries
                 for(MetaEnum * cpp_enum : protectedEnums){
-                    s << INDENT << "static inline const std::type_info& __registerEnumTypeInfo_" << cpp_enum->name().replace("::", "_") << "() {" << Qt::endl;
-                    {
-                        INDENTATION(INDENT);
-                        const EnumTypeEntry *entry = cpp_enum->typeEntry();
-                        const QString qtEnumName = entry->qualifiedCppName();
-                        const QString javaEnumName = [java_class,entry]()->QString{
-                            if(java_class){
-                                if(java_class->typeEntry()->isGlobal()){
-                                    return entry->qualifiedTargetLangName().replace(".", "/");
-                                }else{
-                                    if(java_class->typeEntry()->javaPackage().isEmpty()){
-                                        return java_class->typeEntry()->targetLangName() + "$" + entry->targetLangName();
-                                    }else{
-                                        return java_class->typeEntry()->javaPackage().replace(".", "/") + "/" + java_class->typeEntry()->targetLangName() + "$" + entry->targetLangName();
-                                    }
-                                }
-                            }else{
-                                return entry->targetLangName();
-                            }
-                        }();
-                        if(const FlagsTypeEntry * fentry = cpp_enum->typeEntry()->flags()){
-                            const QString qtFlagName = fentry->qualifiedCppName();
-                            const QString javaFlagName = [java_class,fentry]()->QString{
-                                if(java_class){
-                                    if(java_class->typeEntry()->isGlobal()){
-                                        return fentry->targetLangName().replace(".", "/");
-                                    }else{
-                                        if(java_class->typeEntry()->javaPackage().isEmpty()){
-                                            return java_class->typeEntry()->targetLangName() + "$" + fentry->targetLangName();
-                                        }else{
-                                            return java_class->typeEntry()->javaPackage().replace(".", "/") + "/" + java_class->typeEntry()->targetLangName() + "$" + fentry->targetLangName();
-                                        }
-                                    }
-                                }else{
-                                    return fentry->targetLangName();
-                                }
-                            }();
-                            QString qtFlagsTemplateName = fentry->flagsTemplate();
-                            s << INDENT << "return RegistryAPI::registerEnumTypeInfo" << (entry->isHiddenMetaObject() ? "NoMetaObject" : "") << "<" << qtEnumName << ">(\"" << qtEnumName << "\", \"" << javaEnumName << "\", \"" << qtFlagName << "\", \"" << qtFlagsTemplateName << "\", \"" << javaFlagName << "\");" << Qt::endl;
-                        }else{
-                            s << INDENT << "return RegistryAPI::registerEnumTypeInfo" << (entry->isHiddenMetaObject() ? "NoMetaObject" : "") << "<" << qtEnumName << ">(\"" << qtEnumName << "\", \"" << javaEnumName << "\");" << Qt::endl;
-                        }
-                    }
-                    s << INDENT << "}" << Qt::endl;
+                    s << INDENT << "typedef " << cpp_enum->typeEntry()->qualifiedCppName() << " __enum_" << cpp_enum->name().replace("::", "_") << ";" << '\n';
                 }
             }
-            s  << "};" << Qt::endl << Qt::endl;
+            s  << "};" << '\n' << '\n';
         }
         for(auto iter = privateOverrideFunctions.constKeyValueBegin(), end = privateOverrideFunctions.constKeyValueEnd(); iter!=end; ++iter){
             s << "struct " << (java_class->typeEntry()->designatedInterface() ? java_class->extractInterface()->name() : java_class->name())
               << "_" << (iter->first->typeEntry()->designatedInterface() ? iter->first->extractInterface()->name() : iter->first->name()) << "_access"
-              << " : public " << iter->first->qualifiedCppName() << Qt::endl
-              << "{" << Qt::endl;
+              << " : public " << iter->first->qualifiedCppName() << '\n'
+              << "{" << '\n';
             {
                 INDENTATION(INDENT);
                 // Public call throughs for protected functions
@@ -725,17 +680,17 @@ void CppHeaderGenerator::write(QTextStream &s, const MetaClass *java_class, int)
                     writeFunctionOverride(s, function, "__qt_");
                 }
             }
-            s  << "};" << Qt::endl << Qt::endl;
+            s  << "};" << '\n' << '\n';
         }
 
         writeInjectedCode(s, java_class, {CodeSnip::Position4});
     }
 
     if(!java_class->typeEntry()->ppCondition().isEmpty()){
-        s << "#endif // " << java_class->typeEntry()->ppCondition() << Qt::endl;
+        s << "#endif // " << java_class->typeEntry()->ppCondition() << '\n';
     }
 
-    s  << "#endif // " << include_block << Qt::endl;
+    s  << "#endif // " << include_block << '\n';
 
     QString pro_file_name = priGenerator->subDirectoryForClass(java_class, PriGenerator::CppDirectory) + "/generated.pri";
 
@@ -754,13 +709,13 @@ void CppHeaderGenerator::writeFunction(QTextStream &s, const MetaFunction *java_
         return;
     QStringList pps = getFunctionPPConditions(java_function);
     if(!pps.isEmpty()){
-        s << Qt::endl << "#if " << pps.join(" && ") << Qt::endl;
+        s << '\n' << "#if " << pps.join(" && ") << '\n';
     }
     s << "    ";
     writeFunctionSignature(s, java_function, nullptr, QString(), Option(OriginalName | ShowStatic | ShowOverride | FunctionOverride | options));
-    s << ";" << Qt::endl;
+    s << ";" << '\n';
     if(!pps.isEmpty()){
-        s << "#endif //" << pps.join(" && ") << Qt::endl << Qt::endl;
+        s << "#endif //" << pps.join(" && ") << '\n' << '\n';
     }
 }
 
@@ -768,13 +723,13 @@ void CppHeaderGenerator::writeFunctionOverride(QTextStream &s,
         const MetaFunction *java_function, const QString& prefix) {
     QStringList pps = getFunctionPPConditions(java_function);
     if(!pps.isEmpty()){
-        s << Qt::endl << "#if " << pps.join(" && ") << Qt::endl;
+        s << '\n' << "#if " << pps.join(" && ") << '\n';
     }
     s << "    ";
     writeFunctionSignature(s, java_function, nullptr, prefix, Option((java_function->isFinal() ? NoOption : VirtualCall) | EnumAsInts | JNIProxyFunction | ShowStatic | UseNativeIds | UnderscoreSpaces | SkipRemovedArguments));
-    s << ";" << Qt::endl;
+    s << ";" << '\n';
     if(!pps.isEmpty()){
-        s << "#endif //" << pps.join(" && ") << Qt::endl << Qt::endl;
+        s << "#endif //" << pps.join(" && ") << '\n' << '\n';
     }
 }
 
@@ -783,7 +738,7 @@ void CppHeaderGenerator::writeForwardDeclareSection(QTextStream &s, const MetaCl
     CodeSnipList code_snips = java_class->typeEntry()->codeSnips();
     for(const CodeSnip &cs : code_snips) {
         if (cs.language == TS::ShellCode) {
-            s << cs.code() << Qt::endl;
+            s << cs.code() << '\n';
         }
     }
 }
@@ -792,7 +747,7 @@ void CppHeaderGenerator::writeForwardDeclareSection(QTextStream &s, const MetaFu
     CodeSnipList code_snips = java_class->typeEntry()->codeSnips();
     for(const CodeSnip &cs : code_snips) {
         if (cs.language == TS::ShellCode) {
-            s << cs.code() << Qt::endl;
+            s << cs.code() << '\n';
         }
     }
 }
@@ -805,7 +760,7 @@ void CppHeaderGenerator::writeInjectedCode(QTextStream &s, const MetaClass *java
     CodeSnipList code_snips = java_class->typeEntry()->codeSnips();
     for(const CodeSnip &cs : code_snips) {
         if (positions.contains(cs.position) && cs.language == TS::ShellDeclaration) {
-            s << cs.code() << Qt::endl;
+            s << cs.code() << '\n';
         }
     }
 }
@@ -814,7 +769,7 @@ void CppHeaderGenerator::writeInjectedCode(QTextStream &s, const MetaFunctional 
     CodeSnipList code_snips = java_class->typeEntry()->codeSnips();
     for(const CodeSnip &cs : code_snips) {
         if (positions.contains(cs.position) && cs.language == TS::ShellDeclaration) {
-            s << cs.code() << Qt::endl;
+            s << cs.code() << '\n';
         }
     }
 }

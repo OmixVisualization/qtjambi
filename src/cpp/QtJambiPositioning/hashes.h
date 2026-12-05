@@ -31,7 +31,11 @@
 #define QTJAMBIPOSITIONING_HASHES_H
 
 #include <QtCore/QtCore>
-#include <QtPositioning/QtPositioning>
+#include <QtPositioning/QGeoLocation>
+#include <QtPositioning/QGeoRectangle>
+#include <QtPositioning/QGeoPath>
+#include <QtPositioning/QGeoCircle>
+#include <QtPositioning/QGeoPolygon>
 #include <QtJambi/Global>
 #include <QtJambiCore/hashes.h>
 
@@ -44,60 +48,28 @@ inline size_t qHash(const QGeoCircle &value, size_t seed)
 {
     if(!value.isValid())
         return 0;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.radius());
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.center());
-    return seed;
+    return qHashMulti(seed, value.radius(), value.isEmpty(), value.center());
 }
 
 inline size_t qHash(const QGeoPath &value, size_t seed)
 {
     if(!value.isValid())
         return 0;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.path());
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.center());
-    return seed;
+    return qHashMulti(seed, value.path(), value.isEmpty(), value.center());
 }
 
 inline size_t qHash(const QGeoPolygon &value, size_t seed)
 {
     if(!value.isValid())
         return 0;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.perimeter());
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.center());
-    return seed;
+    return qHashMulti(seed, value.perimeter(), value.isEmpty(), value.center());
 }
 
 inline size_t qHash(const QGeoRectangle &value, size_t seed)
 {
     if(!value.isValid())
         return 0;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.width());
-    seed = hash(seed, value.isEmpty());
-    seed = hash(seed, value.center());
-    seed = hash(seed, value.height());
+    return qHashMulti(seed, value.width(), value.isEmpty(), value.center(), value.height());
     return seed;
 }
 

@@ -43,16 +43,142 @@ TypeSystem{
 <li><a href="https://doc.qt.io/qt/qtgui-index.html"><b>QtGui</b></a> - Base classes for graphical user interface (GUI) components. Includes OpenGL.</li>
 <li><a href="https://doc.qt.io/qt/qtwidgets-index.html"><b>QtWidgets</b></a> - Classes to extend Qt GUI with C++ widgets.</li>
 </ul>`
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Position1
-        Text{content: "void initialize_meta_info_QtCore();"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_bool"
     }
-
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.End
-        Text{content: "initialize_meta_info_QtCore();"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_qint8"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_QChar"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_char16_t"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_qint16"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_qint32"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_qint64"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_char32_t"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_float"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_double"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QBindable_QVariant"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_bool"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_qint8"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_QChar"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_qint16"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_qint32"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_qint64"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_float"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_double"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_QVariant"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_char32_t"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyBinding_char16_t"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_bool"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_qint8"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_qint16"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_qint32"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_char32_t"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_qint64"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_float"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_double"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_QChar"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_char16_t"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyAlias_QVariant"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyChangeHandler"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPropertyNotifier"
+        ppCondition: "QT_VERSION >= QT_VERSION_CHECK(6,2,0)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QOperatingSystemVersionBase"
+        ppCondition: "QT_VERSION >= QT_VERSION_CHECK(6, 3, 0) && !((QT_VERSION >= QT_VERSION_CHECK(6, 5, 5) && QT_VERSION < QT_VERSION_CHECK(6, 6, 0)) || QT_VERSION >= QT_VERSION_CHECK(6, 6, 3))"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QFutureWatcher_QVariant"
+        ppCondition: "QT_CONFIG(future)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QFuture_QVariant_const_iterator"
+        ppCondition: "QT_CONFIG(future)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QFutureInterface_void"
+        ppCondition: "QT_CONFIG(future)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QFuture_void"
+        ppCondition: "QT_CONFIG(future)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QPromise_void"
+        ppCondition: "QT_CONFIG(future)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QMutexLocker_QRecursiveMutex"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QOperatingSystemVersion"
+        ppCondition: "(QT_VERSION >= QT_VERSION_CHECK(6, 5, 5) && QT_VERSION < QT_VERSION_CHECK(6, 6, 0)) || QT_VERSION >= QT_VERSION_CHECK(6, 6, 3)"
     }
 
     InjectCode{
@@ -161,18 +287,6 @@ opens io.qt.internal to qtjambi.autotests;
 exports io.qt.internal to qtjambi.deployer, qtjambi.generator, qtjambi.autotests;
 exports io.qt;`
             }
-    }
-
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Position2
-        Text{content: "void initialize_meta_info_QFutureInterface();"}
-    }
-
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Beginning
-        Text{content: "initialize_meta_info_QFutureInterface();"}
     }
 
     CodeTemplate{
@@ -2589,6 +2703,7 @@ Q_UNUSED(__qt_return_value)
     ValueType{
         name: "QVariantRef"
         generate: false
+        until: [6, 10]
     }
 
     ValueType{
@@ -3805,12 +3920,12 @@ public static final int WordSize = wordSize();`}
         InjectCode{
             target: CodeClass.Native
             Text{content: String.raw`
-extern "C" Q_DECL_EXPORT jint JNICALL Java_io_qt_core_QSysInfo_byteOrder__
+extern "C" Q_DECL_EXPORT jint JNICALL Java_io_qt_core_QSysInfo_byteOrder
 (JNIEnv *, jclass)
 {
     return jint(QSysInfo::ByteOrder);
 }
-extern "C" Q_DECL_EXPORT jint JNICALL Java_io_qt_core_QSysInfo_wordSize__
+extern "C" Q_DECL_EXPORT jint JNICALL Java_io_qt_core_QSysInfo_wordSize
 (JNIEnv *, jclass)
 {
     return jint(QSysInfo::WordSize);
@@ -3821,11 +3936,6 @@ extern "C" Q_DECL_EXPORT jint JNICALL Java_io_qt_core_QSysInfo_wordSize__
             read: false
             write: false
         }
-    }
-
-    ValueType{
-        name: "QVectorSpecialMethods"
-        generate: false
     }
 
     ValueType{
@@ -4406,11 +4516,11 @@ extern "C" Q_DECL_EXPORT jint JNICALL Java_io_qt_core_QSysInfo_wordSize__
             position: Position.Beginning
             since: [6, 2]
             Text{content: String.raw`
-namespace QtJambiPrivate {
+namespace RegistryAPI::Private {
 template<>
-struct RegistryHelper<QPointF, false>{
-    static void registerHashFunction(){ RegistryAPI::registerHashFunction(typeid(QPointF), [](const void* ptr, size_t seed)->size_t{ return !ptr ? 0 : qHash(*reinterpret_cast<const QPointF*>(ptr), QHashDummyValue(), seed); }); }
-};
+constexpr qHashFn hashFunctionOf<QPointF>(){
+    return [](const void* ptr, size_t seed)->size_t{ return !ptr ? 0 : qHash(*reinterpret_cast<const QPointF*>(ptr), QHashDummyValue(), seed); };
+}
 }`}
         }
     }
@@ -5258,16 +5368,6 @@ struct RegistryHelper<QPointF, false>{
                 quoteBeforeLine: "}// class"
                 since: [6,10]
             }
-        }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Beginning
-            Text{content: "#if 0"}
-        }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.End
-            Text{content: "#endif"}
         }
     }
     Rejection{className: "QArgument"}
@@ -6749,6 +6849,7 @@ public static Id128Bytes of(long... data) throws IllegalArgumentException{
             ModifyFunction{
                 signature: "keyRef()const"
                 remove: RemoveFlag.All
+                since: [6,10]
             }
         }
         IteratorType{
@@ -6756,6 +6857,7 @@ public static Id128Bytes of(long... data) throws IllegalArgumentException{
             ModifyFunction{
                 signature: "keyRef()const"
                 remove: RemoveFlag.All
+                since: [6,10]
             }
             isConst: false
         }
@@ -6793,10 +6895,12 @@ public static Id128Bytes of(long... data) throws IllegalArgumentException{
         ModifyFunction{
             signature: "keyValueBegin()const"
             remove: RemoveFlag.All
+            since: [6,10]
         }
         ModifyFunction{
             signature: "keyValueEnd()const"
             remove: RemoveFlag.All
+            since: [6,10]
         }
         ModifyFunction{
             signature: "constBegin() const"
@@ -7720,10 +7824,12 @@ quint64 %out = bigIntegerValue.value;`}
         ModifyFunction{
             signature: "keyValueBegin() const"
             remove: RemoveFlag.All
+            since: [6,10]
         }
         ModifyFunction{
             signature: "keyValueEnd() const"
             remove: RemoveFlag.All
+            since: [6,10]
         }
         ModifyFunction{
             signature: "begin() const"
@@ -7799,6 +7905,7 @@ quint64 %out = bigIntegerValue.value;`}
             ModifyFunction{
                 signature: "keyView()const"
                 remove: RemoveFlag.All
+                since: [6,10]
             }
         }
 
@@ -7809,6 +7916,7 @@ quint64 %out = bigIntegerValue.value;`}
             ModifyFunction{
                 signature: "keyView()const"
                 remove: RemoveFlag.All
+                since: [6,10]
             }
         }
         IteratorType{
@@ -9201,11 +9309,6 @@ if(destinationChildV<0)
     }
 
     ValueType{
-        name: "QByteRef"
-        generate: false
-    }
-
-    ValueType{
         name: "QByteArray"
         Rejection{functionName: "empty"}
         Rejection{functionName: "fromStdString"}
@@ -9268,6 +9371,7 @@ if(destinationChildV<0)
         ModifyFunction{
             signature: "operator std::string_view()const"
             remove: RemoveFlag.All
+            since: [6,10]
         }
         ModifyFunction{
             signature: "front()"
@@ -14519,25 +14623,7 @@ if(!Java::QtCore::QThread::javaThread(%env, __this) && !__qt_this->isRunning() &
             remove: RemoveFlag.All
         }
         ModifyFunction{
-            signature: "childEvent(QChildEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "customEvent(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "event(QEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.Java
                 ArgumentMap{
@@ -14569,25 +14655,17 @@ try{
             }
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 ConversionRule{
                     codeClass: CodeClass.Shell
                     Text{content: String.raw`
 jobject %out;
 try{
-    %out = qtjambi_cast<jobject>(%env, %in);
+    %out = qtjambi_cast<jobject>(%env, %scope, %in);
 }catch(const JavaException&){
     return %class::eventFilter(%1, %in);
 }
                         `}
                 }
-            }
-        }
-        ModifyFunction{
-            signature: "timerEvent(QTimerEvent*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
         }
         ModifyFunction{
@@ -15129,18 +15207,41 @@ for(QByteArray name : QList<QByteArray>(%in)){
     ObjectType{
         name: "QCoreApplication"
         isValueOwner: true
-
         Rejection{functionName: "compressEvent"}
         Rejection{functionName: "nativeInterface"}
-
-        Rejection{
-            enumName: "enum_1"
-        }
+        Rejection{enumName: "enum_1"}
         ExtraIncludes{
             Include{
-                fileName: "QStringList"
+                fileName: "QtJambi/CoreAPI"
                 location: Include.Global
             }
+            Include{
+                fileName: "qtcore-config.h"
+                suppressed: true
+                location: Include.Global
+            }
+            Include{
+                fileName: "QtCore/private/qthread_p.h"
+                location: Include.Global
+            }
+        }
+        InjectCode{
+            target: CodeClass.ShellDeclaration
+            position: Position.Beginning
+            Text{content: String.raw`public:
+    bool notify(QObject* receiver, QEvent* event) override;`}
+        }
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.Beginning
+            Text{content: String.raw`
+bool QCoreApplication_shell::notify(QObject* receiver, QEvent* event)
+{
+    QtJambiExceptionNonRaisingBlocker __qj_exceptionBlocker;
+    bool  __qt_return_value = QCoreApplication::notify(receiver, event);
+    __qj_exceptionBlocker.release();
+    return __qt_return_value;
+}`}
         }
         ModifyFunction{
             signature: "notify(QObject*,QEvent*)"
@@ -15165,13 +15266,12 @@ try{
             }
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 ConversionRule{
                     codeClass: CodeClass.Shell
                     Text{content: String.raw`
 jobject %out;
 try{
-    %out = qtjambi_cast<jobject>(%env, %in);
+    %out = qtjambi_cast<jobject>(%env, %scope, %in);
 }catch(const JavaException&){
     return %class::notify(%1, %in);
 }
@@ -15308,24 +15408,6 @@ try{
                     if(eventDispatcher!=null)
                         QtJambi_LibraryUtilities.internal.removeFromCollectionReferenceCount(eventDispatcher, QAbstractEventDispatcher.class, "__rcNativeEventFilters", false, %1);
                     `}
-            }
-        }
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambi/CoreAPI"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QtCore/private/qthread_p.h"
-                location: Include.Global
-            }
-            Include{
-                fileName: "QtCore/private/qcoreapplication_p.h"
-                location: Include.Global
-            }
-            Include{
-                fileName: "utils_p.h"
-                location: Include.Local
             }
         }
         ModifyFunction{
@@ -15613,14 +15695,6 @@ const QPermission& %out = *reinterpret_cast<const QPermission*>(&permission);`}
                     location: Include.Global
                 }
             }
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
         }
 
         FunctionalType{
@@ -15630,10 +15704,6 @@ const QPermission& %out = *reinterpret_cast<const QPermission*>(&permission);`}
                     fileName: "QtCore/QIODevice"
                     location: Include.Global
                 }
-            }
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
             }
             ModifyArgument{
                 index: 2
@@ -17549,6 +17619,41 @@ if(__qt_value1.type()==QVariant::UserType){
 
     ValueType{
         name: "QFutureInterface<QVariant>"
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.End
+            Text{content: String.raw`
+                #if QT_CONFIG(future)
+                // QFutureInterface<void> shares the generated functions of QFutureInterface<QVariant> (injected into metainfo.cpp, see InjectStaticTypeEntry)
+                static void load_meta_info_impl_QFutureInterface_void(RegistryAPI::TypeRegistry& registry){
+                    registry.setConstructorInfos(&__qt_destruct_QFutureInterface_ltQVariant_gt, {});
+                    registry.setDeleter(&__qt_delete_QFutureInterface_ltQVariant_gt);
+                    registry.setSizeOfShell(sizeof(QFutureInterface_vshell), alignof(QFutureInterface_vshell));
+                }
+
+                static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QFutureInterface_void[] = {
+                    RegistryAPI::StaticPolymorphyHandler{&typeid(QFutureInterfaceBase), &RegistryAPI::Private::defaultPolymorphyHandler<QFutureInterfaceBase, QFutureInterface<void>>, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+                };
+
+                extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QFutureInterface_void{
+                    &typeid(QFutureInterface<void>), "QFutureInterface<void>", "io/qt/core/QFutureInterface", RegistryAPI::StaticTypeKind::ValueType,
+                    RegistryAPI::StaticTypeEntry::NoFlags,
+                    sizeof(QFutureInterface<void>), alignof(QFutureInterface<void>),
+                    RegistryAPI::no_metaObject,
+                    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QFutureInterface<void>>::value,
+                    RegistryAPI::no_interfaceIID,
+                    RegistryAPI::no_relatedTypeId,
+                    RegistryAPI::no_initializer,
+                    &load_meta_info_impl_QFutureInterface_void,
+                    RegistryAPI::no_qtNameAlias,
+                    &RegistryAPI::Private::registeredMetaTypeOf<QFutureInterface<void>>,
+                    RegistryAPI::Private::hashFunctionOf<QFutureInterface<void>>(),
+                    RegistryAPI::no_nestedEntries, 0,
+                    static_polymorphy_handlers_impl_QFutureInterface_void, sizeof(static_polymorphy_handlers_impl_QFutureInterface_void)/sizeof(static_polymorphy_handlers_impl_QFutureInterface_void[0])
+                };
+                #endif // QT_CONFIG(future)
+            `}
+        }
         disableNativeIdUsage: true
         isGeneric: true
         noImplicitConstructors: true
@@ -17842,19 +17947,6 @@ if(__qt_value1.type()==QVariant::UserType){
             }
         }
         InjectCode{
-            target: CodeClass.MetaInfo
-            Text{content: String.raw`
-                {
-                    const std::type_info& typeId = registerValueTypeInfo<QFutureInterface<void>>("QFutureInterface<void>", "io/qt/core/QFutureInterface");
-                    registerConstructorInfos(typeId, 0, &__qt_destruct_QFutureInterface_ltQVariant_gt, {});
-                    registerDeleter(typeId, &__qt_delete_QFutureInterface_ltQVariant_gt);
-                    registerMetaType<QFutureInterface<void>>("QFutureInterface<void>");
-                    registerDefaultPolymorphyHandler<QFutureInterfaceBase, QFutureInterface<void>>();
-                    registerSizeOfShell(typeId, sizeof(QFutureInterface_vshell), alignof(QFutureInterface_vshell));
-                }`
-            }
-        }
-        InjectCode{
             target: CodeClass.ShellDeclaration
             position: Position.Position2
             Text{ content: String.raw`
@@ -17949,6 +18041,31 @@ if(__qt_value1.type()==QVariant::UserType){
 
     ObjectType{
         name: "QPromise<QVariant>"
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.End
+            Text{content: String.raw`
+                #if QT_CONFIG(future)
+                // QPromise<void> shares the generated functions of QPromise<QVariant> (injected into metainfo.cpp, see InjectStaticTypeEntry)
+                static void load_meta_info_impl_QPromise_void(RegistryAPI::TypeRegistry& registry){
+                    registry.setConstructorInfos(&__qt_destruct_QPromise_ltQVariant_gt, {});
+                    registry.setDeleter(&__qt_delete_QPromise_ltQVariant_gt);
+                }
+
+                extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPromise_void{
+                    &typeid(QPromise<void>), "QPromise<void>", "io/qt/core/QPromise", RegistryAPI::StaticTypeKind::ObjectType,
+                    RegistryAPI::StaticTypeEntry::NoFlags,
+                    sizeof(QPromise<void>), alignof(QPromise<void>),
+                    RegistryAPI::no_metaObject,
+                    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPromise<void>>::value,
+                    RegistryAPI::no_interfaceIID,
+                    RegistryAPI::no_relatedTypeId,
+                    RegistryAPI::no_initializer,
+                    &load_meta_info_impl_QPromise_void
+                };
+                #endif // QT_CONFIG(future)
+            `}
+        }
         isGeneric: true
         forceFinal: true
         disableNativeIdUsage: true
@@ -18107,16 +18224,6 @@ if(__qt_value1.type()==QVariant::UserType){
                 else`
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            Text{content: String.raw`
-{
-    const std::type_info& typeId = registerObjectTypeInfo<QPromise<void>>("QPromise<void>", "io/qt/core/QPromise");
-    registerConstructorInfos(typeId, 0, &__qt_destruct_QPromise_ltQVariant_gt, {});
-    registerDeleter(typeId, &__qt_delete_QPromise_ltQVariant_gt);
-}
-                `}
-        }
     }
     Rejection{className: "QPromise<void>"}
 
@@ -18149,6 +18256,34 @@ if(__qt_value1.type()==QVariant::UserType){
 
     ValueType{
         name: "QFuture<QVariant>"
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.End
+            Text{content: String.raw`
+                #if QT_CONFIG(future)
+                // QFuture<void> shares the generated functions of QFuture<QVariant> (injected into metainfo.cpp, see InjectStaticTypeEntry)
+                static void load_meta_info_impl_QFuture_void(RegistryAPI::TypeRegistry& registry){
+                    registry.setConstructorInfos(&__qt_destruct_QFuture_ltQVariant_gt, {});
+                    registry.setDeleter(&__qt_delete_QFuture_ltQVariant_gt);
+                }
+
+                extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QFuture_void{
+                    &typeid(QFuture<void>), "QFuture<void>", "io/qt/core/QFuture", RegistryAPI::StaticTypeKind::ValueType,
+                    RegistryAPI::StaticTypeEntry::NoFlags,
+                    sizeof(QFuture<void>), alignof(QFuture<void>),
+                    RegistryAPI::no_metaObject,
+                    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QFuture<void>>::value,
+                    RegistryAPI::no_interfaceIID,
+                    RegistryAPI::no_relatedTypeId,
+                    RegistryAPI::no_initializer,
+                    &load_meta_info_impl_QFuture_void,
+                    RegistryAPI::no_qtNameAlias,
+                    &RegistryAPI::Private::registeredMetaTypeOf<QFuture<void>>,
+                    RegistryAPI::Private::hashFunctionOf<QFuture<void>>()
+                };
+                #endif // QT_CONFIG(future)
+            `}
+        }
         disableNativeIdUsage: true
         isGeneric: true
         ExtraIncludes{
@@ -19947,17 +20082,6 @@ CoreAPI::invokeAndCatch(%env, __qt_this, [](void* ptr){
                 `}
         }
         InjectCode{
-            target: CodeClass.MetaInfo
-            Text{content: String.raw`
-{
-    const std::type_info& typeId = registerValueTypeInfo<QFuture<void>>("QFuture<void>", "io/qt/core/QFuture");
-    registerConstructorInfos(typeId, 0, &__qt_destruct_QFuture_ltQVariant_gt, {});
-    registerDeleter(typeId, &__qt_delete_QFuture_ltQVariant_gt);
-    registerMetaType<QFuture<void>>("QFuture<void>");
-}
-                `}
-        }
-        InjectCode{
             target: CodeClass.Deleter
             position: Position.Position3
             Text{content: String.raw`
@@ -20139,7 +20263,9 @@ if(Java::QtCore::QRunnable::isInstanceOf(%env, %in)){
     JObjectWrapper __wrapper_%in(%env, %in);
     %out = QRunnable::create([__wrapper_%in](){
             QTJAMBI_TRY_ANY{
-                if(JniEnvironmentExceptionHandler env{300}){
+                // report the exception immediately on the pool thread; at thread exit there may be no JNI environment left
+                QtJambiExceptionBlocker __blocker;
+                if(JniEnvironmentExceptionInhibitor env{300}){
                     jobject object = env->NewLocalRef(__wrapper_runnable0.object(env));
                     QTJAMBI_TRY{
                         Java::Runtime::Runnable::run(env, object);
@@ -20171,7 +20297,9 @@ if(Java::QtCore::QRunnable::isInstanceOf(%env, %in)){
     JObjectWrapper __wrapper_%in(%env, %in);
     %out = QRunnable::create([__wrapper_%in](){
             QTJAMBI_TRY_ANY{
-                if(JniEnvironmentExceptionHandler env{300}){
+                // report the exception immediately on the pool thread; at thread exit there may be no JNI environment left
+                QtJambiExceptionBlocker __blocker;
+                if(JniEnvironmentExceptionInhibitor env{300}){
                     jobject object = env->NewLocalRef(__wrapper_runnable0.object(env));
                     QTJAMBI_TRY{
                         Java::Runtime::Runnable::run(env, object);
@@ -20206,7 +20334,9 @@ if(Java::QtCore::QRunnable::isInstanceOf(%env, %in)){
     JObjectWrapper __wrapper_%in(%env, %in);
     %out = QRunnable::create([__wrapper_%in](){
             QTJAMBI_TRY_ANY{
-                if(JniEnvironmentExceptionHandler env{300}){
+                // report the exception immediately on the pool thread; at thread exit there may be no JNI environment left
+                QtJambiExceptionBlocker __blocker;
+                if(JniEnvironmentExceptionInhibitor env{300}){
                     jobject object = env->NewLocalRef(__wrapper_runnable0.object(env));
                     QTJAMBI_TRY{
                         Java::Runtime::Runnable::run(env, object);
@@ -20750,13 +20880,6 @@ namespace QtJambiPrivate{
             }
         }
         ModifyFunction{
-            signature: "cloneTo(QAbstractFileEngine*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "map(qint64, qint64, QFileDevice::MemoryMapFlags)"
             ModifyArgument{
                 index: 0
@@ -21155,16 +21278,6 @@ namespace QtJambiPrivate{
             type: CustomConstructor.Default
             Text{content: "new(placement) QOperatingSystemVersionBase(QOperatingSystemVersionBase::Unknown, -1);"}
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.End
-            Text{content: String.raw`
-                registerValueTypeInfo<QOperatingSystemVersion>("QOperatingSystemVersion", "io/qt/core/QOperatingSystemVersion");
-                registerMetaType<QOperatingSystemVersion>("QOperatingSystemVersion");
-                registerEnumTypeInfo<QOperatingSystemVersion::OSType>("QOperatingSystemVersion::OSType", "io/qt/core/QOperatingSystemVersion$OSType");
-                `
-            }
-        }
         since: "6.5.5"
         until: 6.5
     }
@@ -21207,16 +21320,6 @@ namespace QtJambiPrivate{
         CustomConstructor{
             type: CustomConstructor.Default
             Text{content: "new(placement) QOperatingSystemVersionBase(QOperatingSystemVersionBase::Unknown, -1);"}
-        }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.End
-            Text{content: String.raw`
-                registerValueTypeInfo<QOperatingSystemVersion>("QOperatingSystemVersion", "io/qt/core/QOperatingSystemVersion");
-                registerMetaType<QOperatingSystemVersion>("QOperatingSystemVersion");
-                registerEnumTypeInfo<QOperatingSystemVersion::OSType>("QOperatingSystemVersion::OSType", "io/qt/core/QOperatingSystemVersion$OSType");
-                `
-            }
         }
         since: "6.6.3"
     }
@@ -24887,7 +24990,7 @@ else
 
     ObjectType{
         name: "QSharedMemory"
-        ppCondition: "(QT_VERSION_MAJOR==5 && !defined(QT_NO_SHAREDMEMORY)) || QT_CONFIG(sharedmemory)"
+        ppCondition: "QT_CONFIG(sharedmemory)"
 
         EnumType{
             name: "AccessMode"
@@ -25062,6 +25165,32 @@ else
 
     ObjectType{
         name: "QMutexLocker<QBasicMutex>"
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.End
+            Text{content: String.raw`
+                // QMutexLocker<QRecursiveMutex> (functions injected above, entry injected into metainfo.cpp, see InjectStaticTypeEntry)
+                static void load_meta_info_impl_QMutexLocker_QRecursiveMutex(RegistryAPI::TypeRegistry& registry){
+                    using namespace RegistryAPI;
+                    registry.setDeleter(&__qt_delete_QMutexLocker_QRecursiveMutex_);
+                    registry.setConstructorInfos(&__qt_destruct_QMutexLocker_QRecursiveMutex_, {
+                        ConstructorInfo{&__qt_construct_QMutexLocker_QRecursiveMutex__QRecursiveMutex_ptr, "Lio/qt/core/QRecursiveMutex;"}
+                    });
+                }
+
+                extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QMutexLocker_QRecursiveMutex{
+                    &typeid(QMutexLocker<QRecursiveMutex>), "QMutexLocker<QRecursiveMutex>", "io/qt/core/QMutexLocker", RegistryAPI::StaticTypeKind::ObjectType,
+                    RegistryAPI::StaticTypeEntry::NoFlags,
+                    sizeof(QMutexLocker<QRecursiveMutex>), alignof(QMutexLocker<QRecursiveMutex>),
+                    RegistryAPI::no_metaObject,
+                    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QMutexLocker<QRecursiveMutex>>::value,
+                    RegistryAPI::no_interfaceIID,
+                    RegistryAPI::no_relatedTypeId,
+                    RegistryAPI::no_initializer,
+                    &load_meta_info_impl_QMutexLocker_QRecursiveMutex
+                };
+            `}
+        }
         Implements{ interfaces: "java.lang.AutoCloseable" }
         InjectCode{
             ImportFile{
@@ -25081,15 +25210,6 @@ else
             ImportFile{
                 name: ":/io/qtjambi/generator/typesystem/QtJambiCore.java"
                 quoteAfterLine: "class QMutexLocker_cpp__"
-                quoteBeforeLine: "}// class"
-            }
-        }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.End
-            ImportFile{
-                name: ":/io/qtjambi/generator/typesystem/QtJambiCore.java"
-                quoteAfterLine: "class QMutexLocker_metainfo__"
                 quoteBeforeLine: "}// class"
             }
         }
@@ -25658,14 +25778,11 @@ static FilterResetter resetter(%0);
         Rejection{fieldName: "CurrentVersion"}
         Rejection{fieldName: "version"}
         InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Beginning
-            Text{content: "#if 0"}
-        }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.End
-            Text{content: "#endif"}
+            ImportFile{
+                name: ":/io/qtjambi/generator/typesystem/QtJambiCore.java"
+                quoteAfterLine: "class QMessageLogContext__"
+                quoteBeforeLine: "}// class"
+            }
         }
     }
 
@@ -28627,6 +28744,8 @@ static FilterResetter resetter(%0);
     SuppressedWarning{text: "WARNING(Preprocessor) :: No such file or directory: *"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: signature 'operator<<(char16_t)' for function modification in 'QDebug' not found.*"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: signature 'operator<<(char32_t)' for function modification in 'QDebug' not found.*"}
+    // the legacy overload exists in Qt 6.8.0 only; since/until do not distinguish patch versions, so 6.8.1+ report it
+    SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: signature 'beginEntryList(const QString&, QDir::Filters, const QStringList&)' for function modification in '*' not found.*"}
     SuppressedWarning{text: "WARNING(JavaGenerator) :: No ==/!= operator found for value type QHashSeed."}
     SuppressedWarning{text: "WARNING(JavaGenerator) :: No ==/!= operator found for value type QDebug."}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping * unmatched *type 'QUtf8StringView'"}

@@ -30,7 +30,12 @@ package io.qt.autotests;
 
 import static io.qt.core.QtGlobal.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.canvaspainter.*;
 import io.qt.core.*;
@@ -38,17 +43,38 @@ import io.qt.gui.*;
 import io.qt.widgets.*;
 
 public class TestCanvasPainter extends ApplicationInitializer{
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
+    	assumeCanvasPainterSupported();
     }
-	
-	@org.junit.Before
+
+	/**
+	 * QCanvasPainter ships its shaders for GLSL ES 300 and newer only.
+	 * On OpenGL ES 2 (e.g. 32 bit Android emulator images) building the graphics pipelines fails
+	 * and Qt crashes in QRhiCommandBuffer::setGraphicsPipeline. Skip the tests in this case.
+	 */
+	static void assumeCanvasPainterSupported() {
+		if(QOpenGLContext.openGLModuleType()==QOpenGLContext.OpenGLModuleType.LibGLES) {
+			QSurfaceFormat format = new QSurfaceFormat();
+			format.setVersion(3, 0);
+			QOpenGLContext context = new QOpenGLContext();
+			try {
+				context.setFormat(format);
+				boolean created = context.create();
+				Assumptions.assumeTrue(created && context.format().majorVersion()>=3, "QCanvasPainter requires OpenGL ES 3.0 or newer.");
+			}finally {
+				context.dispose();
+			}
+		}
+	}
+
+	@BeforeEach
 	public void setUp() throws Exception {
 		
 	}
 	
-	@org.junit.After
+	@AfterEach
 	public void tearDown() throws Exception {
 		
 	}
@@ -146,12 +172,146 @@ public class TestCanvasPainter extends ApplicationInitializer{
 	};
 
 	
-	@org.junit.Test
+	@org.junit.jupiter.api.Test
 	public void test() {
 		MainWindow mainWindow = new MainWindow();
 	    mainWindow.resize(1280, 720);
 	    mainWindow.show();
-	    QTimer.singleShot(5000, QCoreApplication.instance(), QCoreApplication::quit);
+	    QTimer.singleShot(500, QCoreApplication.instance(), QCoreApplication::quit);
 	    QCoreApplication.exec();
+	}
+
+	/**
+	 * Widget painting a red offscreen canvas in prePaint() and
+	 * executing an optional action once in the next paint().
+	 */
+	static class GrabWidget extends QCanvasPainterWidget{
+		static final QSize CANVAS_SIZE = new QSize(64, 48);
+		QCanvasOffscreenCanvas canvas;
+		boolean canvasPainted;
+		int paintCount;
+		java.util.function.Consumer<GrabWidget> onPaint;
+
+		@Override
+		protected void prePaint(QCanvasPainter p) {
+			if(canvas==null || canvas.isNull()) {
+				canvas = p.createCanvas(CANVAS_SIZE);
+				beginCanvasPainting(canvas);
+				p.setFillStyle(new QColor(Qt.GlobalColor.red));
+				p.fillRect(0, 0, CANVAS_SIZE.width(), CANVAS_SIZE.height());
+				endCanvasPainting();
+				canvasPainted = true;
+			}
+		}
+
+		@Override
+		protected void paint(QCanvasPainter p) {
+			++paintCount;
+			java.util.function.Consumer<GrabWidget> action = onPaint;
+			if(action!=null) {
+				onPaint = null;
+				action.accept(this);
+			}
+		}
+
+		@Override
+		protected void graphicsResourcesInvalidated() {
+			canvas = null;
+			canvasPainted = false;
+		}
+	}
+
+	/**
+	 * Processes events and repaints the widget until the condition is met or the timeout elapsed.
+	 */
+	static boolean waitUntil(QWidget widget, java.util.function.BooleanSupplier condition, int timeoutMs) {
+		QElapsedTimer timer = new QElapsedTimer();
+		timer.start();
+		while(!condition.getAsBoolean() && timer.elapsed()<timeoutMs) {
+			if(widget!=null)
+				widget.update();
+			QCoreApplication.processEvents();
+			QThread.msleep(10);
+		}
+		return condition.getAsBoolean();
+	}
+
+	static GrabWidget showGrabWidget() {
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
+		GrabWidget widget = new GrabWidget();
+		widget.resize(200, 150);
+		widget.show();
+		if(!waitUntil(widget, ()->widget.canvasPainted && widget.paintCount>0, 5000)) {
+			widget.dispose();
+			Assumptions.assumeTrue(false, "QCanvasPainterWidget has not been rendered.");
+		}
+		return widget;
+	}
+
+	static void assertRedCanvasImage(QImage image) {
+		Assertions.assertNotNull(image);
+		Assertions.assertFalse(image.isNull());
+		Assertions.assertEquals(GrabWidget.CANVAS_SIZE, image.size());
+		QColor color = image.pixelColor(GrabWidget.CANVAS_SIZE.width()/2, GrabWidget.CANVAS_SIZE.height()/2);
+		Assertions.assertTrue(color.red()>=250 && color.green()<=5 && color.blue()<=5, "unexpected color "+color.name());
+	}
+
+	/**
+	 * Grabbing outside of a frame invokes the callback before grabCanvas returns.
+	 * The image has to remain valid after the callback returned.
+	 */
+	@org.junit.jupiter.api.Test
+	public void testGrabCanvasOutsideFrame() {
+		GrabWidget widget = showGrabWidget();
+		try {
+			int[] calls = {0};
+			QImage[] grabbed = {null};
+			widget.grabCanvas(widget.canvas, image -> {
+				++calls[0];
+				grabbed[0] = image;
+			});
+			Assertions.assertEquals(1, calls[0]);
+			assertRedCanvasImage(grabbed[0]);
+		}finally {
+			widget.dispose();
+		}
+	}
+
+	/**
+	 * Grabbing during paint() invokes the callback when the readback is completed.
+	 */
+	@org.junit.jupiter.api.Test
+	public void testGrabCanvasInPaint() {
+		GrabWidget widget = showGrabWidget();
+		try {
+			int[] calls = {0};
+			QImage[] grabbed = {null};
+			boolean[] requested = {false};
+			widget.onPaint = w -> {
+				requested[0] = true;
+				w.grabCanvas(w.canvas, image -> {
+					++calls[0];
+					grabbed[0] = image;
+				});
+			};
+			Assertions.assertTrue(waitUntil(widget, ()->calls[0]>0, 5000), "callback not invoked");
+			Assertions.assertTrue(requested[0]);
+			Assertions.assertEquals(1, calls[0]);
+			assertRedCanvasImage(grabbed[0]);
+		}finally {
+			widget.dispose();
+		}
+	}
+
+	@org.junit.jupiter.api.Test
+	public void testGrabCanvasNullCallback() {
+		QCanvasPainterWidget widget = new QCanvasPainterWidget();
+		try {
+			widget.grabCanvas(new QCanvasOffscreenCanvas(), (QCanvasPainterWidget.GrabCallback)null);
+			Assertions.fail("NullPointerException expected");
+		}catch(NullPointerException e) {
+		}finally {
+			widget.dispose();
+		}
 	}
 }

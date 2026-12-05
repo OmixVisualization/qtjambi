@@ -30,48 +30,34 @@ package io.qt.autotests;
 
 import java.io.File;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QByteArray;
 import io.qt.core.QCoreApplication;
-import io.qt.core.QLibraryInfo;
 import io.qt.core.QMetaObject;
 import io.qt.core.QMetaProperty;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
-import io.qt.core.QTimer;
 import io.qt.core.QUrl;
-import io.qt.gui.QGuiApplication;
-import io.qt.gui.QWindow;
 import io.qt.qml.QQmlComponent;
 import io.qt.qml.QQmlEngine;
 import io.qt.qml.QtQml;
 
 public class TestQmlPlugin extends ApplicationInitializer{
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue(io.qt.QtUtilities.initializePackage("io.qt.quick"));
+		Assumptions.assumeTrue(io.qt.QtUtilities.initializePackage("io.qt.quick"));
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -90,30 +76,30 @@ public class TestQmlPlugin extends ApplicationInitializer{
 		QQmlComponent component = new QQmlComponent(qmlengine);
 		component.setData(data, (QUrl)null);
 		QObject car = component.create();
-		Assert.assertFalse(component.errorString(), component.isError());
-		Assert.assertTrue("car is null", car!=null);
+		Assertions.assertFalse(component.isError(), component.errorString());
+		Assertions.assertNotNull(car, "car is null");
 		QMetaObject carType = car.metaObject();
 		QMetaProperty engineProp = carType.property("engine");
-		Assert.assertTrue("engine property not available", engineProp!=null);
+		Assertions.assertNotNull(engineProp, "engine property not available");
 		QMetaProperty wheelsProp = carType.property("wheels");
-		Assert.assertTrue("wheels property not available", wheelsProp!=null);
+		Assertions.assertNotNull(wheelsProp, "wheels property not available");
 		Object engine = car.property("engine");
 		Object wheels = car.property("wheels");
-		Assert.assertTrue("engine is null", engine!=null);
-		Assert.assertTrue("wheels is null", wheels!=null);
-		Assert.assertEquals("io.qt.test.car.Engine", engine.getClass().getName());
-		Assert.assertEquals(150, ((QObject)engine).property("performance"));
-		Assert.assertTrue("wheels has wrong type", wheels instanceof io.qt.qml.QQmlListProperty);
+		Assertions.assertNotNull(engine, "engine is null");
+		Assertions.assertNotNull(wheels, "wheels is null");
+		Assertions.assertEquals("io.qt.test.car.Engine", engine.getClass().getName());
+		Assertions.assertEquals(150, ((QObject)engine).property("performance"));
+		Assertions.assertInstanceOf(io.qt.qml.QQmlListProperty.class, wheels, "wheels has wrong type");
 		io.qt.qml.QQmlListProperty<?> wheelsList = (io.qt.qml.QQmlListProperty<?>)wheels;
-		Assert.assertEquals(4, wheelsList.count());
+		Assertions.assertEquals(4, wheelsList.count());
 		for (int i = 0; i < wheelsList.count(); i++) {
 			QObject wheel = (QObject)wheelsList.at(i);
-			Assert.assertEquals(52., wheel.property("radius"));
+			Assertions.assertEquals(52., wheel.property("radius"));
 		}
 		car.setProperty("wheelRadius", 53);
 		for (int i = 0; i < wheelsList.count(); i++) {
 			QObject wheel = (QObject)wheelsList.at(i);
-			Assert.assertEquals(53., wheel.property("radius"));
+			Assertions.assertEquals(53., wheel.property("radius"));
 		}
 		QtQml.qmlClearTypeRegistrations();
 	}
@@ -133,37 +119,37 @@ public class TestQmlPlugin extends ApplicationInitializer{
 		QQmlComponent component = new QQmlComponent(qmlengine);
 		component.setData(data, (QUrl)null);
 		QObject garage = component.create();
-		Assert.assertFalse(component.errorString(), component.isError());
-		Assert.assertTrue("garage is null", garage!=null);
-		Assert.assertEquals("io.qt.test.garage.Garage", garage.getClass().getName());
+		Assertions.assertFalse(component.isError(), component.errorString());
+		Assertions.assertNotNull(garage, "garage is null");
+		Assertions.assertEquals("io.qt.test.garage.Garage", garage.getClass().getName());
 		QMetaObject garageType = garage.metaObject();
 		QMetaProperty contentProp = garageType.property("content");
-		Assert.assertTrue("content property not available", contentProp!=null);
+		Assertions.assertNotNull(contentProp, "content property not available");
 		Object content = garage.property("content");
-		Assert.assertTrue("content is null", content instanceof QObject);
+		Assertions.assertInstanceOf(QObject.class, content, "content is null");
 		QObject car = (QObject)content;
 		QMetaObject carType = car.metaObject();
 		QMetaProperty engineProp = carType.property("engine");
-		Assert.assertTrue("engine property not available", engineProp!=null);
+		Assertions.assertNotNull(engineProp, "engine property not available");
 		QMetaProperty wheelsProp = carType.property("wheels");
-		Assert.assertTrue("wheels property not available", wheelsProp!=null);
+		Assertions.assertNotNull(wheelsProp, "wheels property not available");
 		Object engine = car.property("engine");
 		Object wheels = car.property("wheels");
-		Assert.assertTrue("engine is null", engine!=null);
-		Assert.assertTrue("wheels is null", wheels!=null);
-		Assert.assertEquals("io.qt.test.car.Engine", engine.getClass().getName());
-		Assert.assertEquals(150, ((QObject)engine).property("performance"));
-		Assert.assertTrue("wheels has wrong type", wheels instanceof io.qt.qml.QQmlListProperty);
+		Assertions.assertNotNull(engine, "engine is null");
+		Assertions.assertNotNull(wheels, "wheels is null");
+		Assertions.assertEquals("io.qt.test.car.Engine", engine.getClass().getName());
+		Assertions.assertEquals(150, ((QObject)engine).property("performance"));
+		Assertions.assertInstanceOf(io.qt.qml.QQmlListProperty.class, wheels, "wheels has wrong type");
 		io.qt.qml.QQmlListProperty<?> wheelsList = (io.qt.qml.QQmlListProperty<?>)wheels;
-		Assert.assertEquals(4, wheelsList.count());
+		Assertions.assertEquals(4, wheelsList.count());
 		for (int i = 0; i < wheelsList.count(); i++) {
 			QObject wheel = (QObject)wheelsList.at(i);
-			Assert.assertEquals(52., wheel.property("radius"));
+			Assertions.assertEquals(52., wheel.property("radius"));
 		}
 		car.setProperty("wheelRadius", 53);
 		for (int i = 0; i < wheelsList.count(); i++) {
 			QObject wheel = (QObject)wheelsList.at(i);
-			Assert.assertEquals(53., wheel.property("radius"));
+			Assertions.assertEquals(53., wheel.property("radius"));
 		}
 		QtQml.qmlClearTypeRegistrations();
 	}

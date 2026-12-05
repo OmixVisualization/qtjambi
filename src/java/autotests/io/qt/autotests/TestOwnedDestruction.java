@@ -28,14 +28,14 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.Test;
-
 import io.qt.autotests.generated.General;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
 import io.qt.core.QOperatingSystemVersion;
@@ -108,5 +108,4 @@ public class TestOwnedDestruction extends ApplicationInitializer {
     		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
     }
-    
 }

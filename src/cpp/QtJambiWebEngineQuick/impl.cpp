@@ -44,7 +44,7 @@
 
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/CoreAPI>
-#include <QtJambi/Cast>
+#include <QtJambiGui/Cast>
 
 #if !defined(QUICK_WEBENGINE_SETTINGS)
 struct QQuickWebEngineSettings : QObject { QScopedPointer<QWebEngineSettings> d_ptr; };

@@ -31,6 +31,9 @@
 #define QTJAMBIAPI_ARRAY_H
 
 #include "global.h"
+#include "exception.h"
+
+enum class QtJambiNativeID : jlong;
 
 class AbstractListAccess;
 #if QT_VERSION >= QT_VERSION_CHECK(6,7,0)

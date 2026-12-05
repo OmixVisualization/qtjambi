@@ -28,7 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.widgets.*;
 
@@ -38,21 +43,21 @@ public class TestDanglingPointers3 extends ApplicationInitializer{
 //		System.setProperty("io.qt.enable-dangling-pointer-check", "true");
 	}
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Use -Dio.qt.enable-dangling-pointer-check=true or env ENABLE_DANGLING_POINTER_CHECK=true", Boolean.getBoolean("io.qt.enable-dangling-pointer-check") || "true".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")) || "1".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("io.qt.enable-dangling-pointer-check") || "true".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")) || "1".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")), "Use -Dio.qt.enable-dangling-pointer-check=true or env ENABLE_DANGLING_POINTER_CHECK=true");
 //		Assume.assumeTrue("Can only run successfully on x86_64", "x86_64".equals(io.qt.core.QSysInfo.currentCpuArchitecture()));
 		ApplicationInitializer.testInitializeWithWidgets();
 		QtUtilities.setDanglingPointerCheckEnabled(true);
     }
 	
-	@AfterClass
-	public static void testDispose() throws Exception {
+	@AfterAll
+	public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		QtUtilities.setDanglingPointerCheckEnabled(Boolean.getBoolean("io.qt.enable-dangling-pointer-check"));
 		ApplicationInitializer.testDispose();
     }
 	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testLayoutItem() {
     	QWidget parent = new QWidget();
     	QHBoxLayout layout = new QHBoxLayout(parent);
@@ -63,16 +68,8 @@ public class TestDanglingPointers3 extends ApplicationInitializer{
 //		QLayoutItem item1 = layout.itemAt(1);
 //		QLayoutItem item2 = layout.itemAt(2);
 		parent.dispose();
-		Assert.assertFalse(item0.isDisposed());
-    	try {
-    		item0.expandingDirections();
-    		Assert.fail("QDanglingPointerException expected to be thrown");
-		} catch (QDanglingPointerException e) {
-			Assert.assertTrue(e.getMessage(), e.getMessage().startsWith("Object of type io.qt.widgets.QWidgetItem points to dangling pointer"));
-		}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDanglingPointers3.class.getName());
+		Assertions.assertFalse(item0.isDisposed());
+    	QDanglingPointerException e = Assertions.assertThrows(QDanglingPointerException.class, () -> item0.expandingDirections());
+    	Assertions.assertTrue(e.getMessage().startsWith("Object of type io.qt.widgets.QWidgetItem points to dangling pointer"), e.getMessage());
     }
 }

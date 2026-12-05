@@ -136,8 +136,8 @@ public:
     int revision() const;
 
     jclass typeOfProperty(int index) const;
-    QtJambiUtils::InternalToExternalConverter internalToExternalConverterOfProperty(int index) const;
-    QtJambiUtils::ExternalToInternalConverter externalToInternalConverterOfProperty(int index) const;
+    QtJambiUtils::InternalToExternalConverter internalToExternalConverterOfProperty(JNIEnv *env, int index) const;
+    QtJambiUtils::ExternalToInternalConverter externalToInternalConverterOfProperty(JNIEnv *env, int index) const;
     jclass javaClass() const;
     const SuperTypeInfos& superTypeInfos() const;
     jfieldID getQPropertyField(int index) const;

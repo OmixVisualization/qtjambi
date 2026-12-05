@@ -406,8 +406,8 @@ ParameterTypeInfo::ParameterTypeInfo(
       m_javaClass(_javaClass),
       m_internalToExternalConverter(std::move(internalToExternalConverter)),
       m_externalToInternalConverter(std::move(externalToInternalConverter)),
-      m_resolvedI2E(m_internalToExternalConverter),
-      m_resolvedE2I(m_externalToInternalConverter)
+      m_resolvedI2E(bool(m_internalToExternalConverter)),
+      m_resolvedE2I(bool(m_externalToInternalConverter))
 {
 }
 
@@ -424,8 +424,8 @@ ParameterTypeInfo::ParameterTypeInfo(
       m_javaClass(_javaClass),
       m_internalToExternalConverter(std::move(internalToExternalConverter)),
       m_externalToInternalConverter(std::move(externalToInternalConverter)),
-      m_resolvedI2E(m_internalToExternalConverter),
-      m_resolvedE2I(m_externalToInternalConverter)
+      m_resolvedI2E(bool(m_internalToExternalConverter)),
+      m_resolvedE2I(bool(m_externalToInternalConverter))
 {
 }
 
@@ -451,25 +451,27 @@ ParameterTypeInfo& ParameterTypeInfo::operator=(const ParameterTypeInfo& other){
     return *this;
 }
 
-ParameterTypeInfo::ParameterTypeInfo(ParameterTypeInfo&& other)
+ParameterTypeInfo::ParameterTypeInfo(ParameterTypeInfo&& other) noexcept
     :
-      m_metaType(other.m_metaType),
+      m_metaType(std::move(other.m_metaType)),
       m_typeName(std::move(other.m_typeName)),
-      m_javaClass(other.m_javaClass),
+      m_javaClass(std::exchange(other.m_javaClass, nullptr)),
       m_internalToExternalConverter(std::move(other.m_internalToExternalConverter)),
       m_externalToInternalConverter(std::move(other.m_externalToInternalConverter)),
       m_resolvedI2E(other.m_resolvedI2E),
       m_resolvedE2I(other.m_resolvedE2I)
 {}
 
-ParameterTypeInfo& ParameterTypeInfo::operator=(ParameterTypeInfo&& other){
-    m_metaType = other.m_metaType;
-    m_typeName = std::move(other.m_typeName);
-    m_javaClass = other.m_javaClass;
-    m_internalToExternalConverter = std::move(other.m_internalToExternalConverter);
-    m_externalToInternalConverter = std::move(other.m_externalToInternalConverter);
-    m_resolvedE2I = other.m_resolvedE2I;
-    m_resolvedI2E = other.m_resolvedI2E;
+ParameterTypeInfo& ParameterTypeInfo::operator=(ParameterTypeInfo&& other) noexcept {
+    if(this!=&other){
+        m_metaType = std::move(other.m_metaType);
+        m_typeName = std::move(other.m_typeName);
+        m_javaClass = std::exchange(other.m_javaClass, nullptr);
+        m_internalToExternalConverter = std::move(other.m_internalToExternalConverter);
+        m_externalToInternalConverter = std::move(other.m_externalToInternalConverter);
+        m_resolvedE2I = other.m_resolvedE2I;
+        m_resolvedI2E = other.m_resolvedI2E;
+    }
     return *this;
 }
 
@@ -504,6 +506,18 @@ bool ParameterTypeInfo::convertExternalToInternal(JNIEnv* env, QtJambiScope* sco
     if(Q_UNLIKELY(!m_resolvedE2I))
         const_cast<ParameterTypeInfo*>(this)->resolveE2I(env);
     return m_externalToInternalConverter && m_externalToInternalConverter(env, scope, in, out, valueType);
+}
+
+const QtJambiUtils::InternalToExternalConverter& ParameterTypeInfo::internalToExternalConverter(JNIEnv* env) const {
+    if(Q_UNLIKELY(!m_resolvedI2E))
+        const_cast<ParameterTypeInfo*>(this)->resolveI2E(env);
+    return m_internalToExternalConverter;
+}
+
+const QtJambiUtils::ExternalToInternalConverter& ParameterTypeInfo::externalToInternalConverter(JNIEnv* env) const {
+    if(Q_UNLIKELY(!m_resolvedE2I))
+        const_cast<ParameterTypeInfo*>(this)->resolveE2I(env);
+    return m_externalToInternalConverter;
 }
 
 jclass ParameterTypeInfo::javaClass() const{
@@ -584,7 +598,7 @@ void static_metacall_QtSubType(const QtJambiMetaObject* q, QObject * o, QMetaObj
                 break;
             }
         }else if(o){
-            const QList<QSharedPointer<QtJambiLink>> linksForPointer = QtJambiLink::findLinksForPointer(o);
+            const QtJambiLink::LinksForPointer linksForPointer = QtJambiLink::findLinksForPointer(o);
             for(const QSharedPointer<QtJambiLink>& link : linksForPointer){
                 if(link->isDeleteLater())
                     return;
@@ -713,24 +727,30 @@ private:
             : m_ptr(nullptr),
             m_env(env)
         {}
-        QtJambiMetaObjectPtr(QtJambiMetaObjectPtr&& ptr)
-            : m_ptr(std::move(ptr.m_ptr)),
-            m_env(std::move(ptr.m_env))
+        QtJambiMetaObjectPtr(QtJambiMetaObjectPtr&& ptr) noexcept
+            : m_ptr(std::exchange(ptr.m_ptr, nullptr)),
+            m_env(std::exchange(ptr.m_env, nullptr))
         {
-            ptr.m_ptr = nullptr;
         }
         QtJambiMetaObjectPtr(const QtJambiMetaObjectPtr& ptr) = delete;
         QtJambiMetaObjectPtr& operator=(const QtJambiMetaObjectPtr& ptr) = delete;
         QtJambiMetaObjectPtr& operator=(QtJambiMetaObjectPtr&& ptr)
         {
-            m_ptr = std::move(ptr.m_ptr);
-            m_env = std::move(ptr.m_env);
-            ptr.m_ptr = nullptr;
+            if(this!=&ptr){
+                if(m_ptr)
+                    (void)m_ptr->dispose(m_env);
+                m_ptr = std::exchange(ptr.m_ptr, nullptr);
+                m_env = std::exchange(ptr.m_env, nullptr);
+            }
             return *this;
         }
         QtJambiMetaObjectPtr& operator=(QtJambiMetaObject* ptr)
         {
-            m_ptr = ptr;
+            if(m_ptr!=ptr){
+                if(m_ptr)
+                    (void)m_ptr->dispose(m_env);
+                m_ptr = ptr;
+            }
             return *this;
         }
         ~QtJambiMetaObjectPtr(){
@@ -1594,9 +1614,8 @@ void QtJambiMetaObjectPrivate::invokeJavaMethod(JNIEnv *env, QtJambiScope& scope
                     }else if(returnTypeInfo.metaType().flags() & QMetaType::IsPointer){
                         void* pointer = *reinterpret_cast<void**>(_a[0]);
                         if(pointer){
-                            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(pointer)){
+                            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(pointer)){
                                 link->setCppOwnership(env);
-                                break;
                             }
                         }
                     }
@@ -1919,11 +1938,10 @@ QVector<ParameterTypeInfo> QtJambiMetaObject::methodParameterInfo(JNIEnv * env, 
             if(iter!=storage->parameterTypeInfos().constEnd())
                 return iter.value();
         }
-        RegistryAPI::ParameterInfoProviderFn ptip = registeredParameterInfoProviderFn(metaObject);
-        QList<RegistryAPI::ParameterInfo> parameterInfos;
-        if(ptip && ptip(method, parameterInfos)){
+        std::vector<RegistryAPI::ParameterInfo> parameterInfos = getParameterInfo(registeredParameterInfoProviderFn(metaObject), method);
+        if(!parameterInfos.empty()){
             result.reserve(parameterInfos.size());
-            for(const RegistryAPI::ParameterInfo& info : parameterInfos){
+            for(const RegistryAPI::ParameterInfo& info : std::as_const(parameterInfos)){
                 if(!info.javaClass){
                     switch(info.metaTypeId){
                     case QMetaType::Void:
@@ -3098,49 +3116,51 @@ jclass QtJambiMetaObject::typeOfProperty(int _id) const
     return nullptr;
 }
 
-QtJambiUtils::InternalToExternalConverter QtJambiMetaObject::internalToExternalConverterOfProperty(int _id) const
+// The converters of a ParameterTypeInfo are resolved on first use: reading the fields directly returned none
+// for a property never converted before (e.g. QMetaProperty.readOnGadget of a QObject* property).
+QtJambiUtils::InternalToExternalConverter QtJambiMetaObject::internalToExternalConverterOfProperty(JNIEnv *env, int _id) const
 {
     Q_D(const QtJambiMetaObject);
     if (_id < d->m_properties.size()) {
         const QtJambiMetaObjectPrivate::Property& property = d->m_properties[_id];
         if (property.m_reader) {
             Q_ASSERT(property.m_reader.parameterTypeInfos.size()>0);
-            return property.m_reader.parameterTypeInfos[0].m_internalToExternalConverter;
+            return property.m_reader.parameterTypeInfos[0].internalToExternalConverter(env);
         }
         if (property.m_QProperty_field && property.m_QProperty_field.valueMethod.methodId) {
             Q_ASSERT(property.m_QProperty_field.valueMethod.parameterTypeInfos.size()>0);
-            return property.m_QProperty_field.valueMethod.parameterTypeInfos[0].m_internalToExternalConverter;
+            return property.m_QProperty_field.valueMethod.parameterTypeInfos[0].internalToExternalConverter(env);
         }
         if (property.m_member) {
-            return property.m_member.memberTypeInfo.m_internalToExternalConverter;
+            return property.m_member.memberTypeInfo.internalToExternalConverter(env);
         }
         if (property.m_writer) {
             Q_ASSERT(property.m_writer.parameterTypeInfos.size()>1);
-            return property.m_writer.parameterTypeInfos[1].m_internalToExternalConverter;
+            return property.m_writer.parameterTypeInfos[1].internalToExternalConverter(env);
         }
     }
     return nullptr;
 }
 
-QtJambiUtils::ExternalToInternalConverter QtJambiMetaObject::externalToInternalConverterOfProperty(int _id) const
+QtJambiUtils::ExternalToInternalConverter QtJambiMetaObject::externalToInternalConverterOfProperty(JNIEnv *env, int _id) const
 {
     Q_D(const QtJambiMetaObject);
     if (_id < d->m_properties.size()) {
         const QtJambiMetaObjectPrivate::Property& property = d->m_properties[_id];
         if (property.m_reader) {
             Q_ASSERT(property.m_reader.parameterTypeInfos.size()>0);
-            return property.m_reader.parameterTypeInfos[0].m_externalToInternalConverter;
+            return property.m_reader.parameterTypeInfos[0].externalToInternalConverter(env);
         }
         if (property.m_QProperty_field && property.m_QProperty_field.valueMethod.methodId) {
             Q_ASSERT(property.m_QProperty_field.valueMethod.parameterTypeInfos.size()>0);
-            return property.m_QProperty_field.valueMethod.parameterTypeInfos[0].m_externalToInternalConverter;
+            return property.m_QProperty_field.valueMethod.parameterTypeInfos[0].externalToInternalConverter(env);
         }
         if (property.m_member) {
-            return property.m_member.memberTypeInfo.m_externalToInternalConverter;
+            return property.m_member.memberTypeInfo.externalToInternalConverter(env);
         }
         if (property.m_writer) {
             Q_ASSERT(property.m_writer.parameterTypeInfos.size()>1);
-            return property.m_writer.parameterTypeInfos[1].m_externalToInternalConverter;
+            return property.m_writer.parameterTypeInfos[1].externalToInternalConverter(env);
         }
     }
     return nullptr;

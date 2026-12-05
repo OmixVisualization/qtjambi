@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 import java.io.File;
 import java.io.IOException;
@@ -43,9 +44,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Vector;
 
-import org.junit.Test;
-
 import io.qt.autotests.generated.SettingsTest;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QByteArray;
 import io.qt.core.QScopedPointer;
 import io.qt.core.QSettings;
@@ -177,8 +178,8 @@ public class TestQSettings extends ApplicationInitializer {
 				QSettings settings = ptr.data();
 				assertEquals(value, settings.value("Value"));
 				assertEquals(value2, settings.value("Value2"));
-				assertTrue(value!=settings.value("Value"));
-				assertTrue(value2!=settings.value("Value2"));
+				assertNotSame(value,settings.value("Value"));
+				assertNotSame(value2,settings.value("Value2"));
 			}
 		}finally {
 			file.delete();
@@ -417,8 +418,4 @@ public class TestQSettings extends ApplicationInitializer {
 		settings.dispose();
 		file.delete();		
 	}	
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQSettings.class.getName());
-    }
 }

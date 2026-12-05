@@ -28,11 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
@@ -44,15 +45,15 @@ import io.qt.quick.QQuickView;
 
 public class TestQuickThreadAffinity extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithGui();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
     	ApplicationInitializer.testDispose();
@@ -71,19 +72,12 @@ public class TestQuickThreadAffinity extends ApplicationInitializer{
 	    component.setFormat(format);
 		QEventLoop loop = new QEventLoop();
 		QThread thread = QThread.create(()->{
-			try{
-				new QQuickItem(item);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
+			assertThrows(QThreadAffinityException.class, () -> new QQuickItem(item));
+			assertThrows(QThreadAffinityException.class, () -> {
 				QQuickItem item2 = new QQuickItem();
 				item2.setParentItem(item);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
-			try{
-			    component.setSource("qrc:/io/qt/autotests/qml/RectangleMethodAndSignal.qml");
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			});
+			assertThrows(QThreadAffinityException.class, () -> component.setSource("qrc:/io/qt/autotests/qml/RectangleMethodAndSignal.qml"));
 		});
 		thread.setUncaughtExceptionHandler((Thread t, Throwable e)->throwable = e);
 		thread.finished.connect(loop::quit);
@@ -92,8 +86,4 @@ public class TestQuickThreadAffinity extends ApplicationInitializer{
 		if(throwable!=null)
 			throw throwable;
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQuickThreadAffinity.class.getName());
-    }
 }

@@ -555,13 +555,19 @@ public:
     explicit NamespaceType(QObject *parent = nullptr);
     bool hasMetaObject() const;
     void setHasMetaObject(bool newHasMetaObject);
+    const QString &metaObjectPpCondition() const;
+    void setMetaObjectPpCondition(const QString &newMetaObjectPpCondition);
 
 signals:
     void hasMetaObjectChanged();
+    void metaObjectPpConditionChanged();
 
 private:
     bool m_hasMetaObject;
+    // preprocessor condition under which the namespace's staticMetaObject exists (with hasMetaObject)
+    QString m_metaObjectPpCondition;
     Q_PROPERTY(bool hasMetaObject READ hasMetaObject WRITE setHasMetaObject NOTIFY hasMetaObjectChanged FINAL)
+    Q_PROPERTY(QString metaObjectPpCondition READ metaObjectPpCondition WRITE setMetaObjectPpCondition NOTIFY metaObjectPpConditionChanged FINAL)
 };
 
 class HeaderType : public NamespaceType

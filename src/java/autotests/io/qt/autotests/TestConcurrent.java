@@ -29,13 +29,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
 import java.util.*;
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.autotests.generated.*;
 import io.qt.concurrent.*;
 import io.qt.core.*;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 public class TestConcurrent extends ApplicationInitializer {
 
@@ -59,7 +64,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testMap() {
-        List<MutableString> strings = new ArrayList<MutableString>();
+        List<MutableString> strings = new ArrayList<>();
 
         for (int i=0; i<COUNT; ++i)
             strings.add(new MutableString("" + i));
@@ -69,12 +74,12 @@ public class TestConcurrent extends ApplicationInitializer {
         future.waitForFinished();
         assertEquals(COUNT, strings.size());
         for (int i=0; i<COUNT; ++i)
-            assertEquals("" + i + " foobar", strings.get(i).value);
+            assertEquals(i + " foobar", strings.get(i).value);
     }
 
     @Test
     public void testBlockingMap() {
-        List<MutableString> strings = new ArrayList<MutableString>();
+        List<MutableString> strings = new ArrayList<>();
 
         for (int i=0; i<COUNT; ++i)
             strings.add(new MutableString("" + i));
@@ -83,12 +88,12 @@ public class TestConcurrent extends ApplicationInitializer {
 
         assertEquals(COUNT, strings.size());
         for (int i=0; i<COUNT; ++i)
-            assertEquals("" + i + " foobar", strings.get(i).value);
+            assertEquals(i + " foobar", strings.get(i).value);
     }
 
     @Test
     public void testMapped() {
-        List<String> strings = new ArrayList<String>();
+        List<String> strings = new ArrayList<>();
         for (int i=0; i<COUNT; ++i)
             strings.add("" + (i*i));
 
@@ -105,7 +110,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testBlockingMapped() {
-        List<String> strings = new ArrayList<String>();
+        List<String> strings = new ArrayList<>();
         for (int i=0; i<COUNT; ++i)
             strings.add("" + (i*i));
 
@@ -119,7 +124,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testMappedReduced() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT; ++i)
             ints.add(i);
 
@@ -145,7 +150,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testBlockingMappedReduced() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT; ++i)
             ints.add(i);
 
@@ -167,7 +172,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testFiltered() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -210,7 +215,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testBlockingFiltered() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -238,7 +243,7 @@ public class TestConcurrent extends ApplicationInitializer {
     
     @Test
     public void testBlockingFilter() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -251,7 +256,7 @@ public class TestConcurrent extends ApplicationInitializer {
     
     @Test
     public void testFilter() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -272,7 +277,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testFilteredReduced() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -295,14 +300,14 @@ public class TestConcurrent extends ApplicationInitializer {
         for (int i=COUNT; i<COUNT*2; ++i)
             n += i;
 
-        assertTrue(future.result()!=null);
+        assertNotNull(future.result());
         assertEquals(n, future.result().intValue());
 
     }
 
     @Test
     public void testBlockingFilteredReduced() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -322,7 +327,7 @@ public class TestConcurrent extends ApplicationInitializer {
         for (int i=COUNT; i<COUNT*2; ++i)
             n += i;
 
-        assertTrue(result!=null);
+        assertNotNull(result);
         assertEquals(n, result.intValue());
     }
     
@@ -348,7 +353,7 @@ public class TestConcurrent extends ApplicationInitializer {
         for (int i=COUNT; i<COUNT*2; ++i)
             n += i;
 
-        assertTrue(result!=null);
+        assertNotNull(result);
         assertEquals(n, result.intValue());
     }
 
@@ -413,7 +418,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testResultAt_mapped() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -430,7 +435,7 @@ public class TestConcurrent extends ApplicationInitializer {
 
     @Test
     public void testResultAt_filtered() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
         {
@@ -447,7 +452,7 @@ public class TestConcurrent extends ApplicationInitializer {
     
     @Test
     public void testFutureSynchronizer() {
-    	List<Integer> ints = new ArrayList<Integer>();
+    	List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
     	QFutureSynchronizer<Integer> synchronizer = new QFutureSynchronizer<>();
@@ -472,7 +477,6 @@ public class TestConcurrent extends ApplicationInitializer {
     
     @Test
     public void testJavaQFuture() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
     	QtConcurrent.run(()->{
@@ -487,14 +491,13 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	List<String> result = FutureHandler.returnInTheFuture(promise.future());
-    	Assert.assertEquals(2, result.size());
-    	Assert.assertEquals("testJavaQFuture1", result.get(0));
-    	Assert.assertEquals("testJavaQFuture_nested", result.get(1));
+    	Assertions.assertEquals(2, result.size());
+    	Assertions.assertEquals("testJavaQFuture1", result.get(0));
+    	Assertions.assertEquals("testJavaQFuture_nested", result.get(1));
     }
     
     @Test
     public void testJavaQFuture_nested() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
     	QtConcurrent.run(()->{
@@ -509,14 +512,13 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	List<String> result = FutureHandler.returnInTheFuture(FutureHandler.forward(promise.future()));
-    	Assert.assertEquals(2, result.size());
-    	Assert.assertEquals("testJavaQFuture1", result.get(0));
-    	Assert.assertEquals("testJavaQFuture_nested", result.get(1));
+    	Assertions.assertEquals(2, result.size());
+    	Assertions.assertEquals("testJavaQFuture1", result.get(0));
+    	Assertions.assertEquals("testJavaQFuture_nested", result.get(1));
     }
     
     @Test
     public void testExceptionJavaQFuture() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
     	QtConcurrent.run(()->{
@@ -529,16 +531,11 @@ public class TestConcurrent extends ApplicationInitializer {
     			promise.reportFinished();
     		}
     	});
-    	try {
-	    	FutureHandler.throwInTheFuture(promise.future());
-	    	Assert.assertFalse("exception expected to be thrown", true);
-		} catch (UnsupportedOperationException e) {
-		}
+    	Assertions.assertThrows(UnsupportedOperationException.class, () -> FutureHandler.throwInTheFuture(promise.future()));
     }
     
     @Test
     public void testExceptionJavaQFuture_nested() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
     	QtConcurrent.run(()->{
@@ -551,16 +548,11 @@ public class TestConcurrent extends ApplicationInitializer {
     			promise.reportFinished();
     		}
     	});
-    	try {
-	    	FutureHandler.throwInTheFuture(FutureHandler.forward(promise.future()));
-	    	Assert.assertFalse("exception expected to be thrown", true);
-		} catch (MissingFormatArgumentException e) {
-		}
+    	Assertions.assertThrows(MissingFormatArgumentException.class, () -> FutureHandler.throwInTheFuture(FutureHandler.forward(promise.future())));
     }
     
     @Test
     public void testCanceledJavaQFuture() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
 		boolean[] isCanceled = {false};
@@ -577,12 +569,11 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	FutureHandler.cancelInTheFuture(promise.future());
-    	Assert.assertTrue("FutureHandler.cancelInTheFuture() did not cancel.", isCanceled[0]);
+    	Assertions.assertTrue(isCanceled[0], "FutureHandler.cancelInTheFuture() did not cancel.");
     }
     
     @Test
     public void testCanceledJavaQFuture_nested() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
 		boolean[] isCanceled = {false};
@@ -599,11 +590,11 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	FutureHandler.cancelInTheFuture(FutureHandler.forward(promise.future()));
-    	Assert.assertTrue("FutureHandler.cancelInTheFuture() after forwarding did not cancel.", isCanceled[0]);
+    	Assertions.assertTrue(isCanceled[0], "FutureHandler.cancelInTheFuture() after forwarding did not cancel.");
     }private static QThreadPool pool = new QThreadPool();
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		if(pool.activeThreadCount()>0) {
 			System.out.println("Waiting for threads to finish...");
 			pool.waitForDone();
@@ -653,11 +644,7 @@ public class TestConcurrent extends ApplicationInitializer {
         assertEquals(2341, (int) future.resultAt(1));
         assertEquals(341, (int) future.resultAt(2));
         assertEquals(41, (int) future.resultAt(3));
-        try {
-			future.resultAt(4);
-			assertFalse("IndexOutOfBoundsException expected", true);
-		} catch (IndexOutOfBoundsException e) {
-		}
+        assertThrows(IndexOutOfBoundsException.class, () -> future.resultAt(4));
 	}
 	
 	@Test
@@ -680,6 +667,53 @@ public class TestConcurrent extends ApplicationInitializer {
         assertEquals(12343, (int) future.result());
 	}
 	
+	/**
+	 * Promise runnables with 2 to 9 arguments (QtFuture.RunnableWithPromise2...9), called by the native code
+	 * (their run methods are looked up with their JNI signatures).
+	 * Block bodies: an expression lambda calling addResult would be value-compatible and select QtFuture.CallableN.
+	 */
+	@Test
+    public void testRunWithPromiseAndArguments() {
+		assertEquals(3, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b)->{ p.addResult(a+b); }, 1, 2).result());
+		assertEquals(6, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c)->{ p.addResult(a+b+c); }, 1, 2, 3).result());
+		assertEquals(10, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d)->{ p.addResult(a+b+c+d); }, 1, 2, 3, 4).result());
+		assertEquals(15, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e)->{ p.addResult(a+b+c+d+e); }, 1, 2, 3, 4, 5).result());
+		assertEquals(21, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f)->{ p.addResult(a+b+c+d+e+f); }, 1, 2, 3, 4, 5, 6).result());
+		assertEquals(28, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g)->{ p.addResult(a+b+c+d+e+f+g); }, 1, 2, 3, 4, 5, 6, 7).result());
+		assertEquals(36, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h)->{ p.addResult(a+b+c+d+e+f+g+h); }, 1, 2, 3, 4, 5, 6, 7, 8).result());
+		assertEquals(45, (int) QtConcurrent.run((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h, Integer i)->{ p.addResult(a+b+c+d+e+f+g+h+i); }, 1, 2, 3, 4, 5, 6, 7, 8, 9).result());
+	}
+
+	@Test
+    public void testRunWithPromiseAndArgumentsWithThreadPool() {
+		assertEquals(3, (int) QtConcurrent.run(pool, (QPromise<Integer> p, Integer a, Integer b)->{ p.addResult(a+b); }, 1, 2).result());
+		assertEquals(45, (int) QtConcurrent.run(pool, (QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h, Integer i)->{ p.addResult(a+b+c+d+e+f+g+h+i); }, 1, 2, 3, 4, 5, 6, 7, 8, 9).result());
+	}
+
+	@Test
+    public void testTaskWithPromiseAndArguments() {
+		assertEquals(3, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b)->{ p.addResult(a+b); }).withArguments(1, 2).spawn().result());
+		assertEquals(6, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c)->{ p.addResult(a+b+c); }).withArguments(1, 2, 3).spawn().result());
+		assertEquals(10, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d)->{ p.addResult(a+b+c+d); }).withArguments(1, 2, 3, 4).spawn().result());
+		assertEquals(15, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e)->{ p.addResult(a+b+c+d+e); }).withArguments(1, 2, 3, 4, 5).spawn().result());
+		assertEquals(21, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f)->{ p.addResult(a+b+c+d+e+f); }).withArguments(1, 2, 3, 4, 5, 6).spawn().result());
+		assertEquals(28, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g)->{ p.addResult(a+b+c+d+e+f+g); }).withArguments(1, 2, 3, 4, 5, 6, 7).spawn().result());
+		assertEquals(36, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h)->{ p.addResult(a+b+c+d+e+f+g+h); }).withArguments(1, 2, 3, 4, 5, 6, 7, 8).spawn().result());
+		assertEquals(45, (int) QtConcurrent.task((QPromise<Integer> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h, Integer i)->{ p.addResult(a+b+c+d+e+f+g+h+i); }).withArguments(1, 2, 3, 4, 5, 6, 7, 8, 9).spawn().result());
+	}
+
+	/** Void promise runnables (QtFuture.RunnableWithVoidPromise2...9). */
+	@Test
+    public void testRunWithVoidPromiseAndArguments() {
+		int[] result = {0};
+		QtConcurrent.run((QPromise<Void> p, Integer a, Integer b)->{ result[0] = a+b; }, 1, 2).waitForFinished();
+		assertEquals(3, result[0]);
+		QtConcurrent.run((QPromise<Void> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h, Integer i)->{ result[0] = a+b+c+d+e+f+g+h+i; }, 1, 2, 3, 4, 5, 6, 7, 8, 9).waitForFinished();
+		assertEquals(45, result[0]);
+		QtConcurrent.task((QPromise<Void> p, Integer a, Integer b, Integer c, Integer d, Integer e, Integer f, Integer g, Integer h, Integer i)->{ result[0] = -(a+b+c+d+e+f+g+h+i); }).withArguments(1, 2, 3, 4, 5, 6, 7, 8, 9).spawn().waitForFinished();
+		assertEquals(-45, result[0]);
+	}
+
 	@Test
     public void testRunWithoutPromise() {
 		int[] result = {0};
@@ -706,11 +740,7 @@ public class TestConcurrent extends ApplicationInitializer {
         assertEquals(2345, (int) future.resultAt(1));
         assertEquals(345, (int) future.resultAt(2));
         assertEquals(45, (int) future.resultAt(3));
-        try {
-			future.resultAt(4);
-			assertFalse("IndexOutOfBoundsException expected", true);
-		} catch (IndexOutOfBoundsException e) {
-		}
+        assertThrows(IndexOutOfBoundsException.class, () -> future.resultAt(4));
 	}
 	
 	@Test
@@ -739,16 +769,11 @@ public class TestConcurrent extends ApplicationInitializer {
         assertEquals(2347, (int) future.resultAt(1));
         assertEquals(347, (int) future.resultAt(2));
         assertEquals(47, (int) future.resultAt(3));
-        try {
-			future.resultAt(4);
-			assertFalse("IndexOutOfBoundsException expected", true);
-		} catch (IndexOutOfBoundsException e) {
-		}
+        assertThrows(IndexOutOfBoundsException.class, () -> future.resultAt(4));
 	}
 	
 	@Test
     public void testNativePromiseToNativeCast() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
 		QFuture<String> future = QtConcurrent.run(pool, (QPromise<String> promise)->{
 			QThread.msleep(500);
 			promise.addResult("Z");
@@ -767,7 +792,6 @@ public class TestConcurrent extends ApplicationInitializer {
 	
 	@Test
     public void testJavaPromiseToNativeCast() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
 		QPromise<String> promise = new QPromise<String>();
 		QFuture<String> future = promise.future();
 		promise.start();
@@ -794,7 +818,6 @@ public class TestConcurrent extends ApplicationInitializer {
 	@Test
 	@SuppressWarnings({ "unchecked", "rawtypes" })
     public void testPromiseToNativeCast_mismatching_type() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
 		{
 			QPromise promise = QPromise.createVoidPromise();
 			QFuture future = promise.future();
@@ -809,12 +832,8 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.finish();
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(QNoImplementationException e) {
-				Assert.assertEquals("addResult(T,int) not available for QPromise<void>.", e.getMessage());
-			}
+			QNoImplementationException e = assertThrows(QNoImplementationException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("addResult(T,int) not available for QPromise<void>.", e.getMessage());
 		}
 		
 		{
@@ -831,12 +850,8 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.finish();
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(IllegalArgumentException e) {
-				Assert.assertEquals("Cannot cast QPromise<void> to QPromise<QString>.", e.getMessage());
-			}
+			IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("Cannot cast QPromise<void> to QPromise<QString>.", e.getMessage());
 		}
 		
 		{
@@ -854,12 +869,8 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.finish();
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(IllegalArgumentException e) {
-				Assert.assertEquals("Cannot cast QPromise<int> to QPromise<QString>.", e.getMessage());
-			}
+			IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("Cannot cast QPromise<int> to QPromise<QString>.", e.getMessage());
 		}
 		
 		{
@@ -871,12 +882,8 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.setException(t);
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(QNoImplementationException e) {
-				Assert.assertEquals("addResult(T,int) not available for QPromise<void>.", e.getMessage());
-			}
+			QNoImplementationException e = assertThrows(QNoImplementationException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("addResult(T,int) not available for QPromise<void>.", e.getMessage());
 		}
 		
 		{
@@ -888,12 +895,8 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.setException(t);
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(IllegalArgumentException e) {
-				Assert.assertEquals("Cannot cast QPromise<void> to QPromise<QObject*>.", e.getMessage());
-			}
+			IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("Cannot cast QPromise<void> to QPromise<QObject*>.", e.getMessage());
 		}
 		
 		{
@@ -905,12 +908,8 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.setException(t);
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(IllegalArgumentException e) {
-				Assert.assertEquals("Cannot cast QPromise<void> to QPromise<int>.", e.getMessage());
-			}
+			IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("Cannot cast QPromise<void> to QPromise<int>.", e.getMessage());
 		}
 		
 		{
@@ -922,31 +921,25 @@ public class TestConcurrent extends ApplicationInitializer {
 					promise.setException(t);
 				}
 			});
-			try{
-				future.waitForFinished();
-				assertFalse("Exception expected to be thrown.", true);
-			}catch(IllegalArgumentException e) {
-				Assert.assertEquals("Cannot cast QPromise<void> to QPromise<QVariant>.", e.getMessage());
-			}
+			IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> future.waitForFinished());
+			Assertions.assertEquals("Cannot cast QPromise<void> to QPromise<QVariant>.", e.getMessage());
 		}
 	}
 	
 	@Test
     public void testJavaQFutureWithPromise() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	List<String> result = FutureHandler.returnInTheFuture(QtConcurrent.run((QPromise<String> promise)->{
     		QThread.msleep(200);
     		promise.addResult("testJavaQFuture1");
     		promise.addResult("testJavaQFuture2");
     	}));
-    	Assert.assertEquals(2, result.size());
-    	Assert.assertEquals("testJavaQFuture1", result.get(0));
-    	Assert.assertEquals("testJavaQFuture2", result.get(1));
+    	Assertions.assertEquals(2, result.size());
+    	Assertions.assertEquals("testJavaQFuture1", result.get(0));
+    	Assertions.assertEquals("testJavaQFuture2", result.get(1));
     }
     
     @Test
     public void testSequentialJavaQFutureWithPromise() throws Throwable {
-    	Assume.assumeTrue("Disabled unless you specify test.enable.criticals=true", Boolean.getBoolean("test.enable.criticals"));
     	Throwable[] throwable = {null};
     	QThread thread = QThread.create(()->FutureHandler.returnSequentialInTheFuture(QtConcurrent.run((QPromise<String> promise)->{
     		try {
@@ -977,7 +970,7 @@ public class TestConcurrent extends ApplicationInitializer {
     	thread.start();
     	thread.join(120000);
     	try {
-	    	Assert.assertFalse("FutureHandler.returnSequentialInTheFuture does not return.", thread.isRunning());
+	    	Assertions.assertFalse(thread.isRunning(), "FutureHandler.returnSequentialInTheFuture does not return.");
 	    	if(throwable[0]!=null)
 	    		throw throwable[0];
     	}finally {
@@ -987,20 +980,16 @@ public class TestConcurrent extends ApplicationInitializer {
     
     @Test
     public void testExceptionJavaQFutureWithPromise() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
-    	try {
+    	Assertions.assertThrows(RuntimeException.class, () -> {
 	    	FutureHandler.throwInTheFuture(QtConcurrent.run((QPromise<String> promise)->{
 	    		QThread.msleep(200);
 	    		throw new RuntimeException();
 	    	}));
-	    	Assert.assertFalse("exception expected to be thrown", true);
-		} catch (RuntimeException e) {
-		}
+    	});
     }
     
     @Test
     public void testSuspendingJavaQFuture() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
 		boolean[] isSuspending = {false};
@@ -1017,12 +1006,11 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	FutureHandler.suspendInTheFuture(promise.future());
-    	Assert.assertTrue(isSuspending[0]);
+    	Assertions.assertTrue(isSuspending[0]);
     }
     
 	@Test
     public void testResumeJavaQFuture() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
 		promise.setSuspended(true);
@@ -1040,12 +1028,11 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	FutureHandler.resumeInTheFuture(promise.future());
-    	Assert.assertFalse(isSuspended[0]);
+    	Assertions.assertFalse(isSuspended[0]);
     }
     
 	@Test
     public void testSuspendingJavaQFuture_nested() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
 		boolean[] isSuspending = {false};
@@ -1062,12 +1049,11 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	FutureHandler.suspendInTheFuture(FutureHandler.forward(promise.future()));
-    	Assert.assertTrue(isSuspending[0]);
+    	Assertions.assertTrue(isSuspending[0]);
     }
     
 	@Test
     public void testResumeJavaQFuture_nested() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	QFutureInterface<String> promise = new QFutureInterface<>();
 		promise.reportStarted();
 		promise.setSuspended(true);
@@ -1085,12 +1071,12 @@ public class TestConcurrent extends ApplicationInitializer {
     		}
     	});
     	FutureHandler.resumeInTheFuture(FutureHandler.forward(promise.future()));
-    	Assert.assertFalse(isSuspended[0]);
+    	Assertions.assertFalse(isSuspended[0]);
     }
     
     @Test
     public void testStartFilteredReduced() {
-        List<Integer> ints = new ArrayList<Integer>();
+        List<Integer> ints = new ArrayList<>();
         for (int i=0; i<COUNT*2; ++i)
             ints.add(i);
 
@@ -1116,11 +1102,7 @@ public class TestConcurrent extends ApplicationInitializer {
         for (int i=COUNT; i<COUNT*2; ++i)
             n += i;
 
-        assertTrue(future.result()!=null);
+        assertNotNull(future.result());
         assertEquals(n, future.result().intValue());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestConcurrent.class.getName());
     }
 }

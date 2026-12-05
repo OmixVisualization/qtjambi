@@ -79,6 +79,8 @@ class PriGenerator : public AbstractGenerator {
 
         inline TS::TypeDatabase* database() const {return m_database;}
     private:
+        void generateCMake(const QString &priFile, const Pri &pri);
+
         QMap<QString, Pri> priHash;
         QString m_cpp_out_dir;
         QReadWriteLock m_lock;

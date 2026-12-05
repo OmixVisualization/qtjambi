@@ -32,36 +32,22 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.opengl.*;
 
+@QtApplication(AppType.QGuiApplication)
 public class TestOpenGLCloneable extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithGui();
-	}
-	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 

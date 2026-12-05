@@ -28,13 +28,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.NonNull;
 import io.qt.QtPropertyReader;
@@ -48,13 +52,9 @@ import io.qt.core.QTimer;
 import io.qt.core.Qt;
 import io.qt.widgets.QDialog;
 
+@QtApplication(AppType.QApplication)
 public class TestExceptions2 extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
     @Test
     public void testExceptionThroughSignalThreaded() {
     	Throwable[] throwable = {null, null};
@@ -86,24 +86,32 @@ public class TestExceptions2 extends ApplicationInitializer {
     			senderThread.start();
     		}
     	};
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
     	try {
 	    	QMetaObject.Connection connection = sender.objectNameChanged.connect(receiver, "test(String)");
-	    	assertTrue("Connection not initialized.", connection.isConnected());
+	    	assertTrue(connection.isConnected(), "Connection not initialized.");
 	    	QMetaObject.invokeMethod(receiver, "startThread()", Qt.ConnectionType.QueuedConnection);
-    		assertFalse("Thread finished", threadFinished[0]);
+    		assertFalse(threadFinished[0], "Thread finished");
     		int code = 0;
 	    	try {
 	    		code = receiver.exec();
 			} catch (Throwable e) {
 				e.printStackTrace();
-		    	Assert.fail("An exception has been unexpectedly transferred to QEventLoop::exec().");
+		    	Assertions.fail("An exception has been unexpectedly transferred to QEventLoop::exec().");
 			}
-	    	assertTrue("Thread not started", threadStarted[0]);
-	    	assertTrue("Thread not finished", threadFinished[0]);
-	    	assertEquals("An unexpected exception has been thrown in sender's thread.", null, throwable[0]);
-	    	assertTrue("An exception was expected to be thrown in slot.", throwable[1]!=null);
-	    	assertEquals("Dialog exit with unexpected result.", QDialog.DialogCode.Accepted.value(), code);
+	    	assertTrue(threadStarted[0], "Thread not started");
+	    	assertTrue(threadFinished[0], "Thread not finished");
+	    	assertNull(throwable[0], "An unexpected exception has been thrown in sender's thread.");
+	    	assertNotNull(throwable[1], "An exception was expected to be thrown in slot.");
+	    	assertEquals(QDialog.DialogCode.Accepted.value(), code, "Dialog exit with unexpected result.");
+	    	Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("Slot Exception", map.get(thread).getMessage());
     	}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
     		receiver.dispose();
     	}
     }
@@ -111,6 +119,8 @@ public class TestExceptions2 extends ApplicationInitializer {
     @Test
     public void testInhibitedException() {
     	QtUtilities.setNoExceptionForwardingFromVirtualCallsEnabled(true);
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
     	try {
     		QObject object = new QObject() {
 				@Override
@@ -119,10 +129,18 @@ public class TestExceptions2 extends ApplicationInitializer {
 				}
     		};
     		object.objectNameChanged.connect(name->{});
+	    	Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("Connection Exception", map.get(thread).getMessage());
     	}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
         	QtUtilities.setNoExceptionForwardingFromVirtualCallsEnabled(false);
     	}
     	QtUtilities.setNoExceptionForwardingFromMetaCallsEnabled(true);
+    	map.clear();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
     	try {
     		QObject object = new QObject() {
 				@QtPropertyReader
@@ -135,14 +153,19 @@ public class TestExceptions2 extends ApplicationInitializer {
 				}
     		};
     		Object result = object.property("number");
-    		assertEquals("Number expected to be 0.", 0, result);
+    		assertEquals(0, result, "Number expected to be 0.");
+	    	Assertions.assertEquals(1, map.size());
+			Thread thread = map.keySet().iterator().next();
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("Property Getter Exception", map.get(thread).getMessage());
     		object.setProperty("number", 5);
+			Assertions.assertNotNull(map.get(thread), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(thread), "Exception is not RuntimeException");
+			Assertions.assertEquals("Property Setter Exception", map.get(thread).getMessage());
     	}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
         	QtUtilities.setNoExceptionForwardingFromMetaCallsEnabled(false);
     	}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestExceptions2.class.getName());
     }
 }

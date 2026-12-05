@@ -40,9 +40,13 @@ TypeSystem{
         name: "QtGui"
     }
 
-    InjectCode{
-        target: CodeClass.MetaInfo
-        Text{content: "initialize_meta_info_vulkan();"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QVulkanLayers"
+        ppCondition: "QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QVulkanExtensions"
+        ppCondition: "QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)"
     }
 
     NativePointerType{
@@ -1749,6 +1753,30 @@ TypeSystem{
             preferredConversion: false
     }
 
+    // parameter of QVulkanInstance::DebugFilter
+    PrimitiveType{
+            name: "VkDebugReportObjectTypeEXT"
+            javaName: "int"
+            jniName: "jint"
+            preferredConversion: false
+    }
+
+    // parameters of QVulkanInstance::DebugFilter (object, messageCode); without them the function pointer is
+    // rejected as "unmatched argument type" while installDebugOutputFilter(DebugFilter) is still generated
+    PrimitiveType{
+            name: "uint64_t"
+            javaName: "long"
+            jniName: "jlong"
+            preferredConversion: false
+    }
+
+    PrimitiveType{
+            name: "int32_t"
+            javaName: "int"
+            jniName: "jint"
+            preferredConversion: false
+    }
+
     PrimitiveType{
             name: "VkPipelineRasterizationStateStreamCreateFlagsEXT"
             javaName: "int"
@@ -2188,6 +2216,73 @@ TypeSystem{
     ObjectType{
         name: "QVulkanInstance"
         ppCondition: "QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)"
+        // bool(*)(VkDebugReportFlagsEXT, VkDebugReportObjectTypeEXT, uint64_t, size_t, int32_t, const char*, const char*)
+        FunctionalType{
+            name: "DebugFilter"
+            ModifyArgument{
+                index: 6
+                AsString{}
+            }
+            ModifyArgument{
+                index: 7
+                AsString{}
+            }
+        }
+        // std::function<bool(DebugMessageSeverityFlags, DebugMessageTypeFlags, const void *message)>;
+        // message points to a VkDebugUtilsMessengerCallbackDataEXT
+        FunctionalType{
+            name: "DebugUtilsFilter"
+            since: 6.5
+        }
+        EnumType{
+            name: "DebugMessageSeverityFlag"
+            since: 6.5
+        }
+        EnumType{
+            name: "DebugMessageTypeFlag"
+            since: 6.5
+        }
+        // the instance stores the filters: the Java objects (function pointers created by
+        // QFunctionPointer.of() casts or Java functions) are kept until removed
+        ModifyFunction{
+            signature: "installDebugOutputFilter(QVulkanInstance::DebugFilter)"
+            ModifyArgument{
+                index: 1
+                ReferenceCount{
+                    variableName: "__rcDebugOutputFilters"
+                    action: ReferenceCount.Add
+                }
+            }
+        }
+        ModifyFunction{
+            signature: "removeDebugOutputFilter(QVulkanInstance::DebugFilter)"
+            ModifyArgument{
+                index: 1
+                ReferenceCount{
+                    variableName: "__rcDebugOutputFilters"
+                    action: ReferenceCount.Take
+                }
+            }
+        }
+        ModifyFunction{
+            signature: "installDebugOutputFilter(QVulkanInstance::DebugUtilsFilter)"
+            ModifyArgument{
+                index: 1
+                ReferenceCount{
+                    variableName: "__rcDebugUtilsFilters"
+                    action: ReferenceCount.Add
+                }
+            }
+            since: 6.5
+        }
+        ModifyFunction{
+            signature: "clearDebugOutputFilters()"
+            ReferenceCount{
+                variableName: "__rcDebugUtilsFilters"
+                action: ReferenceCount.Clear
+            }
+            since: 6.5
+        }
         ModifyFunction{
             signature: "QVulkanInstance()"
             InjectCode{
@@ -2235,6 +2330,20 @@ TypeSystem{
             signature: "functions()const"
             remove: RemoveFlag.All
         }
+        // getInstanceProcAddr returns PFN_vkVoidFunction, which the generator takes as QFunctionPointer
+        // (targets/all.h). On 32-bit ARM (armeabi-v7a) VKAPI_PTR is __attribute__((pcs("aapcs-vfp"))), so
+        // PFN_vkVoidFunction is a different type there: the return value is declared with auto and cast here.
+        ModifyFunction{
+            signature: "getInstanceProcAddr(const char*)"
+            ModifyArgument{
+                index: 0
+                autoType: true
+                ConversionRule{
+                    codeClass: CodeClass.Native
+                    Text{content: "%out = qtjambi_cast<jobject>(%env, reinterpret_cast<QFunctionPointer>(%in), \"QFunctionPointer\");"}
+                }
+            }
+        }
     }
     Rejection{className: "QVulkanFunctions"}
     ObjectType{
@@ -2272,6 +2381,9 @@ TypeSystem{
             }
         }
         ppCondition: "QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)"
+        Rejection{className: "EnabledFeatures2Modifier"}
+        Rejection{className: "EnabledFeaturesModifier"}
+        Rejection{className: "QueueCreateInfoModifier"}
         ModifyFunction{
             signature: "flags()const"
             rename: "vulkanFlags"
@@ -2302,11 +2414,15 @@ TypeSystem{
                 location: Include.Global
                 suppressed: true
             }
-            Include{
-                fileName: "QtGui/QVulkanWindow"
-                location: Include.Global
-                ckeckAvailability: true
-            }
+        }
+        InjectCode{
+            target: CodeClass.ShellDeclaration
+            position: Position.Position1
+            Text{content: String.raw`
+#include <QtGui/qtgui-config.h>
+#if __has_include(<QtGui/qvulkanwindow.h>)
+#include <QtGui/qvulkanwindow.h>
+#endif`}
         }
         ppCondition: "QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)"
     }

@@ -29,12 +29,39 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
+/**
+ * The core part of QtTest: the native library QtJambiTest must not depend on QtGui or QtWidgets.
+ * The QtGui/QtWidgets dependent parts are located in QtJambiTestGui and QtJambiTestWidgets,
+ * see TestInitializationTestGui and TestInitializationTestWidgets.
+ */
 public class TestInitializationTest extends UnitTestInitializer {
+	static {
+		NativeLibraryLog.install();
+	}
+
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.test"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.test"));
+    	io.qt.core.QCoreApplication.initialize(new String[0]);
+    	try {
+	    	io.qt.core.QTimer timer = new io.qt.core.QTimer();
+	    	timer.setSingleShot(true);
+	    	io.qt.test.QSignalSpy spy = new io.qt.test.QSignalSpy(timer.timeout);
+	    	timer.start(10);
+	    	Assertions.assertTrue(io.qt.test.QTest.qWaitFor(()->spy.size()>0, 5000));
+	    	timer.dispose();
+	    	NativeLibraryLog.assertExtracted("QtJambiTest");
+	    	NativeLibraryLog.assertNotLoaded("QtJambiTestGui");
+	    	NativeLibraryLog.assertNotLoaded("QtJambiTestWidgets");
+	    	NativeLibraryLog.assertNotLoaded("QtJambiGui");
+	    	NativeLibraryLog.assertNotLoaded("QtJambiWidgets");
+	    	NativeLibraryLog.assertNotLoaded(NativeLibraryLog.qtLibrary("Gui"));
+	    	NativeLibraryLog.assertNotLoaded(NativeLibraryLog.qtLibrary("Widgets"));
+    	}finally {
+    		io.qt.core.QCoreApplication.shutdown();
+    	}
     }
 }

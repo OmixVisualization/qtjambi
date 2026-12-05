@@ -40,7 +40,7 @@
 #include <QtJambi/RegistryAPI>
 #include "utils_p.h"
 #include <QtJambi/ContainerAPI>
-#include <QtJambi/Cast>
 #include <QtJambi/ContainerCast>
+#include <QtJambiGui/Cast>
 
 #endif // PCH_P_H

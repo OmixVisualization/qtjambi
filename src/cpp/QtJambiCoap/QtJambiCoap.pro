@@ -31,4 +31,4 @@
 
 include(../QtJambi/configure.pri)
 
-QT += core network coap
+QT = core network coap

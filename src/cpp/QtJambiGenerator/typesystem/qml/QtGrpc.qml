@@ -46,12 +46,15 @@ TypeSystem{
                 location: Include.Local
             }
         }
+        until: [6, 7]
     }
     ObjectType{
         name: "QAbstractGrpcCredentials"
+        until: [6, 5]
     }
     ObjectType{
         name: "QGrpcCallCredentials"
+        until: [6, 5]
     }
     ObjectType{
         name: "QGrpcChannelOptions"
@@ -70,6 +73,7 @@ TypeSystem{
     }
     ObjectType{
         name: "QGrpcChannelCredentials"
+        until: [6, 5]
     }
     ObjectType{
         name: "QGrpcHttp2Channel"
@@ -82,9 +86,11 @@ TypeSystem{
     }
     ObjectType{
         name: "QGrpcInsecureCallCredentials"
+        until: [6, 5]
     }
     ObjectType{
         name: "QGrpcInsecureChannelCredentials"
+        until: [6, 5]
     }
     ObjectType{
         name: "QGrpcOperation"
@@ -129,6 +135,7 @@ TypeSystem{
     }
     ObjectType{
         name: "QGrpcSslCredentials"
+        until: [6, 5]
     }
     ValueType{
         name: "QGrpcStatus"
@@ -138,8 +145,10 @@ TypeSystem{
         FunctionalType{
             name: "StreamHandler"
         }
+        until: [6, 6]
     }
     ObjectType{
         name: "QGrpcUserPasswordCredentials"
+        until: [6, 5]
     }
 }

@@ -30,60 +30,38 @@
 #ifndef QTJAMBIQWEBENGINECORE_HASHES_H
 #define QTJAMBIQWEBENGINECORE_HASHES_H
 
-#include <QtJambiCore/hashes.h>
-#include <QtCore/QtCore>
-#include <QtWebEngineCore/QtWebEngineCore>
+#include <QtCore/qhashfunctions.h>
+#include <QtCore/QByteArray>
+#include <QtCore/QList>
+#include <QtJambiNetwork/hashes.h>
+#include <QtWebEngineCore/QWebEngineHttpRequest>
+#include <QtWebEngineCore/QWebEngineUrlScheme>
+#include <QtWebEngineCore/QWebEngineRegisterProtocolHandlerRequest>
+#include <QtWebEngineCore/QWebEngineQuotaRequest>
+#include <QtWebEngineCore/QWebEngineFindTextResult>
+#include <QtWebEngineCore/QWebEngineCookieStore>
+#include <QtWebEngineCore/QWebEngineCertificateError>
+#include <QtWebEngineCore/QWebEngineHistoryItem>
+#include <QtWebEngineCore/QWebEngineScript>
 
 inline size_t qHash(const QWebEngineHttpRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.url());
-    seed = hash(seed, value.headers());
-    seed = hash(seed, qint32(value.method()));
-    seed = hash(seed, value.postData());
-    return seed;
+    return qHashMulti(seed, value.url(), value.headers(), qint32(value.method()), value.postData());
 }
 
 inline size_t qHash(const QWebEngineUrlScheme &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.flags());
-    seed = hash(seed, qint32(value.syntax()));
-    seed = hash(seed, value.defaultPort());
-    return seed;
+    return qHashMulti(seed, value.name(), qint32(value.flags()), qint32(value.syntax()), value.defaultPort());
 }
 
 inline size_t qHash(const QWebEngineRegisterProtocolHandlerRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.origin());
-    seed = hash(seed, value.scheme());
-    return seed;
+    return qHashMulti(seed, value.origin(), value.scheme());
 }
 
 inline size_t qHash(const QWebEngineQuotaRequest &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.origin());
-    seed = hash(seed, value.requestedSize());
-    return seed;
+    return qHashMulti(seed, value.origin(), value.requestedSize());
 }
 
 inline bool operator==(const QWebEngineFindTextResult& arg1, const QWebEngineFindTextResult& arg2){

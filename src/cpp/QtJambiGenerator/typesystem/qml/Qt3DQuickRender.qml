@@ -98,26 +98,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DRender::Render::Quick::Quick3DRenderTarget"
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambiQml/hashes.h"
-                location: Include.Global
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::Render::Quick::Quick3DRenderTargetSelector"
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambiQml/hashes.h"
-                location: Include.Global
-            }
-        }
-    }
-    
-    ObjectType{
         name: "Qt3DRender::Render::Quick::Quick3DScene"
         ExtraIncludes{
             Include{
@@ -139,16 +119,6 @@ TypeSystem{
     
     ObjectType{
         name: "Qt3DRender::Render::Quick::Quick3DShaderDataArray"
-        ExtraIncludes{
-            Include{
-                fileName: "QtJambiQml/hashes.h"
-                location: Include.Global
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::Render::Quick::Quick3DSortMethod"
         ExtraIncludes{
             Include{
                 fileName: "QtJambiQml/hashes.h"

@@ -29,18 +29,20 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-import org.junit.After;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QDateTime;
 import io.qt.core.QTimeZone;
@@ -52,11 +54,11 @@ import io.qt.network.QSslSocket.PeerVerifyMode;
 
 public class TestQSslSocket extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitialize();
         try {
-        	assumeTrue("Qt does not support SSL", QSslSocket.supportsSsl());
+        	assumeTrue(QSslSocket.supportsSsl(), "Qt does not support SSL");
         }catch(Exception e) {
         	ApplicationInitializer.testDispose();
         	throw e;
@@ -81,33 +83,33 @@ public class TestQSslSocket extends ApplicationInitializer {
 		socket.waitForEncrypted(20000);
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() throws Exception {
 		if(socket != null)
 			socket.close();
 		socket = null;
 	}
 
-	@org.junit.Test
+	@Test
 	public void testConnectToHostEncrypted() {
 		setupSocket("www.google.com");
-		assertEquals("socket.state()", QAbstractSocket.SocketState.ConnectedState, socket.state());
+		assertEquals(QAbstractSocket.SocketState.ConnectedState, socket.state(), "socket.state()");
 		assertTrue(socket.isValid());
 		// Could not use unittest.qt-jambi.org as socket.isEncrypted()==false not sure exactly why,
 		//  maybe it doesn't like the CA.
 		assertTrue(socket.isEncrypted());
 	}
 
-	@org.junit.Test
+	@Test
 	public void testConnectToHostWithData() {
 		setupSocket("www.google.com");
-		assertEquals("socket.state()", socket.state(), QAbstractSocket.SocketState.ConnectedState);
+		assertEquals(socket.state(), QAbstractSocket.SocketState.ConnectedState, "socket.state()");
 		// another test candidate
 		String s = "HEAD / HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n";
 		byte[] bA;
 		bA = s.getBytes();
 		int n = socket.write(bA);
-		assertEquals("write()", bA.length, n);
+		assertEquals(bA.length, n, "write()");
 		socket.flush();
 
 		int totalBytesRead = 0;
@@ -121,16 +123,16 @@ public class TestQSslSocket extends ApplicationInitializer {
 			totalBytesRead += n;
 		} while(n > 0);
 		// we can take the reception of any data as demonstrating SSL working
-		assertTrue("read length", (totalBytesRead > 0));
+		assertTrue((totalBytesRead > 0), "read length");
 		if(socket.state() != QAbstractSocket.SocketState.UnconnectedState)
 			socket.waitForDisconnected(5000);
 	}
 
-//	@org.junit.Test
+//	@Test
 	public void testCaCertificates() {
 		// We use a remote host we can control the server side certificates on
 		setupSocket("qt.io");
-		assertEquals("socket.state()", QAbstractSocket.SocketState.ConnectedState, socket.state());
+		assertEquals(QAbstractSocket.SocketState.ConnectedState, socket.state(), "socket.state()");
 		certs = socket.peerCertificateChain();
 		assertNotNull(certs);
 		assertTrue(certs.size() > 0);
@@ -156,8 +158,8 @@ public class TestQSslSocket extends ApplicationInitializer {
 			expDate.setTimeZone(QTimeZone.utc());
 
 			String desc = "cert[" + Integer.valueOf(j).toString() + "]";
-			assertFalse(desc + ".isBlacklisted()", cert.isBlacklisted());
-			assertEquals(desc + ".cert.expiryDate()" , expDate, cert.expiryDate());
+			assertFalse(cert.isBlacklisted(), desc + ".isBlacklisted()");
+			assertEquals(expDate, cert.expiryDate(), desc + ".cert.expiryDate()");
 
 			j++;
 		}

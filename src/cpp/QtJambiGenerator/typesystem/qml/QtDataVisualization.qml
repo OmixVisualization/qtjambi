@@ -42,6 +42,8 @@ TypeSystem{
     LoadTypeSystem{name: "QtQuick";             unless: "QTJAMBI_NO_QUICK"; since: 6.6}
     LoadTypeSystem{name: "QtQuickWidgets";      unless: "QTJAMBI_NO_QUICKWIDGETS"; since: 6.6}
     LoadTypeSystem{name: "QtNetwork";           unless: "QTJAMBI_NO_NETWORK"; since: 6.6}
+    LoadTypeSystem{name: "QtGuiVulkan";         unless: "QTJAMBI_NO_VULKAN"; since: 6.6}
+    LoadTypeSystem{name: "QtGuiRhi";            unless: "QTJAMBI_NO_GUI"; since: 6.6}
 
     Rejection{
         className: "*"
@@ -211,34 +213,6 @@ TypeSystem{
     
     ObjectType{
         name: "QtDataVisualization::Q3DInputHandler"
-        ModifyFunction{
-            signature: "mouseMoveEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mousePressEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mouseReleaseEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "wheelEvent(QWheelEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -594,48 +568,6 @@ TypeSystem{
 
         EnumType{
             name: "InputView"
-        }
-        ModifyFunction{
-            signature: "mouseMoveEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mousePressEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mouseReleaseEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mouseDoubleClickEvent(QMouseEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "touchEvent(QTouchEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "wheelEvent(QWheelEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "setScene(QtDataVisualization::Q3DScene *)"
@@ -1044,16 +976,6 @@ TypeSystem{
         }
     }
     
-    ObjectType{
-        name: "QtDataVisualization::QScatterDataRow"
-        ExtraIncludes{
-            Include{
-                fileName: "hashes.h"
-                location: Include.Local
-            }
-        }
-    }
-    
     ValueType{
         name: "QtDataVisualization::QScatterDataArray"
         ExtraIncludes{
@@ -1182,13 +1104,6 @@ TypeSystem{
     
     ObjectType{
         name: "QtDataVisualization::QTouch3DInputHandler"
-        ModifyFunction{
-            signature: "touchEvent(QTouchEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{

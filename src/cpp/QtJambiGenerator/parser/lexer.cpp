@@ -186,7 +186,10 @@ void LocationManager::positionAt(std::size_t offset, int *line, int *column,
     location_table.positionAt(offset, line, column);
     *line = base_line + *line - line2  - 1;
     if(filename){
-        *filename = QFileInfo(*filename).canonicalFilePath();
+        auto iter = _M_canonicalFilePaths.constFind(*filename);
+        if(iter==_M_canonicalFilePaths.constEnd())
+            iter = _M_canonicalFilePaths.insert(*filename, QFileInfo(*filename).canonicalFilePath());
+        *filename = *iter;
     }
 }
 

@@ -658,8 +658,10 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtMessageHandler,
     QTJAMBI_REPOSITORY_DEFINE_METHOD(accept,(Lio/qt/core/QtMsgType;Lio/qt/core/QMessageLogContext;Ljava/lang/String;)V)
 )
 
+QTJAMBI_REPOSITORY_DEFINE_EMPTY_CLASS(io/qt/core,QtMessageHandler$Impl$ConcreteWrapper)
+
 QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QLogging,
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(acceptInstalled,(Lio/qt/core/QtMsgType;Lio/qt/core/QMessageLogContext;Ljava/lang/String;)V)
+                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(acceptInstalled,(IJLjava/lang/String;)V)
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(shutdown,()V)
                                 )
 
@@ -816,6 +818,7 @@ QTJAMBI_REPOSITORY_DEFINE_EMPTY_CLASS(io/qt/core,QObject)
                                      QTJAMBI_REPOSITORY_DEFINE_FIELD(pointerOrReference,I))
     QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QGenericArgument,
                                      QTJAMBI_REPOSITORY_DEFINE_FIELD(value,Ljava/lang/Object;)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(variadic,Z)
                                      QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(metaType,(Ljava/lang/Object;)Lio/qt/core/QMetaType;))
     QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,AbstractSpan,
                                     QTJAMBI_REPOSITORY_DEFINE_METHOD(commit,()V))
@@ -919,14 +922,21 @@ QTJAMBI_REPOSITORY_DEFINE_EMPTY_CLASS(io/qt/core,QObject)
     QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QMultiHash$KeyIterator,
                                     QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Lio/qt/QtObject$QPrivateConstructor;)
                                     )
-    QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QFunctionPointer,)
+    QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QFunctionPointer,
+                                     QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Lio/qt/QtObject$QPrivateConstructor;)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(__rcOwner,Ljava/lang/Object;)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(__rcFunction,Ljava/lang/Object;)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(__rcInterface,Ljava/lang/Class;))
     QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QFunctionPointerUtil,
                                      QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(createProxy,(Ljava/lang/Class;)Lio/qt/QtObjectInterface;)
-                                     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(createCallbackProxy,(Ljava/lang/Class;Ljava/lang/Class;Lio/qt/QtObjectInterface;)Lio/qt/core/QFunctionPointerUtil$CppToJavaInvocationHandler;)
-                                     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(registerCleanup,(Lio/qt/QtObjectInterface;Lio/qt/core/QFunctionPointerUtil$CppToJavaInvocationHandler;)V))
+                                     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(createOwnedProxy,(Ljava/lang/Class;Ljava/lang/Object;)Lio/qt/QtObjectInterface;)
+                                     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(createCallbackHandler,(Ljava/lang/Class;Ljava/lang/Object;)Lio/qt/core/QFunctionPointerUtil$CppToJavaInvocationHandler;))
     QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QFunctionPointerUtil$CppToJavaInvocationHandler,
-                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(proxy,Ljava/lang/Object;)
-                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(peer,J))
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(peer,J)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(argumentTypes,[Lio/qt/core/QGenericReturnType;)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(returnType,Lio/qt/core/QGenericReturnType;)
+                                     QTJAMBI_REPOSITORY_DEFINE_FIELD(isVarArgs,Z)
+                                     QTJAMBI_REPOSITORY_DEFINE_METHOD(call,([Ljava/lang/Object;)Ljava/lang/Object;))
 
     QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QVariant,
         QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Lio/qt/QtObject$QPrivateConstructor;)
@@ -1349,16 +1359,17 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/internal,NativeUtility,
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(releaseGlobalReference,(J)V)
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(pushWeakGlobalReference,(JLjava/lang/Object;)V)
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(getWeakGlobalReference,(J)Ljava/lang/Object;)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(releaseWeakGlobalReference,(J)V)
-)
+                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(releaseWeakGlobalReference,(J)V))
 
 QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/internal,NativeUtility$Object,
         QTJAMBI_REPOSITORY_DEFINE_FIELD(nativeLink,Lio/qt/internal/NativeUtility$NativeLink;)
         QTJAMBI_REPOSITORY_DEFINE_METHOD(assignNativeLink,(J)V))
 
 QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/internal,NativeUtility$NativeLink,
+    QTJAMBI_REPOSITORY_DEFINE_LONG_FIELD(native__id)
     QTJAMBI_REPOSITORY_DEFINE_METHOD(initialize,(J)V)
     QTJAMBI_REPOSITORY_DEFINE_METHOD(detach,(JZ)V)
+    QTJAMBI_REPOSITORY_DEFINE_METHOD(detachBorrowed,(JZ)V)
     QTJAMBI_REPOSITORY_DEFINE_METHOD(reset,(JZ)V)
     QTJAMBI_REPOSITORY_DEFINE_METHOD(nativeId,()J)
     QTJAMBI_REPOSITORY_DEFINE_METHOD(get,()Lio/qt/internal/NativeUtility$ObjectInterface;)
@@ -1367,6 +1378,7 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/internal,NativeUtility$NativeLink,
     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(getForID,(J)Lio/qt/internal/NativeUtility$ObjectInterface;)
     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(resetForID,(JZ)V)
     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(detachForID,(JZ)V)
+    QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(detachBorrowedForID,(JZ)V)
     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(takeOwnershipForID,(J)Z)
     QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(releaseOwnershipForID,(J)Z)
 )
@@ -1417,7 +1429,6 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/internal,LibraryUtility,
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(clear,()V)
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(isNativeDeployment,()Z)
                                 QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(pluginPaths,()Ljava/util/List;)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(extractContainerAccessLib,(Ljava/lang/String;)V)
 )
 
 QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/internal,ReferenceUtility,
@@ -1855,35 +1866,6 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt,QMisfittingSignatureException,
     QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Ljava/lang/String;)
 )
 
-}
-
-namespace JNA{
-QTJAMBI_REPOSITORY_DEFINE_CLASS(com/sun/jna,Native,
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(setProtected,(Z)V)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(invokeStructure,(Lcom/sun/jna/Function;JI[Ljava/lang/Object;JJ)V)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(createNativeCallback,(Lcom/sun/jna/Callback;Ljava/lang/reflect/Method;[Ljava/lang/Class;Ljava/lang/Class;IILjava/lang/String;)J)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(freeNativeCallback,(J)V)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(ffi_prep_cif,(IIJJ)J)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(ffi_call,(JJJJ)V)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(ffi_prep_closure,(JLcom/sun/jna/Native$ffi_callback;)J)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(ffi_free_closure,(J)V)
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(free,(J)V)
-)
-QTJAMBI_REPOSITORY_DEFINE_CLASS(com/sun/jna,Function,
-                                QTJAMBI_REPOSITORY_DEFINE_STATIC_METHOD(getFunction,(Lcom/sun/jna/Pointer;)Lcom/sun/jna/Function;)
-                                QTJAMBI_REPOSITORY_DEFINE_METHOD(invoke,(Ljava/lang/Class;[Ljava/lang/Object;)Ljava/lang/Object;)
-)
-QTJAMBI_REPOSITORY_DEFINE_CLASS(com/sun/jna,Pointer,
-                                QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(J)
-                                QTJAMBI_REPOSITORY_DEFINE_FIELD(peer,J)
-)
-QTJAMBI_REPOSITORY_DEFINE_CLASS(com/sun/jna,Structure,
-)
-QTJAMBI_REPOSITORY_DEFINE_CLASS(com/sun/jna,CallbackProxy,
-                                QTJAMBI_REPOSITORY_DEFINE_RENAMED_METHOD(callbackMethod,callback,([Ljava/lang/Object;)Ljava/lang/Object;)
-QTJAMBI_REPOSITORY_DEFINE_METHOD(getParameterTypes,()[Ljava/lang/Class;)
-QTJAMBI_REPOSITORY_DEFINE_METHOD(getReturnType,()Ljava/lang/Class;)
-)
 }
 
 #ifdef Q_OS_ANDROID

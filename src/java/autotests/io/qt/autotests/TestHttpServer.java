@@ -32,15 +32,13 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEventLoop;
 import io.qt.core.QIODevice;
 import io.qt.core.QMetaType;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QSemaphore;
 import io.qt.core.QThread;
 import io.qt.httpserver.QHttpServer;
@@ -57,7 +55,6 @@ public class TestHttpServer extends ApplicationInitializer {
 	
     @Test
     public void testTypeAware() {
-    	Assume.assumeFalse("Cannot run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	AtomicInteger port = new AtomicInteger();
     	QSemaphore semaphore = new QSemaphore();
     	QThread thread = new QThread(){
@@ -91,9 +88,8 @@ public class TestHttpServer extends ApplicationInitializer {
 					    resp.setHeaders(headers);
 					});
 					
-					httpServer.setMissingHandler((request, responder)->{
-						responder.sendResponse(new QHttpServerResponse(request.query().query(), QHttpServerResponder.StatusCode.BadRequest));
-					});
+					httpServer.setMissingHandler((request, responder)->
+						responder.sendResponse(new QHttpServerResponse(request.query().query(), QHttpServerResponder.StatusCode.BadRequest)));
 					tcpServer = new QTcpServer();
 					if (!tcpServer.listen() || !httpServer.bind(tcpServer)) {
 					    System.err.println(QCoreApplication.translate("QHttpServerExample",
@@ -117,43 +113,43 @@ public class TestHttpServer extends ApplicationInitializer {
     	try {
 	    	thread.start();
 	    	semaphore.acquire();
-	    	Assert.assertTrue(port.get()!=0);
+	    	Assertions.assertTrue(port.get()!=0);
 	    	QNetworkAccessManager mgr = new QNetworkAccessManager();
 			QNetworkReply reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/"));
 			QEventLoop eventLoop = new QEventLoop();
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals("Hello world", ""+reply.readAll());
+				Assertions.assertEquals("Hello world", ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
 			reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/query"));
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals("Qt HTTP Server", reply.header(QNetworkRequest.KnownHeaders.ServerHeader));
-				Assert.assertEquals("127.0.0.1:"+port.get()+"/query/", ""+reply.readAll());
+				Assertions.assertEquals("Qt HTTP Server", reply.header(QNetworkRequest.KnownHeaders.ServerHeader));
+				Assertions.assertEquals("127.0.0.1:"+port.get()+"/query/", ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
 			reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/query/5"));
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals(String.format("127.0.0.1:%d/query/%d", port.get(), 5), ""+reply.readAll());
+				Assertions.assertEquals(String.format("127.0.0.1:%d/query/%d", port.get(), 5), ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
 			reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/query/5/log/4.3"));
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals(String.format("127.0.0.1:%d/query/%d/log/%f", port.get(), 5, 4.3), ""+reply.readAll());
+				Assertions.assertEquals(String.format("127.0.0.1:%d/query/%d/log/%f", port.get(), 5, 4.3), ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
@@ -198,9 +194,8 @@ public class TestHttpServer extends ApplicationInitializer {
 					    resp.setHeaders(headers);
 					});
 					
-					httpServer.setMissingHandler((request, responder)->{
-						responder.sendResponse(new QHttpServerResponse(request.query().query(), QHttpServerResponder.StatusCode.BadRequest));
-					});
+					httpServer.setMissingHandler((request, responder)->
+						responder.sendResponse(new QHttpServerResponse(request.query().query(), QHttpServerResponder.StatusCode.BadRequest)));
 					tcpServer = new QTcpServer();
 					if (!tcpServer.listen() || !httpServer.bind(tcpServer)) {
 					    System.err.println(QCoreApplication.translate("QHttpServerExample",
@@ -224,43 +219,43 @@ public class TestHttpServer extends ApplicationInitializer {
     	try {
 	    	thread.start();
 	    	semaphore.acquire();
-	    	Assert.assertTrue(port.get()!=0);
+	    	Assertions.assertTrue(port.get()!=0);
 	    	QNetworkAccessManager mgr = new QNetworkAccessManager();
 			QNetworkReply reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/"));
 			QEventLoop eventLoop = new QEventLoop();
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals("Hello world", ""+reply.readAll());
+				Assertions.assertEquals("Hello world", ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
 			reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/query"));
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals("Qt HTTP Server", reply.header(QNetworkRequest.KnownHeaders.ServerHeader));
-				Assert.assertEquals("127.0.0.1:"+port.get()+"/query/", ""+reply.readAll());
+				Assertions.assertEquals("Qt HTTP Server", reply.header(QNetworkRequest.KnownHeaders.ServerHeader));
+				Assertions.assertEquals("127.0.0.1:"+port.get()+"/query/", ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
 			reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/query/5"));
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals(String.format("127.0.0.1:%d/query/%d", port.get(), 5), ""+reply.readAll());
+				Assertions.assertEquals(String.format("127.0.0.1:%d/query/%d", port.get(), 5), ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
 			reply = mgr.get(new QNetworkRequest("http://127.0.0.1:"+port.get()+"/query/5/log/4.3"));
 			reply.finished.connect(eventLoop, QEventLoop::quit);
 			eventLoop.exec();
-			Assert.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
+			Assertions.assertTrue(reply.open(QIODevice.OpenModeFlag.ReadOnly));
 			try {
-				Assert.assertEquals(String.format("127.0.0.1:%d/query/%d/log/%f", port.get(), 5, 4.3), ""+reply.readAll());
+				Assertions.assertEquals(String.format("127.0.0.1:%d/query/%d/log/%f", port.get(), 5, 4.3), ""+reply.readAll());
 			}finally {
 				reply.close();
 			}
@@ -268,9 +263,5 @@ public class TestHttpServer extends ApplicationInitializer {
 			thread.quit();
 			thread.join();
 		}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestHttpServer.class.getName());
     }
 }

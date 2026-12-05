@@ -141,7 +141,21 @@ public class FindCompiler {
         this.propertyHelper = propertyHelper;
         this.task = task;
     }
-    
+
+    private void logInfo(String message) {
+        if(task!=null)
+            AntUtil.log(task, message, Project.MSG_INFO);
+        else
+            System.out.println(message);
+    }
+
+    private void logWarn(String message) {
+        if(task!=null)
+            AntUtil.log(task, message, Project.MSG_WARN);
+        else
+            System.err.println(message);
+    }
+
     void checkCompilerDetails() {
         if(compiler!=null) switch(compiler) {
         case MSVC2005:
@@ -165,12 +179,12 @@ public class FindCompiler {
                     //  Windows Platform SDK or VS Express editions to build qtjambi).  As the qtjambi can
                     //  still be built, used and deployed.   The target installed systems can manually
                     //  download and install vcredist.exe to provide the VS runtime needed.
-                    System.err.println("WARNING: VSINSTALLDIR not set and building with MSVC toolchain; the resulting build output will not attempt to package Visual C redistributable components.");
+                    logWarn("WARNING: VSINSTALLDIR not set and building with MSVC toolchain; the resulting build output will not attempt to package Visual C redistributable components.");
                 } else {
                     File fileVcDir = new File(vcdir);
                     if(!fileVcDir.isDirectory()) {
-                        System.err.println("WARNING: VSINSTALLDIR is set but the path is not found or not a directory; the resulting build output will not attempt to package Visual C redistributable components.");
-                        System.err.println("         VSINSTALLDIR=\"" + vcdir + "\"");
+                        logWarn("WARNING: VSINSTALLDIR is set but the path is not found or not a directory; the resulting build output will not attempt to package Visual C redistributable components.");
+                        logWarn("         VSINSTALLDIR=\"" + vcdir + "\"");
                     } else {
                     	if(task instanceof InitializeBuildTask)
                     		((InitializeBuildTask)task).mySetProperty(-1, Constants.VSINSTALLDIR, " (taken from environment)", vcdir, true);
@@ -188,8 +202,8 @@ public class FindCompiler {
                             redistDir = Util.pathCanon(new String[] { vcdir, "vc", "redist", "x86" });
                         File fileRedistDir = new File(redistDir);
                         if(!fileRedistDir.isDirectory()) {
-                            System.err.println("WARNING: VSINSTALLDIR is set but the path is not found or not a directory; the resulting build output will not attempt to package Visual C redistributable components.");
-                            System.err.println("         VSINSTALLDIR=\"" + vcdir + "\" checking for \"" + redistDir + "\"");
+                            logWarn("WARNING: VSINSTALLDIR is set but the path is not found or not a directory; the resulting build output will not attempt to package Visual C redistributable components.");
+                            logWarn("         VSINSTALLDIR=\"" + vcdir + "\" checking for \"" + redistDir + "\"");
                         } else if(task instanceof InitializeBuildTask){
                         	((InitializeBuildTask)task).mySetProperty(-1, Constants.VSREDISTDIR, " (taken from VSINSTALLDIR)", fileRedistDir.getAbsolutePath(), true);
                         }
@@ -213,23 +227,23 @@ public class FindCompiler {
 	        	switch(osInfo.arch()) {
 	        	case x86:
 	        		if(compiler!=null && compiler.name.endsWith("64")) {
-	        			System.err.println("WARNING: You are not building for x86 with "+compiler+" compiler...");
+	        			logWarn("WARNING: You are not building for x86 with "+compiler+" compiler...");
 		                if(compilerDetectionLine != null)
-		                    System.err.println("         decideCompiler(): " + compilerDetectionLine);
+		                    logWarn("         decideCompiler(): " + compilerDetectionLine);
 	        		}
 	        		break;
 	        	case x86_64:
 	        		if(compiler!=null && !compiler.name.endsWith("x64")) {
-	        			System.err.println("WARNING: You are not building for x86_64 with "+compiler+" compiler...");
+	        			logWarn("WARNING: You are not building for x86_64 with "+compiler+" compiler...");
 		                if(compilerDetectionLine != null)
-		                    System.err.println("         decideCompiler(): " + compilerDetectionLine);
+		                    logWarn("         decideCompiler(): " + compilerDetectionLine);
 	        		}
 	        		break;
 	        	case arm64:
 	        		if(compiler!=null && !compiler.name.endsWith("arm64")) {
-	        			System.err.println("WARNING: You are not building for arm64 with "+compiler+" compiler...");
+	        			logWarn("WARNING: You are not building for arm64 with "+compiler+" compiler...");
 		                if(compilerDetectionLine != null)
-		                    System.err.println("         decideCompiler(): " + compilerDetectionLine);
+		                    logWarn("         decideCompiler(): " + compilerDetectionLine);
 	        		}
 	        		break;
 	        		default: break;
@@ -257,7 +271,7 @@ public class FindCompiler {
 
         if(msvc != null && mingw_w64 != null) {
             // allows use of QMAKESPEC to select between msvc and mingw-like
-            System.out.println("Multiple compilers are available (" + sb.toString() + ")\n"
+            logInfo("Multiple compilers are available (" + sb.toString() + ")\n"
                                + "Choosing based on environment variable QMAKESPEC");
             String spec = System.getenv("QMAKESPEC");
             if(spec == null) {
@@ -360,7 +374,7 @@ public class FindCompiler {
         if(availableCompilers == null && compiler != null)
             availableCompilers = compiler.toString();
 
-        if(verbose) System.out.println("qtjambi.compiler: " + compiler);
+        if(verbose) logInfo("qtjambi.compiler: " + compiler);
         return compiler;
     }
 

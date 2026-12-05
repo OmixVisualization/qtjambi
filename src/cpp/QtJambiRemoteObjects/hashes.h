@@ -29,18 +29,11 @@
 
 #ifndef QTJAMBIREMOTEOBJECTS_HASHES_H
 #define QTJAMBIREMOTEOBJECTS_HASHES_H
-#include <QtJambi/Global>
+
 #include <QtRemoteObjects/qtremoteobjectglobal.h>
 
 inline size_t qHash(const QRemoteObjectSourceLocationInfo& info, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, info.typeName);
-    seed = hash(seed, info.hostUrl);
-    return seed;
+    return qHashMulti(seed, info.typeName, info.hostUrl);
 }
 
 #endif // QTJAMBIREMOTEOBJECTS_HASHES_H

@@ -29,30 +29,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.gui.QFont;
 
+@QtApplication(AppType.QApplication)
 public class TestFontQt67 extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	@Test
     public void test() {
-		try {
-			new QFont.Tag("");
-			Assert.fail("IllegalArgumentException expected to be thrown!");
-		}catch(IllegalArgumentException e) {}
+		Assertions.assertThrows(IllegalArgumentException.class, () -> new QFont.Tag(""));
 		QFont.Tag tag = new QFont.Tag("abcd");
-		Assert.assertEquals("abcd", tag.toString());
+		Assertions.assertEquals("abcd", tag.toString());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestFontQt67.class.getName());
-    }
 }

@@ -32,10 +32,8 @@
 #ifndef QTJAMBICORE_CAST_H
 #define QTJAMBICORE_CAST_H
 
-#include <QtCore/QCborStreamReader>
-#include <QtCore/QUrl>
+#include "global.h"
 #include <QtJambi/Cast>
-#include <QtJambi/SmartPointerCast>
 
 namespace QtJambiPrivate {
 template<bool forward,
@@ -44,6 +42,19 @@ template<bool forward,
          typename T, typename... Args>
 struct qtjambi_jobject_template1_cast;
 
+template<bool forward,
+         typename EnumType,
+         template<typename K, typename T> class NativeType, bool is_pointer, bool is_const, bool is_reference, bool is_rvalue,
+         typename K, typename T, typename... Args>
+struct qtjambi_enum_container2_cast;
+
+template<bool forward,
+         typename ArithmeticType,
+         template<typename K, typename T> class NativeType, bool is_pointer, bool is_const, bool is_reference, bool is_rvalue,
+         typename K, typename T, typename... Args>
+struct qtjambi_arithmetic_container2_cast;
+
+#ifdef QCBORSTREAMREADER_H
 template<bool forward,
          bool is_pointer, bool is_const, bool is_reference, bool is_rvalue,
          typename T, typename... Args>
@@ -85,6 +96,7 @@ struct qtjambi_jobject_template1_cast<forward,
             }else{
                 NativeType_c& _in = deref_ptr<is_pointer, NativeType_c>::deref(in);
                 if constexpr((is_reference || is_pointer) && !is_rvalue && !is_const && cast_var_args<Args...>::hasScope){
+#ifdef QTJAMBIAPI_SMARTPOINTER_H
                     std::shared_ptr<QCborStreamReader::StringResult<QVariant>> ptr = std::make_shared<QCborStreamReader::StringResult<QVariant>>();
                     ptr->data = _in.data;
                     ptr->status = _in.status;
@@ -93,6 +105,9 @@ struct qtjambi_jobject_template1_cast<forward,
                         out->data = ptr->data.value<T>();
                     });
                     return QtJambiAPI::convertSmartPointerToJavaObject(env, ptr);
+#else
+                    Q_STATIC_ASSERT_X(!cast_var_args<Args...>::hasJNIEnv, "Cannot cast without including <QtJambi/SmartPointerCast>");
+#endif
                 }else{
                     std::unique_ptr<QCborStreamReader::StringResult<QVariant>> ptr = std::make_unique<QCborStreamReader::StringResult<QVariant>>();
                     ptr->data = _in.data;
@@ -145,7 +160,9 @@ struct qtjambi_jobject_template1_cast<forward,
         }
     }
 };
+#endif // QCBORSTREAMREADER_H
 
+#ifdef QURL_H
 template<bool forward,
          bool is_pointer, bool is_const, bool is_reference, bool is_rvalue, typename... Args>
 struct qtjambi_jobject_template2_cast<forward,
@@ -210,12 +227,6 @@ struct qtjambi_jobject_template2_cast<forward,
     }
 };
 
-template<bool forward,
-         typename ArithmeticType,
-         template<typename K, typename T> class NativeType, bool is_pointer, bool is_const, bool is_reference, bool is_rvalue,
-         typename K, typename T, typename... Args>
-struct qtjambi_arithmetic_container2_cast;
-
 template<bool forward, typename ArithmeticType,
          bool is_pointer, bool is_const, bool is_reference, bool is_rvalue, typename... Args>
 struct qtjambi_arithmetic_container2_cast<forward,
@@ -255,12 +266,6 @@ struct qtjambi_arithmetic_container2_cast<forward,
     }
 };
 
-template<bool forward,
-         typename EnumType,
-         template<typename K, typename T> class NativeType, bool is_pointer, bool is_const, bool is_reference, bool is_rvalue,
-         typename K, typename T, typename... Args>
-struct qtjambi_enum_container2_cast;
-
 template<bool forward, typename EnumType,
          bool is_pointer, bool is_const, bool is_reference, bool is_rvalue, typename... Args>
 struct qtjambi_enum_container2_cast<forward,
@@ -295,7 +300,208 @@ struct qtjambi_enum_container2_cast<forward,
         }
     }
 };
+#endif // QURL_H
 
 } // namespace QtJambiPrivate
+
+#ifdef QVARIANT_H
+extern template QTJAMBICORE_EXPORT QList<QVariant> qtjambi_cast<QList<QVariant>,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT const QList<QVariant>& qtjambi_cast<const QList<QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+#endif
+#ifdef QSTRING_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jcoreobject,QString>(JNIEnv *, QString&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jcoreobject,QString&>(JNIEnv *, QString&);
+extern template QTJAMBICORE_EXPORT QString& qtjambi_cast<QString&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QStringList qtjambi_cast<QStringList,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT const QStringList& qtjambi_cast<const QStringList&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT QStringList& qtjambi_cast<QStringList&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+#endif
+#ifdef QBYTEARRAY_H
+extern template QTJAMBICORE_EXPORT const QByteArray& qtjambi_cast<const QByteArray&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QList<QByteArray> qtjambi_cast<QList<QByteArray>,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QBYTEARRAYVIEW_H
+extern template QTJAMBICORE_EXPORT QByteArrayView qtjambi_cast<QByteArrayView,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QByteArrayView>(JNIEnv *, QByteArrayView&&);
+#endif
+#ifdef QSTRINGVIEW_H
+extern template QTJAMBICORE_EXPORT QStringView qtjambi_cast<QStringView,jstring&>(JNIEnv *, QtJambiScope&, jstring&);
+extern template QTJAMBICORE_EXPORT jstring qtjambi_cast<jstring,QStringView&>(JNIEnv *, QStringView&);
+#endif
+#ifdef QANYSTRINGVIEW_H
+extern template QTJAMBICORE_EXPORT QAnyStringView qtjambi_cast<QAnyStringView,jstring&>(JNIEnv *, QtJambiScope&, jstring&);
+extern template QTJAMBICORE_EXPORT jstring qtjambi_cast<jstring,const QAnyStringView&>(JNIEnv *, const QAnyStringView&);
+#endif
+#ifdef QOBJECT_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QObject*>>(JNIEnv *, QList<QObject*>&&);
+#endif
+#ifdef QCOREEVENT_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QEvent*&>(JNIEnv *, QEvent*&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QTimerEvent*&>(JNIEnv *, QTimerEvent*&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QChildEvent*&>(JNIEnv *, QChildEvent*&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QEvent*&>(JNIEnv *, const QEvent*&);
+extern template QTJAMBICORE_EXPORT QEvent* qtjambi_cast<QEvent*,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QEvent::Type qtjambi_cast<QEvent::Type,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QOBJECTDEFS_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMetaMethod&>(JNIEnv *, const QMetaMethod&);
+#endif
+#ifdef QRECT_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QRect>(JNIEnv *, QRect&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QRect&>(JNIEnv *, const QRect&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QRectF>(JNIEnv *, QRectF&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QRectF&>(JNIEnv *, const QRectF&);
+extern template QTJAMBICORE_EXPORT const QRect& qtjambi_cast<const QRect&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QRect qtjambi_cast<QRect,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT const QRectF& qtjambi_cast<const QRectF&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QRectF qtjambi_cast<QRectF,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QSIZE_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QSize>(JNIEnv *, QSize&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QSize&>(JNIEnv *, const QSize&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QSizeF>(JNIEnv *, QSizeF&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QSizeF&>(JNIEnv *, const QSizeF&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QSize>>(JNIEnv *, QList<QSize>&&);
+extern template QTJAMBICORE_EXPORT const QSize& qtjambi_cast<const QSize&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QSize qtjambi_cast<QSize,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QSizeF qtjambi_cast<QSizeF,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT const QSizeF& qtjambi_cast<const QSizeF&,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QPOINT_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPoint>(JNIEnv *, QPoint&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QPoint&>(JNIEnv *, const QPoint&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPointF>(JNIEnv *, QPointF&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QPointF&>(JNIEnv *, const QPointF&);
+extern template QTJAMBICORE_EXPORT const QList<QPointF>& qtjambi_cast<const QList<QPointF>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QPointF>>(JNIEnv *, QList<QPointF>&&);
+extern template QTJAMBICORE_EXPORT const QList<QPoint>& qtjambi_cast<const QList<QPoint>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPoint*&>(JNIEnv *, QPoint*&);
+extern template QTJAMBICORE_EXPORT const QPoint& qtjambi_cast<const QPoint&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QPoint qtjambi_cast<QPoint,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT const QPointF& qtjambi_cast<const QPointF&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QPointF qtjambi_cast<QPointF,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QURL_H
+extern template QTJAMBICORE_EXPORT const QUrl& qtjambi_cast<const QUrl&,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QABSTRACTITEMMODEL_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QAbstractItemModel*&>(JNIEnv *, QAbstractItemModel*&);
+extern template QTJAMBICORE_EXPORT QAbstractItemModel* qtjambi_cast<QAbstractItemModel*,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QMARGINS_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMargins>(JNIEnv *, QMargins&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMarginsF>(JNIEnv *, QMarginsF&&);
+#endif
+#ifdef QPROPERTY_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<int>>(JNIEnv *, QBindable<int>&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<bool>>(JNIEnv *, QBindable<bool>&&);
+#ifdef QSTRING_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<QString>>(JNIEnv *, QBindable<QString>&&);
+#endif
+#ifdef QBYTEARRAY_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<QByteArray>>(JNIEnv *, QBindable<QByteArray>&&);
+#endif
+#ifdef QOBJECT_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<QObject*>>(JNIEnv *, QBindable<QObject*>&&);
+#endif
+#endif
+#ifdef QVARIANT_H
+extern template QTJAMBICORE_EXPORT QMap<qint32,QVariant> qtjambi_cast<QMap<qint32,QVariant>,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMap<qint32,QVariant>>(JNIEnv *, QMap<qint32,QVariant>&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMap<qint32,QVariant>&>(JNIEnv *, const QMap<qint32,QVariant>&);
+#ifdef QSTRING_H
+extern template QTJAMBICORE_EXPORT QMap<QString,QVariant> qtjambi_cast<QMap<QString,QVariant>,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMultiMap<QString,QVariant>&>(JNIEnv *, const QMultiMap<QString,QVariant>&);
+extern template QTJAMBICORE_EXPORT const QHash<QString,QVariant>& qtjambi_cast<const QHash<QString,QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+#endif
+#endif
+#ifdef QBYTEARRAY_H
+extern template QTJAMBICORE_EXPORT QHash<qint32,QByteArray> qtjambi_cast<QHash<qint32,QByteArray>,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QHash<qint32,QByteArray>>(JNIEnv *, QHash<qint32,QByteArray>&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMultiMap<QByteArray,QByteArray>>(JNIEnv *, QMultiMap<QByteArray,QByteArray>&&);
+#endif
+#ifdef QDATETIME_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QDateTime>(JNIEnv *, QDateTime&&);
+extern template QTJAMBICORE_EXPORT const QDateTime& qtjambi_cast<const QDateTime&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT QDateTime qtjambi_cast<QDateTime,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QIODEVICEBASE_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QIODeviceBase::OpenMode&>(JNIEnv *, QIODeviceBase::OpenMode&);
+#endif
+#ifdef QIODEVICE_H
+extern template QTJAMBICORE_EXPORT QIODevice* qtjambi_cast<QIODevice*,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QITEMSELECTIONMODEL_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QItemSelection&>(JNIEnv *, const QItemSelection&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QItemSelectionModel*&>(JNIEnv *, QItemSelectionModel*&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QItemSelectionModel::SelectionFlags&>(JNIEnv *, QItemSelectionModel::SelectionFlags&);
+extern template QTJAMBICORE_EXPORT QItemSelectionModel::SelectionFlags qtjambi_cast<QItemSelectionModel::SelectionFlags,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QLIST_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<int>>(JNIEnv *, QList<int>&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QList<int>&>(JNIEnv *, const QList<int>&);
+extern template QTJAMBICORE_EXPORT const QList<int>& qtjambi_cast<const QList<int>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT QList<int>& qtjambi_cast<QList<int>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT const QList<qreal>& qtjambi_cast<const QList<qreal>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT const QList<quint32>& qtjambi_cast<const QList<quint32>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+#endif
+#ifdef QLOCALE_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QLocale>(JNIEnv *, QLocale&&);
+extern template QTJAMBICORE_EXPORT const QLocale& qtjambi_cast<const QLocale&,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QMETATYPE_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMetaType>(JNIEnv *, QMetaType&&);
+#endif
+#ifdef QMIMEDATA_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMimeData*&>(JNIEnv *, QMimeData*&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMimeData*&>(JNIEnv *, const QMimeData*&);
+extern template QTJAMBICORE_EXPORT QMimeData* qtjambi_cast<QMimeData*,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QNAMESPACE_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::InputMethodQuery&>(JNIEnv *, Qt::InputMethodQuery&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::ItemSelectionMode&>(JNIEnv *, Qt::ItemSelectionMode&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::DropAction&>(JNIEnv *, Qt::DropAction&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::DropActions&>(JNIEnv *, Qt::DropActions&);
+extern template QTJAMBICORE_EXPORT Qt::DropActions qtjambi_cast<Qt::DropActions,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT Qt::ItemFlags qtjambi_cast<Qt::ItemFlags,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::KeyboardModifiers&>(JNIEnv *, Qt::KeyboardModifiers&);
+extern template QTJAMBICORE_EXPORT Qt::KeyboardModifiers qtjambi_cast<Qt::KeyboardModifiers,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::MatchFlags&>(JNIEnv *, Qt::MatchFlags&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::Orientation&>(JNIEnv *, Qt::Orientation&);
+extern template QTJAMBICORE_EXPORT Qt::Orientation qtjambi_cast<Qt::Orientation,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT Qt::Orientations qtjambi_cast<Qt::Orientations,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::SortOrder&>(JNIEnv *, Qt::SortOrder&);
+extern template QTJAMBICORE_EXPORT Qt::WindowFlags qtjambi_cast<Qt::WindowFlags,jobject&>(JNIEnv *, jobject&);
+#endif
+#ifdef QREGULAREXPRESSION_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QRegularExpression>(JNIEnv *, QRegularExpression&&);
+#endif
+#if defined(QMAP_H) && defined(QSTRING_H) && defined(QVARIANT_H)
+extern template QTJAMBICORE_EXPORT const QMap<QString,QVariant>& qtjambi_cast<const QMap<QString,QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+extern template QTJAMBICORE_EXPORT QMap<QString,QVariant>& qtjambi_cast<QMap<QString,QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+#endif
+extern template QTJAMBICORE_EXPORT const char* qtjambi_cast<const char*,jstring&>(JNIEnv *, QtJambiScope&, jstring&);
+extern template QTJAMBICORE_EXPORT jstring qtjambi_cast<jstring,const char*&>(JNIEnv *, const char*&);
+#ifdef QTJAMBI_CAST_FUTURE_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPromise<QVariant>&>(JNIEnv *, QPromise<QVariant>&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPromise<void>&>(JNIEnv *, QPromise<void>&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QFuture<QVariant>>(JNIEnv *, QFuture<QVariant>&&);
+extern template QTJAMBICORE_EXPORT const QFuture<void>& qtjambi_cast<const QFuture<void>&,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QFuture<void>>(JNIEnv *, QFuture<void>&&);
+#ifdef QTJAMBI_JOBJECTWRAPPER_H
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QFuture<JObjectWrapper>>(JNIEnv *, QFuture<JObjectWrapper>&&);
+#endif
+#endif
+#ifdef QTJAMBI_CAST_MODEL_H
+extern template QTJAMBICORE_EXPORT QList<QModelIndex> qtjambi_cast<QList<QModelIndex>,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QModelIndex>>(JNIEnv *, QList<QModelIndex>&&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QList<QModelIndex>&>(JNIEnv *, const QList<QModelIndex>&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QModelIndex&>(JNIEnv *, QtJambiScope&, const QModelIndex&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QModelRoleDataSpan>(JNIEnv *, QModelRoleDataSpan&&);
+#endif
+#ifdef QTJAMBI_CAST_TIME_H
+extern template QTJAMBICORE_EXPORT std::chrono::milliseconds qtjambi_cast<std::chrono::milliseconds,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,std::chrono::milliseconds>(JNIEnv *, std::chrono::milliseconds&&);
+#endif
 
 #endif // QTJAMBICORE_CAST_H

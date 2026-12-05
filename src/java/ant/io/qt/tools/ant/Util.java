@@ -94,8 +94,18 @@ abstract class Util {
     }
 
     public static Runnable redirectOutput(Process proc) {
-            StreamConsumer std = new StreamConsumer(proc.getInputStream(), System.out);
-            StreamConsumer err = new StreamConsumer(proc.getErrorStream(), System.err);
+        return redirectOutput(proc, null, null);
+    }
+
+    /**
+     * Forwards stdout (info) and stderr (warning) of the process to the project's log, labeled with the task's name.
+     * Without project the output goes to System.out/System.err.
+     */
+    public static Runnable redirectOutput(Process proc, org.apache.tools.ant.Project project, org.apache.tools.ant.Task task) {
+            StreamConsumer std = project==null ? new StreamConsumer(proc.getInputStream(), System.out)
+            		: new StreamConsumer(proc.getInputStream(), project, task, org.apache.tools.ant.Project.MSG_INFO);
+            StreamConsumer err = project==null ? new StreamConsumer(proc.getErrorStream(), System.err)
+            		: new StreamConsumer(proc.getErrorStream(), project, task, org.apache.tools.ant.Project.MSG_WARN);
             std.start();
             err.start();
             return ()->{

@@ -43,7 +43,13 @@ TypeSystem{
     RequiredLibrary{
         name: "QtQuick"
     }
-    
+
+    // only the QJSValue callbacks of QWebEngineFrame
+    RequiredPackage{
+        name: "io.qt.qml"
+        mode: RequiredPackage.Static
+    }
+
     RequiredLibrary{
         name: "QtWebChannel"
     }
@@ -223,13 +229,6 @@ if(%in){
     
     ObjectType{
         name: "QWebEngineUrlRequestInterceptor"
-        ModifyFunction{
-            signature: "interceptRequest(QWebEngineUrlRequestInfo&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -277,11 +276,6 @@ if(%in){
     }
     
     ObjectType{
-        name: "QWebEngineCallback"
-        generate: false
-    }
-    
-    ObjectType{
         name: "QWebEngineUrlSchemeHandler"
     }
 
@@ -301,10 +295,6 @@ if(%in){
         }
         since: 6.7
     }
-    ObjectType{
-        name: "QWebEngineWebAuthPINRequest"
-        since: 6.7
-    }
 
     ObjectType{
         name: "QWebEngineClientCertificateStore"
@@ -313,11 +303,6 @@ if(%in){
     
     ObjectType{
         name: "QWebEngineNotification"
-    }
-
-    ObjectType{
-        name: "QWebEngineUrlResponseInfo"
-        since: [6, 6]
     }
 
     ObjectType{
@@ -622,7 +607,6 @@ if(%in){
             signature: "authenticationRequired(const QUrl&,QAuthenticator*)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -631,7 +615,6 @@ if(%in){
             signature: "proxyAuthenticationRequired(const QUrl&,QAuthenticator*, const QString&)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -803,6 +786,10 @@ if(%in){
             }
             Include{
                 fileName: "QtJambi/JObjectWrapper"
+                location: Include.Global
+            }
+            Include{
+                fileName: "QtJambiGui/Cast"
                 location: Include.Global
             }
         }

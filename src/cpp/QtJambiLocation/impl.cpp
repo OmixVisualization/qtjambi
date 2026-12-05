@@ -28,6 +28,7 @@
 ****************************************************************************/
 
 #include <QtCore/QMutex>
+#include "hashes.h"
 #include "utils_p.h"
 #include <QtJambi/CoreAPI>
 
@@ -46,4 +47,82 @@ namespace QtJambiLocationPrivate{
 size_t variantHash(const QVariant& v, size_t seed){
     return CoreAPI::computeHash(v.metaType(), v.constData(), seed);
 }
+}
+
+size_t qHash(const QPlaceContent &value, size_t seed)
+{
+    QtPrivate::QHashCombine hash
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        {seed}
+#endif
+        ;
+    seed = hash(seed, value.type());
+    for(QPlaceContent::DataTag tag : value.dataTags()){
+        seed = hash(seed, tag);
+        QVariant variant = value.value(tag);
+        if(variant.isValid()){
+            switch(tag){
+            case QPlaceContent::ContentSupplier:
+                seed = hash(seed, variant.value<QPlaceSupplier>());
+                break;
+            case QPlaceContent::ContentUser:
+                seed = hash(seed, variant.value<QPlaceUser>());
+                break;
+            case QPlaceContent::ReviewTitle:
+            case QPlaceContent::ReviewText:
+            case QPlaceContent::ReviewLanguage:
+            case QPlaceContent::ReviewRating:
+            case QPlaceContent::ReviewId:
+            case QPlaceContent::EditorialLanguage:
+            case QPlaceContent::EditorialTitle:
+            case QPlaceContent::EditorialText:
+            case QPlaceContent::ImageId:
+            case QPlaceContent::ImageUrl:
+            case QPlaceContent::ImageMimeType:
+            case QPlaceContent::ContentAttribution:
+                seed = hash(seed, variant.value<QString>());
+                break;
+                break;
+            case QPlaceContent::ReviewDateTime:
+                seed = hash(seed, variant.value<QDateTime>());
+                break;
+            default:
+                if(variant.metaType()==QMetaType::fromType<QString>()){
+                    seed = hash(seed, variant.value<QString>());
+                } else if(variant.metaType()==QMetaType::fromType<char>()){
+                    seed = hash(seed, variant.value<char>());
+                } else if(variant.metaType()==QMetaType::fromType<uchar>()){
+                    seed = hash(seed, variant.value<uchar>());
+                } else if(variant.metaType()==QMetaType::fromType<signed char>()){
+                    seed = hash(seed, variant.value<signed char>());
+                } else if(variant.metaType()==QMetaType::fromType<qint16>()){
+                    seed = hash(seed, variant.value<qint16>());
+                } else if(variant.metaType()==QMetaType::fromType<quint16>()){
+                    seed = hash(seed, variant.value<quint16>());
+                } else if(variant.metaType()==QMetaType::fromType<qint32>()){
+                    seed = hash(seed, variant.value<qint32>());
+                } else if(variant.metaType()==QMetaType::fromType<quint32>()){
+                    seed = hash(seed, variant.value<quint32>());
+                } else if(variant.metaType()==QMetaType::fromType<float>()){
+                    seed = hash(seed, variant.value<float>());
+                } else if(variant.metaType()==QMetaType::fromType<double>()){
+                    seed = hash(seed, variant.value<double>());
+                } else if(variant.metaType()==QMetaType::fromType<QChar>()){
+                    seed = hash(seed, variant.value<QChar>());
+                } else if(variant.metaType()==QMetaType::fromType<QDateTime>()){
+                    seed = hash(seed, variant.value<QDateTime>());
+                } else if(variant.metaType()==QMetaType::fromType<QDate>()){
+                    seed = hash(seed, variant.value<QDate>());
+                } else if(variant.metaType()==QMetaType::fromType<QTime>()){
+                    seed = hash(seed, variant.value<QTime>());
+                } else if(variant.metaType()==QMetaType::fromType<QUrl>()){
+                    seed = hash(seed, variant.value<QUrl>());
+                }else{
+                    seed = QtJambiLocationPrivate::variantHash(variant, seed);
+                }
+                break;
+            }
+        }
+    }
+    return seed;
 }

@@ -28,9 +28,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -46,12 +47,8 @@ public class TestNonVirtualOverride extends ApplicationInitializer {
 				super.beginInsertColumns(parent, first, last);
 			}
 		}
-		try {
-			new ItemModel();
-			fail("QNonVirtualOverridingException expected to be thrown");
-		} catch (QNonVirtualOverridingException e) {
-			assertEquals(String.format("Malformed %1$s subtype: Following method has to be declared final in class %2$s: %3$s", "QStandardItemModel", ItemModel.class.getName(), "protected final void beginInsertColumns(io.qt.core.QModelIndex arg0,int arg1,int arg2)"), e.getMessage());
-		}
+		QNonVirtualOverridingException e = assertThrows(QNonVirtualOverridingException.class, () -> new ItemModel());
+		assertEquals(String.format("Malformed %1$s subtype: Following method has to be declared final in class %2$s: %3$s", "QStandardItemModel", ItemModel.class.getName(), "protected final void beginInsertColumns(io.qt.core.QModelIndex arg0,int arg1,int arg2)"), e.getMessage());
 	}
 	
 	@Test
@@ -66,12 +63,8 @@ public class TestNonVirtualOverride extends ApplicationInitializer {
 			public void run() {
 			}
 		}
-		try {
-			new Runnable();
-			fail("QNonVirtualOverridingException expected to be thrown");
-		} catch (QNonVirtualOverridingException e) {
-			assertEquals(String.format("Malformed %1$s subtype: Class %2$s overrides following final method: %3$s", "QRunnable", Runnable.class.getName(), "public final boolean autoDelete()"), e.getMessage());
-		}
+		QNonVirtualOverridingException e = assertThrows(QNonVirtualOverridingException.class, () -> new Runnable());
+		assertEquals(String.format("Malformed %1$s subtype: Class %2$s overrides following final method: %3$s", "QRunnable", Runnable.class.getName(), "public final boolean autoDelete()"), e.getMessage());
 	}
 	
 	@Test
@@ -90,12 +83,8 @@ public class TestNonVirtualOverride extends ApplicationInitializer {
 				QtUtilities.initializeNativeObject(this);
 			}
 		}
-		try {
-			new Runnable();
-			fail("QNonVirtualOverridingException expected to be thrown");
-		} catch (QNonVirtualOverridingException e) {
-			assertEquals(String.format("Malformed %1$s subtype: Class %2$s overrides following final method: %3$s", "QRunnable", Runnable.class.getName(), "public final void dispose()"), e.getMessage());
-		}
+		QNonVirtualOverridingException e = assertThrows(QNonVirtualOverridingException.class, () -> new Runnable());
+		assertEquals(String.format("Malformed %1$s subtype: Class %2$s overrides following final method: %3$s", "QRunnable", Runnable.class.getName(), "public final void dispose()"), e.getMessage());
 	}
 	
 	@Test
@@ -110,20 +99,12 @@ public class TestNonVirtualOverride extends ApplicationInitializer {
 				super();
 			}
 		}
-		try {
-			new TextCharFormat();
-			fail("QNonVirtualOverridingException expected to be thrown");
-		} catch (QNonVirtualOverridingException e) {
-			assertEquals(String.format("Malformed %1$s subtype: Class %2$s overrides following final method: public final boolean isValid()", "QTextCharFormat", TextCharFormat.class.getName()), e.getMessage());
-		}
+		QNonVirtualOverridingException e = assertThrows(QNonVirtualOverridingException.class, () -> new TextCharFormat());
+		assertEquals(String.format("Malformed %1$s subtype: Class %2$s overrides following final method: public final boolean isValid()", "QTextCharFormat", TextCharFormat.class.getName()), e.getMessage());
 	}
 	
 	@Test
     public void testQStandardItemModel() throws Throwable{
 		new QStandardItemModel();
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNonVirtualOverride.class.getName());
-    }
 }

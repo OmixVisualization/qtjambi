@@ -40,6 +40,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -58,6 +59,8 @@ import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
@@ -85,6 +88,131 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 	private final List<String> generatorPreProcDefinesList = new ArrayList<>();
 	private final List<String> generatorStaticLibsList = new ArrayList<>();
 	private final Set<String> skippedModules = new HashSet<>();
+	/** host kit whose qmake runs with the target kit's target_qt.conf, see {@link #hostQmake(File, String)} */
+	private File crossHostKit;
+
+	/**
+	 * qmake of the host kit for a cross kit (windows-arm64, Android): from tools.qt.bindir if already known,
+	 * otherwise the sibling kit of the same compiler (msvc2022_64 for msvc2022_arm64) or, for Android kits,
+	 * the first existing desktop kit; null if there is none.
+	 */
+	private File hostQmake(File targetKitDir, String qmakeName) {
+		String toolsBindir = AntUtil.getPropertyAsString(PropertyHelper.getPropertyHelper(getProject()), Constants.TOOLS_BINDIR);
+		if(toolsBindir!=null && !toolsBindir.isEmpty()) {
+			File qmake = new File(toolsBindir, qmakeName);
+			if(qmake.isFile())
+				return qmake;
+		}
+		if(targetKitDir==null)
+			return null;
+		String kit = targetKitDir.getName();
+		List<String> hostKits = new ArrayList<>();
+		if(kit.endsWith("_arm64"))
+			hostKits.add(kit.substring(0, kit.length()-"_arm64".length()) + "_64");
+		if(kit.startsWith("android_"))
+			hostKits.addAll(Arrays.asList("msvc2022_64", "msvc2019_64", "llvm-mingw_64", "mingw_64"));
+		for(String hostKit : hostKits) {
+			File qmake = new File(new File(new File(targetKitDir.getParentFile(), hostKit), "bin"), qmakeName);
+			if(qmake.isFile())
+				return qmake;
+		}
+		return null;
+	}
+
+	/**
+	 * The "qmake -query" information of a kit: read from the kit's files for Qt 6 kits on this machine
+	 * ({@link QtKitFiles}), otherwise (system Qt installations, kits on a cross host without a generated qt.conf) by running qmake -query.
+	 * For a cross kit whose target_qt.conf names a host that does not exist here (installed Android and
+	 * windows-arm64 kits), the host kit is searched like for the qmake wrapper ({@link #hostQmake(File, String)}).
+	 */
+	private Map<String,String> queryKit(OSInfo osInfo, File kitDir, String qmake) {
+		Map<String,String> files = kitDir==null ? null : QtKitFiles.query(kitDir);
+		if(files==null)
+			return QMakeTask.query(osInfo, this, qmake);
+		AntUtil.log(this, "Qt kit " + kitDir.getAbsolutePath() + ": read from its files (no qmake -query)", Project.MSG_INFO);
+		if("true".equals(files.get(QtKitFiles.CROSS_KIT)) && !"true".equals(files.get(QtKitFiles.HOST_FOUND))) {
+			if(crossHostKit==null) {
+				File hostQmakeFile = hostQmake(kitDir.getAbsoluteFile(), QMakeTask.executableName(osInfo));
+				if(hostQmakeFile!=null)
+					crossHostKit = hostQmakeFile.getParentFile().getParentFile();
+			}
+			if(crossHostKit==null) {
+				AntUtil.log(this, "host kit of " + kitDir.getName() + " not found: target_qt.conf names " + files.get("QT_HOST_PREFIX") + "; specify " + Constants.TOOLS_BINDIR, Project.MSG_WARN);
+				return files;
+			}
+			AntUtil.log(this, "host kit of " + kitDir.getName() + ": " + crossHostKit.getAbsolutePath() + " (target_qt.conf names " + files.get("QT_HOST_PREFIX") + ")", Project.MSG_INFO);
+			// the host tools are those of the host kit (same values as for qmake of the host kit with -qtconf)
+			Map<String,String> query = new TreeMap<>(files);
+			String hostKit = crossHostKit.getAbsolutePath().replace('\\', '/');
+			query.put("QT_HOST_PREFIX", hostKit);
+			query.put("QT_HOST_DATA", hostKit);
+			query.put("QT_HOST_BINS", hostKit + "/bin");
+			query.put("QT_HOST_LIBS", hostKit + "/lib");
+			query.put("QT_HOST_LIBEXECS", hostKit + "/bin");
+			query.put("QMAKE_SPEC", hostSpecOfKit(crossHostKit));
+			return Collections.unmodifiableMap(query);
+		}
+		return files;
+	}
+
+	/** true if the Qt documentation directory contains qdoc index files (<module>/<module>.index) */
+	private static boolean hasDocIndexFiles(File docDir) {
+		File[] modules = docDir.listFiles(File::isDirectory);
+		if(modules!=null) {
+			for(File module : modules) {
+				if(new File(module, module.getName() + ".index").isFile())
+					return true;
+			}
+		}
+		return false;
+	}
+
+	/** mkspec of a Windows desktop kit, derived from its directory name (msvc2022_64, mingw_64, llvm-mingw_64) */
+	private static String hostSpecOfKit(File hostKit) {
+		String kit = hostKit.getName();
+		if(kit.startsWith("msvc"))
+			return "win32-msvc";
+		if(kit.startsWith("llvm-mingw"))
+			return "win32-clang-g++";
+		return "win32-g++";
+	}
+
+	/**
+	 * true if the kit's qmake wrapper (qmake.bat, host-qmake.bat) calls a qmake that does not exist,
+	 * e.g. "/Users/qt/work/install/bin\qmake6.exe" of Qt's build machine in installed Android and arm64 kits.
+	 */
+	private static boolean isBrokenQmakeWrapper(File wrapper) {
+		if(!wrapper.isFile() || !wrapper.getName().endsWith(".bat"))
+			return false;
+		try {
+			for(String line : Files.readAllLines(wrapper.toPath())) {
+				line = line.trim();
+				int idx = line.toLowerCase().indexOf(".exe");
+				if(line.startsWith("@") || line.startsWith("rem ") || idx<0)
+					continue;
+				String exe = line.substring(0, idx+4).replace("\"", "").replace("%~dp0", wrapper.getParent()+File.separator);
+				return !new File(exe).isFile();
+			}
+		} catch (IOException e) {
+			return false;
+		}
+		return false;
+	}
+
+	/**
+	 * Replaces a broken qmake wrapper of a cross kit by the qmake of the host kit with the kit's target_qt.conf
+	 * (qmake -qtconf), sets qtjambi.qmake.args accordingly and returns that qmake; null if not possible.
+	 */
+	private File replaceBrokenQmakeWrapper(PropertyHelper propertyHelper, File kitBinDir, String qmakeName) {
+		File targetQtConf = new File(kitBinDir, "target_qt.conf");
+		File hostQmakeFile = hostQmake(kitBinDir.getParentFile(), qmakeName);
+		if(!targetQtConf.isFile() || hostQmakeFile==null)
+			return null;
+		AntUtil.setProperty(propertyHelper, CrossHost.QMAKE_ARGS, "-qtconf\n" + targetQtConf.getAbsolutePath());
+		crossHostKit = hostQmakeFile.getParentFile().getParentFile();
+		AntUtil.log(this, "qmake of " + kitBinDir.getParentFile().getName() + ": " + hostQmakeFile.getAbsolutePath() + " -qtconf " + targetQtConf.getAbsolutePath(), Project.MSG_INFO);
+		return hostQmakeFile;
+	}
 
 	static class ModuleInfo {
 		enum Headers{
@@ -171,7 +299,6 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			_moduleInfos.put("scxml", new ModuleInfo("QTJAMBI_NO_SCXML", "QtScxml"));
 			_moduleInfos.put("nfc", new ModuleInfo("QTJAMBI_NO_NFC", "QtNfc"));
 			_moduleInfos.put("texttospeech", new ModuleInfo("QTJAMBI_NO_TEXTTOSPEECH", "QtTextToSpeech"));
-			_moduleInfos.put("purchasing", new ModuleInfo("QTJAMBI_NO_PURCHASING", "QtPurchasing"));
 			_moduleInfos.put("xcbqpa", new ModuleInfo(null, "QtXcbQpa"));
 			_moduleInfos.put("pdf", new ModuleInfo("QTJAMBI_NO_PDF", "QtPdf"));
 			_moduleInfos.put("pdfwidgets", new ModuleInfo("QTJAMBI_NO_PDFWIDGETS", "QtPdfWidgets"));
@@ -198,6 +325,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 				skippedModules.add("protobuf");
 			}
 			if((qtMajorVersion==6 && qtMinorVersion>=6) || qtMajorVersion>=7) {
+				_moduleInfos.put("shadertools", new ModuleInfo("QTJAMBI_NO_SHADERTOOLS", "QtShaderTools", ModuleInfo.Headers.Private));
 				_moduleInfos.put("graphs", new ModuleInfo("QTJAMBI_NO_GRAPHS", "QtGraphs"));
 			}
 			if((qtMajorVersion==6 && qtMinorVersion>=8) || qtMajorVersion>=7) {
@@ -303,16 +431,10 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 				value = System.getenv("JNICHECK");
 				AntUtil.setProperty(propertyHelper, "jnicheck", Boolean.toString(value != null));
 			}
-			value = AntUtil.getPropertyAsString(propertyHelper, "test"); // used here
-			if (value == null || value.isEmpty()) {
-				value = AntUtil.getPropertyAsString(propertyHelper, "TEST");
-			}
-			if (value == null || value.isEmpty()) {
-				value = System.getenv("TEST");
-			}
+			value = TestSelection.raw(getProject()); // test, TEST or $TEST; per configuration see TestSelection
 			if (value != null && !value.isEmpty()) {
 				AntUtil.setProperty(propertyHelper, "test", value);
-				getProject().log(this, "test=" + value, Project.MSG_INFO);
+				AntUtil.log(this, "test=" + value, Project.MSG_INFO);
 			}
 		}
 		
@@ -357,7 +479,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			Map<String,String> qmakeQuery;
 			if(qtQmake!=null && !qtQmake.isEmpty()) {
 				sourceValue = " (from property:qmake)";
-				qmakeQuery = QMakeTask.query(osInfo, this, qtQmake);
+				qmakeQuery = queryKit(osInfo, CrossHost.of(getProject())==null ? QtKitFiles.kitOfQmake(qtQmake) : null, qtQmake);
 				if(new File(qtQmake).isAbsolute() || new File(qtQmake).exists()) {
 					mySetProperty(-1, Constants.QMAKE, sourceValue, new File(qtQmake).getName(), true);
 					mySetProperty(-1, Constants.QMAKE_ABSPATH, sourceValue, new File(qtQmake).getAbsolutePath(), true);
@@ -394,7 +516,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 					File qtdirDir = new File(QTDIR);
 					if (qtdirDir.isDirectory()) {
 						QTDIR = qtdirDir.getAbsolutePath();
-						getProject().log(this, "QTDIR is set: " + prettyValue(QTDIR), Project.MSG_INFO);
+						AntUtil.log(this, "QTDIR is set: " + prettyValue(QTDIR), Project.MSG_INFO);
 					} else {
 						QTDIR = null;
 					}
@@ -417,6 +539,33 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 					AntUtil.setProperty(propertyHelper, "qtjambi.qtdir", QTDIR);
 					AntUtil.setProperty(propertyHelper, Constants.BINDIR, new File(QTDIR, "bin").getAbsolutePath());
 				}
+				CrossHost crossHost = CrossHost.of(getProject());
+				String hostQmake = AntUtil.getPropertyAsString(propertyHelper, Constants.QMAKE_ABSPATH);
+				if(crossHost!=null && hostQmake!=null && !hostQmake.isEmpty()) {
+					// qmake running on the cross host (e.g. inside of WSL)
+					sourceValue = " (on " + crossHost.url() + ")";
+					mySetProperty(-1, Constants.QMAKE, sourceValue, AntUtil.getPropertyAsString(propertyHelper, Constants.QMAKE), true);
+					mySetProperty(-1, Constants.QMAKE_ABSPATH, sourceValue, hostQmake, true);
+					// target Qt in a sysroot (sysroot@/target.qtdir@ of platform.properties): everything qmake -query
+					// would report is in the generated qt.conf, only QT_VERSION is read from the target Qt
+					qmakeQuery = null;
+					String generatedQtConf = AntUtil.getPropertyAsString(propertyHelper, CrossHost.QTCONF);
+					if(generatedQtConf!=null && generatedQtConf.indexOf('\n')>0) {
+						String hostKit = hostQmake.replace('\\', '/');
+						hostKit = hostKit.substring(0, Math.max(0, hostKit.lastIndexOf('/')));
+						if(hostKit.endsWith("/bin"))
+							hostKit = hostKit.substring(0, hostKit.length()-4);
+						hostKit = hostKit.substring(hostKit.lastIndexOf('/')+1);
+						String hostSpec = hostKit.startsWith("macos") || hostKit.startsWith("clang_64") ? "macx-clang"
+								: hostKit.contains("arm64") ? "linux-aarch64-gnu-g++" : "linux-g++";
+						qmakeQuery = QtKitFiles.fromGeneratedQtConf(generatedQtConf.substring(generatedQtConf.indexOf('\n')+1),
+								AntUtil.getPropertyAsString(propertyHelper, "fsroot"), hostSpec);
+						if(qmakeQuery!=null)
+							AntUtil.log(this, "Qt kit " + qmakeQuery.get("QT_INSTALL_PREFIX") + " on " + crossHost.url() + ": read from the generated qt.conf (no qmake -query)", Project.MSG_INFO);
+					}
+					if(qmakeQuery==null)
+						qmakeQuery = QMakeTask.query(osInfo, this, hostQmake);
+				}else {
 				sourceValue = null;
 				qtQmake = AntUtil.getPropertyAsString(propertyHelper, Constants.QMAKE);
 				String detectedQmake = QMakeTask.executableName(osInfo);
@@ -427,8 +576,16 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 					sourceValue = " (WARNING expected " + detectedQmake + ")";
 				}
 				String qtQmakeAbspath = AntUtil.getPropertyAsString(propertyHelper, Constants.QMAKE_ABSPATH);
-				String detectedQmakeAbsolutePath = QMakeTask.resolveExecutableAbsolutePath(getProject(), qtQmake);
-				if (qtQmakeAbspath == null || qtQmakeAbspath.isEmpty()) {
+				// a Qt 6 kit without qmake is described by its files (QtKitFiles) and built with CMake:
+				// no qmake from PATH then, it would belong to another Qt
+				File kitBin = new File(QTDIR, "bin");
+				boolean kitWithoutQmake = !new File(kitBin, qtQmake).isFile()
+						&& !(qtQmake.endsWith(".exe") && new File(kitBin, qtQmake.substring(0, qtQmake.length()-3)+"bat").isFile())
+						&& QtKitFiles.query(new File(QTDIR))!=null;
+				String detectedQmakeAbsolutePath = kitWithoutQmake ? null : QMakeTask.resolveExecutableAbsolutePath(getProject(), qtQmake);
+				if(kitWithoutQmake)
+					AntUtil.log(this, "Qt kit " + QTDIR + " has no " + qtQmake + ": building without qmake", Project.MSG_INFO);
+				if ((qtQmakeAbspath == null || qtQmakeAbspath.isEmpty()) && detectedQmakeAbsolutePath!=null) {
 					File detectedQmakeFile = new File(detectedQmakeAbsolutePath);
 					if(!detectedQmakeFile.exists() && detectedQmakeAbsolutePath.endsWith(".exe")) {
 						detectedQmakeAbsolutePath = detectedQmakeAbsolutePath.substring(0, detectedQmakeAbsolutePath.length()-3)+"bat";
@@ -438,9 +595,29 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 						}
 					}else if(osInfo.os()==OperationSystem.Windows && osInfo.crossOS()==OperationSystem.Windows) {
 						if(osInfo.arch()==Architecture.x86_64 && osInfo.crossArch()==Architecture.arm64 && detectedQmakeAbsolutePath.endsWith(".exe")) {
-							qtQmake = "host-qmake.bat";
-							detectedQmakeFile = new File(detectedQmakeFile.getParentFile(), qtQmake);
-							detectedQmakeAbsolutePath = detectedQmakeFile.getAbsolutePath();
+							// The kit's host-qmake.bat calls the qmake of Qt's build machine (\Users\qt\work\install\bin\qmake6.exe),
+							// so the qmake of the x64 host kit runs with the target kit's target_qt.conf instead.
+							File hostQmakeFile = replaceBrokenQmakeWrapper(propertyHelper, detectedQmakeFile.getParentFile(), detectedQmakeFile.getName());
+							if(hostQmakeFile!=null) {
+								qtQmake = hostQmakeFile.getName();
+								detectedQmakeFile = hostQmakeFile;
+								detectedQmakeAbsolutePath = hostQmakeFile.getAbsolutePath();
+							}else {
+								qtQmake = "host-qmake.bat";
+								detectedQmakeFile = new File(detectedQmakeFile.getParentFile(), qtQmake);
+								detectedQmakeAbsolutePath = detectedQmakeFile.getAbsolutePath();
+							}
+						}
+					}
+					// e.g. Android kits: qmake.bat calls the qmake of Qt's build machine (/Users/qt/work/install/bin\qmake6.exe),
+					// so the qmake of a host kit runs with the kit's target_qt.conf instead.
+					// (QMakeTask.resolveExecutableAbsolutePath already returns qmake.bat when qmake.exe is missing)
+					if(crossHostKit==null && osInfo.os()==OperationSystem.Windows && isBrokenQmakeWrapper(detectedQmakeFile)) {
+						File hostQmakeFile = replaceBrokenQmakeWrapper(propertyHelper, detectedQmakeFile.getParentFile(), QMakeTask.executableName(osInfo));
+						if(hostQmakeFile!=null) {
+							qtQmake = hostQmakeFile.getName();
+							detectedQmakeFile = hostQmakeFile;
+							detectedQmakeAbsolutePath = hostQmakeFile.getAbsolutePath();
 						}
 					}
 				}
@@ -454,11 +631,27 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 					else
 						sourceValue = " (WARNING not found)";
 				} else {
-					if (!qtQmakeAbspath.equals(detectedQmakeAbsolutePath))
+					if (detectedQmakeAbsolutePath!=null && !qtQmakeAbspath.equals(detectedQmakeAbsolutePath))
 						sourceValue = " (WARNING detected at " + detectedQmakeAbsolutePath + ")";
 				}
-				mySetProperty(-1, Constants.QMAKE_ABSPATH, sourceValue, qtQmakeAbspath, true);
-				qmakeQuery = QMakeTask.query(osInfo, this, qtQmakeAbspath);
+				if(qtQmakeAbspath!=null)
+					mySetProperty(-1, Constants.QMAKE_ABSPATH, sourceValue, qtQmakeAbspath, true);
+				qmakeQuery = queryKit(osInfo, new File(QTDIR), qtQmakeAbspath);
+				if(crossHostKit!=null) {
+					// target_qt.conf of installed cross kits names the host of Qt's build machine
+					// (arm64: HostPrefix=../../, HostSpec=win32-g++; Android: HostSpec=macx-clang):
+					// the host tools are those of the host kit running qmake
+					Map<String,String> query = new TreeMap<>(qmakeQuery);
+					String hostKit = crossHostKit.getAbsolutePath().replace('\\', '/');
+					query.put("QT_HOST_PREFIX", hostKit);
+					query.put("QT_HOST_DATA", hostKit);
+					query.put("QT_HOST_BINS", hostKit + "/bin");
+					query.put("QT_HOST_LIBS", hostKit + "/lib");
+					query.put("QT_HOST_LIBEXECS", hostKit + "/bin");
+					query.put("QMAKE_SPEC", hostSpecOfKit(crossHostKit));
+					qmakeQuery = query;
+				}
+				}
 			}
 			sourceValue = " (from qmake -query)";
 			if(AntUtil.getPropertyAsString(propertyHelper, "QTDIR")==null)
@@ -550,6 +743,20 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 					case Constants.RESOURCESDIR:
 						value += "/" + entry.getValue().dir;
 						break;
+					case Constants.DOCSDIR:
+						// kits installed without the installer's post-processing report <kit>/doc (only config and global);
+						// the documentation with the *.index files the generator reads is in <Qt>/Docs/Qt-<version>
+						if(value!=null && !hasDocIndexFiles(new File(value))) {
+							File kitDir = new File(value).getParentFile();
+							File docs = kitDir==null || kitDir.getParentFile()==null ? null
+									: new File(new File(kitDir.getParentFile().getParentFile(), "Docs"), "Qt-" + qtVersion);
+							if(docs!=null && hasDocIndexFiles(docs)) {
+								value = docs.getAbsolutePath();
+								mySetProperty(-1, entry.getKey(), " (auto-detected, QT_INSTALL_DOCS has no *.index files)", value, true);
+								continue;
+							}
+						}
+						break;
 					}
 					mySetProperty(-1, entry.getKey(), sourceValue, value, true);
 				}
@@ -599,6 +806,11 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			}else {
 				mySetProperty(-1, "qtjambi.jar.version", sourceValue, qtjambiFullVersion, true); // report
 			}
+			// the test version is only major.minor (ForeachVersionTask.deployedVersions): the exact Qt version of the
+			// deployment (qt.version, qtjambi.qtversion.bundle, QT_VERSION of the tests) comes from its Qt library jars
+			String deployedQt = deployedQtVersion(qtjambiFullVersion, testConf, qtVersionShort);
+			if(deployedQt!=null)
+				parseQtVersion(deployedQt);
 		}
 		String targetversions = AntUtil.getPropertyAsString(propertyHelper, "targetversions");
 		if(targetversions!=null && !targetversions.isEmpty()) {
@@ -678,6 +890,21 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		}
 		mySetProperty(-1, Constants.OSNAME, sourceValue, osname, true); // report value
 
+		// -Dtest per configuration (TestSelection): the include patterns of this configuration's tests and
+		// whether it runs a part of them only (src/java/autotests/build.xml)
+		if(AntUtil.getPropertyAsString(propertyHelper, "test.includes")==null) {
+			String selected = TestSelection.resolve(getProject(), osname);
+			String raw = TestSelection.raw(getProject());
+			if(selected!=null || raw!=null) {
+				String includes = selected==null ? "*" : selected;
+				mySetProperty(-1, "test.includes", " (-Dtest for " + osname + ")", includes, false);
+				if(TestSelection.NO_TESTS.equals(selected))
+					AntUtil.log(this, "No tests selected for " + osname + " by -Dtest=" + raw, Project.MSG_INFO);
+			}
+			if(selected!=null)
+				mySetProperty(-1, "test.partial", " (-Dtest for " + osname + ")", "true", false);
+		}
+
 		String vsredistdirValue = AntUtil.getPropertyAsString(propertyHelper, Constants.VSREDISTDIR);
 		if (vsredistdirValue != null && !vsredistdirValue.isEmpty()) {
 			sourceValue = null; // " (environment variable $" + "VSREDISTDIR" + ")"; // not strictly true it
@@ -699,17 +926,16 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 
 		String CROSS_COMPILE = System.getenv("CROSS_COMPILE"); // used here
 		if (CROSS_COMPILE != null && !CROSS_COMPILE.isEmpty())
-			getProject().log(this, "CROSS_COMPILE is set: " + prettyValue(CROSS_COMPILE), Project.MSG_INFO);
+			AntUtil.log(this, "CROSS_COMPILE is set: " + prettyValue(CROSS_COMPILE), Project.MSG_INFO);
 
 		s = null;
 		switch (osInfo.crossOS()) {
 		case Unknown:
 			break;
 		case MacOS:
-			if (qtMajorVersion >= 6 && qtMinorVersion >= 2
-					&& AntUtil.getProperty(propertyHelper, "qtjambi.pluginloader.build.from.source") == null) {
-				AntUtil.setProperty(propertyHelper, "qtjambi.pluginloader.build.from.source", "true");
-			}
+			// Plugins are created by patching the prebuilt QtJambiPlugin library like on all other platforms;
+			// the deployer updates the Mach-O code signature afterwards. Building the plugin loader from
+			// generated C++ sources is still available via -Dqtjambi.pluginloader.build.from.source=true.
 		default:
 			s = osInfo.crossOS().name().toLowerCase();
 			break;
@@ -856,11 +1082,23 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		}
 
 		List<String> privateModules = new ArrayList<>();
-		privateModules.add("QtCore");
-		privateModules.add("QtGui");
-		privateModules.add("QtDesigner");
-		privateModules.add("QtRemoteObjects");
-		privateModules.add("QtQuick");
+//		privateModules.add("QtCore");
+//		privateModules.add("QtGui");
+//		privateModules.add("QtDesigner");
+//		privateModules.add("QtRemoteObjects");
+//		privateModules.add("QtQuick");
+//		privateModules.add("QtShaderTools");
+		Map<String, ModuleInfo> moduleInfos = moduleInfos();
+		for (Map.Entry<String, ModuleInfo> entry : moduleInfos.entrySet()) {
+			switch(entry.getValue().requiredHeaders) {
+			case Private:
+			case PrivateOptional:
+				privateModules.add(entry.getValue().libraryName);
+				break;
+			default:
+				break;
+			}
+		}
 		{
 			String pm = AntUtil.getPropertyAsString(propertyHelper, Constants.PRIVATE_MODULES);
 			if(pm!=null)
@@ -878,7 +1116,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		}
 
 		s = String.valueOf(qtVersion);
-		getProject().log(this, Constants.QT_VERSION + " is " + s + qtVersionSource, Project.MSG_VERBOSE);
+		AntUtil.log(this, Constants.QT_VERSION + " is " + s + qtVersionSource, Project.MSG_VERBOSE);
 		AntUtil.setProperty(propertyHelper, Constants.QT_VERSION, s);
 		AntUtil.setProperty(propertyHelper, Constants.VERSION, s); // this won't overwrite existing value
 		if(testConf==null){
@@ -892,7 +1130,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		}
 
 		s = String.valueOf(qtMajorVersion);
-		getProject().log(this, Constants.QT_VERSION_MAJOR + " is " + s, Project.MSG_VERBOSE);
+		AntUtil.log(this, Constants.QT_VERSION_MAJOR + " is " + s, Project.MSG_VERBOSE);
 		AntUtil.setProperty(propertyHelper, Constants.QT_VERSION_MAJOR, s);
 		AntUtil.setProperty(propertyHelper, Constants.QT_VERSION_MAJOR_NEXT, String.valueOf(qtMajorVersion + 1));
 		AntUtil.setProperty(propertyHelper, Constants.QT_VERSION_MINOR, String.valueOf(qtMinorVersion));
@@ -943,7 +1181,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 					}
 				}
 			} else {
-				String includedir = AntUtil.getPropertyAsString(propertyHelper, Constants.INCLUDEDIR);
+				String includedir = generatorQtIncludedir();
 				for (String privateModule : privateModules) {
 					if (!includePaths.contains(new File(new File(includedir),
 							privateModule + "/" + qtMajorVersion + "." + qtMinorVersion + "." + qtPatchlevelVersion)
@@ -963,9 +1201,10 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			String path = propertyHelper.replaceProperties(null, "${basedir}/src/cpp", null);
 			if (!includePaths.contains(path))
 				includePaths.add(path);
+			mySetProperty(-1, Constants.GENERATOR_QT_INCLUDEDIR, null, generatorQtIncludedir(), true);
 			AntUtil.setProperty(propertyHelper, Constants.GENERATOR_INCLUDEPATHS,
 					String.join(File.pathSeparator, includePaths));
-			getProject().log(this,
+			AntUtil.log(this,
 					Constants.GENERATOR_INCLUDEPATHS + ": " + String.join(File.pathSeparator, includePaths),
 					Project.MSG_INFO);
 		}
@@ -976,10 +1215,17 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			detectConfiguration(osInfo, wantedConfiguration); // all the magic is in here now
 		}
 		
-		String force = AntUtil.getPropertyAsString(propertyHelper, Constants.QTJAMBI_FORCE_DEBUG_INFO);
-		if(force==null || !"true".equalsIgnoreCase(force) || !"false".equalsIgnoreCase(force)) {
+		// intentionally not configurable (a -Dqtjambi.force.debug.info is overridden): no build without debug info.
+		// Release libraries get debug info (MSVC: PDB); on Android and iOS the flag is off, Android strips the
+		// libraries and keeps their debug info in debuginfo jars.
+		{
 			switch (osInfo.crossOS()) {
 			case Android:
+				// the release libraries are stripped by the build (android.strip), their debug info goes to debuginfo jars
+				if(!"none".equals(Constants.androidStrip(getProject())))
+					AntUtil.setProperty(propertyHelper, Constants.QTJAMBI_ANDROID_DEBUGINFO, "true");
+				AntUtil.setProperty(propertyHelper, Constants.QTJAMBI_FORCE_DEBUG_INFO, "false");
+				break;
 			case IOS:
 				AntUtil.setProperty(propertyHelper, Constants.QTJAMBI_FORCE_DEBUG_INFO, "false");
 				break;
@@ -1017,7 +1263,9 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			sourceValue = null;
 			String value = AntUtil.getPropertyAsString(propertyHelper, Constants.QTJAMBI_DEBUG_TOOLS);
 			if (value == null) {
-				if (isConfigurationDebug() || isConfigurationTest())
+				// not for the debug build of native.debug: its build directory (cmake-debug) is the same as with
+				// debug_and_release (run.debug, run.all), a different QTJAMBI_DEBUG_TOOLS would rebuild it every time
+				if ((isConfigurationDebug() && !debugOnlyBuild) || isConfigurationTest())
 					value = Boolean.TRUE.toString();
 				else
 					value = Boolean.FALSE.toString();
@@ -1043,6 +1291,10 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			}
 			mySetProperty(-1, Constants.QMAKE_TARGET_DEFAULT, sourceValue, qmakeTargetDefault, true); // report value
 		}
+
+		// build system of the native libraries and of the generator (host tools)
+		mySetProperty(-1, CMakeTask.NATIVE_BUILDSYSTEM, null, CMakeTask.resolveBuildSystem(getProject(), false), true);
+		mySetProperty(-1, CMakeTask.GENERATOR_BUILDSYSTEM, null, CMakeTask.resolveBuildSystem(getProject(), true), true);
 
 		mySetProperty(-1, Constants.QTJAMBI_SONAME_VERSION_MAJOR, " (taken from qt version)", "" + qtMajorVersion,
 				true);
@@ -1103,7 +1355,6 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		if(testConf==null){
 			if (detectQtDsoExistAndSetProperty(osInfo, "qtjambi.core", "QtCore", libInfix, qtMajorVersion, qtMinorVersion, qtPatchlevelVersion, null)) {
 				Set<String> availableModules = new TreeSet<>();
-				Map<String, ModuleInfo> moduleInfos = moduleInfos();
 				for (String module : moduleInfos.keySet()) {
 					switch(module) {
 					case "core": break;
@@ -1142,13 +1393,13 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			// On Windows it is usual to configure the compile include directory via envvar
 			String INCLUDE = System.getenv("INCLUDE");
 			if (INCLUDE != null) {
-				getProject().log(this, "INCLUDE is set: " + INCLUDE, Project.MSG_INFO);
+				AntUtil.log(this, "INCLUDE is set: " + INCLUDE, Project.MSG_INFO);
 				prettifyPathSeparator(INCLUDE, false);
 			}
 			switch(osInfo.os()) {
-				case Windows: { // Check we have QtCore4.dll/Qt5Core.dll in one of the paths in PATH
+				case Windows: { // Check we have Qt6Core.dll in one of the paths in PATH
 					String PATH = System.getenv("PATH");
-					getProject().log(this, "PATH is set: " + ((PATH == null) ? "<notset>" : PATH), Project.MSG_INFO);
+					AntUtil.log(this, "PATH is set: " + ((PATH == null) ? "<notset>" : PATH), Project.MSG_INFO);
 					if (PATH != null) {
 						String[] sA = PATH.split(File.pathSeparator); // should regex escape it
 						String filename = CreateNativeDeploymentTask.formatQtName(osInfo, "QtCore", libInfix, isConfigurationDebug(), qtMajorVersion,
@@ -1157,10 +1408,10 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 						for (String element : sA) {
 							File testDir = new File(element);
 							if (testDir.isDirectory() == false)
-								getProject().log(this, " WARNING: PATH directory does not exit: " + element, Project.MSG_INFO);
+								AntUtil.log(this, " WARNING: PATH directory does not exit: " + element, Project.MSG_INFO);
 							File testFile = new File(element, filename);
 							if (testFile.isFile()) {
-								getProject().log(this,
+								AntUtil.log(this,
 										"   FOUND: PATH directory contains QtCore: " + testFile.getAbsolutePath(),
 										Project.MSG_INFO);
 								found++;
@@ -1177,7 +1428,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 							// we already warned about non-existing directory here
 							File testFile = new File(testDir, filename);
 							if (testFile.isFile()) {
-								getProject().log(this,
+								AntUtil.log(this,
 										"  XFOUND: PATH directory contains QtCore: " + testFile.getAbsolutePath(),
 										Project.MSG_INFO);
 								found++;
@@ -1189,7 +1440,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 				case MacOS: { // Check we have libQtCore.4.dylib in one of the paths in
 														// DYLD_LIBRARY_PATH
 					String DYLD_LIBRARY_PATH = System.getenv("DYLD_LIBRARY_PATH");
-					getProject().log(this,
+					AntUtil.log(this,
 							"DYLD_LIBRARY_PATH is set: " + ((DYLD_LIBRARY_PATH == null) ? "<notset>" : DYLD_LIBRARY_PATH),
 							Project.MSG_INFO);
 					if (DYLD_LIBRARY_PATH != null) {
@@ -1207,7 +1458,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 							File testDir = new File(element);
 							File testFile = new File(element, filename);
 							if (testFile.isFile()) {
-								getProject().log(this,
+								AntUtil.log(this,
 										"   FOUND: DYLD_LIBRARY_PATH directory contains QtCore: " + testFile.getAbsolutePath(),
 										Project.MSG_INFO);
 								found++;
@@ -1229,7 +1480,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 							// we already warned about non-existing directory here
 							File testFile = new File(testDir, filename);
 							if (testFile.isFile()) {
-								getProject().log(this,
+								AntUtil.log(this,
 										"  XFOUND: DYLD_LIBRARY_PATH directory contains QtCore: " + testFile.getAbsolutePath(),
 										Project.MSG_INFO);
 								found++;
@@ -1241,7 +1492,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			default:
 				if(osInfo.os().isUnixLike()) {
 					String LD_LIBRARY_PATH = System.getenv("LD_LIBRARY_PATH");
-					getProject().log(this,
+					AntUtil.log(this,
 							"LD_LIBRARY_PATH is set: " + ((LD_LIBRARY_PATH == null) ? "<notset>" : LD_LIBRARY_PATH),
 							Project.MSG_INFO);
 					if (LD_LIBRARY_PATH != null) {
@@ -1252,11 +1503,11 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 						for (String element : sA) {
 							File testDir = new File(element);
 							if (testDir.isDirectory() == false)
-								getProject().log(this, " WARNING: LD_LIBRARY_PATH directory does not exit: " + element,
+								AntUtil.log(this, " WARNING: LD_LIBRARY_PATH directory does not exit: " + element,
 										Project.MSG_INFO);
 							File testFile = new File(element, filename);
 							if (testFile.isFile()) {
-								getProject().log(this,
+								AntUtil.log(this,
 										"   FOUND: LD_LIBRARY_PATH directory contains QtCore: " + testFile.getAbsolutePath(),
 										Project.MSG_INFO);
 								found++;
@@ -1273,7 +1524,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 							// we already warned about non-existing directory here
 							File testFile = new File(testDir, filename);
 							if (testFile.isFile()) {
-								getProject().log(this,
+								AntUtil.log(this,
 										"  XFOUND: LD_LIBRARY_PATH directory contains QtCore: " + testFile.getAbsolutePath(),
 										Project.MSG_INFO);
 								found++;
@@ -1322,12 +1573,42 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		mySetProperty(-1, "qml.commondir", null, new File(commonBuildDir, "qml").getAbsolutePath(), true);
 		mySetProperty(-1, "deploymentdir", null, deploymentdir.getAbsolutePath(), true);
 		mySetProperty(-1, "testdir", null, testDir.getAbsolutePath(), true);
+		if(testConf!=null) {
+			// a test run of a configuration (qtjambi.test.conf, e.g. from the jars on a test host without Qt) does not
+			// detect Qt's libraries: the available modules (qtjambi.<module>.any.true, selecting the test classes in
+			// src/java/autotests/build.xml) are those with a native jar of the configuration in distribute/native
+			File nativeDir = new File(deploymentdir, "native");
+			String jarVersion = AntUtil.getPropertyAsString(propertyHelper, "qtjambi.jar.version");
+			List<String> deployedModules = new ArrayList<>();
+			for(String module : moduleInfos().keySet()) {
+				String propName = "qtjambi." + module;
+				if(Boolean.parseBoolean(AntUtil.getPropertyAsString(propertyHelper, propName + ".any.true")))
+					continue;
+				File jar = new File(nativeDir, "qtjambi-" + module + "-native-" + osname + "-" + jarVersion + ".jar");
+				File debugJar = new File(nativeDir, "qtjambi-" + module + "-native-" + osname + "-debug-" + jarVersion + ".jar");
+				if(jar.isFile())
+					AntUtil.setProperty(propertyHelper, propName + ".true", "true");
+				if(debugJar.isFile())
+					AntUtil.setProperty(propertyHelper, propName + ".debug.true", "true");
+				if(jar.isFile() || debugJar.isFile()) {
+					AntUtil.setProperty(propertyHelper, propName + ".any.true", "true");
+					deployedModules.add(module);
+				}
+			}
+			if(!deployedModules.isEmpty())
+				AntUtil.log(this, "Modules with native jars in " + nativeDir + ": " + String.join(", ", deployedModules), Project.MSG_VERBOSE);
+		}
 		mySetProperty(-1, "java.outdir", null, new File(commonBuildDir, "java").getAbsolutePath(), true);
 		mySetProperty(-1, "java.outsrcdir", null, new File(commonBuildDir, "java-src").getAbsolutePath(), true);
 		mySetProperty(-1, "qtjambi.javadocsDir", null, new File(commonBuildDir, "javadocs").getAbsolutePath(), true);
 		mySetProperty(-1, "qtjambi.builddir", null, new File(platformBuildDir, "qtjambi").getAbsolutePath(), true);
 		mySetProperty(-1, "qtjambi.test.builddir", null, new File(platformBuildDir, "tests").getAbsolutePath(), true);
-		if(Objects.equals(osInfo.os(), osInfo.crossOS()) && Objects.equals(osInfo.arch(), osInfo.crossArch())) {
+		// the generator runs on this machine: always built with the native kit in build/<native configuration>/generator,
+		// shared by all configurations (cross builds such as Android included)
+		String toolsOsname = AntUtil.getPropertyAsString(propertyHelper, Constants.TOOLS_OSNAME);
+		if(toolsOsname!=null && !toolsOsname.isEmpty()) {
+			mySetProperty(-1, "generator.builddir", null, new File(new File(buildDir, toolsOsname), "generator").getAbsolutePath(), true);
+		}else if(Objects.equals(osInfo.os(), osInfo.crossOS()) && Objects.equals(osInfo.arch(), osInfo.crossArch())) {
 			mySetProperty(-1, "generator.builddir", null, new File(platformBuildDir, "generator").getAbsolutePath(), true);
 		}else {
 			mySetProperty(-1, "generator.builddir", null, new File(platformBuildDir, "qtjambi").getAbsolutePath(), true);
@@ -1417,8 +1698,8 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			dsoDebugPath = doesQtStaticLibExist(osInfo, dsoName, libInfix, qtMajorVersion, qtMinorVersion, qtPatchlevelVersion, null, Boolean.TRUE, false);
 			isStatic = dsoDebugPath != null;
 		}
-		System.out.println("dsoPath="+dsoPath);
-		System.out.println("dsoDebugPath="+dsoDebugPath);
+		AntUtil.log(this, "dsoPath="+dsoPath, Project.MSG_INFO);
+		AntUtil.log(this, "dsoDebugPath="+dsoDebugPath, Project.MSG_INFO);
 		String thisConfiguration = null;
 		String sourceValue = null;
 		if (wantedConfiguration != null) {
@@ -1443,12 +1724,23 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		}else if(dsoPath!=null && dsoDebugPath!=null){
 			switch (osInfo.crossOS()) {
 			case Windows:
-				thisConfiguration = Constants.CONFIG_DEBUG_AND_RELEASE;
+				// debug QtJambi only on request (native.debug, run.debug, run.all): it is needed for a debug Qt only,
+				// which MSVC cannot mix with a release QtJambi (debug runtime), and it is neither bundled nor published.
+				// Release builds always have debug info (PDB).
+				thisConfiguration = Constants.CONFIG_RELEASE;
 				sourceValue = "detected";
 				String compiler = (String)PropertyHelper.getProperty(getProject(), Constants.COMPILER);
-				if(compiler!=null && !compiler.startsWith("msvc")) {
-					thisConfiguration = Constants.CONFIG_RELEASE;
-					sourceValue = "detected";
+				String debugBuild = AntUtil.getPropertyAsString(propertyHelper, Constants.QTJAMBI_DEBUG_BUILD);
+				if(compiler==null || compiler.startsWith("msvc")) {
+					if(Constants.QTJAMBI_DEBUG_BUILD_ONLY.equals(debugBuild)) {
+						// native.debug: the debug build alone, the release build stays as it is
+						thisConfiguration = Constants.CONFIG_DEBUG;
+						debugOnlyBuild = true;
+						sourceValue = "detected, " + Constants.QTJAMBI_DEBUG_BUILD + "=" + debugBuild;
+					}else if(Boolean.parseBoolean(debugBuild)) {
+						thisConfiguration = Constants.CONFIG_DEBUG_AND_RELEASE;
+						sourceValue = "detected, " + Constants.QTJAMBI_DEBUG_BUILD;
+					}
 				}
 				break;
 			default:
@@ -1479,6 +1771,25 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		return thisConfiguration;
 	}
 
+	/** The configuration is debug because of native.debug (Constants.QTJAMBI_DEBUG_BUILD_ONLY), not by request. */
+	private boolean debugOnlyBuild;
+
+	/**
+	 * Qt headers the generator parses: like the generator itself (build/&lt;native configuration&gt;/generator) those of
+	 * the native kit (&lt;tools kit&gt;/include, e.g. msvc2022_64) for cross configurations such as Android, otherwise
+	 * the include directory of the configuration.
+	 */
+	private String generatorQtIncludedir() {
+		String toolsOsname = AntUtil.getPropertyAsString(propertyHelper, Constants.TOOLS_OSNAME);
+		String toolsBindir = AntUtil.getPropertyAsString(propertyHelper, Constants.TOOLS_BINDIR);
+		if(toolsOsname!=null && !toolsOsname.isEmpty() && toolsBindir!=null && !toolsBindir.isEmpty()) {
+			File include = new File(new File(toolsBindir).getParentFile(), "include");
+			if(include.isDirectory())
+				return include.getAbsolutePath();
+		}
+		return AntUtil.getPropertyAsString(propertyHelper, Constants.INCLUDEDIR);
+	}
+
 	private void prettifyPathSeparator(String generatorIncludepaths, boolean allowRecurse) {
 		StringTokenizer tokenizer = new StringTokenizer(generatorIncludepaths, File.pathSeparator);
 		while (tokenizer.hasMoreTokens()) {
@@ -1491,9 +1802,9 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			File dir = new File(path);
 			String msg = dir.getAbsolutePath();
 			if (dir.isDirectory()) {
-				getProject().log(this, "   FOUND: " + msg, Project.MSG_INFO);
+				AntUtil.log(this, "   FOUND: " + msg, Project.MSG_INFO);
 			} else {
-				getProject().log(this, " MISSING: " + msg, Project.MSG_WARN);
+				AntUtil.log(this, " MISSING: " + msg, Project.MSG_WARN);
 			}
 		}
 	}
@@ -1596,6 +1907,33 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		qtMinorVersion = tmpQtMinorVersion.intValue();
 		qtPatchlevelVersion = tmpQtPatchlevelVersion.intValue();
 		return true;
+	}
+
+	/**
+	 * Qt version of the deployed Qt library jars of a configuration (&lt;version&gt;/distribute/native/
+	 * qt-lib-core-native-&lt;conf&gt;-&lt;Qt version&gt;.jar) that matches major.minor, or null.
+	 */
+	private String deployedQtVersion(String qtjambiVersion, String conf, String qtVersionShort) {
+		File nativeDir = new File(getProject().getBaseDir(), qtjambiVersion + File.separator + "distribute" + File.separator + "native");
+		String prefix = "qt-lib-core-native-" + conf + "-";
+		File[] jars = nativeDir.listFiles((dir, name) -> name.startsWith(prefix) && name.endsWith(".jar"));
+		if(jars==null)
+			return null;
+		// the highest patch version: jars of an earlier Qt patch release may still lie there (e.g. 6.12.0 next to 6.12.1)
+		String result = null;
+		int resultPatch = -1;
+		for(File jar : jars) {
+			String version = jar.getName().substring(prefix.length(), jar.getName().length() - ".jar".length());
+			// not the debug variant (qt-lib-core-native-<conf>-debug-<version>.jar)
+			if(version.startsWith(qtVersionShort + ".") && version.matches("\\d+\\.\\d+\\.\\d+")) {
+				int patch = Integer.parseInt(version.substring(version.lastIndexOf('.') + 1));
+				if(patch > resultPatch) {
+					result = version;
+					resultPatch = patch;
+				}
+			}
+		}
+		return result;
 	}
 
 	private boolean decideQtVersion(Map<String,String> qmakeQuery) {
@@ -1789,7 +2127,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 							}
 							generatorPreProcDefinesList.add(info.preprocdef);
 						}
-						getProject().log(this, "qtjambi." + module + ": private headers missing. Expecting: "+privateHeaders.getAbsolutePath(), Project.MSG_WARN);
+						AntUtil.log(this, "qtjambi." + module + ": private headers missing. Expecting: "+privateHeaders.getAbsolutePath(), Project.MSG_WARN);
 					}else {
 						AntUtil.setProperty(propertyHelper, module + ".privateheaders.true", "true");
 						if(info.preprocdef!=null) {
@@ -1934,6 +2272,19 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			if(((qtMajorVersion==6 && qtMinorVersion>=12) || qtMajorVersion>6)) {
 				sourcePaths.put("qcustomseriescanvasrenderer", new MissingHeader("QtGraphs", true, "qtgraphs","src","graphs2d","qsgrenderer"));
 			}
+			// QtOpcUa installs the GDS client and X509 headers only with feature gds (OpenSSL 3), and never on Apple platforms.
+			sourcePaths.put("qopcuagdsclient", new MissingHeader("QtOpcUa", true, "qtopcua","src","opcua","client"));
+			// The generator needs them anyway to generate the Java API; the native code is guarded by ppCondition.
+			for(String header : new String[] {"qopcuakeypair",
+					"qopcuax509certificatesigningrequest",
+					"qopcuax509distinguishedname",
+					"qopcuax509extension",
+					"qopcuax509extensionbasicconstraints",
+					"qopcuax509extensionextendedkeyusage",
+					"qopcuax509extensionkeyusage",
+					"qopcuax509extensionsubjectalternativename"}) {
+				sourcePaths.put(header, new MissingHeader("QtOpcUa", true, "qtopcua","src","opcua","x509"));
+			}
 			
 			boolean needsSources = false;
 			for(Map.Entry<String,MissingHeader> entry : sourcePaths.entrySet()) {
@@ -1961,36 +2312,42 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 						}else {
 							try {
 								URLConnection connection = null;
-								if(qtsourcesUrl.contains("/refs/heads/")) {
-									qtsourcesUrl.replace("/refs/heads/", "/refs/tags/v");
-									URL url = missingHeader.resolveURL(qtsourcesUrl, version, fileName);
-									connection = url.openConnection();
-									connection.setDoInput(true);
-									if(connection.getContentLengthLong()<=0)
-										connection = null;
-								}
-								if(connection==null) {
-									URL url = missingHeader.resolveURL(qtsourcesUrl, version, fileName);
-									connection = url.openConnection();
-									connection.setDoInput(true);
-									if(connection.getContentLengthLong()<=0) {
-										url = missingHeader.resolveURL(qtsourcesUrl, String.format("%1$s.%2$s", qtMajorVersion, qtMinorVersion), fileName);
-										connection = url.openConnection();
-										connection.setDoInput(true);
-										if(connection.getContentLengthLong()<=0) {
-											url = missingHeader.resolveURL(qtsourcesUrl, "dev", fileName);
-											connection = url.openConnection();
-											connection.setDoInput(true);
-											if(connection.getContentLengthLong()<=0)
-												connection = null;
-										}
+								// the release tag first (refs/tags/v<version>), then the branches <version>, <major>.<minor> and dev
+								java.util.List<URL> candidates = new java.util.ArrayList<>();
+								if(qtsourcesUrl.contains("/refs/heads/"))
+									candidates.add(missingHeader.resolveURL(qtsourcesUrl.replace("/refs/heads/", "/refs/tags/v"), version, fileName));
+								candidates.add(missingHeader.resolveURL(qtsourcesUrl, version, fileName));
+								candidates.add(missingHeader.resolveURL(qtsourcesUrl, String.format("%1$s.%2$s", qtMajorVersion, qtMinorVersion), fileName));
+								candidates.add(missingHeader.resolveURL(qtsourcesUrl, "dev", fileName));
+								for(URL url : candidates) {
+									URLConnection candidate = url.openConnection();
+									JdkProvider.trust(candidate); // also the Windows certificate store (TLS-inspecting proxies)
+									candidate.setDoInput(true);
+									// a missing file is HTTP 404 with a short error text, not an empty answer
+									boolean found = candidate instanceof java.net.HttpURLConnection
+											? ((java.net.HttpURLConnection)candidate).getResponseCode()==200 && candidate.getContentLengthLong()!=0
+											: candidate.getContentLengthLong()>0;
+									if(found) {
+										connection = candidate;
+										break;
 									}
+									if(candidate instanceof java.net.HttpURLConnection)
+										((java.net.HttpURLConnection)candidate).disconnect();
 								}
 								if(connection!=null) {
 									target.getParentFile().mkdirs();
-									try(InputStream in = connection.getInputStream()){
-										getProject().log(this, "Downloading "+connection.getURL()+"...", Project.MSG_INFO);
-										Files.copy(in, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+									// downloaded into <header>.part and renamed when complete: an interrupted download
+									// leaves no half header that a later run would take as available
+									File part = new File(target.getParentFile(), target.getName() + ".part");
+									AntUtil.log(this, "Downloading "+connection.getURL()+"...", Project.MSG_INFO);
+									// progress reports while it takes longer than sync.progress.interval (stalled connections)
+									try(SyncProgress progress = new SyncProgress(getProject(), "download " + fileName, 1, connection.getContentLengthLong());
+											InputStream in = progress.wrap(connection.getInputStream())){
+										progress.file(fileName);
+										Files.copy(in, part.toPath(), StandardCopyOption.REPLACE_EXISTING);
+										Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+									} finally {
+										Files.deleteIfExists(part.toPath());
 									}
 									missingHeader.available = true;
 								}
@@ -2003,7 +2360,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 				}
 			}
 			if(needsSources)
-				getProject().log(this, "Unable to detect missing headers. Please specify Qt source code directory by setting property 'qtsources'.", Project.MSG_WARN);
+				AntUtil.log(this, "Unable to detect missing headers. Please specify Qt source code directory by setting property 'qtsources'.", Project.MSG_WARN);
 		}
 		for(Map.Entry<String,MissingHeader> entry : sourcePaths.entrySet()) {
 			if(entry.getValue().required) {
@@ -2076,7 +2433,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		if(path==null)
 			return null;
 		File testForFile = new File(new File(path), filename);
-		getProject().log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
+		AntUtil.log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
 		if (testForFile.exists()) {
 			try {
 				return testForFile.getCanonicalPath();
@@ -2087,7 +2444,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			filename = CreateNativeDeploymentTask.formatQtName(osInfo, name, infix, thisDebug, majorVersion, minorVersion, -1,
 					staticLib);
 			testForFile = new File(new File(path), filename);
-			getProject().log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
+			AntUtil.log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
 			if(testForFile.exists()) {
 				if(Files.isSymbolicLink(testForFile.toPath())) {
 					try {
@@ -2103,7 +2460,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 			}else {
 				filename = CreateNativeDeploymentTask.formatQtName(osInfo, name, infix, thisDebug, majorVersion, -1, -1, staticLib);
 				testForFile = new File(new File(path), filename);
-				getProject().log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
+				AntUtil.log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
 				if(testForFile.exists()) {
 					if(Files.isSymbolicLink(testForFile.toPath())) {
 						try {
@@ -2119,7 +2476,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 				}else {
 					filename = CreateNativeDeploymentTask.formatQtName(osInfo, name, infix, thisDebug, -1, -1, -1, staticLib);
 					testForFile = new File(new File(path), filename);
-					getProject().log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
+					AntUtil.log(this, "Checking " + testForFile + " " + testForFile.exists(), Project.MSG_VERBOSE);
 					if(testForFile.exists()) {
 						if(Files.isSymbolicLink(testForFile.toPath())) {
 							try {
@@ -2283,7 +2640,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 						try {
 							Files.createLink(link.toPath(), path);
 						} catch (IOException e) {
-							getProject().log(this, "unable to create symbolic link to " + link, e, Project.MSG_WARN);
+							AntUtil.log(this, "unable to create symbolic link to " + link, e, Project.MSG_WARN);
 						}
 					}
 				}
@@ -2325,7 +2682,7 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		String path = doesQtLibExist(osInfo, name, infix, majorVersion, minorVersion, patchlevelVersion, null, Boolean.FALSE,
 				false);
 		if (verboseFlag && path != null)
-			getProject().log(this, attrName + ": " + path, Project.MSG_INFO);
+			AntUtil.log(this, attrName + ": " + path, Project.MSG_INFO);
 		return path;
 	}
 
@@ -2432,9 +2789,71 @@ public class InitializeBuildTask extends AbstractInitializeTask {
 		}
 		if (isAndroid) {
 			mySetProperty(-1, Constants.QTJAMBI_ABIS, " (taken from library name)", availableAbis.trim(), true);
-			getProject().log(this, "qtjambi.android.ndk: " + getProject().getProperty("qtjambi.android.ndk"), Project.MSG_INFO);
+			detectAndroidNdkVersion(libraryPath.getParentFile());
+			// android.jar for compiling QtAndroidBindings: the platform of the Android SDK also used by the tests;
+			// without one modules.xml downloads android.platform.version
+			if(AntUtil.getPropertyAsString(propertyHelper, "qtjambi.android.platform.dir")==null) {
+				File platformDir = AndroidSdk.findPlatformDir(getProject());
+				if(platformDir!=null)
+					mySetProperty(-1, "qtjambi.android.platform.dir", " (platform of the Android SDK)", platformDir.getAbsolutePath(), false);
+			}
+			AntUtil.log(this, "qtjambi.android.ndk: " + getProject().getProperty("qtjambi.android.ndk"), Project.MSG_INFO);
 		}
 		mySetProperty(-1, Constants.QTJAMBI_QT_LIBINFIX, " (taken from library name)", libInfix, true);
+	}
+
+	/** The NDK version to provide for Android (see build.xml): which NDK the Android kit was built with. */
+	static final String ANDROID_NDK_VERSION = "qtjambi.android.ndk.version";
+
+	/**
+	 * Sets {@link #ANDROID_NDK_VERSION}: -Dandroid.ndk.version if given, otherwise the NDK the Qt kit was built with
+	 * (ndk_version of modules/Core.json, older kits: DEFAULT_ANDROID_NDK_ROOT in mkspecs/qdevice.pri, e.g.
+	 * .../android-ndk-r30), otherwise android.ndk.version
+	 * of build.properties. The libc++_shared.so of an older NDK lacks symbols the Qt libraries need.
+	 */
+	private void detectAndroidNdkVersion(File kitDir) {
+		String userVersion = getProject().getUserProperty("android.ndk.version");
+		if(userVersion!=null && !userVersion.trim().isEmpty()) {
+			mySetProperty(-1, ANDROID_NDK_VERSION, " (-Dandroid.ndk.version)", userVersion.trim(), false);
+			return;
+		}
+		String kitVersion = ndkReleaseName(QtKitFiles.androidNdkVersion(kitDir));
+		if(kitVersion==null && kitDir!=null) {
+			Pattern pattern = Pattern.compile("android-ndk-(r\\d+[a-z]?)");
+			for(String file : new String[] {"mkspecs/qdevice.pri", "lib/cmake/Qt6/qt.toolchain.cmake"}) {
+				File f = new File(kitDir, file);
+				if(!f.isFile())
+					continue;
+				try {
+					Matcher matcher = pattern.matcher(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+					if(matcher.find()) {
+						kitVersion = matcher.group(1);
+						break;
+					}
+				} catch (IOException e) {
+					getProject().log("reading " + f, e, Project.MSG_WARN);
+				}
+			}
+		}
+		if(kitVersion!=null) {
+			mySetProperty(-1, ANDROID_NDK_VERSION, " (NDK of the Qt kit)", kitVersion, false);
+		}else {
+			mySetProperty(-1, ANDROID_NDK_VERSION, " (android.ndk.version, not found in the Qt kit)", getProject().getProperty("android.ndk.version"), false);
+		}
+	}
+
+	/**
+	 * The release name of an NDK revision as in modules/Core.json (Qt 6.9 and later): 30.0.16248370 -&gt; r30,
+	 * 26.1.10909125 -&gt; r26b, 27.2.12479018 -&gt; r27c; null if not given.
+	 */
+	static String ndkReleaseName(String revision) {
+		if(revision==null)
+			return null;
+		Matcher m = Pattern.compile("^(\\d+)\\.(\\d+)").matcher(revision.trim());
+		if(!m.find())
+			return null;
+		int minor = Integer.parseInt(m.group(2));
+		return "r" + m.group(1) + (minor>0 && minor<26 ? String.valueOf((char)('a' + minor)) : "");
 	}
 
 	public static class VersionSkip extends BuildException {

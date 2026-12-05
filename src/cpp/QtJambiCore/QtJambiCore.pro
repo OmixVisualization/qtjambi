@@ -31,8 +31,11 @@
 
 include(../QtJambi/configure.pri)
 
+DEFINES += QTJAMBICORE_BUILD_LIB
+
 HEADERS += \
     future_p.h \
+    global.h \
     hashes.h \
     iterators_p.h \
     qtjambi_cast.h \
@@ -43,30 +46,27 @@ HEADERS += \
     utils.h \
     utils_p.h
 
-SOURCES +=\
+SOURCES += \
     QHash_shell.cpp \
     QIterator_shell.cpp \
+    QList_shell.cpp \
+    QMap_shell.cpp \
     QMultiHash_shell.cpp \
     QMultiMap_shell.cpp \
     QSet_shell.cpp \
-    QMap_shell.cpp \
-    QList_shell.cpp \
     QSpan_shell.cpp \
     future.cpp \
-    plugins.cpp \
     impl.cpp \
+    plugins.cpp \
     range.cpp \
+    rangetable.cpp \
     rangetable_itemaccess.cpp \
     rangetree.cpp \
-    rangetable.cpp \
     rangetree_itemaccess.cpp \
     utils.cpp
 
 OBJECTIVE_SOURCES += impl_macos.mm
 
-lessThan(QT_MAJOR_VERSION, 6):{
-    SOURCES +=
-}
 QT = core core-private
 CONFIG+=no_private_qt_headers_warning
 

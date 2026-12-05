@@ -28,8 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.InternalAccess;
 import io.qt.autotests.generated.General;
@@ -37,19 +37,15 @@ import io.qt.autotests.generated.General;
 public class TestRetroHelper extends ApplicationInitializer {
 	
 	private void testImpl() {
-		Assert.assertEquals(TestRetroHelper.class, General.internalAccess.callerClassProvider().get());
+		Assertions.assertEquals(TestRetroHelper.class, General.internalAccess.callerClassProvider().get());
     	InternalAccess.CallerContext info = General.internalAccess.callerContextProvider().get();
-    	Assert.assertTrue(info!=null);
-    	Assert.assertEquals(TestRetroHelper.class, info.declaringClass);
-    	Assert.assertEquals("test", info.methodName);
+    	Assertions.assertNotNull(info);
+    	Assertions.assertEquals(TestRetroHelper.class, info.declaringClass);
+    	Assertions.assertEquals("test", info.methodName);
 	}
 	
     @Test
     public void test() {
     	testImpl();
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestRetroHelper.class.getName());
     }
 }

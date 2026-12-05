@@ -39,10 +39,171 @@
 
 #include <QtWidgets/private/qwidget_p.h>
 #include <QtJambi/QtJambiAPI>
-#include <QtJambi/Cast>
 #include <QtJambi/Template1Cast>
 #include <QtJambi/ContainerCast>
+#include <QtJambi/ArithmeticCast>
+#include <QtJambi/ArrayCast>
+#include <QtJambi/BufferCast>
+#include <QtJambi/EnumCast>
+#include <QtJambi/IteratorCast>
+#include <QtJambi/SmartPointerCast>
+#include <QtJambi/Template2Cast>
+#include <QtJambi/Template3Cast>
+#include <QtJambi/Template4Cast>
+#include <QtJambi/Template5Cast>
+#include <QtJambi/TimeCast>
+#include <QtJambi/ModelCast>
+#include <QtJambi/QList>
+#include <QtJambi/QMap>
+#include <QtJambi/QHash>
+#include <QtJambi/QSet>
+#include <QtJambi/QPair>
+#include <QtJambi/QMultiMap>
+#include <QtJambi/QMultiHash>
+#include <QtJambi/QSpan>
+#include <QtJambi/QStringList>
+#include <QtJambi/QByteArrayList>
+#include <QtJambi/QVariantList>
+#include <QtJambi/QObjectList>
+#include <QtJambi/CoreAPI>
+#include <QtWidgets/private/qlayout_p.h>
 #include "utils_p.h"
+#include "qtjambi_cast.h"
+
+namespace{
+
+// Layout items created by QLayoutPrivate's factories while QtJambi is loaded.
+// They report their deletion, so their Java wrappers are invalidated when a layout deletes them.
+class QtJambiWidgetItem final : public QWidgetItemV2{
+public:
+    explicit QtJambiWidgetItem(QWidget* widget) : QWidgetItemV2(widget){
+        CoreAPI::registerDeletionReportingObject(static_cast<QLayoutItem*>(this));
+    }
+    ~QtJambiWidgetItem() override{
+        CoreAPI::reportDeletion(static_cast<QLayoutItem*>(this));
+    }
+};
+
+class QtJambiSpacerItem final : public QSpacerItem{
+public:
+    QtJambiSpacerItem(int w, int h, QSizePolicy::Policy hPolicy, QSizePolicy::Policy vPolicy) : QSpacerItem(w, h, hPolicy, vPolicy){
+        CoreAPI::registerDeletionReportingObject(static_cast<QLayoutItem*>(this));
+    }
+    ~QtJambiSpacerItem() override{
+        CoreAPI::reportDeletion(static_cast<QLayoutItem*>(this));
+    }
+};
+
+// Factories installed before QtJambi (e.g. by Qt Designer) keep precedence.
+QLayoutPrivate::QWidgetItemFactoryMethod previousWidgetItemFactoryMethod = nullptr;
+QLayoutPrivate::QSpacerItemFactoryMethod previousSpacerItemFactoryMethod = nullptr;
+
+QWidgetItem* createWidgetItem(const QLayout *layout, QWidget *widget){
+    if(previousWidgetItemFactoryMethod){
+        if(QWidgetItem* item = previousWidgetItemFactoryMethod(layout, widget))
+            return item;
+    }
+    return new QtJambiWidgetItem(widget);
+}
+
+QSpacerItem* createSpacerItem(const QLayout *layout, int w, int h, QSizePolicy::Policy hPolicy, QSizePolicy::Policy vPolicy){
+    if(previousSpacerItemFactoryMethod){
+        if(QSpacerItem* item = previousSpacerItemFactoryMethod(layout, w, h, hPolicy, vPolicy))
+            return item;
+    }
+    return new QtJambiSpacerItem(w, h, hPolicy, vPolicy);
+}
+
+// Child of QToolBar's layout holding the items declared as deletion reporting.
+// The layout's destructor deletes its items before its children: the tracker reports their deletion afterwards.
+class ToolBarItemTracker final : public QObject{
+public:
+    explicit ToolBarItemTracker(QLayout* layout) : QObject(layout){}
+    ~ToolBarItemTracker() override{
+        for(QLayoutItem* item : std::as_const(m_items))
+            CoreAPI::reportDeletion(item);
+    }
+    static ToolBarItemTracker* find(const QLayout* layout){
+        for(QObject* child : layout->children()){
+            if(ToolBarItemTracker* tracker = dynamic_cast<ToolBarItemTracker*>(child))
+                return tracker;
+        }
+        return nullptr;
+    }
+    QSet<QLayoutItem*> m_items;
+};
+
+bool isToolBarLayout(const QLayout* layout){
+    if(layout){
+        if(QToolBar* toolBar = qobject_cast<QToolBar*>(layout->parentWidget()))
+            return toolBar->layout()==layout;
+    }
+    return false;
+}
+
+// QToolBar deletes the item of a removed action in its actionEvent (delete layout->takeAt(index)).
+// The item (QToolBarItem) is created by the private QToolBarLayout and does not report its deletion.
+// Report it (tracked item) or invalidate the wrapper bound to the layout before the event is delivered.
+bool toolBarActionRemovedNotify(void **data){
+    if(QEvent *event = reinterpret_cast<QEvent*>(data[1])){
+        if(event->type()==QEvent::ActionRemoved){
+            if(QToolBar* toolBar = qobject_cast<QToolBar*>(reinterpret_cast<QObject*>(data[0]))){
+                if(QLayout* layout = toolBar->layout()){
+                    if(QWidget* widget = toolBar->widgetForAction(static_cast<QActionEvent*>(event)->action())){
+                        for(int i = 0, count = layout->count(); i<count; ++i){
+                            QLayoutItem* item = layout->itemAt(i);
+                            if(item && item->widget()==widget){
+                                ToolBarItemTracker* tracker = ToolBarItemTracker::find(layout);
+                                if(tracker && tracker->m_items.remove(item))
+                                    CoreAPI::reportDeletion(item);
+                                else
+                                    CoreAPI::invalidateDependentObject(layout, item);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+}
+
+void trackToolBarItem(const QLayout* layout, QLayoutItem* item){
+    if(item && !item->layout() && isToolBarLayout(layout)){
+        ToolBarItemTracker* tracker = ToolBarItemTracker::find(layout);
+        if(!tracker)
+            tracker = new ToolBarItemTracker(const_cast<QLayout*>(layout));
+        if(!tracker->m_items.contains(item)){
+            tracker->m_items.insert(item);
+            CoreAPI::registerDeletionReportingObject(item);
+        }
+    }
+}
+
+void untrackToolBarItem(const QLayout* layout, QLayoutItem* item){
+    if(item && layout){
+        if(ToolBarItemTracker* tracker = ToolBarItemTracker::find(layout)){
+            if(tracker->m_items.remove(item))
+                CoreAPI::unregisterDeletionReportingObject(item);
+        }
+    }
+}
+
+void initialize_meta_info_QtWidgets(){
+    if(QLayoutPrivate::widgetItemFactoryMethod!=&createWidgetItem){
+        previousWidgetItemFactoryMethod = QLayoutPrivate::widgetItemFactoryMethod;
+        QLayoutPrivate::widgetItemFactoryMethod = &createWidgetItem;
+    }
+    if(QLayoutPrivate::spacerItemFactoryMethod!=&createSpacerItem){
+        previousSpacerItemFactoryMethod = QLayoutPrivate::spacerItemFactoryMethod;
+        QLayoutPrivate::spacerItemFactoryMethod = &createSpacerItem;
+    }
+    QInternal::unregisterCallback(QInternal::EventNotifyCallback, &toolBarActionRemovedNotify);
+    QInternal::registerCallback(QInternal::EventNotifyCallback, &toolBarActionRemovedNotify);
+}
 
 namespace Java{
 namespace QtWidgets{
@@ -264,66 +425,36 @@ const QObject* getPointerOwner(const QTableWidgetItem* item)
     return ownerOrApp(item->tableWidget());
 }
 
-template jobject qtjambi_cast<jobject,QPaintDevice::PaintDeviceMetric&>(JNIEnv *, QPaintDevice::PaintDeviceMetric&);
 
-template jobject qtjambi_cast<jobject,QInputMethodEvent*&>(JNIEnv *, QInputMethodEvent*&);
-template jobject qtjambi_cast<jobject,QActionEvent*&>(JNIEnv *, QActionEvent*&);
-template jobject qtjambi_cast<jobject,QCloseEvent*&>(JNIEnv *, QCloseEvent*&);
-template jobject qtjambi_cast<jobject,QContextMenuEvent*&>(JNIEnv *, QContextMenuEvent*&);
-template jobject qtjambi_cast<jobject,QDragEnterEvent*&>(JNIEnv *, QDragEnterEvent*&);
-template jobject qtjambi_cast<jobject,QDragLeaveEvent*&>(JNIEnv *, QDragLeaveEvent*&);
-template jobject qtjambi_cast<jobject,QDragMoveEvent*&>(JNIEnv *, QDragMoveEvent*&);
-template jobject qtjambi_cast<jobject,QDropEvent*&>(JNIEnv *, QDropEvent*&);
-template jobject qtjambi_cast<jobject,QEnterEvent*&>(JNIEnv *, QEnterEvent*&);
-template jobject qtjambi_cast<jobject,QHideEvent*&>(JNIEnv *, QHideEvent*&);
-template jobject qtjambi_cast<jobject,QKeyEvent*&>(JNIEnv *, QKeyEvent*&);
-template jobject qtjambi_cast<jobject,QMouseEvent*&>(JNIEnv *, QMouseEvent*&);
-template jobject qtjambi_cast<jobject,QMoveEvent*&>(JNIEnv *, QMoveEvent*&);
-template jobject qtjambi_cast<jobject,QPaintEvent*&>(JNIEnv *, QPaintEvent*&);
-template jobject qtjambi_cast<jobject,QResizeEvent*&>(JNIEnv *, QResizeEvent*&);
-template jobject qtjambi_cast<jobject,QShowEvent*&>(JNIEnv *, QShowEvent*&);
-template jobject qtjambi_cast<jobject,QTabletEvent*&>(JNIEnv *, QTabletEvent*&);
-template jobject qtjambi_cast<jobject,QPainter*&>(JNIEnv *, QPainter*&);
-template jobject qtjambi_cast<jobject,QPaintEngine*&>(JNIEnv *, QPaintEngine*&);
-
-template jobject qtjambi_cast<jobject,QIcon>(JNIEnv *, QIcon&&);
-template jobject qtjambi_cast<jobject,const QIcon&>(JNIEnv *, const QIcon&);
-template jobject qtjambi_cast<jobject,QColor>(JNIEnv *, QColor&&);
-template jobject qtjambi_cast<jobject,const QColor&>(JNIEnv *, const QColor&);
-template jobject qtjambi_cast<jobject,QTransform>(JNIEnv *, QTransform&&);
-template jobject qtjambi_cast<jobject,const QTransform&>(JNIEnv *, const QTransform&);
-template jobject qtjambi_cast<jobject,QCursor>(JNIEnv *, QCursor&&);
-template jobject qtjambi_cast<jobject,const QCursor&>(JNIEnv *, const QCursor&);
-template jobject qtjambi_cast<jobject,QPainterPath>(JNIEnv *, QPainterPath&&);
-template jobject qtjambi_cast<jobject,const QPainterPath&>(JNIEnv *, const QPainterPath&);
-template jobject qtjambi_cast<jobject,QRegion>(JNIEnv *, QRegion&&);
-template jobject qtjambi_cast<jobject,const QRegion&>(JNIEnv *, const QRegion&);
-template jobject qtjambi_cast<jobject,QBrush>(JNIEnv *, QBrush&&);
-template jobject qtjambi_cast<jobject,const QBrush&>(JNIEnv *, const QBrush&);
-
-template jobject qtjambi_cast<jobject,QGraphicsItem::Extension&>(JNIEnv *, QGraphicsItem::Extension&);
-template jobject qtjambi_cast<jobject,QGraphicsItem::GraphicsItemChange&>(JNIEnv *, QGraphicsItem::GraphicsItemChange&);
-
-template jobject qtjambi_cast<jobject,QGraphicsItemGroup*&>(JNIEnv *, QGraphicsItemGroup*&);
-template jobject qtjambi_cast<jobject,QGraphicsItem*&>(JNIEnv *, QGraphicsItem*&);
-template jobject qtjambi_cast<jobject,const QGraphicsItem*&>(JNIEnv *, const QGraphicsItem*&);
-template jobject qtjambi_cast<jobject,QGraphicsEffect*&>(JNIEnv *, QGraphicsEffect*&);
-template jobject qtjambi_cast<jobject,QGraphicsSceneWheelEvent*&>(JNIEnv *, QGraphicsSceneWheelEvent*&);
-template jobject qtjambi_cast<jobject,const QStyleOptionGraphicsItem*&>(JNIEnv *, const QStyleOptionGraphicsItem*&);
-template jobject qtjambi_cast<jobject,QGraphicsSceneMouseEvent*&>(JNIEnv *, QGraphicsSceneMouseEvent*&);
-template jobject qtjambi_cast<jobject,QGraphicsSceneHoverEvent*&>(JNIEnv *, QGraphicsSceneHoverEvent*&);
-template jobject qtjambi_cast<jobject,QGraphicsSceneDragDropEvent*&>(JNIEnv *, QGraphicsSceneDragDropEvent*&);
-template jobject qtjambi_cast<jobject,QGraphicsSceneContextMenuEvent*&>(JNIEnv *, QGraphicsSceneContextMenuEvent*&);
-
-template QList<QAction*> qtjambi_cast<QList<QAction*>,jobject&>(JNIEnv *, jobject&);
-template jobject qtjambi_cast<jobject,QList<QAction*>>(JNIEnv *, QList<QAction*>&&);
-template jobject qtjambi_cast<jobject,const QList<QAction*>&>(JNIEnv *, const QList<QAction*>&);
-
-template jobject qtjambi_cast<jobject,QImage>(JNIEnv *, QImage&&);
-template jobject qtjambi_cast<jobject,const QImage&>(JNIEnv *, const QImage&);
-
-template jobject qtjambi_cast<jobject,QPixmap>(JNIEnv *, QPixmap&&);
-template jobject qtjambi_cast<jobject,const QPixmap&>(JNIEnv *, const QPixmap&);
-
-template jobject qtjambi_cast<jobject,QFont>(JNIEnv *, QFont&&);
-template jobject qtjambi_cast<jobject,const QFont&>(JNIEnv *, const QFont&);
+#if defined(QLAYOUT_H)
+template QTJAMBIWIDGETS_EXPORT QLayout * qtjambi_cast<QLayout *,jobject &>(JNIEnv *,jobject &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QLayout * &>(JNIEnv *,QLayout * &);
+#endif
+#if defined(QSTYLEOPTION_H)
+template QTJAMBIWIDGETS_EXPORT QStyleOptionGraphicsItem * qtjambi_cast<QStyleOptionGraphicsItem *,QtJambiNativeID &>(QtJambiNativeID &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QStyleOptionFrame * &>(JNIEnv *,QStyleOptionFrame * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QStyleOptionGraphicsItem const * &>(JNIEnv *,QStyleOptionGraphicsItem const * &);
+#endif
+#if defined(QWIDGET_H)
+template QTJAMBIWIDGETS_EXPORT QWidget * qtjambi_cast<QWidget *,QtJambiNativeID &>(QtJambiNativeID &);
+template QTJAMBIWIDGETS_EXPORT QWidget * qtjambi_cast<QWidget *,jobject &>(JNIEnv *,jobject &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QWidget * &>(JNIEnv *,QWidget * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QWidget * const &>(JNIEnv *,QtJambiScope &,QWidget * const &);
+#endif
+#if defined(QGRAPHICSITEM_H) && QT_CONFIG(graphicsview)
+template QTJAMBIWIDGETS_EXPORT QGraphicsItem * qtjambi_cast<QGraphicsItem *,jobject &>(JNIEnv *,jobject &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsItem * &>(JNIEnv *,QGraphicsItem * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsItem const * &>(JNIEnv *,QGraphicsItem const * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsItem::Extension &>(JNIEnv *,QGraphicsItem::Extension &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsItem::GraphicsItemChange &>(JNIEnv *,QGraphicsItem::GraphicsItemChange &);
+#endif
+#if defined(QGRAPHICSSCENEEVENT_H) && QT_CONFIG(graphicsview)
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsSceneContextMenuEvent * &>(JNIEnv *,QGraphicsSceneContextMenuEvent * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsSceneDragDropEvent * &>(JNIEnv *,QGraphicsSceneDragDropEvent * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsSceneHoverEvent * &>(JNIEnv *,QGraphicsSceneHoverEvent * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsSceneMouseEvent * &>(JNIEnv *,QGraphicsSceneMouseEvent * &);
+template QTJAMBIWIDGETS_EXPORT jobject qtjambi_cast<jobject,QGraphicsSceneWheelEvent * &>(JNIEnv *,QGraphicsSceneWheelEvent * &);
+#endif
+#if defined(QLIST_H) && defined(QWIDGET_H)
+template QTJAMBIWIDGETS_EXPORT QList<QWidget *> const & qtjambi_cast<QList<QWidget *> const &,jobject &>(JNIEnv *,QtJambiScope &,jobject &);
+#endif

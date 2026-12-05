@@ -263,10 +263,6 @@ bool PropertyAndMethodCallTest::testMethodCallCustomJavaType(QObject* qobj){
     GETMETHOD_TEST(JObjectWrapper, JObjectWrapper<io::qt::autotests::TestPropertyAndMethodCall::TestQObject::CustomJavaType>, CustomJavaType)
 }
 
-bool PropertyAndMethodCallTest::testMethodCallCustomQtEnum2(QObject* qobj){
-    GETMETHOD_TEST(int, io::qt::autotests::TestPropertyAndMethodCall::TestQObject::CustomQtEnum, CustomQtEnum2)
-}
-
 bool PropertyAndMethodCallTest::testMethodCallExtendedColor(QObject* qobj){
     GETMETHOD_TEST(JObjectWrapper, io::qt::autotests::TestPropertyAndMethodCall::TestQObject::ExtendedColor, ExtendedColor)
 }
@@ -325,10 +321,6 @@ bool PropertyAndMethodCallTest::testFetchPropertyCustomQtInterfaceValue(QObject*
 
 bool PropertyAndMethodCallTest::testFetchPropertyCustomJavaType(QObject* qobj){
     PROPERTY_TEST(JObjectWrapper, JObjectWrapper<io::qt::autotests::TestPropertyAndMethodCall::TestQObject::CustomJavaType>, CustomJavaType)
-}
-
-bool PropertyAndMethodCallTest::testFetchPropertyCustomQtEnum2(QObject* qobj){
-    PROPERTY_TEST(int, io::qt::autotests::TestPropertyAndMethodCall::TestQObject::CustomQtEnum, CustomQtEnum2)
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)

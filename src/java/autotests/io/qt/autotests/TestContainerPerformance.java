@@ -5,9 +5,10 @@ import static io.qt.autotests.generated.ContainerFactory.*;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QList;
@@ -18,9 +19,9 @@ import io.qt.gui.QColor;
 public class TestContainerPerformance extends ApplicationInitializer{
 	
 	private static final int CAPACITY = 50000;
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.", Boolean.getBoolean("enable-performance-tests"));
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("enable-performance-tests"), "Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.");
     	ApplicationInitializer.testInitializeWithWidgets();
     }
 	

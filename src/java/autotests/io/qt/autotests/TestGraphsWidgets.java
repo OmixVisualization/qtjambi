@@ -31,9 +31,8 @@ package io.qt.autotests;
 
 import static io.qt.autotests.TestQuick.loop;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QEventLoop;
 import io.qt.core.QTimer;
@@ -43,16 +42,12 @@ import io.qt.gui.QGuiApplication;
 import io.qt.gui.QIcon;
 import io.qt.quick.widgets.QQuickWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestGraphsWidgets extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     @Test
     public void testGraphWidgets() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.graphs.widgets"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.graphs.widgets"));
     	QGuiApplication.setWindowIcon(new QIcon(":io/qt/autotests/icon.png"));
     	loop = new QEventLoop();
     	QQuickWidget window = new QQuickWidget();

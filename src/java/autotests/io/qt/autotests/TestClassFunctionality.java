@@ -29,12 +29,21 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.lang.ref.*;
 import java.util.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -42,19 +51,15 @@ import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestClassFunctionality extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
-    @Before
+    @BeforeEach
     public void setUp() {
         QApplication.processEvents();
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         QApplication.processEvents();
 
@@ -84,9 +89,10 @@ public class TestClassFunctionality extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testGraphicsSceneDrawItemsInjections() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	UnitTestInitializer.assumeNoArm32Translation("Showing a QGraphicsView");
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         GraphicsSceneSubclassSubclass gsss = new GraphicsSceneSubclassSubclass();
         QGraphicsEllipseItem item1 = new QGraphicsEllipseItem(new QRectF(1.0, 2.0, 3.0, 4.0));
         item1.setZValue(2.0);
@@ -110,15 +116,15 @@ public class TestClassFunctionality extends ApplicationInitializer {
 		    QApplication.processEvents();
         }
 
-        assertTrue(GraphicsSceneSubclassSubclass.items != null);
-        assertTrue(GraphicsSceneSubclassSubclass.options != null);
+        assertNotNull(GraphicsSceneSubclassSubclass.items);
+        assertNotNull(GraphicsSceneSubclassSubclass.options);
         assertEquals(2, GraphicsSceneSubclassSubclass.items.length);
         assertEquals(2, GraphicsSceneSubclassSubclass.options.length);
-        assertTrue(GraphicsSceneSubclassSubclass.items[0] == item2);
-        assertTrue(GraphicsSceneSubclassSubclass.items[1] == item1);
+        assertSame(GraphicsSceneSubclassSubclass.items[0], item2);
+        assertSame(GraphicsSceneSubclassSubclass.items[1], item1);
         
-        assertTrue("item still alive", General.internalAccess.nativeId(GraphicsSceneSubclassSubclass.items[0])!=0);
-        assertTrue("item still alive", General.internalAccess.nativeId(GraphicsSceneSubclassSubclass.items[1])!=0);
+        assertTrue(General.internalAccess.nativeId(GraphicsSceneSubclassSubclass.items[0])!=0, "item still alive");
+        assertTrue(General.internalAccess.nativeId(GraphicsSceneSubclassSubclass.items[1])!=0, "item still alive");
 
         QRectF brect = GraphicsSceneSubclassSubclass.items[0].boundingRect();
         assertEquals(2.0, brect.left(), 0.0001);
@@ -146,8 +152,8 @@ public class TestClassFunctionality extends ApplicationInitializer {
         assertEquals(3.0, brect.width(), 0.0001);
         assertEquals(4.0, brect.height(), 0.0001);
 
-        assertTrue(gsss.firstItem() == item2);
-        assertTrue(gsss.secondItem() == item1);
+        assertSame(gsss.firstItem(), item2);
+        assertSame(gsss.secondItem(), item1);
 
         assertEquals(15, gsss.firstStyleOptionType());
         assertEquals(15, gsss.secondStyleOptionType());
@@ -155,11 +161,11 @@ public class TestClassFunctionality extends ApplicationInitializer {
         assertEquals(1, gsss.secondStyleOptionVersion());
 
         QStyleOption option = gsss.firstStyleOption();
-        assertTrue(option instanceof QStyleOptionGraphicsItem);
+        assertInstanceOf(QStyleOptionGraphicsItem.class, option);
         assertEquals(new QRectF(2,3,4,5), ((QStyleOptionGraphicsItem) option).exposedRect());
 
         option = gsss.secondStyleOption();
-        assertTrue(option instanceof QStyleOptionGraphicsItem);
+        assertInstanceOf(QStyleOptionGraphicsItem.class, option);
         assertEquals(new QRectF(5,7,9,1), ((QStyleOptionGraphicsItem) option).exposedRect());
 
         GraphicsSceneSubclassSubclass.tearDown();
@@ -171,9 +177,9 @@ public class TestClassFunctionality extends ApplicationInitializer {
      * Test that calling a private virtual function gives you an exception
      */
     @SuppressWarnings("deprecation")
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_callPrivateVirtualFunction() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         QTableWidget w = new QTableWidget();
 
         boolean gotException = false;
@@ -277,10 +283,10 @@ public class TestClassFunctionality extends ApplicationInitializer {
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void mocTest() {
     	QMetaObject mo = QMetaObject.forType(MocTest.class);
-    	mo.enumerators().forEach(enm->{
+    	mo.enumerators().forEach(enm->
     		java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, 
 					    		"enumName: "+enm.enumName()+"\n"+
 					    		"type: "+enm.type()+"\n"+
@@ -288,12 +294,10 @@ public class TestClassFunctionality extends ApplicationInitializer {
 					    		"entries: "+Arrays.toString(enm.entries())+"\n"+
 					    		"isFlag: "+enm.isFlag()+"\n"+
 					    		"flags: "+enm.flags(3)+"\n"+
-					    		"name: "+enm.name());
-    	});
-    	mo.constructors().forEach(m->{
+					    		"name: "+enm.name()));
+    	mo.constructors().forEach(m->
     		java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, 
-    				m.returnClassType() + " " + m.methodSignature() + " = " + m.cppMethodSignature() + "\n" + m.toReflectedConstructor());
-    	});
+    				m.returnClassType() + " " + m.methodSignature() + " = " + m.cppMethodSignature() + "\n" + m.toReflectedConstructor()));
     	mo.methods().forEach(m->{
     		if(m.enclosingMetaObject()==mo) {
 	    		switch(m.methodType()) {
@@ -311,9 +315,9 @@ public class TestClassFunctionality extends ApplicationInitializer {
     	});
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_cppAndJavaObjects() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         CustomEvent event1 = new CustomEvent("this is my stuff");
         QResizeEvent event2 = new QResizeEvent(new QSize(101, 102), new QSize(103, 104));
 
@@ -325,14 +329,14 @@ public class TestClassFunctionality extends ApplicationInitializer {
         assertEquals(children.size(), 1);
 
         QObject child = children.get(0);
-        assertTrue(child != null);
-        assertTrue(child instanceof EventReceiver);
-        assertTrue(someQObject == child);
+        assertNotNull(child);
+        assertInstanceOf(EventReceiver.class, child);
+        assertSame(someQObject, child);
 
         EventReceiver receiver = (EventReceiver) child;
-        assertTrue(someQObject == receiver);
+        assertSame(someQObject, receiver);
         assertEquals(receiver.myString, "some stuff");
-        assertTrue(receiver.parent() == parentWidget);
+        assertSame(receiver.parent(), parentWidget);
 
         QApplication.postEvent(receiver, event1);
         QApplication.postEvent(someQObject, event2);
@@ -341,10 +345,8 @@ public class TestClassFunctionality extends ApplicationInitializer {
         assertFalse(receiver.paintEventCastWorked);
         parentWidget.show();
         try{
-	        // CHECKME: This ends up still being false on Linux/Windows.
-	        // MacOSX: This is already true here (not the difference between platforms), show() caused it to happen
-/*	        if(OSInfo.isMacOS() == false)
-	            assertFalse(receiver.paintEventCastWorked);*/
+	        // No assertion on paintEventCastWorked here: on macOS show() already delivers the paint event,
+	        // on other platforms it is still false at this point.
 	        // ensure this gets called at least once (important on MacOSX, otherwise loop will not cause it)
 	        QApplication.processEvents();
 	
@@ -400,9 +402,9 @@ public class TestClassFunctionality extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testDialog() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         String[] childrenClassList = {".QGridLayout",".QLabel",".QComboBox",".QLabel",".QComboBox",".QLabel",".QComboBox",".QPushButton",".QTableWidget",".QLabel", ".QPushButton"};
 
         TestDialog dialog = new TestDialog();
@@ -410,13 +412,13 @@ public class TestClassFunctionality extends ApplicationInitializer {
         int i = 0;
         List<QObject> children = dialog.children();
         for (QObject o : children) {
-    		assertTrue("class at index "+i+" unexpected: "+o.getClass().getName(), o.getClass().getName().endsWith(childrenClassList[i]));
+    		assertTrue(o.getClass().getName().endsWith(childrenClassList[i]), "class at index "+i+" unexpected: "+o.getClass().getName());
             ++i;
         }
         dialog.hide();
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_copyConstructor() {
 		QResource.addClassPath(".");
         QFileInfo file1 = new QFileInfo(":io/qt/autotests/TestClassFunctionality.jar");
@@ -429,7 +431,7 @@ public class TestClassFunctionality extends ApplicationInitializer {
         assertEquals(file2.fileName(), file1.fileName());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_settersAndGetters() {
         QStyleOptionButton so = new QStyleOptionButton();
         assertTrue(so.icon().isNull());
@@ -441,7 +443,7 @@ public class TestClassFunctionality extends ApplicationInitializer {
         so.setText("A travelling salesman walks into a bar");
 
         assertEquals(so.text(), "A travelling salesman walks into a bar");
-        assertTrue(!so.icon().isNull());
+        assertFalse(so.icon().isNull());
 
         so.setIcon(new QIcon());
         assertTrue(so.icon().isNull());
@@ -467,13 +469,11 @@ public class TestClassFunctionality extends ApplicationInitializer {
             assertEquals(b2[i], b_orig[i]);
 
         // Wrong number of entries
-        try {
+        IllegalArgumentException e1 = Assertions.assertThrows(IllegalArgumentException.class, () -> {
             byte b[] = new byte[6];
             uuid.setData4(b);
-            Assert.fail("IllegalArgumentException expected to be thrown.");
-        } catch (IllegalArgumentException e) {
-            assertEquals("Wrong number of elements in array. Found: 6, expected: 8", e.getMessage());
-        }
+        });
+        assertEquals("Wrong number of elements in array. Found: 6, expected: 8", e1.getMessage());
 
         // Make sure it wasn't set after all
         b2 = uuid.data4();
@@ -481,18 +481,16 @@ public class TestClassFunctionality extends ApplicationInitializer {
         for (int i = 0; i < 8; ++i)
             assertEquals(b2[i], b_orig[i]);
 
-        try {
+        IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class, () -> {
             byte b[] = new byte[100];
             uuid.setData4(b);
-            Assert.fail("IllegalArgumentException expected to be thrown.");
-        } catch (IllegalArgumentException e) {
-            assertEquals("Wrong number of elements in array. Found: 100, expected: 8", e.getMessage());
-        }
+        });
+        assertEquals("Wrong number of elements in array. Found: 100, expected: 8", e.getMessage());
     }
 
-    @Test 
+    @org.junit.jupiter.api.Test 
     public void testFinalCallToFixup() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         SpinBoxSubclass sbs = new SpinBoxSubclass();
 
         String returned = sbs.fixup("Thou dost hang canary birds in parlour windows");
@@ -500,9 +498,9 @@ public class TestClassFunctionality extends ApplicationInitializer {
         assertEquals("Thou dost hang canary birds in parlour windows", sbs.my_received_string());
     }
 
-    @Test 
+    @org.junit.jupiter.api.Test 
     public void testFinalCallToValidate() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         SpinBoxSubclass sbs = new SpinBoxSubclass();
 
         QValidator.QValidationData data = new QValidator.QValidationData("dream and you have a sloppy body from being brought to bed of crocuses", 14);
@@ -517,9 +515,9 @@ public class TestClassFunctionality extends ApplicationInitializer {
 
     public QPainter painterReference;
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void resetAfterUseTemporary() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         painterReference = null;
 
         QCalendarWidget w = new QCalendarWidget() {
@@ -532,13 +530,13 @@ public class TestClassFunctionality extends ApplicationInitializer {
         // painter == null passes a temporary C++ painter
         General.callPaintCell(w, null);
 
-        assertTrue(painterReference != null);
-        assertTrue("painterReference deleted", painterReference.isDisposed());
+        assertNotNull(painterReference);
+        assertTrue(painterReference.isDisposed(), "painterReference deleted");
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void resetAfterUseNonTemporary() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         painterReference = null;
 
         QCalendarWidget w = new QCalendarWidget() {
@@ -551,14 +549,14 @@ public class TestClassFunctionality extends ApplicationInitializer {
         QPainter p = new QPainter();
         General.callPaintCell(w, p);
 
-        assertTrue(painterReference != null);
-        assertTrue("painterReference deleted", !painterReference.isDisposed());
+        assertNotNull(painterReference);
+        assertFalse(painterReference.isDisposed(), "painterReference deleted");
         assertEquals(p, painterReference);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void resetAfterUseNull() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         painterReference = new QPainter();
 
         QCalendarWidget w = new QCalendarWidget() {
@@ -570,12 +568,9 @@ public class TestClassFunctionality extends ApplicationInitializer {
 
         General.callPaintCellNull(w);
 
-        assertEquals(null, painterReference);
+        assertNull(painterReference);
     }
 
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestClassFunctionality.class.getName());
-    }
 }
 
 class CustomEvent extends QEvent {

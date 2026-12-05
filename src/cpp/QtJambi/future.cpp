@@ -30,6 +30,8 @@
 #include "pch_p.h"
 #include "qtjambi_cast_future.h"
 #include <QtCore/private/qfutureinterface_p.h>
+#include <QtCore/QThread>
+#include <thread>
 
 Q_LOGGING_CATEGORY(FUTURE_CATEGORY, "io.qt.core.QtFuture", QtWarningMsg)
 
@@ -84,35 +86,35 @@ QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise1,
                                 )
 
 QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise2,
-                                QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;)V)
-                                )
-
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise3,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise4,
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise3,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise5,
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise4,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise6,
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise5,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise7,
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise6,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise8,
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise7,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise9,
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise8,
                                 QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
+                                )
+
+QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithPromise9,
+                                QTJAMBI_REPOSITORY_DEFINE_METHOD(run,(Lio/qt/core/QPromise;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V)
                                 )
 
 QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/core,QtFuture$RunnableWithVoidPromise,
@@ -245,6 +247,9 @@ public:
     inline static const QFutureInterfaceBasePrivate* d_ptr(const QFutureInterfaceBase* future){ return future ? future->d : nullptr; }
     inline static QFutureInterfaceBasePrivate* d_ptr(QFutureInterfaceBase* future){ return future ? future->d : nullptr; }
     inline static QFutureInterfaceBasePrivate* d_ptr(const QSharedPointer<QFutureInterfaceBase>& future){ return future ? future->d : nullptr; }
+    // QFutureInterfaceBase::reportFinished() only switches the state.
+    // QFutureInterface<T>::reportFinished() additionally runs the continuation set by then()/onCanceled()/onFailed().
+    inline static void runContinuation(const QSharedPointer<QFutureInterfaceBase>& future){ if(future && future->d) future->runContinuation(); }
 };
 
 template<>
@@ -280,7 +285,27 @@ struct ReverseFutureCallOut final : public QFutureCallOutInterface{
                                                          m_futureCallOut(futureCallOut) { }
     void postCallOutEvent(const QFutureCallOutEvent &callOutEvent) override;
     void callOutInterfaceDisconnected() override {}
+    void deliverCallOutEvent(const QFutureCallOutEvent &callOutEvent);
     FutureCallOut* m_futureCallOut;
+};
+
+/**
+ * Call-out events another thread could not deliver because the call-out was busy.
+ * They are delivered in order by a helper thread as soon as the call-out is free.
+ * Shared by the call-out and the helper thread, which may outlive the call-out.
+ */
+struct PendingCallOutEvents{
+    struct Event{
+        char direction; // 1: source to target, -1: target to source
+        QFutureCallOutEvent::CallOutType callOutType;
+        int index1;
+        int index2;
+        QString text;
+    };
+    QMutex mutex;
+    QList<Event> events;
+    QAtomicInteger<char> hasEvents;
+    bool draining = false;
 };
 
 struct FutureCallOut final : public QFutureCallOutInterface{
@@ -289,12 +314,24 @@ struct FutureCallOut final : public QFutureCallOutInterface{
     void postCallOutEvent(const QFutureCallOutEvent &callOutEvent) override;
     void callOutInterfaceDisconnected() override {}
     void disconnectFromOutputInterface(bool isReverseEvent);
+    void deliverCallOutEvent(const QFutureCallOutEvent &callOutEvent);
+    bool tryEnter(char direction, const QFutureCallOutEvent &callOutEvent);
+    void leave();
+    static void drainPendingEvents(FutureCallOut* futureCallOut,
+                                   ReverseFutureCallOut* reverseFutureCallOut,
+                                   QSharedPointer<PendingCallOutEvents> pending,
+                                   QSharedPointer<QFutureInterfaceBase> sourceFuture,
+                                   QSharedPointer<QFutureInterfaceBase> targetFuture);
 
     QSharedPointer<QFutureInterfaceBase> m_sourceFuture;
     QSharedPointer<QFutureInterfaceBase> m_targetFuture;
     QtJambiAPI::ResultTranslator m_resultTranslator;
     QtJambiAPI::ResultTranslator m_resultRetranslator;
+    // 0: free, 1: delivering an event from source to target, -1: from target to source
     QAtomicInteger<char> m_blocked;
+    // thread delivering while m_blocked is set: its own echoes are dropped, events of other threads are deferred
+    QAtomicPointer<void> m_blockingThread;
+    QSharedPointer<PendingCallOutEvents> m_pending;
     ReverseFutureCallOut m_reverseFutureCallOut;
     bool m_topLevel;
 };
@@ -305,6 +342,9 @@ FutureCallOut::FutureCallOut(QSharedPointer<QFutureInterfaceBase>&& sourceFuture
       m_targetFuture(std::move(targetFuture)),
       m_resultTranslator(resultTranslator),
       m_resultRetranslator(resultRetranslator),
+      m_blocked(0),
+      m_blockingThread(nullptr),
+      m_pending(new PendingCallOutEvents),
     m_reverseFutureCallOut(this), m_topLevel(false) {
 }
 
@@ -417,18 +457,126 @@ void FutureCallOut::initialize()
     }
 }
 
+bool FutureCallOut::tryEnter(char direction, const QFutureCallOutEvent &callOutEvent){
+    Qt::HANDLE currentThread = QThread::currentThreadId();
+    // while deferred events are pending, events of other threads queue up behind them to keep their order
+    if(!m_pending->hasEvents.loadAcquire() && m_blocked.testAndSetAcquire(0, direction)){
+        m_blockingThread.storeRelease(currentThread);
+        return true;
+    }
+    if(m_blockingThread.loadAcquire()==currentThread){
+        // echo of an event this thread is delivering right now
+        return false;
+    }
+    // Another thread is delivering an event (e.g. suspend() on the target future while the source future finishes).
+    // Dropping this event would lose it (e.g. the target never finishes), waiting for the other thread could deadlock
+    // because both threads hold the mutex of one of the futures. Deferred to a helper thread instead.
+    QSharedPointer<PendingCallOutEvents> pending = m_pending;
+    QMutexLocker locker(&pending->mutex);
+    pending->events << PendingCallOutEvents::Event{direction, callOutEvent.callOutType, callOutEvent.index1, callOutEvent.index2, callOutEvent.text};
+    pending->hasEvents.storeRelease(1);
+    if(!pending->draining){
+        pending->draining = true;
+        std::thread(&FutureCallOut::drainPendingEvents, this, &m_reverseFutureCallOut, pending, m_sourceFuture, m_targetFuture).detach();
+    }
+    return false;
+}
+
+void FutureCallOut::leave(){
+    m_blockingThread.storeRelaxed(nullptr);
+    m_blocked.storeRelease(0);
+}
+
+void FutureCallOut::drainPendingEvents(FutureCallOut* futureCallOut,
+                                       ReverseFutureCallOut* reverseFutureCallOut,
+                                       QSharedPointer<PendingCallOutEvents> pending,
+                                       QSharedPointer<QFutureInterfaceBase> sourceFuture,
+                                       QSharedPointer<QFutureInterfaceBase> targetFuture){
+    QFutureInterfaceBasePrivate* source_d = d_ptr(sourceFuture);
+    QFutureInterfaceBasePrivate* target_d = d_ptr(targetFuture);
+    Qt::HANDLE currentThread = QThread::currentThreadId();
+    int attempts = 0;
+    while(true){
+        PendingCallOutEvents::Event event;
+        {
+            QMutexLocker locker(&pending->mutex);
+            if(pending->events.isEmpty()){
+                pending->hasEvents.storeRelease(0);
+                pending->draining = false;
+                return;
+            }
+            event = pending->events.first();
+        }
+        // Holding the mutex of the future that emitted the event, as Qt does when sending call-out events.
+        // The call-out is only deleted while delivering an event, i.e. with m_blocked set,
+        // and it is disconnected from both futures under their mutexes before.
+        QFutureInterfaceBasePrivate* emitter_d = event.direction>0 ? source_d : target_d;
+        QFutureCallOutInterface* callOut = event.direction>0 ? static_cast<QFutureCallOutInterface*>(futureCallOut) : reverseFutureCallOut;
+        if(!emitter_d){
+            QMutexLocker locker(&pending->mutex);
+            pending->events.clear();
+            pending->hasEvents.storeRelease(0);
+            pending->draining = false;
+            return;
+        }
+        QMutexLocker emitterLocker(&emitter_d->m_mutex);
+        if(!emitter_d->outputConnections.contains(callOut)){
+            // finished and disconnected meanwhile: the call-out may already be deleted
+            emitterLocker.unlock();
+            QMutexLocker locker(&pending->mutex);
+            pending->events.clear();
+            pending->hasEvents.storeRelease(0);
+            pending->draining = false;
+            return;
+        }
+        if(!futureCallOut->m_blocked.testAndSetAcquire(0, event.direction)){
+            // still busy: never wait while holding the future's mutex
+            emitterLocker.unlock();
+            if(++attempts<100)
+                QThread::yieldCurrentThread();
+            else
+                QThread::msleep(1);
+            continue;
+        }
+        attempts = 0;
+        futureCallOut->m_blockingThread.storeRelease(currentThread);
+        {
+            QMutexLocker locker(&pending->mutex);
+            pending->events.removeFirst();
+        }
+        QFutureCallOutEvent callOutEvent(event.callOutType, event.index1, event.index2);
+        callOutEvent.text = event.text;
+        try{
+            if(event.direction>0)
+                futureCallOut->deliverCallOutEvent(callOutEvent); // may delete futureCallOut
+            else
+                reverseFutureCallOut->deliverCallOutEvent(callOutEvent); // may delete futureCallOut
+        }catch(...){
+        }
+    }
+}
+
 void FutureCallOut::postCallOutEvent(const QFutureCallOutEvent &callOutEvent){
-    if(!m_blocked.testAndSetRelaxed(0, 1))
-        return;
+    if(tryEnter(1, callOutEvent))
+        deliverCallOutEvent(callOutEvent);
+}
+
+void FutureCallOut::deliverCallOutEvent(const QFutureCallOutEvent &callOutEvent){
     try{
         switch(callOutEvent.callOutType){
         case QFutureCallOutEvent::Started:
             m_targetFuture->reportStarted();
             break;
-        case QFutureCallOutEvent::Finished:
-            m_targetFuture->reportFinished();
-            disconnectFromOutputInterface(false);
+        case QFutureCallOutEvent::Finished:{
+            QSharedPointer<QFutureInterfaceBase> targetFuture = m_targetFuture;
+            targetFuture->reportFinished();
+            disconnectFromOutputInterface(false); // deletes this
+            // reportFinished() on QFutureInterfaceBase does not run the continuation (unlike QFutureInterface<T>::reportFinished()).
+            // Without this, a then() attached to the translated future before the source finished is never executed.
+            // Disconnected before, so that the continuation cannot trigger reverse call-outs into the source future.
+            QPromise<std::nullptr_t>::runContinuation(targetFuture);
             return;
+        }
         case QFutureCallOutEvent::Canceled:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
             if(m_sourceFuture->hasException()){
@@ -469,10 +617,10 @@ void FutureCallOut::postCallOutEvent(const QFutureCallOutEvent &callOutEvent){
             break;
         }
     }catch(...){
-        m_blocked.storeRelaxed(0);
+        leave();
         throw;
     }
-    m_blocked.storeRelaxed(0);
+    leave();
 }
 
 void FutureCallOut::disconnectFromOutputInterface(bool isReverseEvent)
@@ -511,17 +659,24 @@ void FutureCallOut::disconnectFromOutputInterface(bool isReverseEvent)
 }
 
 void ReverseFutureCallOut::postCallOutEvent(const QFutureCallOutEvent &callOutEvent){
-    if(!m_futureCallOut->m_blocked.testAndSetRelaxed(0, -1))
-        return;
+    if(m_futureCallOut->tryEnter(-1, callOutEvent))
+        deliverCallOutEvent(callOutEvent);
+}
+
+void ReverseFutureCallOut::deliverCallOutEvent(const QFutureCallOutEvent &callOutEvent){
     try{
         switch(callOutEvent.callOutType){
         case QFutureCallOutEvent::Started:
             m_futureCallOut->m_sourceFuture->reportStarted();
             break;
-        case QFutureCallOutEvent::Finished:
-            m_futureCallOut->m_sourceFuture->reportFinished();
-            m_futureCallOut->disconnectFromOutputInterface(true);
+        case QFutureCallOutEvent::Finished:{
+            QSharedPointer<QFutureInterfaceBase> sourceFuture = m_futureCallOut->m_sourceFuture;
+            sourceFuture->reportFinished();
+            m_futureCallOut->disconnectFromOutputInterface(true); // deletes m_futureCallOut and this
+            // see FutureCallOut::deliverCallOutEvent
+            QPromise<std::nullptr_t>::runContinuation(sourceFuture);
             return;
+        }
         case QFutureCallOutEvent::Canceled:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
             if(m_futureCallOut->m_targetFuture->hasException()){
@@ -564,10 +719,10 @@ void ReverseFutureCallOut::postCallOutEvent(const QFutureCallOutEvent &callOutEv
             break;
         }
     }catch(...){
-        m_futureCallOut->m_blocked.storeRelaxed(0);
+        m_futureCallOut->leave();
         throw;
     }
-    m_futureCallOut->m_blocked.storeRelaxed(0);
+    m_futureCallOut->leave();
 }
 
 jobject QtJambiAPI::convertQFutureWatcherToJavaObject(JNIEnv* env, const QFutureWatcherBase* futureWatcher,
@@ -687,28 +842,43 @@ std::unique_ptr<QFutureInterfaceBase> QtJambiAPI::getQFutureInterfaceFromQFuture
     }
 }
 
-void findParents(QList<QFutureInterfaceBase*>& parents, QFutureInterfaceBasePrivate* source_d){
-    QList<QFutureInterfaceBase*> _parents;
+static bool containsFuture(const QList<QSharedPointer<QFutureInterfaceBase>>& futures, const QFutureInterfaceBase* future){
+    for(const QSharedPointer<QFutureInterfaceBase>& f : futures){
+        if(f.get()==future)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Collects the futures connected to source_d by call-outs (parents[0]: the top level one).
+ * Strong references are taken while holding the mutex of the future whose connections are read:
+ * another thread may finish the chain meanwhile and delete the call-outs (and with them their futures)
+ * as soon as the mutex is released. With raw pointers the next level could lock the mutex of a deleted future.
+ */
+static void findParents(QList<QSharedPointer<QFutureInterfaceBase>>& parents, QFutureInterfaceBasePrivate* source_d){
+    QList<QSharedPointer<QFutureInterfaceBase>> _parents;
     {
+        // a call-out is replaced in outputConnections under this mutex before it is deleted
         QMutexLocker lock(&source_d->m_mutex);
         if(!source_d->outputConnections.isEmpty()){
             for(int i=0; i<source_d->outputConnections.size(); ++i){
                 if(ReverseFutureCallOut* rco = dynamic_cast<ReverseFutureCallOut*>(source_d->outputConnections[i])){
                     if(rco->m_futureCallOut->m_topLevel)
-                        parents[0] = rco->m_futureCallOut->m_sourceFuture.get();
+                        parents[0] = rco->m_futureCallOut->m_sourceFuture;
                     else
-                        _parents << rco->m_futureCallOut->m_sourceFuture.get();
+                        _parents << rco->m_futureCallOut->m_sourceFuture;
                 }else if(FutureCallOut* rco = dynamic_cast<FutureCallOut*>(source_d->outputConnections[i])){
                     if(rco->m_topLevel)
-                        parents[0] = rco->m_sourceFuture.get();
+                        parents[0] = rco->m_sourceFuture;
                     else
-                        _parents << rco->m_targetFuture.get();
+                        _parents << rco->m_targetFuture;
                 }
             }
         }
     }
-    for(QFutureInterfaceBase* base : std::as_const(_parents)){
-        if(!parents.contains(base)){
+    for(const QSharedPointer<QFutureInterfaceBase>& base : std::as_const(_parents)){
+        if(!containsFuture(parents, base.get())){
             if(QFutureInterfaceBasePrivate* base_d = d_ptr(base)){
                 parents << base;
                 findParents(parents, base_d);
@@ -717,31 +887,31 @@ void findParents(QList<QFutureInterfaceBase*>& parents, QFutureInterfaceBasePriv
     }
 }
 
-QFutureInterfaceBase* QtJambiAPI::translateQFutureInterface(QSharedPointer<QFutureInterfaceBase>&& sourceFuture, QSharedPointer<QFutureInterfaceBase>&& targetFuture, ResultTranslator resultTranslator, ResultTranslator resultRetranslator, FutureInterfaceTypeTest futureInterfaceTypeTest){
+QSharedPointer<QFutureInterfaceBase> QtJambiAPI::translateQFutureInterfaceShared(QSharedPointer<QFutureInterfaceBase>&& sourceFuture, QSharedPointer<QFutureInterfaceBase>&& targetFuture, ResultTranslator resultTranslator, ResultTranslator resultRetranslator, FutureInterfaceTypeTest futureInterfaceTypeTest){
     if(QFutureInterfaceBasePrivate* source_d = d_ptr(sourceFuture)){
         // in case of QFuture<QVariant> -> QFuture<T1> -> QFuture<QVariant>
         // don't use top-level base because QFuture<QVariant> could represent QFuture<T2>
         if(!isVariantFutureInterface(targetFuture.get())){
-            QList<QFutureInterfaceBase*> parents;
-            parents << nullptr; // representing the top level element
-            parents << sourceFuture.get();
+            QList<QSharedPointer<QFutureInterfaceBase>> parents;
+            parents << QSharedPointer<QFutureInterfaceBase>(); // representing the top level element
+            parents << sourceFuture;
             findParents(parents, source_d);
             parents.takeAt(1); // taking sourceFuture
-            QFutureInterfaceBase* topLevel = parents.takeAt(0);
-            if(topLevel && futureInterfaceTypeTest(topLevel))
+            QSharedPointer<QFutureInterfaceBase> topLevel = parents.takeAt(0);
+            if(topLevel && futureInterfaceTypeTest(topLevel.get()))
                 return topLevel;
-            for(QFutureInterfaceBase* base : std::as_const(parents)){
-                if(futureInterfaceTypeTest(base)){
+            for(const QSharedPointer<QFutureInterfaceBase>& base : std::as_const(parents)){
+                if(futureInterfaceTypeTest(base.get())){
                     return base;
                 }
             }
-            if(topLevel && topLevel!=sourceFuture.get() && !isVariantFutureInterface(targetFuture.get())){
-                if(!isVariantFutureInterface(topLevel)){
+            if(topLevel && topLevel.get()!=sourceFuture.get() && !isVariantFutureInterface(targetFuture.get())){
+                if(!isVariantFutureInterface(topLevel.get())){
                     // take the top level element
                     return topLevel;
                 }
                 if(isVariantFutureInterface(sourceFuture.get())){
-                    if(QFutureInterface<QVariant>* topLevelVariant = asVariantFutureInterface(topLevel)){
+                    if(QFutureInterface<QVariant>* topLevelVariant = asVariantFutureInterface(topLevel.get())){
                         sourceFuture = QSharedPointer<QFutureInterfaceBase>(new QFutureInterface<QVariant>(*topLevelVariant));
                     }
                 }
@@ -749,7 +919,13 @@ QFutureInterfaceBase* QtJambiAPI::translateQFutureInterface(QSharedPointer<QFutu
         }
         (new FutureCallOut(std::move(sourceFuture), std::move(targetFuture), resultTranslator, resultRetranslator))->initialize();
     }
-    return nullptr;
+    return {};
+}
+
+// kept for binaries built against former headers; the result is owned by the call-out chain
+// and may be deleted when another thread finishes the chain, see translateQFutureInterfaceShared
+QFutureInterfaceBase* QtJambiAPI::translateQFutureInterface(QSharedPointer<QFutureInterfaceBase>&& sourceFuture, QSharedPointer<QFutureInterfaceBase>&& targetFuture, ResultTranslator resultTranslator, ResultTranslator resultRetranslator, FutureInterfaceTypeTest futureInterfaceTypeTest){
+    return translateQFutureInterfaceShared(std::move(sourceFuture), std::move(targetFuture), resultTranslator, resultRetranslator, futureInterfaceTypeTest).get();
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0) && QT_VERSION < QT_VERSION_CHECK(6, 5, 0)

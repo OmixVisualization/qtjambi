@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QNativePointer;
 import io.qt.QtClassInfo;
@@ -50,14 +51,15 @@ import io.qt.core.QTimer;
 
 public class TestActiveX extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+    	assumeNotAndroid("ActiveX");
     	ApplicationInitializer.testInitializeWithWidgets();
     	try {
 			QAxWidget.staticMetaObject.hashCode();
 		} catch (Error e) {
 			if(e.getMessage().startsWith("Cannot mix incompatible Qt library."))
-				Assume.assumeNoException(e.getMessage(), e);
+				throw new org.opentest4j.TestAbortedException(e.getMessage(), e);
 			else throw e;
 		}
     }
@@ -88,59 +90,27 @@ public class TestActiveX extends ApplicationInitializer {
 	
 	@Test
     public void testSubclassing() {
-		Assert.assertEquals(QMetaObject.forType(QAxWidget.class), QAxWidget.staticMetaObject);
-		Assert.assertEquals(QMetaObject.forType(QAxObject.class), QAxObject.staticMetaObject);
-		Assert.assertEquals(QMetaObject.forType(QAxScriptEngine.class), QAxScriptEngine.staticMetaObject);
-		Assert.assertEquals(QMetaObject.forType(AxWidgetSubclass1.class), QAxWidget.staticMetaObject);
+		Assertions.assertEquals(QMetaObject.forType(QAxWidget.class), QAxWidget.staticMetaObject);
+		Assertions.assertEquals(QMetaObject.forType(QAxObject.class), QAxObject.staticMetaObject);
+		Assertions.assertEquals(QMetaObject.forType(QAxScriptEngine.class), QAxScriptEngine.staticMetaObject);
+		Assertions.assertEquals(QMetaObject.forType(AxWidgetSubclass1.class), QAxWidget.staticMetaObject);
 		new AxWidgetSubclass1();
-		try {
-			QMetaObject.forType(AxWidgetSubclass2.class);
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot define signals in class io.qt.autotests.TestActiveX.AxWidgetSubclass2 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			new AxWidgetSubclass2();
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot define signals in class io.qt.autotests.TestActiveX.AxWidgetSubclass2 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			QMetaObject.forType(AxWidgetSubclass3.class);
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass3 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			new AxWidgetSubclass3();
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass3 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			QMetaObject.forType(AxWidgetSubclass4.class);
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass4 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			new AxWidgetSubclass4();
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass4 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			QMetaObject.forType(AxWidgetSubclass5.class);
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot add @QtClassInfo to class io.qt.autotests.TestActiveX.AxWidgetSubclass5 because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			new AxWidgetSubclass5();
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot add @QtClassInfo to class io.qt.autotests.TestActiveX.AxWidgetSubclass5 because it extends type with dynamic meta object.", e.getMessage());
-		}
+		UnsupportedOperationException e1 = Assertions.assertThrows(UnsupportedOperationException.class, () -> QMetaObject.forType(AxWidgetSubclass2.class));
+		Assertions.assertEquals("Cannot define signals in class io.qt.autotests.TestActiveX.AxWidgetSubclass2 because it extends type with dynamic meta object.", e1.getMessage());
+		UnsupportedOperationException e2 = Assertions.assertThrows(UnsupportedOperationException.class, () -> new AxWidgetSubclass2());
+		Assertions.assertEquals("Cannot define signals in class io.qt.autotests.TestActiveX.AxWidgetSubclass2 because it extends type with dynamic meta object.", e2.getMessage());
+		UnsupportedOperationException e3 = Assertions.assertThrows(UnsupportedOperationException.class, () -> QMetaObject.forType(AxWidgetSubclass3.class));
+		Assertions.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass3 because it extends type with dynamic meta object.", e3.getMessage());
+		UnsupportedOperationException e4 = Assertions.assertThrows(UnsupportedOperationException.class, () -> new AxWidgetSubclass3());
+		Assertions.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass3 because it extends type with dynamic meta object.", e4.getMessage());
+		UnsupportedOperationException e5 = Assertions.assertThrows(UnsupportedOperationException.class, () -> QMetaObject.forType(AxWidgetSubclass4.class));
+		Assertions.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass4 because it extends type with dynamic meta object.", e5.getMessage());
+		UnsupportedOperationException e6 = Assertions.assertThrows(UnsupportedOperationException.class, () -> new AxWidgetSubclass4());
+		Assertions.assertEquals("Cannot define properties and invokable methods in class io.qt.autotests.TestActiveX.AxWidgetSubclass4 because it extends type with dynamic meta object.", e6.getMessage());
+		UnsupportedOperationException e7 = Assertions.assertThrows(UnsupportedOperationException.class, () -> QMetaObject.forType(AxWidgetSubclass5.class));
+		Assertions.assertEquals("Cannot add @QtClassInfo to class io.qt.autotests.TestActiveX.AxWidgetSubclass5 because it extends type with dynamic meta object.", e7.getMessage());
+		UnsupportedOperationException e = Assertions.assertThrows(UnsupportedOperationException.class, () -> new AxWidgetSubclass5());
+		Assertions.assertEquals("Cannot add @QtClassInfo to class io.qt.autotests.TestActiveX.AxWidgetSubclass5 because it extends type with dynamic meta object.", e.getMessage());
 	}
 	
 	@Test
@@ -155,32 +125,32 @@ public class TestActiveX extends ApplicationInitializer {
     	QAxWidget widget = new QAxWidget();
     	widget.setControl("{6bf52a52-394a-11d3-b153-00c04f79faa6}");
     	QMetaMethod msignal = widget.metaObject().method("PlaylistChange(IDispatch*,WMPPlaylistChangeEventType)");
-    	Assert.assertTrue(msignal!=null);
+    	Assertions.assertNotNull(msignal);
     	QMetaObject.AbstractSignal signal = msignal.toSignal(widget);
-    	Assert.assertTrue(signal instanceof QMetaObject.AbstractPrivateSignal2);
+    	Assertions.assertInstanceOf(QMetaObject.AbstractPrivateSignal2.class, signal);
     	QMetaType.GenericObject[] playlistChangeArgs1 = {null};
     	QNativePointer[] playlistChangeArgs2 = {null};
     	((QMetaObject.AbstractPrivateSignal2<?,?>)signal).connect((a,b)->{
     		playlistChangeArgs1[0] = (QMetaType.GenericObject)a;
     		playlistChangeArgs2[0] = (QNativePointer)b;
-        	Assert.assertFalse(playlistChangeArgs1[0].isDisposed());
-        	Assert.assertFalse(playlistChangeArgs2[0].isNull());
+        	Assertions.assertFalse(playlistChangeArgs1[0].isDisposed());
+        	Assertions.assertFalse(playlistChangeArgs2[0].isNull());
     	});
     	msignal = widget.metaObject().method("PlayStateChange(int)");
-    	Assert.assertTrue(msignal!=null);
+    	Assertions.assertNotNull(msignal);
     	signal = msignal.toSignal(widget);
-    	Assert.assertTrue(signal instanceof QMetaObject.AbstractPrivateSignal1);
+    	Assertions.assertInstanceOf(QMetaObject.AbstractPrivateSignal1.class, signal);
     	((QMetaObject.AbstractPrivateSignal1<?>)signal).connect((a)->{
-    		Assert.assertTrue(a instanceof Integer);
+    		Assertions.assertInstanceOf(Integer.class, a);
 		});
     	msignal = widget.metaObject().method("CurrentItemChange(IDispatch*)");
-    	Assert.assertTrue(msignal!=null);
+    	Assertions.assertNotNull(msignal);
     	signal = msignal.toSignal(widget);
-    	Assert.assertTrue(signal instanceof QMetaObject.AbstractPrivateSignal1);
+    	Assertions.assertInstanceOf(QMetaObject.AbstractPrivateSignal1.class, signal);
     	QMetaType.GenericObject[] currentItemChangeArgs1 = {null};
     	((QMetaObject.AbstractPrivateSignal1<?>)signal).connect((a)->{
     		currentItemChangeArgs1[0] = (QMetaType.GenericObject)a;
-        	Assert.assertFalse(currentItemChangeArgs1[0].isDisposed());
+        	Assertions.assertFalse(currentItemChangeArgs1[0].isDisposed());
 		});
     	QMetaMethod mtd = widget.metaObject().method("SetURL", String.class);
     	mtd.invoke(widget, "https://cdn2.hubspot.net/hubfs/149513/_website/QtV2/herovideo-0.4-smaller_1_shorter.mp4");
@@ -188,14 +158,10 @@ public class TestActiveX extends ApplicationInitializer {
     	QTimer.singleShot(1500, QCoreApplication::quit);
     	QCoreApplication.exec();
     	if(playlistChangeArgs1[0]!=null)
-    		Assert.assertTrue(playlistChangeArgs1[0].isDisposed());
+    		Assertions.assertTrue(playlistChangeArgs1[0].isDisposed());
     	if(playlistChangeArgs2[0]!=null)
-    		Assert.assertTrue(playlistChangeArgs2[0].isNull());
+    		Assertions.assertTrue(playlistChangeArgs2[0].isNull());
     	if(currentItemChangeArgs1[0]!=null)
-    		Assert.assertTrue(currentItemChangeArgs1[0].isDisposed());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestActiveX.class.getName());
+    		Assertions.assertTrue(currentItemChangeArgs1[0].isDisposed());
     }
 }

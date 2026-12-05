@@ -357,7 +357,10 @@ public class OSInfo
     private static final Map<String,OSInfo> osInfos = Collections.synchronizedMap(new TreeMap<>());
     
     public static OSInfo instance(Project project) {
-    	return osInfos.get(project.getProperty("qtjambi.osinfo"));
+    	String id = project==null ? null : project.getProperty("qtjambi.osinfo");
+    	OSInfo result = id==null ? null : osInfos.get(id);
+    	// no configuration run in this ant (e.g. only ant on an ssh host): this machine
+    	return result!=null ? result : new OSInfo();
 	}
     
     public static void cleanupOSInfo(Project project) {

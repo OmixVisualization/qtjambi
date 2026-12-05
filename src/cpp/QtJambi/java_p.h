@@ -35,11 +35,6 @@
 #include "javaapi.h"
 #include "jnienvironment.h"
 
-#define QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD_QT5(field)
-#define QTJAMBI_REPOSITORY_DEFINE_FIELD_QT5(name,sig)
-#define QTJAMBI_REPOSITORY_DECLARE_LONG_FIELD_QT5(field)
-#define QTJAMBI_REPOSITORY_DEFINE_FIELD_QT5(name,sig)
-#define QTJAMBI_REPOSITORY_DEFINE_LONG_FIELD_QT5(name)
 #define QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD_QT6(field) QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD(field)
 #define QTJAMBI_REPOSITORY_DECLARE_LONG_FIELD_QT6(field) QTJAMBI_REPOSITORY_DECLARE_LONG_FIELD(field)
 #define QTJAMBI_REPOSITORY_DEFINE_FIELD_QT6(name,sig) QTJAMBI_REPOSITORY_DEFINE_FIELD(name,sig)
@@ -87,20 +82,28 @@ namespace Java{
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QUnhandledException,
                                          QTJAMBI_REPOSITORY_DECLARE_THROWABLE_CONSTRUCTOR()
                                          )
-        QTJAMBI_REPOSITORY_DECLARE_CLASS(QFunctionPointer,)
+        QTJAMBI_REPOSITORY_DECLARE_CLASS(QFunctionPointer,
+                                         QTJAMBI_REPOSITORY_DECLARE_CONSTRUCTOR()
+                                         QTJAMBI_REPOSITORY_DECLARE_OBJECT_WRITABLE_FIELD(__rcOwner)
+                                         QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD(__rcFunction)
+                                         QTJAMBI_REPOSITORY_DECLARE_CLASS_FIELD(__rcInterface))
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QFunctionPointerUtil,
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(createProxy)
-                                         QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(createCallbackProxy)
-                                         QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(registerCleanup))
+                                         QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(createOwnedProxy)
+                                         QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(createCallbackHandler))
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QFunctionPointerUtil$CppToJavaInvocationHandler,
-                                         QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD(proxy)
-                                         QTJAMBI_REPOSITORY_DECLARE_LONG_WRITABLE_FIELD(peer))
+                                         QTJAMBI_REPOSITORY_DECLARE_LONG_WRITABLE_FIELD(peer)
+                                         QTJAMBI_REPOSITORY_DECLARE_OBJECTARRAY_FIELD(argumentTypes)
+                                         QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD(returnType)
+                                         QTJAMBI_REPOSITORY_DECLARE_BOOLEAN_FIELD(isVarArgs)
+                                         QTJAMBI_REPOSITORY_DECLARE_OBJECT_METHOD(call))
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QGenericArgumentType,
                                          QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD(metaType)
                                          QTJAMBI_REPOSITORY_DECLARE_CLASS_FIELD(classType)
                                          QTJAMBI_REPOSITORY_DECLARE_INT_FIELD(pointerOrReference))
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QGenericArgument,
                                          QTJAMBI_REPOSITORY_DECLARE_OBJECT_FIELD(value)
+                                         QTJAMBI_REPOSITORY_DECLARE_BOOLEAN_FIELD(variadic)
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(metaType))
         QTJAMBI_REPOSITORY_DECLARE_CLASS(AbstractSpan,
                                          QTJAMBI_REPOSITORY_DECLARE_VOID_METHOD(commit))
@@ -212,6 +215,7 @@ namespace Java{
 
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QtMessageHandler,
                                          QTJAMBI_REPOSITORY_DECLARE_VOID_METHOD(accept))
+        QTJAMBI_REPOSITORY_DECLARE_EMPTY_CLASS(QtMessageHandler$Impl$ConcreteWrapper)
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QLogging,
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(acceptInstalled)
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(shutdown))
@@ -488,11 +492,12 @@ namespace Java{
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(releaseWeakGlobalReference)
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(getWeakGlobalReference)
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(findInterfaceLink)
-                                     QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(findAndAssignInterfaceLink)
-                                 )
+                                     QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(findAndAssignInterfaceLink)                                 )
         QTJAMBI_REPOSITORY_DECLARE_CLASS(NativeUtility$NativeLink,
+                                     QTJAMBI_REPOSITORY_DECLARE_LONG_WRITABLE_FIELD(native__id)
                                      QTJAMBI_REPOSITORY_DECLARE_VOID_METHOD(initialize)
                                      QTJAMBI_REPOSITORY_DECLARE_VOID_METHOD(detach)
+                                     QTJAMBI_REPOSITORY_DECLARE_VOID_METHOD(detachBorrowed)
                                      QTJAMBI_REPOSITORY_DECLARE_VOID_METHOD(reset)
                                      QTJAMBI_REPOSITORY_DECLARE_LONG_METHOD(nativeId)
                                      QTJAMBI_REPOSITORY_DECLARE_OBJECT_METHOD(get)
@@ -501,6 +506,7 @@ namespace Java{
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(getForID)
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(resetForID)
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(detachForID)
+                                     QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(detachBorrowedForID)
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_BOOLEAN_METHOD(takeOwnershipForID)
                                      QTJAMBI_REPOSITORY_DECLARE_STATIC_BOOLEAN_METHOD(releaseOwnershipForID))
         QTJAMBI_REPOSITORY_DECLARE_CLASS(NativeUtility$Object,
@@ -558,7 +564,6 @@ namespace Java{
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(clear)
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_BOOLEAN_METHOD(isNativeDeployment)
                                          QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(pluginPaths)
-                                         QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(extractContainerAccessLib)
                                          )
 
         QTJAMBI_REPOSITORY_DECLARE_CLASS(ReferenceUtility$RCList,
@@ -895,33 +900,6 @@ namespace Java{
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QInstanceMemberSignals$Signal9Default9,
                                          QTJAMBI_REPOSITORY_DECLARE_CONSTRUCTOR())
         QTJAMBI_REPOSITORY_DECLARE_CLASS(QtObject$QPrivateConstructor,)
-    }
-
-    namespace JNA{
-        QTJAMBI_REPOSITORY_DECLARE_CLASS(Native,
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(setProtected)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(invokeStructure)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_LONG_METHOD(createNativeCallback)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(freeNativeCallback)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_LONG_METHOD(ffi_prep_cif)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(ffi_call)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_LONG_METHOD(ffi_prep_closure)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_VOID_METHOD(ffi_free_closure)
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_LONG_METHOD(free)
-                    )
-        QTJAMBI_REPOSITORY_DECLARE_CLASS(Function,
-                      QTJAMBI_REPOSITORY_DECLARE_STATIC_OBJECT_METHOD(getFunction)
-                      QTJAMBI_REPOSITORY_DECLARE_OBJECT_METHOD(invoke))
-        QTJAMBI_REPOSITORY_DECLARE_CLASS(Pointer,
-                      QTJAMBI_REPOSITORY_DECLARE_CONSTRUCTOR()
-                      QTJAMBI_REPOSITORY_DECLARE_LONG_FIELD(peer))
-        QTJAMBI_REPOSITORY_DECLARE_CLASS(Structure,)
-        QTJAMBI_REPOSITORY_DECLARE_CLASS(CallbackProxy,
-                      QTJAMBI_REPOSITORY_DECLARE_OBJECT_METHOD(callbackMethod)
-                      QTJAMBI_REPOSITORY_DECLARE_METHOD_ID(callbackMethod)
-                      QTJAMBI_REPOSITORY_DECLARE_OBJECTARRAY_METHOD(getParameterTypes)
-                      QTJAMBI_REPOSITORY_DECLARE_CLASS_METHOD(getReturnType)
-                    )
     }
 
 #ifdef Q_OS_ANDROID

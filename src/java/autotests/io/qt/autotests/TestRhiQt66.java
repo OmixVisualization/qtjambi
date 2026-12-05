@@ -28,11 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.qt.gui.rhi.QRhiReadbackResult;
+
+import org.junit.jupiter.api.Test;
 import io.qt.gui.rhi.QRhiScissor;
 import io.qt.gui.rhi.QRhiViewport;
 import io.qt.gui.rhi.QShaderDescription;
@@ -42,7 +43,7 @@ public class TestRhiQt66 extends ApplicationInitializer{
 	@Test
     public void test() {
 		QRhiReadbackResult value = new QRhiReadbackResult();
-		assertEquals(null, value.completed());
+		assertNull(value.completed());
 		QRhiReadbackResult.CompletedFunction cf = ()->{};
 		value.setCompleted(cf);
 		assertEquals(cf, value.completed());

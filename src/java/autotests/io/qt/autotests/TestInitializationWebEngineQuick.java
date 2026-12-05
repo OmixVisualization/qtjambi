@@ -29,10 +29,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QByteArray;
 import io.qt.core.QCoreApplication;
@@ -53,29 +53,30 @@ import io.qt.webengine.core.QWebEngineSettings;
 public class TestInitializationWebEngineQuick extends UnitTestInitializer {
     @Test
     public void initialize() {
+    	assumeNotAndroid("QtWebEngine");
     	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
     			&& "x86_64".equals(System.getProperty("os.arch").toLowerCase())
     			&& QLibraryInfo.version().compareTo(new QVersionNumber(6,5,4))>=0) {
-    		Assert.assertTrue("env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64", "0".equals(System.getenv("SYSTEM_VERSION_COMPAT")));
+			Assertions.assertEquals("0", System.getenv("SYSTEM_VERSION_COMPAT"), "env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64");
     	}
     	{
-	    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.webengine.quick"));
+	    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.webengine.quick"));
 	        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
 	        io.qt.webengine.quick.QtWebEngineQuick.initialize();
 	    	QGuiApplication.initialize(new String[0]);
 	    	QGuiApplication.setWindowIcon(new QIcon(":io/qt/autotests/icon.png"));
 	    	QLogging.qInstallLoggingMessageHandler(QtMsgType.QtWarningMsg);
-	    	assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
-	    	assumeTrue("global share context not available.", QOpenGLContext.globalShareContext()!=null);
+	    	assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
+	    	assumeTrue(QOpenGLContext.globalShareContext()!=null, "global share context not available.");
 	    	QWebEngineProfile.defaultProfile().settings().setAttribute(QWebEngineSettings.WebAttribute.PluginsEnabled, true);
 	        QWebEngineProfile.defaultProfile().settings().setAttribute(QWebEngineSettings.WebAttribute.DnsPrefetchEnabled, true);
 	        QWebEngineProfile.defaultProfile().setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies);
 	        QQmlApplicationEngine engine = new QQmlApplicationEngine();
 	    	engine.loadData(new QByteArray("import QtWebEngine\nWebEngineView{\n"
-	    			+ "url: \"http://info.cern.ch/\"\n"
+	    			+ "url: \"chrome://qt/\"\n" // internal page, no internet access required
 	    			+ "}"));
 	        QList<QObject> rootObjects = engine.rootObjects();
-	        Assert.assertTrue(rootObjects.get(0)!=null);
+	        Assertions.assertNotNull(rootObjects.get(0));
 	        QTimer.singleShot(500, QGuiApplication.instance(), QGuiApplication::quit);
 	    	QGuiApplication.exec();
 	    	engine.dispose();

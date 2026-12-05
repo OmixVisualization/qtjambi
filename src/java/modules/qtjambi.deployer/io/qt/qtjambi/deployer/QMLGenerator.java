@@ -29,39 +29,26 @@
 ****************************************************************************/
 package io.qt.qtjambi.deployer;
 
+import static io.qt.qtjambi.deployer.NativeLibraries.isCompatible;
+
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
 
 import io.qt.core.QCommandLineOption;
 import io.qt.core.QCommandLineParser;
-import io.qt.core.QDir;
 import io.qt.core.QStringList;
 
 final class QMLGenerator {
@@ -117,85 +104,12 @@ final class QMLGenerator {
         
         List<Map.Entry<String,URL>> libraries = new ArrayList<>();
         if(parser.isSet(qmlLibraryOption)) {
-        	String[] libinfo = parser.value(qmlLibraryOption).split(File.pathSeparator);
-			if(libinfo.length==2){
-				File libFile = new File(libinfo[1]);
-				if(!libFile.isFile()) {
-					throw new Error("Specified jarimport library does not exist: "+libinfo[1]);
-				}
-				libraries.add(new SimpleEntry<>(libinfo[0], libFile.toURI().toURL()));
-			}else {
-				String os = null;
-				if(libinfo[0].endsWith(".dll")) {
-					os = "windows";
-				}else if(libinfo[0].endsWith(".dylib")) {
-					os = "macos";
-                }else if(libinfo[0].endsWith("_x86_64.so")) {
-                    os = "android-x64";
-                }else if(libinfo[0].endsWith("_x86.so")) {
-                    os = "android-x86";
-                }else if(libinfo[0].endsWith("_arm64-v8a.so")) {
-                    os = "android-arm64";
-                }else if(libinfo[0].endsWith("_armeabi-v7a.so")) {
-                    os = "android-arm";
-				}else if(libinfo[0].endsWith(".so")) {
-					os = "linux_unix";
-				}
-				if(os!=null) {
-					File libFile = new File(libinfo[0]);
-					if(!libFile.isFile()) {
-						throw new Error("Specified jarimport library does not exist: "+libinfo[0]);
-					}
-					libraries.add(new SimpleEntry<>(os, libFile.toURI().toURL()));
-				}else {
-					throw new Error("Unable to determine platform for library "+libinfo[0]+". Please use --jarimport=<platform>"+File.pathSeparatorChar+"<path to jarimport library>");
-				}
-			}
+			libraries.addAll(NativeLibraries.fromOption(parser.value(qmlLibraryOption), "jarimport", "jarimport"));
         }else if(parser.isSet(qmlLibraryLocationOption)) {
-        	QDir location = new QDir(parser.value(qmlLibraryLocationOption));
             if(isDebug==null){
                 throw new Error("Please specify --configuration=debug or --configuration=release prior to --jarimport-location");
             }
-			for(String entry : location.entryList(QDir.Filter.Files)) {
-                String os = null;
-                if(isDebug){
-                    if(entry.equals("jarimportd.dll")) {
-                        os = "windows";
-                    }else if(entry.equals("libjarimport_debug.dylib") || entry.equals("libjarimport.dylib")) {
-                        os = "macos";
-                    }else if(entry.equals("libjarimport_debug_x86_64.so") || entry.equals("libjarimport_x86_64.so")) {
-                        os = "android-x64";
-                    }else if(entry.equals("libjarimport_debug_x86.so") || entry.equals("libjarimport_x86.so")) {
-                        os = "android-x86";
-                    }else if(entry.equals("libjarimport_debug_arm64-v8a.so") || entry.equals("libjarimport_arm64-v8a.so")) {
-                        os = "android-arm64";
-                    }else if(entry.equals("libjarimport_debug_armeabi-v7a.so") || entry.equals("libjarimport_armeabi-v7a.so")) {
-                        os = "android-arm";
-                    }else if(entry.equals("libjarimport_debug.so") || entry.equals("libjarimport.so")) {
-                        os = "linux_unix";
-                    }
-                }else{
-                    if(entry.equals("jarimport.dll")) {
-                        os = "windows";
-                    }else if(entry.equals("libjarimport.dylib")) {
-                        os = "macos";
-                    }else if(entry.equals("libjarimport_x86_64.so")) {
-                        os = "android-x64";
-                    }else if(entry.equals("libjarimport_x86.so")) {
-                        os = "android-x86";
-                    }else if(entry.equals("libjarimport_arm64-v8a.so")) {
-                        os = "android-arm64";
-                    }else if(entry.equals("libjarimport_armeabi-v7a.so")) {
-                        os = "android-arm";
-                    }else if(entry.equals("libjarimport.so")) {
-                        os = "linux_unix";
-                    }
-                }
-                if(os!=null && entry.contains("jarimport")) {
-                	File libFile = new File(location.absoluteFilePath(entry));
-                    libraries.add(new SimpleEntry<>(os, libFile.toURI().toURL()));
-                }
-			}
+			libraries.addAll(NativeLibraries.fromLocation(new File(parser.value(qmlLibraryLocationOption)), "jarimport", isDebug));
         }
         
 		if(library==null) {
@@ -211,48 +125,7 @@ final class QMLGenerator {
 			throw new Error("File not allowed as target directory. Please specify a directory --dir=...");
 		}
 		if(libraries.isEmpty()) {
-			Enumeration<URL> specsFound = Main.findSpecs();
-            Set<URL> specsUrls = new HashSet<>();
-            while (specsFound.hasMoreElements()) {
-                URL url = specsFound.nextElement();
-                if(specsUrls.contains(url))
-                	continue;
-                specsUrls.add(url);
-                String protocol = url.getProtocol();
-                if (protocol.equals("jar")) {
-                	String eform = url.toExternalForm();
-                	int start = 4;
-                	int end = eform.indexOf("!/", start);
-                	if (end != -1) {
-                		try {
-	                        Document doc;
-	                        try(InputStream inStream = url.openStream()){
-	                        	DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-	                        	factory.setValidating(false);
-	                			DocumentBuilder builder = factory.newDocumentBuilder();
-	                			doc = builder.parse(inStream);
-	                        }
-	                        String system = doc.getDocumentElement().getAttribute("system");
-	                        String configuration = doc.getDocumentElement().getAttribute("configuration");
-	                        if(isDebug==null || isDebug.booleanValue()=="debug".equals(configuration)) {
-		                        for(int i=0; i<doc.getDocumentElement().getChildNodes().getLength(); ++i) {
-		                        	Node child = doc.getDocumentElement().getChildNodes().item(i);
-		                        	if(child instanceof Element && child.getNodeName().equals("library")) {
-		                        		Element element = (Element)child;
-		                        		String libraryName = element.getAttribute("name");
-		                        		if(libraryName.contains("jarimport")) {
-		                        			URL libraryURL = Main.createURL(eform.substring(0, end+2)+libraryName);
-		                        			libraries.add(new SimpleEntry<>(system, libraryURL));
-		                        		}
-		                        	}
-		                        }
-	                        }
-                		}catch (Exception e) {
-            				Logger.getLogger("io.qt").log(Level.WARNING, "", e);
-            			}
-                	}
-                }
-            }
+			libraries.addAll(NativeLibraries.fromDeploymentSpecs(isDebug, "jarimport"));
 		}
 		if(libraries.isEmpty()) {
 			throw new Error("Missing paths to jarimport library. Please use --jarimport=<path to jarimport library>, --jarimport=<platform>"+File.pathSeparatorChar+"<path to jarimport library> or --jarimport-location=<path> in combination with --configuration=debug/release");
@@ -285,211 +158,38 @@ final class QMLGenerator {
 			for(Map.Entry<String,URL> entry : libraries) {
 				String os = entry.getKey();
 				boolean isAndroid = false;
-				if(os!=null && (platform==null || isCompatible(platform, os))) {
+				String family = NativeLibraries.platformFamily(os);
+				if(family!=null && (platform==null || isCompatible(platform, os))) {
 					File targetLibFile;
-					URL debuginfoURL = null;
-					File targetDebuginfoFile = null;
-					String _os = os.toLowerCase();
-					if(os.contains("bsd-") || os.startsWith("solaris-") || os.startsWith("linux-")) {
-						_os = "linux_unix";
-					}else if(os.startsWith("windows-")) {
-						_os = "windows";
-					}
-                    switch(_os) {
-					case "win32":
-					case "win64":
-					case "windows":
-                        if(isDebug==null){
-							targetLibFile = new File(dir, "jarimport" + (entry.getValue().toExternalForm().endsWith("d.dll") ? "d.dll" : ".dll"));
-						}else{
-							targetLibFile = new File(dir, "jarimport" + (isDebug ? "d.dll" : ".dll"));
-                        }
-                        if(Boolean.FALSE.equals(isDebug) || !entry.getValue().toExternalForm().endsWith("d.dll")) {
-                        	URL url = entry.getValue();
-                        	switch(url.getProtocol()) {
-        					case "file":
-        						try {
-        							File rfile = new File(url.toURI());
-        							File dfile = new File(rfile.getParentFile(), rfile.getName().substring(0, rfile.getName().length()-3) + "pdb");
-        							if(!dfile.exists()) {
-        								dfile = new File(rfile.getAbsolutePath()+".debug");
-        							}
-        							if(dfile.exists()) {
-        								debuginfoURL = dfile.toURI().toURL();
-        								targetDebuginfoFile = new File(dir, "jarimport"+(dfile.getName().endsWith(".pdb") ? ".pdb" : ".dll.debug"));
-        							}
-        						} catch (URISyntaxException e1) {
-        						}
-        						break;
-        					case "jar":
-        						String path = url.toString();
-        						int idx = path.indexOf("!/");
-        						if(idx>0 && (path.endsWith(".dll") || path.endsWith(".exe"))) {
-        							String jarFileURL = path.substring(4, idx);
-        							String filePath = path.substring(idx);
-        							try {
-        								debuginfoURL = Main.createURL(jarFileURL.replace("-native-", "-debuginfo-"));
-        								if(!new File(debuginfoURL.toURI()).exists()) {
-        									debuginfoURL = Main.createURL(jarFileURL.replace("-native-", "-debuginfo-").replace("/native/", "/debuginfo/"));
-        									if(!new File(debuginfoURL.toURI()).exists()) {
-        										debuginfoURL = null;
-        									}
-        								}
-        								if(debuginfoURL!=null) {
-        									debuginfoURL = Main.createURL("jar:"+debuginfoURL.toString()+filePath.substring(0, filePath.length()-3)+"pdb");
-        									try(InputStream s = debuginfoURL.openStream()){
-        										targetDebuginfoFile = new File(dir, "jarimport.pdb");
-        									} catch (IOException e) {
-        										debuginfoURL = Main.createURL("jar:"+debuginfoURL.toString()+filePath+".debug");
-        										try(InputStream s = debuginfoURL.openStream()){
-        											targetDebuginfoFile = new File(dir, "jarimport.dll.debug");
-        										} catch (IOException e2) {
-        											debuginfoURL = null;
-        										}
-        									}
-        								}
-        							} catch (URISyntaxException e) {
-        							}
-        						}
-        						break;
-        					}
-                        }
-						System.gc();
-						break;
-					case "android-x64":
-						File _dir = new File(parentDir, "lib/x86_64");
+					boolean copyDebugInfo;
+					String abi = NativeLibraries.androidAbi(family);
+					if(abi!=null) {
+						File _dir = new File(parentDir, "lib/"+abi);
 						_dir.mkdirs();
-						targetLibFile = new File(_dir, "libqml_"+packageName.replace('/', '_')+"_jarimport_x86_64.so");
+						targetLibFile = new File(_dir, "libqml_"+packageName.replace('/', '_')+"_jarimport_"+abi+".so");
 						isAndroid = true;
-						break;
-					case "android-x86":
-						_dir = new File(parentDir, "lib/x86");
-						_dir.mkdirs();
-						targetLibFile = new File(_dir, "libqml_"+packageName.replace('/', '_')+"_jarimport_x86.so");
-						isAndroid = true;
-						break;
-					case "android-arm64":
-						_dir = new File(parentDir, "lib/arm64-v8a");
-						_dir.mkdirs();
-						targetLibFile = new File(_dir, "libqml_"+packageName.replace('/', '_')+"_jarimport_arm64-v8a.so");
-						isAndroid = true;
-						break;
-					case "android-arm":
-						_dir = new File(parentDir, "lib/armeabi-v7a");
-						_dir.mkdirs();
-						targetLibFile = new File(_dir, "libqml_"+packageName.replace('/', '_')+"_jarimport_armeabi-v7a.so");
-						isAndroid = true;
-						break;
-					case "macos":
-					case "osx":
-						targetLibFile = new File(dir, "libjarimport.dylib");
-						if(Boolean.FALSE.equals(isDebug)) {
-                        	URL url = entry.getValue();
-							switch(url.getProtocol()) {
-							case "file":
-								try {
-									File rfile = new File(url.toURI());
-									File dfile = new File(rfile.getAbsolutePath()+".dSYM/Contents/Resources/DWARF/libjarimport.dylib");
-									if(dfile.exists()) {
-										debuginfoURL = dfile.toURI().toURL();
-										targetDebuginfoFile = new File(dir, "libjarimport.dylib.dSYM/Contents/Resources/DWARF/libjarimport.dylib");
-									}
-									dfile = new File(rfile.getAbsolutePath()+".dSYM/Contents/Info.plist");
-									if(dfile.exists()) {
-										try(InputStream s = new FileInputStream(dfile)){
-											File targetDebuginfoFile2 = new File(dir, "libjarimport.dylib.dSYM/Contents/Info.plist");
-											targetDebuginfoFile2.getParentFile().mkdirs();
-				                    		Files.copy(s, targetDebuginfoFile2.toPath(), StandardCopyOption.REPLACE_EXISTING);
-										} catch (IOException e) {
-										}
-									}
-								} catch (URISyntaxException e1) {
-								}
-								break;
-							case "jar":
-								String path = url.toString();
-								int idx = path.indexOf("!/");
-								if(idx>0) {
-									String jarFileURL = path.substring(4, idx);
-									String filePath = path.substring(idx);
-									try {
-										debuginfoURL = Main.createURL(jarFileURL.replace("-native-", "-debuginfo-"));
-										if(!new File(debuginfoURL.toURI()).exists()) {
-											debuginfoURL = Main.createURL(jarFileURL.replace("-native-", "-debuginfo-").replace("/native/", "/debuginfo/"));
-											if(!new File(debuginfoURL.toURI()).exists()) {
-												debuginfoURL = null;
-											}
-										}
-										if(debuginfoURL!=null) {
-											URL debuginfoBaseURL = debuginfoURL;
-											debuginfoURL = Main.createURL("jar:"+debuginfoBaseURL.toString()+filePath+".dSYM/Contents/Resources/DWARF/libjarimport.dylib");
-											try(InputStream s = debuginfoURL.openStream()){
-												targetDebuginfoFile = new File(dir, "libjarimport.dylib.dSYM/Contents/Resources/DWARF/libjarimport.dylib");
-											} catch (IOException e) {
-												debuginfoURL = null;
-											}
-											URL debuginfoURL2 = Main.createURL("jar:"+debuginfoBaseURL.toString()+filePath+".dSYM/Contents/Info.plist");
-											try(InputStream s = debuginfoURL2.openStream()){
-												File targetDebuginfoFile2 = new File(dir, "libjarimport.dylib.dSYM/Contents/Info.plist");
-												targetDebuginfoFile2.getParentFile().mkdirs();
-					                    		Files.copy(s, targetDebuginfoFile2.toPath(), StandardCopyOption.REPLACE_EXISTING);
-											} catch (IOException e) {
-												debuginfoURL2 = null;
-											}
-										}
-									} catch (URISyntaxException e) {
-									}
-								}
-								break;
+						copyDebugInfo = false;
+					}else {
+						switch(family) {
+						case NativeLibraries.WINDOWS:
+							if(isDebug==null){
+								targetLibFile = new File(dir, "jarimport" + (entry.getValue().toExternalForm().endsWith("d.dll") ? "d.dll" : ".dll"));
+							}else{
+								targetLibFile = new File(dir, "jarimport" + (isDebug ? "d.dll" : ".dll"));
 							}
-                        }
-						break;
-					case "linux_unix":
-						targetLibFile = new File(dir, "libjarimport.so");
-						if(Boolean.FALSE.equals(isDebug)) {
-							URL url = entry.getValue();
-							switch(url.getProtocol()) {
-							case "file":
-								try {
-									File rfile = new File(url.toURI());
-									File dfile = new File(rfile.getAbsolutePath()+".debug");
-									if(dfile.exists()) {
-										debuginfoURL = dfile.toURI().toURL();
-										targetDebuginfoFile = new File(dir, "libjarimport.so.debug");
-									}
-								} catch (URISyntaxException e1) {
-								}
-								break;
-							case "jar":
-								String path = url.toString();
-								int idx = path.indexOf("!/");
-								if(idx>0) {
-									String jarFileURL = path.substring(4, idx);
-									String filePath = path.substring(idx);
-									try {
-										debuginfoURL = Main.createURL(jarFileURL.replace("-native-", "-debuginfo-"));
-										if(!new File(debuginfoURL.toURI()).exists()) {
-											debuginfoURL = Main.createURL(jarFileURL.replace("-native-", "-debuginfo-").replace("/native/", "/debuginfo/"));
-											if(!new File(debuginfoURL.toURI()).exists()) {
-												debuginfoURL = null;
-											}
-										}
-										if(debuginfoURL!=null) {
-											debuginfoURL = Main.createURL("jar:"+debuginfoURL.toString()+filePath+".debug");
-											try(InputStream s = debuginfoURL.openStream()){
-												targetDebuginfoFile = new File(dir, "libjarimport.so.debug");
-											} catch (IOException e) {
-												debuginfoURL = null;
-											}
-										}
-									} catch (URISyntaxException e) {
-									}
-								}
-								break;
-							}
-                        }
-						break;
+							copyDebugInfo = Boolean.FALSE.equals(isDebug) || !entry.getValue().toExternalForm().endsWith("d.dll");
+							System.gc();
+							break;
+						case NativeLibraries.MACOS:
+							targetLibFile = new File(dir, "libjarimport.dylib");
+							copyDebugInfo = Boolean.FALSE.equals(isDebug);
+							break;
+						case NativeLibraries.LINUX_UNIX:
+							targetLibFile = new File(dir, "libjarimport.so");
+							copyDebugInfo = Boolean.FALSE.equals(isDebug);
+							break;
 						default: continue;
+						}
 					}
                     try(InputStream in = entry.getValue().openStream()){
                     	targetLibFile.getParentFile().mkdirs();
@@ -498,13 +198,8 @@ final class QMLGenerator {
 					}catch(IOException e) {
                         throw new Error("Unable to write file "+targetLibFile, e);
 					}
-                    if(debuginfoURL!=null && targetDebuginfoFile!=null) {
-                    	try(InputStream in = debuginfoURL.openStream()){
-                    		targetDebuginfoFile.getParentFile().mkdirs();
-                        	Files.copy(in, targetDebuginfoFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    					}catch(IOException e) {
-    					}
-                    }
+                    if(copyDebugInfo)
+                    	NativeLibraries.copyDebugInfo(family, entry.getValue(), targetLibFile);
 				}
 				if(found) {
 					try{
@@ -547,22 +242,5 @@ final class QMLGenerator {
 		}else {
 			throw new Error(String.format("Unable to create directory %1$s.", dir.getAbsolutePath()));
 		}
-	}
-
-	static boolean isCompatible(String platform, String os) {
-		os = os.toLowerCase();
-		platform = platform.toLowerCase();
-		if(platform.startsWith(os)) {
-			return true;
-		}else if(os.equals("linux_unix")){
-			if(platform.contains("bsd-") || platform.startsWith("solaris-") || platform.startsWith("linux-")) {
-				return true;
-			}
-		}else if(platform.equals("linux_unix")){
-			if(os.contains("bsd-") || os.startsWith("solaris-") || os.startsWith("linux-")) {
-				return true;
-			}
-		}
-		return false;
 	}
 }

@@ -30,7 +30,6 @@
 #ifndef QTJAMBIGUIRHI_HASHES_H
 #define QTJAMBIGUIRHI_HASHES_H
 
-#include <QtCore/QtCore>
 #include <QtGui/rhi/qrhi.h>
 #include <QtJambi/Global>
 

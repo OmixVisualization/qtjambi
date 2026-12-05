@@ -45,25 +45,23 @@ template<typename T>
 struct QMapExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-extern template class QTJAMBI_TEMPLATE_EXPORT QMapAccess<qint32,qint32>;
+extern template QTJAMBI_EXPORT QMapAccess<qint32,qint32>* QMapAccess<qint32,qint32>::newInstance();
 
 #ifdef QVARIANT_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMapAccess<qint32,QVariant>;
+extern template QTJAMBI_EXPORT QMapAccess<qint32,QVariant>* QMapAccess<qint32,QVariant>::newInstance();
 #ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMapAccess<QString,QVariant>;
+extern template QTJAMBI_EXPORT QMapAccess<QString,QVariant>* QMapAccess<QString,QVariant>::newInstance();
 #endif
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMapAccess<QByteArray,QVariant>;
+extern template QTJAMBI_EXPORT QMapAccess<QByteArray,QVariant>* QMapAccess<QByteArray,QVariant>::newInstance();
 #endif
 #endif
 
 #ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMapAccess<QString,QString>;
+extern template QTJAMBI_EXPORT QMapAccess<QString,QString>* QMapAccess<QString,QString>::newInstance();
 #endif
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMapAccess<QByteArray,QByteArray>;
-#endif
+extern template QTJAMBI_EXPORT QMapAccess<QByteArray,QByteArray>* QMapAccess<QByteArray,QByteArray>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_MAP_H

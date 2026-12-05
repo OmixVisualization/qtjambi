@@ -712,6 +712,7 @@ MetaFunction *MetaFunction::copy() const {
     cpy->setBrief(brief());
     cpy->setSince(since());
     cpy->setReturnValueComment(returnValueComment());
+    cpy->setNativeTypeSystem(nativeTypeSystem());
 
     for(const MetaArgument *arg : arguments())
         cpy->addArgument(arg->copy());
@@ -1005,6 +1006,25 @@ bool MetaFunction::removedDefaultExpression(const MetaClass *cls, int key) const
     return false;
 }
 
+// Default rule for arguments without explicit typesystem modification:
+// object types (except QObject) and non-const pointers to value, container, QVariant or string types
+// are invalidated after use. QObjects are never invalidated, so they are excluded here.
+static bool isDefaultResetAfterUseType(const MetaType *type){
+    return (type->isObject() && !type->isQObject())
+            || (type->isValue()
+                 && !type->isConstant()
+                 && type->actualIndirections()>0)
+            || (type->isContainer()
+                 && !type->isConstant()
+                 && type->actualIndirections()>0)
+            || (type->isQVariant()
+                 && !type->isConstant()
+                 && type->actualIndirections()>0)
+            || (type->isJavaString()
+                 && !type->isConstant()
+                 && type->actualIndirections()>0);
+}
+
 bool MetaFunction::resetObjectAfterUse(int argument_idx) const {
     FunctionModificationList modifications = this->modifications(implementingClass());
     if(implementingClass()!=declaringClass())
@@ -1018,7 +1038,7 @@ bool MetaFunction::resetObjectAfterUse(int argument_idx) const {
         }
     }
     if(argument_idx>0
-            && argument_idx>=m_arguments.size()
+            && argument_idx<=m_arguments.size()
             && ownership(declaringClass(), TS::ShellCode, argument_idx).ownership==TS::InvalidOwnership
             && ownership(declaringClass(), TS::NativeCode, argument_idx).ownership==TS::InvalidOwnership
             && ownership(declaringClass(), TS::TargetLangCode, argument_idx).ownership==TS::InvalidOwnership
@@ -1028,22 +1048,7 @@ bool MetaFunction::resetObjectAfterUse(int argument_idx) const {
             && argumentRemoved(argument_idx)==ArgumentRemove_No
             && !useArgumentAsArray(argument_idx)
             && !useArgumentAsBuffer(argument_idx)){
-        const MetaArgument *argument = m_arguments[argument_idx-1];
-        if(argument->type()->isObject()
-            || (argument->type()->isValue()
-                 && !argument->type()->isConstant()
-                 && argument->type()->actualIndirections()>0)
-            || (argument->type()->isContainer()
-                 && !argument->type()->isConstant()
-                 && argument->type()->actualIndirections()>0)
-            || (argument->type()->isQVariant()
-                 && !argument->type()->isConstant()
-                 && argument->type()->actualIndirections()>0)
-            || (argument->type()->isJavaString()
-                 && !argument->type()->isConstant()
-                 && argument->type()->actualIndirections()>0)
-            )
-            return true;
+        return isDefaultResetAfterUseType(m_arguments[argument_idx-1]->type());
     }
     return false;
 }
@@ -1069,7 +1074,19 @@ bool MetaFunctional::resetObjectAfterUse(int argument_idx) const {
         if (argumentModification.index == argument_idx && argumentModification.reset_after_use)
             return true;
     }
-
+    if(argument_idx>0
+            && argument_idx<=m_arguments.size()
+            && ownership(TS::ShellCode, argument_idx).ownership==TS::InvalidOwnership
+            && ownership(TS::NativeCode, argument_idx).ownership==TS::InvalidOwnership
+            && ownership(TS::TargetLangCode, argument_idx).ownership==TS::InvalidOwnership
+            && !hasConversionRule(TS::NativeCode, argument_idx)
+            && !hasConversionRule(TS::ShellCode, argument_idx)
+            && typeReplaced(argument_idx).isEmpty()
+            && argumentRemoved(argument_idx)==ArgumentRemove_No
+            && !useArgumentAsArray(argument_idx)
+            && !useArgumentAsBuffer(argument_idx)){
+        return isDefaultResetAfterUseType(m_arguments[argument_idx-1]->type());
+    }
     return false;
 }
 
@@ -1491,6 +1508,20 @@ bool MetaFunction::isNoImplicitCalls(int key) const{
     for(const FunctionModification& modification : modifications) {
         for(const ArgumentModification& argument_modification : modification.argument_mods) {
             if(argument_modification.type==ArgumentModification::Default && argument_modification.index == key && argument_modification.no_implicit_calls){
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool MetaFunction::isAutoType(int key) const{
+    FunctionModificationList modifications = this->modifications(implementingClass());
+    if(implementingClass()!=declaringClass())
+        modifications << this->modifications(declaringClass());
+    for(const FunctionModification& modification : modifications) {
+        for(const ArgumentModification& argument_modification : modification.argument_mods) {
+            if(argument_modification.type==ArgumentModification::Default && argument_modification.index == key && argument_modification.auto_type){
                 return true;
             }
         }
@@ -2950,8 +2981,6 @@ void MetaClass::setBaseClass(MetaClass *base_class) {
             m_type_entry->setQAction(true);
         if(base_class->typeEntry()->isQFuturing())
             m_type_entry->setQFuturing(true);
-        if(base_class->typeEntry()->isQMediaControl())
-            m_type_entry->setQMediaControl(true);
         base_class->m_has_subClasses = true;
         m_type_entry->setHasNonPublicFields();
     }
@@ -3381,6 +3410,7 @@ MetaField *MetaField::copy() const {
     returned->setHref(href());
     returned->setBrief(brief());
     returned->setSince(since());
+    returned->setNativeTypeSystem(nativeTypeSystem());
 
     return returned;
 }
@@ -3404,6 +3434,7 @@ static MetaFunction *createXetter(const MetaField *g, const QString &name, uint 
     f->setOwnerClass(g->enclosingClass());
     f->setImplementingClass(g->enclosingClass());
     f->setDeclaringClass(g->enclosingClass());
+    f->setNativeTypeSystem(g->nativeTypeSystem());
 
     uint attr = MetaAttributes::Native
                 | MetaAttributes::Final
@@ -3451,6 +3482,15 @@ FieldModificationList MetaField::modifications() const {
     }
 
     return returned;
+}
+
+void MetaField::setNativeTypeSystem(const QString& nativeTypeSystem){
+    m_nativeTypeSystem = nativeTypeSystem;
+    // accessors created before
+    if(m_getter)
+        m_getter->setNativeTypeSystem(nativeTypeSystem);
+    if(m_setter)
+        m_setter->setNativeTypeSystem(nativeTypeSystem);
 }
 
 const MetaFunction *MetaField::setter() const {
@@ -4325,10 +4365,76 @@ MetaEnumValue *MetaClassList::findEnumValue(const QString &name) const {
  * C++, Java base name or complete Java package.class name.
  */
 
+size_t MetaClassList::computeFingerprint() const {
+    // order-sensitive combination of all class pointers
+    size_t fingerprint = 0;
+    for(const MetaClass *c : *this) {
+        fingerprint = fingerprint * 1099511628211ull + size_t(quintptr(c));
+    }
+    return fingerprint;
+}
+
+void MetaClassList::rebuildNameIndex() const {
+    m_nameIndex.byQualifiedCppName.clear();
+    m_nameIndex.byFullName.clear();
+    m_nameIndex.bySimpleName.clear();
+    // insert only if absent (QHash::try_emplace exists since Qt 6.9; the generator also builds with Qt 6.8)
+    auto insertFirst = [](QHash<QString,MetaClass *>& index, const QString& key, MetaClass *c){
+        MetaClass *&slot = index[key];
+        if(!slot)
+            slot = c;
+    };
+    for(MetaClass *c : *this) {
+        // the first class of a name wins like in a linear search
+        insertFirst(m_nameIndex.byQualifiedCppName, c->qualifiedCppName(), c);
+        insertFirst(m_nameIndex.byFullName, c->fullName(), c);
+        insertFirst(m_nameIndex.bySimpleName, c->name(), c);
+    }
+    m_nameIndex.size = size();
+    m_nameIndex.fingerprint = computeFingerprint();
+    m_nameIndex.valid = true;
+}
+
 MetaClass *MetaClassList::findClass(const QString &name, NameFlag nameFlag) const {
     if (name.isEmpty())
         return nullptr;
 
+    {
+        QMutexLocker locker(&m_nameIndex.mutex);
+        if(!m_nameIndex.valid || m_nameIndex.size!=size() || m_nameIndex.fingerprint!=computeFingerprint())
+            rebuildNameIndex();
+        // A hit is verified against the current name, since a class may have been renamed after indexing.
+        // In that case the index is rebuilt once.
+        for(int attempt = 0; attempt<2; ++attempt){
+            bool stale = false;
+            if(nameFlag & QualifiedCppName){
+                if(MetaClass *c = m_nameIndex.byQualifiedCppName.value(name)){
+                    if(c->qualifiedCppName() == name)
+                        return c;
+                    stale = true;
+                }
+            }
+            if(!stale && (nameFlag & FullName)){
+                if(MetaClass *c = m_nameIndex.byFullName.value(name)){
+                    if(c->fullName() == name)
+                        return c;
+                    stale = true;
+                }
+            }
+            if(!stale && (nameFlag & SimpleName)){
+                if(MetaClass *c = m_nameIndex.bySimpleName.value(name)){
+                    if(c->name() == name)
+                        return c;
+                    stale = true;
+                }
+            }
+            if(!stale)
+                return nullptr;
+            rebuildNameIndex();
+        }
+    }
+
+    // fallback: linear search
     if(nameFlag & QualifiedCppName){
         for(MetaClass *c : *this) {
             if (c->qualifiedCppName() == name)

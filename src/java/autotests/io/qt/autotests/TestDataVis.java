@@ -28,13 +28,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.*;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.*;
 import io.qt.autotests.generated.General;
@@ -42,17 +46,13 @@ import io.qt.core.*;
 import io.qt.datavis.*;
 import io.qt.gui.*;
 
+@QtApplication(AppType.QApplication)
 public class TestDataVis extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     @Test
     public void testQ3DBars() {
     	Q3DBars bars = new Q3DBars();
-    	Assume.assumeTrue(bars.hasContext());
+    	Assumptions.assumeTrue(bars.hasContext());
     	QCategory3DAxis axis1 = new QCategory3DAxis();
     	bars.setRowAxis(axis1);
     	QValue3DAxis axis2 = new QValue3DAxis();
@@ -60,9 +60,9 @@ public class TestDataVis extends ApplicationInitializer {
     	QObject parent = new QObject();
     	QCategory3DAxis axis3 = new QCategory3DAxis(parent);
     	bars.setColumnAxis(axis3);
-    	assertTrue(axis1.parent()!=null);
-    	assertTrue(axis2.parent()!=null);
-    	assertTrue(axis3.parent()!=null);
+    	assertNotNull(axis1.parent());
+    	assertNotNull(axis2.parent());
+    	assertNotNull(axis3.parent());
     	assertEquals(axis2.parent(), axis3.parent());
     }
     
@@ -70,37 +70,37 @@ public class TestDataVis extends ApplicationInitializer {
     public void testQAbstract3DGraph(){
     	QObject parent = new QObject();
     	QAbstract3DGraph abstract3DGraph = new Q3DBars();
-    	Assume.assumeTrue(abstract3DGraph.hasContext());
+    	Assumptions.assumeTrue(abstract3DGraph.hasContext());
     	QCustom3DItem customItem = new QCustom3DItem();
     	abstract3DGraph.addCustomItem(customItem);
-    	assertTrue(customItem.parent()!=null);
+    	assertNotNull(customItem.parent());
     	QAbstract3DInputHandler handler = new Q3DInputHandler();
     	abstract3DGraph.addInputHandler(handler);
-    	assertTrue(handler.parent()!=null);
+    	assertNotNull(handler.parent());
     	Q3DTheme theme = new Q3DTheme();
     	abstract3DGraph.addTheme(theme);
-    	assertTrue(theme.parent()!=null);
+    	assertNotNull(theme.parent());
     	Q3DTheme theme2 = new Q3DTheme(parent);
     	abstract3DGraph.setActiveTheme(theme2);
-    	assertTrue(theme2.parent()!=null);
+    	assertNotNull(theme2.parent());
     	assertEquals(theme.parent(), theme2.parent());
     	abstract3DGraph.releaseTheme(theme2);
     	assertFalse(theme2.isDisposed());
-    	assertEquals(null, theme2.parent());
+    	assertNull(theme2.parent());
     	QAbstract3DInputHandler handler2 = new Q3DInputHandler(parent);
     	abstract3DGraph.setActiveInputHandler(handler2);
-    	assertTrue(handler2.parent()!=null);
+    	assertNotNull(handler2.parent());
     	assertEquals(handler.parent(), handler2.parent());
     	abstract3DGraph.releaseInputHandler(handler2);
     	assertFalse(handler2.isDisposed());
-    	assertEquals(null, handler2.parent());
+    	assertNull(handler2.parent());
     	QCustom3DItem customItem2 = new QCustom3DItem();
     	abstract3DGraph.addCustomItem(customItem2);
-    	assertTrue(customItem2.parent()!=null);
+    	assertNotNull(customItem2.parent());
     	assertEquals(customItem.parent(), customItem2.parent());
     	abstract3DGraph.releaseCustomItem(customItem2);
     	assertFalse(customItem2.isDisposed());
-    	assertEquals(null, customItem2.parent());
+    	assertNull(customItem2.parent());
     	abstract3DGraph.removeCustomItem(customItem);
     	assertTrue(customItem.isDisposed());
     	abstract3DGraph.removeCustomItem(customItem2);
@@ -110,7 +110,7 @@ public class TestDataVis extends ApplicationInitializer {
     @Test
     public void testQ3DScatter() {
     	Q3DScatter scatter = new Q3DScatter();
-    	Assume.assumeTrue(scatter.hasContext());
+    	Assumptions.assumeTrue(scatter.hasContext());
     	QValue3DAxis axis1 = new QValue3DAxis();
     	scatter.setAxisX(axis1);
     	QValue3DAxis axis2 = new QValue3DAxis();
@@ -118,30 +118,30 @@ public class TestDataVis extends ApplicationInitializer {
     	QObject parent = new QObject();
     	QValue3DAxis axis3 = new QValue3DAxis(parent);
     	scatter.setAxisZ(axis3);
-    	assertTrue(axis1.parent()!=null);
-    	assertTrue(axis2.parent()!=null);
-    	assertTrue(axis3.parent()!=null);
+    	assertNotNull(axis1.parent());
+    	assertNotNull(axis2.parent());
+    	assertNotNull(axis3.parent());
     	assertEquals(axis2.parent(), axis3.parent());
     	QValue3DAxis axis = new QValue3DAxis(parent);
     	QScatter3DSeries series = new QScatter3DSeries(parent);
     	scatter.addSeries(series);
     	scatter.addAxis(axis);
-    	assertTrue(axis.parent()!=null);
-    	assertTrue(series.parent()!=null);
+    	assertNotNull(axis.parent());
+    	assertNotNull(series.parent());
     	assertEquals(axis2.parent(), axis.parent());
     	assertEquals(axis2.parent(), series.parent());
     	scatter.releaseAxis(axis);
     	assertFalse(axis.isDisposed());
-    	assertEquals(null, axis.parent());
+    	assertNull(axis.parent());
     	scatter.removeSeries(series);
     	assertFalse(series.isDisposed());
-    	assertEquals(null, series.parent());
+    	assertNull(series.parent());
     }
     
     @Test
     public void testQ3DSurface() {
     	Q3DSurface surface = new Q3DSurface();
-    	Assume.assumeTrue(surface.hasContext());
+    	Assumptions.assumeTrue(surface.hasContext());
     	QValue3DAxis axis1 = new QValue3DAxis();
     	surface.setAxisX(axis1);
     	QValue3DAxis axis2 = new QValue3DAxis();
@@ -149,24 +149,24 @@ public class TestDataVis extends ApplicationInitializer {
     	QObject parent = new QObject();
     	QValue3DAxis axis3 = new QValue3DAxis(parent);
     	surface.setAxisZ(axis3);
-    	assertTrue(axis1.parent()!=null);
-    	assertTrue(axis2.parent()!=null);
-    	assertTrue(axis3.parent()!=null);
+    	assertNotNull(axis1.parent());
+    	assertNotNull(axis2.parent());
+    	assertNotNull(axis3.parent());
     	assertEquals(axis2.parent(), axis3.parent());
     	QValue3DAxis axis = new QValue3DAxis(parent);
     	QSurface3DSeries series = new QSurface3DSeries(parent);
     	surface.addSeries(series);
     	surface.addAxis(axis);
-    	assertTrue(axis.parent()!=null);
-    	assertTrue(series.parent()!=null);
+    	assertNotNull(axis.parent());
+    	assertNotNull(series.parent());
     	assertEquals(axis2.parent(), axis.parent());
     	assertEquals(axis2.parent(), series.parent());
     	surface.releaseAxis(axis);
     	assertFalse(axis.isDisposed());
-    	assertEquals(null, axis.parent());
+    	assertNull(axis.parent());
     	surface.removeSeries(series);
     	assertFalse(series.isDisposed());
-    	assertEquals(null, series.parent());
+    	assertNull(series.parent());
     }
     
     @Test
@@ -177,8 +177,8 @@ public class TestDataVis extends ApplicationInitializer {
     	Q3DLight light = new Q3DLight(parent);
     	scene.setActiveCamera(camera);
     	scene.setActiveLight(light);
-    	assertTrue(camera.parent()!=null);
-    	assertTrue(light.parent()!=null);
+    	assertNotNull(camera.parent());
+    	assertNotNull(light.parent());
     	assertEquals(scene, light.parent());
     	assertEquals(camera.parent(), light.parent());
     	Q3DCamera camera2 = new Q3DCamera();
@@ -192,7 +192,7 @@ public class TestDataVis extends ApplicationInitializer {
     	QSurface3DSeries series = new QSurface3DSeries();
     	QSurfaceDataProxy proxy = new QSurfaceDataProxy();
     	series.setDataProxy(proxy);
-    	assertTrue(proxy.parent()!=null);
+    	assertNotNull(proxy.parent());
     	QSurfaceDataProxy proxy2 = new QSurfaceDataProxy();
     	series.setDataProxy(proxy2);
     	assertTrue(proxy.isDisposed());
@@ -204,7 +204,7 @@ public class TestDataVis extends ApplicationInitializer {
     	QImage image1 = new QImage(24, 24, QImage.Format.Format_ARGB32);
     	QImage image2 = new QImage(24, 24, QImage.Format.Format_ARGB32);
     	QtObject textureData = volume.createTextureData(Arrays.asList(image1, image2));
-    	assertTrue("not split ownership", General.internalAccess.isSplitOwnership(textureData));
+    	assertTrue(General.internalAccess.isSplitOwnership(textureData), "not split ownership");
     	assertFalse(textureData.isDisposed());
     	volume.dispose();
     	assertTrue(textureData.isDisposed());
@@ -216,13 +216,10 @@ public class TestDataVis extends ApplicationInitializer {
     	QBarDataProxy proxy = new QBarDataProxy();
     	QBarDataArray array = new QBarDataArray();
     	proxy.resetArray(array);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(array));
+    	assertTrue(General.internalAccess.isCppOwnership(array), "not cpp ownership");
     	assertFalse(array.isDisposed());
     	proxy.dispose();
-    	try{
-    		array.clear();
-    		fail("QNoNativeResourcesException expected to be thrown.");
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> array.clear());
     	assertTrue(array.isDisposed());
     }
     
@@ -231,13 +228,10 @@ public class TestDataVis extends ApplicationInitializer {
     	QSurfaceDataProxy proxy = new QSurfaceDataProxy();
     	QSurfaceDataArray array = new QSurfaceDataArray();
     	proxy.resetArray(array);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(array));
+    	assertTrue(General.internalAccess.isCppOwnership(array), "not cpp ownership");
     	assertFalse(array.isDisposed());
     	proxy.dispose();
-    	try{
-    		array.clear();
-    		fail("QNoNativeResourcesException expected to be thrown.");
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> array.clear());
     	assertTrue(array.isDisposed());
     }
     
@@ -246,13 +240,10 @@ public class TestDataVis extends ApplicationInitializer {
     	QScatterDataProxy proxy = new QScatterDataProxy();
     	QScatterDataArray array = new QScatterDataArray();
     	proxy.resetArray(array);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(array));
+    	assertTrue(General.internalAccess.isCppOwnership(array), "not cpp ownership");
     	assertFalse(array.isDisposed());
     	proxy.dispose();
-    	try{
-    		array.clear();
-    		fail("QNoNativeResourcesException expected to be thrown.");
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> array.clear());
     	assertTrue(array.isDisposed());
     }
 }

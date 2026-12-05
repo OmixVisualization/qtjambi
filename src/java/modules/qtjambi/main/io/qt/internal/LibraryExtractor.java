@@ -32,107 +32,64 @@
 package io.qt.internal;
 
 import java.io.File;
-import java.net.URI;
-import java.net.URL;
-import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.List;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
-
-import io.qt.QLibraryNotFoundError;
-import io.qt.core.QCoreApplication;
 
 /**
+ * Extracts the native libraries of all native bundles on the class path into a deployment directory,
+ * e.g. to populate the machine-wide deployment directory (io.qt.deploymentdir=common) in advance.
+ * <p>
+ * Usage: {@code java -cp <jars> io.qt.internal.LibraryExtractor [<directory>|user|common]}
+ * or with {@code -Dio.qt.deploymentdir=...}.
+ * No library is loaded and no Qt application is created.
  * @hidden
  */
 public final class LibraryExtractor {
-	
+
 	private LibraryExtractor() {}
-	private static final String MANIFEST_MF = "META-INF/MANIFEST.MF";
 
 	public static void main(String[] args) throws Throwable {
-		File targetDirectory = null;
+		String target = null;
 		for (String arg : args) {
 			if(!arg.startsWith("-")) {
-				targetDirectory = new File(arg);
+				target = arg;
 			}
 		}
-		if(targetDirectory==null) {
+		if(target==null) {
 			String deploymentdir = System.getProperty("io.qt.deploymentdir", "");
 			if(!deploymentdir.isEmpty()) {
-				targetDirectory = new File(deploymentdir);
+				target = deploymentdir;
 			}
 		}
-		if(targetDirectory==null) {
-			System.err.println("Either specify target directory path as program argument or by using -Dio.qt.deploymentdir JVM argument.");
+		if(target==null || "temp".equalsIgnoreCase(target) || "tmp".equalsIgnoreCase(target)) {
+			System.err.println("Either specify target directory path (or user or common) as program argument or by using -Dio.qt.deploymentdir JVM argument.");
 			System.exit(-1);
 			return;
 		}
-		if(!targetDirectory.isDirectory()) {
-			if(!targetDirectory.mkdirs()) {
-				System.err.println("Unable to create directory "+targetDirectory.getAbsolutePath());
-				System.exit(-1);
-				return;
-			}
-		}
-		System.setProperty("io.qt.deploymentdir", targetDirectory.getAbsolutePath());
-		System.setProperty("io.qt.keep-temp-deployment", "true");
-		System.setProperty("io.qt.no-library-shutdown-hook", "true");
-		ClassLoader loader = Thread.currentThread().getContextClassLoader();
-        if (loader == null) {
-            loader = LibraryExtractor.class.getClassLoader();
-            assert(loader != null);
-        }
-		
-		List<URL> specsFound = new ArrayList<>();
-		Enumeration<URL> enm = loader.getResources(MANIFEST_MF);
-		while(enm.hasMoreElements()) {
-			specsFound.add(enm.nextElement());
-		}
-		
-		List<URL> urls = new ArrayList<>();
-		for(URL _url : specsFound) {
-        	String url = _url.toString();
-        	if(url.startsWith("jar:file:") && url.endsWith(MANIFEST_MF)) {
-        		url = url.substring(4, url.length()-MANIFEST_MF.length()-2);
-        		urls.add(URI.create(url).toURL());
-        	}
-        }
-		
-		List<String> classNames = new ArrayList<>();
-		for (URL url : urls) {
-			try(JarFile jarFile = new JarFile(new File(url.toURI()))){
-        		Enumeration<JarEntry> entries = jarFile.entries();
-        		while(entries.hasMoreElements()) {
-        			JarEntry jarEntry = entries.nextElement();
-        			if(jarEntry.getName().endsWith("/QtJambi_LibraryUtilities.class")) {
-        				String className = jarEntry.getName();
-        				className = className.substring(0, className.length()-6).replace('/', '.');
-        				classNames.add(className);
-        			}
-        		}
-    		}
-		}
-		classNames.remove("io.qt.core.QtJambi_LibraryUtilities");
-		System.out.println("Extracting libraries of io.qt.core");
-		QCoreApplication.initialize(args);
-		try{
-			LibraryUtility.dontLoadLibraries = true;
-			for (String className : classNames) {
-				try {
-					System.out.println("Extracting libraries of "+className.substring(0, className.length()-25));
-					Class.forName(className, true, loader);
-				} catch (UnsatisfiedLinkError e) {
-				} catch (ExceptionInInitializerError e) {
-				} catch (QLibraryNotFoundError e) {
-					if(!e.getMessage().contains("was not found due to missing module") && !e.getMessage().contains("was not found in 'io.qt.library-path-override="))
-						System.err.println(e.getMessage());
-						
+		if("user".equalsIgnoreCase(target) || "common".equalsIgnoreCase(target)) {
+			System.setProperty("io.qt.deploymentdir", target.toLowerCase());
+		}else {
+			File targetDirectory = new File(target);
+			if(!targetDirectory.isDirectory()) {
+				if(!targetDirectory.mkdirs()) {
+					System.err.println("Unable to create directory "+targetDirectory.getAbsolutePath());
+					System.exit(-1);
+					return;
 				}
 			}
-		}finally {
-			QCoreApplication.shutdown();
+			System.setProperty("io.qt.deploymentdir", targetDirectory.getAbsolutePath());
+		}
+		System.setProperty("io.qt.no-library-shutdown-hook", "true");
+		// Only extract: initializing QtJambi modules would require their native libraries to be loaded.
+		// The property has to be set before LibraryUtility is initialized, and initialization has to start at
+		// QtJambi_LibraryUtilities (as in a regular start) because LibraryUtility depends on its properties.
+		System.setProperty("io.qt.internal.extract-only", "true");
+		Class.forName("io.qt.internal.QtJambi_LibraryUtilities");
+		List<String> failures = LibraryUtility.extractAll(System.out);
+		if(!failures.isEmpty()) {
+			for (String failure : failures) {
+				System.err.println("Unable to extract "+failure);
+			}
+			System.exit(1);
 		}
 	}
 

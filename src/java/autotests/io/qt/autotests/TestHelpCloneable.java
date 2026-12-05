@@ -29,13 +29,13 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.*;
 import io.qt.core.QVersionNumber;
@@ -43,11 +43,6 @@ import io.qt.help.*;
 
 public class TestHelpCloneable extends ApplicationInitializer {
 
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-        ApplicationInitializer.testInitialize();
-    }
-    
     @Deprecated
 	@Test
 	public void run_clone_QHelpSearchQuery() {
@@ -55,10 +50,10 @@ public class TestHelpCloneable extends ApplicationInitializer {
 		org.setFieldName(QHelpSearchQuery.FieldName.ATLEAST);
 		org.setWordList(Collections.singletonList("test"));
 		QHelpSearchQuery clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QHelpSearchQuery clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.fieldName(), clone2.fieldName());
 		assertEquals(clone.wordList(), clone2.wordList());
 	}
@@ -69,10 +64,10 @@ public class TestHelpCloneable extends ApplicationInitializer {
 		org.setComponents(Arrays.asList("A", "B", "C"));
 		org.setVersions(Arrays.asList(new QVersionNumber(1,0,0), new QVersionNumber(2,0,0)));
 		QHelpFilterData clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QHelpFilterData clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.components(), clone2.components());
 		assertEquals(clone.versions(), clone2.versions());
 		assertEquals(clone, clone2);
@@ -84,10 +79,10 @@ public class TestHelpCloneable extends ApplicationInitializer {
 		org.setTitle("Title");
 		org.setUrl("https://www.qt.io");
 		QHelpLink clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QHelpLink clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.title(), clone2.title());
 		assertEquals(clone.url(), clone2.url());
 	}
@@ -96,16 +91,12 @@ public class TestHelpCloneable extends ApplicationInitializer {
 	public void run_clone_QHelpSearchResult() {
 		QHelpSearchResult org = new QHelpSearchResult("Title", "https://www.qt.io", "Snippet");
 		QHelpSearchResult clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QHelpSearchResult clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.title(), clone2.title());
 		assertEquals(clone.url(), clone2.url());
 		assertEquals(clone.snippet(), clone2.snippet());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestHelpCloneable.class.getName());
-    }
 }

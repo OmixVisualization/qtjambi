@@ -33,7 +33,8 @@
 
 #include <QtJambi/Global>
 #include <QtJambiGui/hashes.h>
-#include <QtWidgets/QtWidgets>
+#include <QtWidgets/QScrollerProperties>
+#include <QtWidgets/QTableWidgetSelectionRange>
 
 inline size_t qHash(const QScrollerProperties & value, size_t seed = 0)
 {
@@ -49,17 +50,12 @@ inline size_t qHash(const QScrollerProperties & value, size_t seed = 0)
 
 inline size_t qHash(const QTableWidgetSelectionRange& value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.topRow());
-    seed = hash(seed, value.leftColumn());
-    seed = hash(seed, value.bottomRow());
-    seed = hash(seed, value.rightColumn());
-    return seed;
+    return qHashMulti(seed, value.topRow(), value.leftColumn(), value.bottomRow(), value.rightColumn());
 }
 
-#endif // QTJAMBI_WIDGETS_CORE_H
+// interface ID of the plugin class, used by its static type entry (QtJambiPrivate::interfaceIID<T>())
+#include <QtWidgets/qstyleplugin.h>
+template <> constexpr const char *qobject_interface_iid<QStylePlugin *>() { return QStyleFactoryInterface_iid; }
+
+#endif // QTJAMBIWIDGETS_HASHES_H
 #endif // defined __cplusplus

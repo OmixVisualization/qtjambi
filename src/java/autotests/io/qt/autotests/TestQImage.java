@@ -29,10 +29,14 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.*;
-import org.junit.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -43,8 +47,8 @@ public class TestQImage extends ApplicationInitializer {
 	
 	private static Set<String> imageFormats = new TreeSet<>();
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		if(QtUtilities.isAvailableQtLibrary("Svg"))
 			QtUtilities.loadQtLibrary("Svg");
 		QList<QByteArray> list = QImageReader.supportedImageFormats();
@@ -54,60 +58,60 @@ public class TestQImage extends ApplicationInitializer {
     	ApplicationInitializer.testInitializeWithWidgets();
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsPNGImageFormats() {
-		assertTrue("Qt unexpectedly does not support png", imageFormats.contains("png"));
+		assertTrue(imageFormats.contains("png"), "Qt unexpectedly does not support png");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsGIFImageFormats() {
-		assertTrue("Qt unexpectedly does not support gif", imageFormats.contains("gif"));
+		assertTrue(imageFormats.contains("gif"), "Qt unexpectedly does not support gif");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsJPGImageFormats() {
-		assertTrue("Qt unexpectedly does not support jpg", imageFormats.contains("jpg"));	// aka "jpeg"
+		assertTrue(imageFormats.contains("jpg"), "Qt unexpectedly does not support jpg");	// aka "jpeg"
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsICOImageFormats() {
-		assertTrue("Qt unexpectedly does not support ico", imageFormats.contains("ico"));
+		assertTrue(imageFormats.contains("ico"), "Qt unexpectedly does not support ico");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsBMPImageFormats() {
-		assertTrue("Qt unexpectedly does not support bmp", imageFormats.contains("bmp"));
+		assertTrue(imageFormats.contains("bmp"), "Qt unexpectedly does not support bmp");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsPBMImageFormats() {
-		assertTrue("Qt unexpectedly does not support pbm", imageFormats.contains("pbm"));
+		assertTrue(imageFormats.contains("pbm"), "Qt unexpectedly does not support pbm");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsPGMImageFormats() {
-		assertTrue("Qt unexpectedly does not support pgm", imageFormats.contains("pgm"));
+		assertTrue(imageFormats.contains("pgm"), "Qt unexpectedly does not support pgm");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsPPMImageFormats() {
-		assertTrue("Qt unexpectedly does not support ppm", imageFormats.contains("ppm"));
+		assertTrue(imageFormats.contains("ppm"), "Qt unexpectedly does not support ppm");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsXBMImageFormats() {
-		assertTrue("Qt unexpectedly does not support xbm", imageFormats.contains("xbm"));
+		assertTrue(imageFormats.contains("xbm"), "Qt unexpectedly does not support xbm");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsXPMImageFormats() {
-		assertTrue("Qt unexpectedly does not support xpm", imageFormats.contains("xpm"));
+		assertTrue(imageFormats.contains("xpm"), "Qt unexpectedly does not support xpm");
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSupportsSVGImageFormats() {
-		Assume.assumeTrue("QtSvg unavailable", QtUtilities.isAvailableQtLibrary("Svg"));
-		assertTrue("Qt unexpectedly does not support svg", imageFormats.contains("svg"));
+		Assumptions.assumeTrue(QtUtilities.isAvailableQtLibrary("Svg"), "QtSvg unavailable");
+		assertTrue(imageFormats.contains("svg"), "Qt unexpectedly does not support svg");
 	}
 
 	private final String qimage64Path = ":/qt-project.org/qmessagebox/images/qtlogo-64.png";
@@ -116,7 +120,7 @@ public class TestQImage extends ApplicationInitializer {
 	private final String anotherSVGImagePath = ":io/qt/autotests/svg-cards.svg";
 	private final String mandelbrotURL = ":io/qt/autotests/mandelbrot.png";
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testBasic() {
 		QImage image = new QImage(":io/qt/autotests/svgcards-example.png");
 		assertFalse(image.isNull());
@@ -130,14 +134,14 @@ public class TestQImage extends ApplicationInitializer {
 		assertEquals(imageFromBuffer, image);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testLoadPNG() {
 		QImage image = new QImage();
 		assertTrue(image.load(qimage64Path));
 		assertEquals(Format.Format_Indexed8, image.format());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testLoadJPG() {
 		QImage image = new QImage();
 		assertTrue(image.load(blueAngleJPGPath));
@@ -148,9 +152,10 @@ public class TestQImage extends ApplicationInitializer {
 		assertEquals(imageFromBuffer, image);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testLoadSVGSmall() {
-		Assume.assumeTrue("Need to support SVG", QImageReader.supportedImageFormats().contains(new QByteArray("svg")));
+		UnitTestInitializer.assumeNoArm32Translation("Rendering an SVG");
+		Assumptions.assumeTrue(QImageReader.supportedImageFormats().contains(new QByteArray("svg")), "Need to support SVG");
 		QImage image = new QImage();
 		assertTrue(image.load(anSVGImagePath));
 		assertEquals(Format.Format_ARGB32_Premultiplied, image.format());
@@ -168,9 +173,10 @@ public class TestQImage extends ApplicationInitializer {
 	 *  QApplication/QCoreApplication.  So far for me on Linux this test is not
 	 *  crashing.
 	 */
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testLoadSVGBig() {
-		Assume.assumeTrue("Need to support SVG", QImageReader.supportedImageFormats().contains(new QByteArray("svg")));
+		UnitTestInitializer.assumeNoArm32Translation("Rendering a big SVG");
+		Assumptions.assumeTrue(QImageReader.supportedImageFormats().contains(new QByteArray("svg")), "Need to support SVG");
 		QImage image = new QImage();
 		assertTrue(image.load(anotherSVGImagePath));
 		assertEquals(Format.Format_ARGB32_Premultiplied, image.format());
@@ -180,7 +186,7 @@ public class TestQImage extends ApplicationInitializer {
 		assertEquals(imageFromBuffer, image);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testConvertToFormat() {
 		QImage image = new QImage(mandelbrotURL);
 		assertEquals(32, image.depth());
@@ -194,7 +200,7 @@ public class TestQImage extends ApplicationInitializer {
 		assertEquals(imageFromBuffer, image);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testSetPixel() {
 		List<Integer> colors = new ArrayList<Integer>();
 		
@@ -213,7 +219,7 @@ public class TestQImage extends ApplicationInitializer {
 		assertEquals( 5, sample.pixel(0, 0));
 	}
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testXPM() {
         // Check that const char *[] is handled properly by the generated code
 java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "run_XPMConstructors() BEGIN");
@@ -235,5 +241,4 @@ java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Leve
         assertEquals(img2.pixel(12, 12), 0xffffffff);
 java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "run_XPMConstructors() END");
     }
-	
 }

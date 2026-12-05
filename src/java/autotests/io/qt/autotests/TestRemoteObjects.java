@@ -34,11 +34,12 @@ import java.nio.file.Files;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtPropertyReader;
 import io.qt.QtPropertyWriter;
@@ -74,9 +75,13 @@ public class TestRemoteObjects extends UnitTestInitializer {
 	private static Throwable exception = null;
 	private static QThread pongThread;
 	
-	@BeforeClass
-	public static void testInitialize() throws Throwable {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Throwable {
 		ApplicationInitializer.testInitialize();
+		// QtRemoteObjectsPong's source has getColor() returning QColor: without QtGui loaded in this process
+		// (QCoreApplication only), the dynamic replica cannot decode the source's definition (InvalidMessage).
+		// Formerly testProperties loaded QtGui by chance before testPingPong.
+		Assertions.assertTrue(QtUtilities.initializePackage("io.qt.gui"));
 		pongThread = QThread.create(() -> {
 			QEventLoop loop = new QEventLoop();
 			try {
@@ -101,22 +106,24 @@ public class TestRemoteObjects extends UnitTestInitializer {
 		}
     	final File targetDir = new File(testsDir, "tmp_"+TestUtility.processName());
     	final File testFile = new File(targetDir, "QtRemoteObjectsPong.touch.test");
+		// under qemu user emulation (e.g. linux-arm64 on x64) deploying and starting the pong application takes much longer
+		final long deploymentTimeout = System.getenv("QEMU_LD_PREFIX")!=null ? 120000 : 25000;
 		while(!testFile.exists() && pongThread.isAlive()){
 			pongThread.join(2000);
-			if(System.currentTimeMillis()-t1>25000) {
-				Assume.assumeFalse("Deploying QtRemoteObjectsPong failed", true);
+			if(System.currentTimeMillis()-t1>deploymentTimeout) {
+				Assumptions.assumeFalse(true, "Deploying QtRemoteObjectsPong failed");
 				break;
 			}
 		}
 		if (exception != null) {
 			Throwable _exception = exception;
 			exception = null;
-			throw new org.junit.AssumptionViolatedException("Deploying QtRemoteObjectsPong failed", _exception);
+			throw new org.opentest4j.TestAbortedException("Deploying QtRemoteObjectsPong failed", _exception);
 		}
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Throwable {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Throwable {
 		try {
 			if(pongThread!=null) {
 				pongThread.interrupt();
@@ -180,52 +187,52 @@ public class TestRemoteObjects extends UnitTestInitializer {
 							QRemoteObjectPendingReply<Integer> pending = new QRemoteObjectPendingReply<>((QRemoteObjectPendingCall)result, int.class);
 							if(!pending.isFinished())
 								pending.waitForFinished();
-							Assert.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
-							Assert.assertEquals(Integer.valueOf(5), pending.returnValue());
+							Assertions.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
+							Assertions.assertEquals(Integer.valueOf(5), pending.returnValue());
 						}else {
-							Assert.fail("QRemoteObjectPendingCall expected but was "+result);
+							Assertions.fail("QRemoteObjectPendingCall expected but was "+result);
 						}
 						result = QMetaObject.invokeMethod(pong, "toRect", 2,3,4,5);
 						if(result instanceof QRemoteObjectPendingCall) {
 							QRemoteObjectPendingReply<QRect> pending = new QRemoteObjectPendingReply<>((QRemoteObjectPendingCall)result, QRect.class);
 							if(!pending.isFinished())
 								pending.waitForFinished();
-							Assert.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
-							Assert.assertEquals(new QRect(2,3,4,5), pending.returnValue());
+							Assertions.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
+							Assertions.assertEquals(new QRect(2,3,4,5), pending.returnValue());
 						}else {
-							Assert.fail("QRemoteObjectPendingCall expected but was "+result);
+							Assertions.fail("QRemoteObjectPendingCall expected but was "+result);
 						}
 						result = QMetaObject.invokeMethod(pong, "getIntArray");
 						if(result instanceof QRemoteObjectPendingCall) {
 							QRemoteObjectPendingReply<int[]> pending = new QRemoteObjectPendingReply<>((QRemoteObjectPendingCall)result, int[].class);
 							if(!pending.isFinished())
 								pending.waitForFinished();
-							Assert.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
+							Assertions.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
 							int[] array = pending.returnValue();
-							Assert.assertTrue(array!=null);
-							Assert.assertEquals(5, array.length);
-							Assert.assertEquals(1, array[0]);
-							Assert.assertEquals(2, array[1]);
-							Assert.assertEquals(3, array[2]);
-							Assert.assertEquals(4, array[3]);
-							Assert.assertEquals(5, array[4]);
+							Assertions.assertNotNull(array);
+							Assertions.assertEquals(5, array.length);
+							Assertions.assertEquals(1, array[0]);
+							Assertions.assertEquals(2, array[1]);
+							Assertions.assertEquals(3, array[2]);
+							Assertions.assertEquals(4, array[3]);
+							Assertions.assertEquals(5, array[4]);
 						}else {
-							Assert.fail("QRemoteObjectPendingCall expected but was "+result);
+							Assertions.fail("QRemoteObjectPendingCall expected but was "+result);
 						}
 						result = QMetaObject.invokeMethod(pong, "getNonQtType");
 						if(result instanceof QRemoteObjectPendingCall) {
 							QRemoteObjectPendingReply<NonQtType> pending = new QRemoteObjectPendingReply<>((QRemoteObjectPendingCall)result, NonQtType.class);
 							if(!pending.isFinished())
 								pending.waitForFinished();
-							Assert.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
+							Assertions.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
 							NonQtType value = pending.returnValue();
-							Assert.assertTrue(value!=null);
-							Assert.assertEquals(5, value.i);
-							Assert.assertEquals(2.5, value.d, 0.0000001);
-							Assert.assertEquals("TEST", value.s);
-							Assert.assertEquals(false, value.b);
+							Assertions.assertNotNull(value);
+							Assertions.assertEquals(5, value.i);
+							Assertions.assertEquals(2.5, value.d, 0.0000001);
+							Assertions.assertEquals("TEST", value.s);
+							Assertions.assertFalse(value.b);
 						}else {
-							Assert.fail("QRemoteObjectPendingCall expected but was "+result);
+							Assertions.fail("QRemoteObjectPendingCall expected but was "+result);
 						}
 	
 						result = QMetaObject.invokeMethod(pong, "getColor");
@@ -233,16 +240,16 @@ public class TestRemoteObjects extends UnitTestInitializer {
 							QRemoteObjectPendingReply<QColor> pending = new QRemoteObjectPendingReply<>((QRemoteObjectPendingCall)result, QColor.class);
 							if(!pending.isFinished())
 								pending.waitForFinished();
-							Assert.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
-							Assert.assertEquals(new QColor(Qt.GlobalColor.magenta), pending.returnValue());
+							Assertions.assertEquals(QRemoteObjectPendingCall.Error.NoError, pending.error());
+							Assertions.assertEquals(new QColor(Qt.GlobalColor.magenta), pending.returnValue());
 						}else {
-							Assert.fail("QRemoteObjectPendingCall expected but was "+result);
+							Assertions.fail("QRemoteObjectPendingCall expected but was "+result);
 						}
 						
 						AbstractPublicSignal0 pongSignal = (AbstractPublicSignal0)QMetaObject.findSignal(pong, "pong");
 						AbstractPublicSignal0 pingSignal = (AbstractPublicSignal0)QMetaObject.findSignal(pong, "ping");
-						Assert.assertTrue(pongSignal!=null);
-						Assert.assertTrue(pingSignal!=null);
+						Assertions.assertNotNull(pongSignal);
+						Assertions.assertNotNull(pingSignal);
 						boolean[] received = {false,false};
 						pongSignal.connect(()->{
 							System.out.println("pongSignal received");
@@ -261,8 +268,8 @@ public class TestRemoteObjects extends UnitTestInitializer {
 						loop.exec();
 						timer.stop();
 						timer.timeout.disconnect();
-						Assert.assertTrue("pong not received", received[0]);
-						Assert.assertTrue("ping not received", received[1]);
+						Assertions.assertTrue(received[0], "pong not received");
+						Assertions.assertTrue(received[1], "ping not received");
 						pongSignal.disconnect();
 						pingSignal.disconnect();
 					}catch(Throwable t) {
@@ -324,8 +331,8 @@ public class TestRemoteObjects extends UnitTestInitializer {
 		QtRemoteObjects.copyStoredProperties(po, new QDataStream(data, QIODevice.OpenModeFlag.WriteOnly));
 		PropertyObject po2 = new PropertyObject();
 		QtRemoteObjects.copyStoredProperties(new QDataStream(data, QIODevice.OpenModeFlag.ReadOnly), po2);
-		Assert.assertEquals(po.text(), po2.text());
-		Assert.assertEquals(po.number(), po2.number());
-		Assert.assertEquals(po.color(), po2.color());
+		Assertions.assertEquals(po.text(), po2.text());
+		Assertions.assertEquals(po.number(), po2.number());
+		Assertions.assertEquals(po.color(), po2.color());
 	}
 }

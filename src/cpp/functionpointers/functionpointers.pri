@@ -78,14 +78,7 @@ android:{
     QMAKE_CXXFLAGS += -fexceptions -frtti -funwind-tables
     QMAKE_LFLAGS += -Wl,--export-dynamic -Wl,--exclude-libs,libgcc_real.a -Wl,--exclude-libs,libunwind.a -Wl,--exclude-libs,libgcc.a -lunwind
 
-#    greaterThan(QT_MAJOR_VERSION, 5):{
-#        DESTDIR = ../../QtJambi/$$QTJAMBICONF
-#    }else{
-#        armeabi-v7a: DESTDIR = ../../QtJambi/$$QTJAMBICONF-armeabi-v7a
-#        arm64-v8a: DESTDIR = ../../QtJambi/$$QTJAMBICONF-arm64-v8a
-#        x86: DESTDIR = ../../QtJambi/$$QTJAMBICONF-x86
-#        x86_64: DESTDIR = ../../QtJambi/$$QTJAMBICONF-x86_64
-#    }
+#    DESTDIR = ../../QtJambi/$$QTJAMBICONF
 }else{
     macx:{
         CONFIG -= precompile_header
@@ -97,13 +90,17 @@ android:{
             QMAKE_APPLE_DEVICE_ARCHS = x86_64 arm64
         }
     }
-    linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++*:{
+    linux-* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | win32-g++*:{
         QMAKE_CXXFLAGS_WARN_OFF += -Wdollar-in-identifier-extension -Woverloaded-virtual
         QMAKE_CXXFLAGS_WARN_ON += -Wno-unused-function
         QMAKE_LFLAGS_NOUNDEF   += -Wl,--no-undefined
         QMAKE_LFLAGS += $$QMAKE_LFLAGS_NOUNDEF
         CONFIG += rtti exceptions
         QMAKE_CXXFLAGS += -fexceptions -frtti -funwind-tables
+    }
+    # keep the build machine's Qt path out of RUNPATH (all non-Apple Unix targets including cross mkspecs)
+    unix:!macx:!ios:{
+        CONFIG += no_default_rpath no_qt_rpath
     }
 
 #    DESTDIR = ../../QtJambi/$$QTJAMBICONF

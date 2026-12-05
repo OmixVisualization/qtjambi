@@ -8286,7 +8286,7 @@ QtJambiUtils::ExternalToInternalConverter QtJambiTypeManager::getExternalToInter
     }else{
         if(const QMetaObject* metaObject = internalMetaType.metaObject()){
             if(metaObject->inherits(&QObject::staticMetaObject)){
-                return [metaObject,internalMetaType, externalClass](JNIEnv* env, QtJambiScope* scope, jvalue val, void* &out, jValueType) -> bool{
+                return [metaObject, internalMetaType, externalClass](JNIEnv* env, QtJambiScope* scope, jvalue val, void* &out, jValueType) -> bool{
                     if(Java::QtCore::QMetaType$GenericTypeInterface::isInstanceOf(env, val.l)
                             && Java::QtJambi::QtObject::isInstanceOf(env, val.l)){
                         QMetaType given = qtjambi_cast<QMetaType>(env, Java::QtCore::QMetaType$GenericTypeInterface::metaType(env, val.l));
@@ -8313,10 +8313,14 @@ QtJambiUtils::ExternalToInternalConverter QtJambiTypeManager::getExternalToInter
                         }else{
                             object = reinterpret_cast<QObject*>(link->pointer());
                         }
-                        if(object && !object->metaObject()->inherits(metaObject)){
-                            JavaException::raiseIllegalArgumentException(env, qPrintable(QStringLiteral("Wrong argument given: %1, expected: %2").arg(object->metaObject()->className(), metaObject->className())) QTJAMBI_STACKTRACEINFO );
+                        if(object){
+                            if(!object->metaObject()->inherits(metaObject)){
+                                if(link->isInitialized())
+                                    JavaException::raiseIllegalArgumentException(env, qPrintable(QStringLiteral("Wrong argument given: %1, expected: %2").arg(object->metaObject()->className(), metaObject->className())) QTJAMBI_STACKTRACEINFO );
+                            }else{
+                                object = metaObject->cast(object);
+                            }
                         }
-                        object = metaObject->cast(object);
                         if(scope && !out){
                             QObject** optr;
                             out = optr = new QObject*(object);

@@ -30,27 +30,28 @@
 package io.qt.autotests;
 
 import static io.qt.autotests.generated.ContainerFactory.*;
-import static org.junit.Assert.*;
 
 import java.util.*;
 import java.util.concurrent.atomic.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
 import static io.qt.autotests.generated.NameSpace.NameSpace2.NameSpace3.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import io.qt.internal.*;
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestInterfaces extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	static class GraphicsItem implements QPaintDevice, QGraphicsItem{
 		@SuppressWarnings("unused")
@@ -116,23 +117,24 @@ public class TestInterfaces extends ApplicationInitializer {
 		}
 	}
 	
-	@Before
+	@BeforeEach
     public void setUp() {
 	}
 	
-	@After
+	@AfterEach
     public void tearDown() {
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testSubClassTheSubClass() {
 		GraphicsItem item = new GraphicsItem(){};
 		item.metric(io.qt.gui.QPaintDevice.PaintDeviceMetric.PdmDepth);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testInterface() {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		UnitTestInitializer.assumeNoArm32Translation("Showing a QGraphicsView");
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		AtomicInteger disposed = new AtomicInteger();
 		GraphicsItem item = new GraphicsItem();
 		QtUtilities.getSignalOnDispose(item).connect(disposed::incrementAndGet);
@@ -152,27 +154,29 @@ public class TestInterfaces extends ApplicationInitializer {
 		QTimer.singleShot(3000, loop::quit);
 		loop.exec();
 		view.hide();
-		Assert.assertTrue(item.painted.get());
-		Assert.assertEquals(1, disposed.get());
+		Assertions.assertTrue(item.painted.get());
+		Assertions.assertEquals(1, disposed.get());
 	}
 	
-	@Test(expected=QMissingVirtualOverridingException.class)
+	@org.junit.jupiter.api.Test
 	public void run_test_MissingVirtualOverriding() {
-		NameSpace.NameSpace2.NameSpace3.InterfaceA iface = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
-			@Override
-			public InterfaceA fooBar(InterfaceA arg__1) {
-				return null;
-			}
+		assertThrows(QMissingVirtualOverridingException.class, () -> {
+			NameSpace.NameSpace2.NameSpace3.InterfaceA iface = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
+				@Override
+				public InterfaceA fooBar(InterfaceA arg__1) {
+					return null;
+				}
 
-			@Override
-			public ObjectD fooBar2(ObjectC arg__1) {
-				return null;
-			}
-		};
-		iface.publicFinal();
+				@Override
+				public ObjectD fooBar2(ObjectC arg__1) {
+					return null;
+				}
+			};
+			iface.publicFinal();
+		});
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_custom_inline_interface_implementation() {
 		QGraphicsItem item = new QGraphicsItem(){
 			@Override
@@ -194,53 +198,59 @@ public class TestInterfaces extends ApplicationInitializer {
 				QGraphicsItem.MemberAccess.of(this);
 			}
 		};
-		Assert.assertFalse(item.isDisposed());
+		Assertions.assertFalse(item.isDisposed());
 	}
 	
-	@Test(expected=RuntimeException.class)
+	@org.junit.jupiter.api.Test
 	public void run_test_illegal_MemberAccess_from_outside() {
-		QGraphicsItem item = new QGraphicsItem(){
-			@Override
-			public QRectF boundingRect() {
-				return shape().boundingRect();
-			}
+		assertThrows(RuntimeException.class, () -> {
+			QGraphicsItem item = new QGraphicsItem(){
+				@Override
+				public QRectF boundingRect() {
+					return shape().boundingRect();
+				}
 
-			@Override
-			public void paint(QPainter painter, QStyleOptionGraphicsItem option, QWidget widget) {
-			}
-			@Override
-			public QPainterPath shape() {
-				QPainterPath path = new QPainterPath();
-				return path;
-			}
-		};
-		// expected to throw exception
-		QGraphicsItem.MemberAccess.of(item);
+				@Override
+				public void paint(QPainter painter, QStyleOptionGraphicsItem option, QWidget widget) {
+				}
+
+				@Override
+				public QPainterPath shape() {
+					QPainterPath path = new QPainterPath();
+					return path;
+				}
+			};
+			// expected to throw exception
+			QGraphicsItem.MemberAccess.of(item);
+		});
 	}
 	
-	@Test(expected=RuntimeException.class)
+	@org.junit.jupiter.api.Test
 	public void run_test_illegal_MemberAccess_from_Impl_class() {
-		QGraphicsItem item = new QGraphicsItem.Impl(){
-			@Override
-			public QRectF boundingRect() {
-				return shape().boundingRect();
-			}
+		assertThrows(RuntimeException.class, () -> {
+			QGraphicsItem item = new QGraphicsItem.Impl(){
+				@Override
+				public QRectF boundingRect() {
+					return shape().boundingRect();
+				}
 
-			@Override
-			public void paint(QPainter painter, QStyleOptionGraphicsItem option, QWidget widget) {
-			}
-			@Override
-			public QPainterPath shape() {
-				QPainterPath path = new QPainterPath();
-				return path;
-			}
-			
-			{
-				// expected to throw exception
-				QGraphicsItem.MemberAccess.of(this);
-			}
-		};
-		Assert.assertTrue(item!=null);
+				@Override
+				public void paint(QPainter painter, QStyleOptionGraphicsItem option, QWidget widget) {
+				}
+
+				@Override
+				public QPainterPath shape() {
+					QPainterPath path = new QPainterPath();
+					return path;
+				}
+
+				{
+					// expected to throw exception
+					QGraphicsItem.MemberAccess.of(this);
+				}
+			};
+			Assertions.assertNotNull(item);
+		});
 	}
 	
 	private static class Incombinable extends QColor implements QAbstractUndoItem{
@@ -298,24 +308,30 @@ public class TestInterfaces extends ApplicationInitializer {
 		}
 	}
 	
-	@Test(expected=QInterfaceCannotBeSubclassedException.class)
+	@org.junit.jupiter.api.Test
 	public void run_testInconstructibleSurfaceInterface() {
-		new InconstructibleSurfaceInterface();
+		assertThrows(QInterfaceCannotBeSubclassedException.class, () -> {
+			new InconstructibleSurfaceInterface();
+		});
 	}
 	
-	@Test(expected=QInterfaceCannotBeSubclassedException.class)
+	@org.junit.jupiter.api.Test
 	public void run_testInconstructibleSurfaceObject() {
-		new InconstructibleSurfaceObject();
+		assertThrows(QInterfaceCannotBeSubclassedException.class, () -> {
+			new InconstructibleSurfaceObject();
+		});
 	}
 	
-	@Test(expected=QInterfaceCannotBeSubclassedException.class)
+	@org.junit.jupiter.api.Test
 	public void run_testPrivateInterface() {
-		TestPrivateInterface test = new TestPrivateInterface(){
-			@Override
-			public void interfaceVirtual() {
-			}
-		};
-		test.isDisposed();
+		assertThrows(QInterfaceCannotBeSubclassedException.class, () -> {
+			TestPrivateInterface test = new TestPrivateInterface(){
+				@Override
+				public void interfaceVirtual() {
+				}
+			};
+			test.isDisposed();
+		});
 	}
 	
 	private static class CustomTypeInconstructible extends QEvent implements TestInterface{
@@ -412,141 +428,147 @@ public class TestInterfaces extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_Incombinable() {
 		try {
 			new Incombinable();
 		}catch(AssertionError e) {
 			throw e;
 		} catch (Error e) {
-			Assert.assertEquals("It is not permitted to create a derived type of io.qt.gui.QColor implementing any Qt interface.", e.getLocalizedMessage());
+			Assertions.assertEquals("It is not permitted to create a derived type of io.qt.gui.QColor implementing any Qt interface.", e.getLocalizedMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomTypeWithArgs() {
 		CustomTypeWithArgs object = new CustomTypeWithArgs(0);
-		Assert.assertFalse(object.isDisposed());
+		Assertions.assertFalse(object.isDisposed());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomTypeWithArgs_wrongNumberOfArgs() {
 		try {
 			CustomTypeWithArgs object = new CustomTypeWithArgs(2);
-			Assert.assertFalse(object.isDisposed());
+			Assertions.assertFalse(object.isDisposed());
 		}catch(AssertionError e) {
 			throw e;
 		}catch(IllegalArgumentException e) {
-			Assert.assertEquals("Cannot find constructor io.qt.autotests.generated.TestInterface(java.lang.String, int).", e.getLocalizedMessage());
+			Assertions.assertEquals("Cannot find constructor io.qt.autotests.generated.TestInterface(java.lang.String, int).", e.getLocalizedMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomTypeWithArgs_noArgs() {
 		try {
 			CustomTypeWithArgs object = new CustomTypeWithArgs(1);
-			Assert.assertFalse(object.isDisposed());
+			Assertions.assertFalse(object.isDisposed());
 		}catch(AssertionError e) {
 			throw e;
 		}catch(IllegalArgumentException e) {
-			Assert.assertEquals("Cannot find constructor io.qt.core.QEvent().", e.getLocalizedMessage());
+			Assertions.assertEquals("Cannot find constructor io.qt.core.QEvent().", e.getLocalizedMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomTypeWithArgs_nullArgs() {
 		try {
 			CustomTypeWithArgs object = new CustomTypeWithArgs(3);
-			Assert.assertEquals(null, object);
+			Assertions.assertNull(object);
 		}catch(AssertionError e) {
 			throw e;
 		}catch(IllegalArgumentException e) {
-			Assert.assertEquals("Cannot find constructor io.qt.autotests.generated.TestInterface().", e.getLocalizedMessage());
+			Assertions.assertEquals("Cannot find constructor io.qt.autotests.generated.TestInterface().", e.getLocalizedMessage());
 		}
 	}
 	
-	@Test(expected=QInterfaceCannotBeSubclassedException.class)
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_inline_QSurface() {
-		QSurface object = new QSurface() {
-			@Override
-			public QSurfaceFormat format() {
-				return null;
-			}
+		assertThrows(QInterfaceCannotBeSubclassedException.class, () -> {
+			QSurface object = new QSurface() {
+				@Override
+				public QSurfaceFormat format() {
+					return null;
+				}
 
-			@Override
-			public QSize size() {
-				return null;
-			}
+				@Override
+				public QSize size() {
+					return null;
+				}
 
-			@Override
-			public SurfaceType surfaceType() {
-				return null;
-			}
-		};
-		object.supportsOpenGL();
+				@Override
+				public SurfaceType surfaceType() {
+					return null;
+				}
+			};
+			object.supportsOpenGL();
+		});
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomObjectMultiInterface() {
 		CustomObjectMultiInterface o = new CustomObjectMultiInterface(true);
 		assertFalse(o.isDisposed());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomObjectMultiInterface_noArgs() {
 		try {
 			CustomObjectMultiInterface object = new CustomObjectMultiInterface();
-			Assert.assertEquals(null, object);
+			Assertions.assertNull(object);
 		}catch(AssertionError e) {
 			throw e;
 		}catch(Error e) {
-			Assert.assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getLocalizedMessage());
+			Assertions.assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getLocalizedMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomTypeInconstructible() {
 		try {
 			CustomTypeInconstructible object = new CustomTypeInconstructible();
-			Assert.assertEquals(null, object);
+			Assertions.assertNull(object);
 		}catch(AssertionError e) {
 			throw e;
 		}catch(Error e) {
-			Assert.assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getLocalizedMessage());
+			Assertions.assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getLocalizedMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_testInterfaceAccess_CustomObjectMultiInterface_withArgs() {
 		CustomObjectMultiInterfaceWithArgs object = new CustomObjectMultiInterfaceWithArgs();
-		Assert.assertFalse(object.isDisposed());
+		Assertions.assertFalse(object.isDisposed());
 	}
 	
-	@Test(expected=RuntimeException.class)
+	@org.junit.jupiter.api.Test
 	public void run_testIllegalInterfaceImplementation2() {
-		QGraphicsItem item = new QGraphicsItem(){
-			@Override
-			public QRectF boundingRect() {
-				return shape().boundingRect();
-			}
+		assertThrows(RuntimeException.class, () -> {
+			QGraphicsItem item = new QGraphicsItem(){
+				@Override
+				public QRectF boundingRect() {
+					return shape().boundingRect();
+				}
 
-			@Override
-			public void paint(QPainter painter, QStyleOptionGraphicsItem option, QWidget widget) {
-			}
-			@Override
-			public QPainterPath shape() {
-				QPainterPath path = new QPainterPath();
-				return path;
-			}
-			@QtUninvokable
-		    protected void addToIndex(){
-		        QGraphicsItem.MemberAccess.of(this).addToIndex();
-		    }
-		};
-		Assert.assertFalse(item.isDisposed());
+				@Override
+				public void paint(QPainter painter, QStyleOptionGraphicsItem option, QWidget widget) {
+				}
+
+				@Override
+				public QPainterPath shape() {
+					QPainterPath path = new QPainterPath();
+					return path;
+				}
+
+				@QtUninvokable
+				protected void addToIndex() {
+					QGraphicsItem.MemberAccess.of(this).addToIndex();
+				}
+			};
+			Assertions.assertFalse(item.isDisposed());
+		});
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_createInterfaceA() {
 		NameSpace.NameSpace2.NameSpace3.InterfaceA i = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
 			@Override
@@ -564,12 +586,12 @@ public class TestInterfaces extends ApplicationInitializer {
             	return arg__1;
             }
 		};
-		Assert.assertFalse(i.isDisposed());
-		Assert.assertEquals((Object)null, i.constructorParameter1());
-		Assert.assertEquals((Object)null, i.constructorParameter2());
+		Assertions.assertFalse(i.isDisposed());
+		Assertions.assertEquals((Object)null, i.constructorParameter1());
+		Assertions.assertEquals((Object)null, i.constructorParameter2());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_createInterfaceA_constructor_int() {
 		NameSpace.NameSpace2.NameSpace3.InterfaceA i = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
 			{
@@ -592,12 +614,12 @@ public class TestInterfaces extends ApplicationInitializer {
             	return arg__1;
             }
 		};
-		Assert.assertFalse(i.isDisposed());
-		Assert.assertEquals(Integer.valueOf(28), i.constructorParameter1());
-		Assert.assertEquals((Object)null, i.constructorParameter2());
+		Assertions.assertFalse(i.isDisposed());
+		Assertions.assertEquals(Integer.valueOf(28), i.constructorParameter1());
+		Assertions.assertEquals((Object)null, i.constructorParameter2());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_createInterfaceA_constructor_Collection() {
 		NameSpace.NameSpace2.NameSpace3.InterfaceA i = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
 			{
@@ -620,12 +642,12 @@ public class TestInterfaces extends ApplicationInitializer {
             	return arg__1;
             }
 		};
-		Assert.assertFalse(i.isDisposed());
-		Assert.assertTrue(i.constructorParameter1() instanceof java.util.Collection);
-		Assert.assertEquals(0, i.constructorParameter2());
+		Assertions.assertFalse(i.isDisposed());
+		Assertions.assertInstanceOf(java.util.Collection.class, i.constructorParameter1());
+		Assertions.assertEquals(0, i.constructorParameter2());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_createInterfaceA_constructor_Collection_int() {
 		NameSpace.NameSpace2.NameSpace3.InterfaceA i = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
 			{
@@ -648,12 +670,12 @@ public class TestInterfaces extends ApplicationInitializer {
             	return arg__1;
             }
 		};
-		Assert.assertFalse(i.isDisposed());
-		Assert.assertTrue(i.constructorParameter1() instanceof java.util.Collection);
-		Assert.assertEquals(Integer.valueOf(28), i.constructorParameter2());
+		Assertions.assertFalse(i.isDisposed());
+		Assertions.assertInstanceOf(java.util.Collection.class, i.constructorParameter1());
+		Assertions.assertEquals(Integer.valueOf(28), i.constructorParameter2());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_createInterfaceA_constructor_QGraphicsItem() {
 		NameSpace.NameSpace2.NameSpace3.InterfaceA i = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
 			{
@@ -687,12 +709,12 @@ public class TestInterfaces extends ApplicationInitializer {
             	return arg__1;
             }
 		};
-		Assert.assertFalse(i.isDisposed());
-		Assert.assertTrue(i.constructorParameter1() instanceof QGraphicsItem);
-		Assert.assertEquals((Object)null, i.constructorParameter2());
+		Assertions.assertFalse(i.isDisposed());
+		Assertions.assertInstanceOf(QGraphicsItem.class, i.constructorParameter1());
+		Assertions.assertEquals((Object)null, i.constructorParameter2());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_test_createInterfaceA_constructor_QObject() {
 		QWidget wdg = new QWidget();
 		NameSpace.NameSpace2.NameSpace3.InterfaceA i = new NameSpace.NameSpace2.NameSpace3.InterfaceA() {
@@ -716,9 +738,9 @@ public class TestInterfaces extends ApplicationInitializer {
             	return arg__1;
             }
 		};
-		Assert.assertFalse(i.isDisposed());
-		Assert.assertEquals(wdg, i.constructorParameter1());
-		Assert.assertEquals((Object)null, i.constructorParameter2());
+		Assertions.assertFalse(i.isDisposed());
+		Assertions.assertEquals(wdg, i.constructorParameter1());
+		Assertions.assertEquals((Object)null, i.constructorParameter2());
 	}
 	
 	private static class FunctionalObject extends QObject implements FunctionalTest.TestFunction1{
@@ -731,29 +753,29 @@ public class TestInterfaces extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testFunctionalSameSignature() {
 		FunctionalTest functionalTest = new FunctionalTest();
 		Object anyTestFunction2 = functionalTest.anyTestFunction2();
 		Object anyTestFunction3 = functionalTest.anyTestFunction3();
 		Object anyTestFunction4 = functionalTest.anyTestFunction4();
 		Object anyTestFunction5 = functionalTest.anyTestFunction5();
-		Assert.assertTrue(anyTestFunction2 instanceof FunctionalTest.TestFunction2);
-		Assert.assertTrue(anyTestFunction3 instanceof FunctionalTest.TestFunction3);
-		Assert.assertTrue(anyTestFunction4 instanceof FunctionalTest.TestFunction4);
-		Assert.assertTrue(anyTestFunction5 instanceof FunctionalTest.TestFunction5);
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction2.class, anyTestFunction2);
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction3.class, anyTestFunction3);
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction4.class, anyTestFunction4);
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction5.class, anyTestFunction5);
 		QVariant variantTestFunction2 = QVariant.fromValue(anyTestFunction2);
 		QVariant variantTestFunction3 = QVariant.fromValue(anyTestFunction3);
 		QVariant variantTestFunction4 = QVariant.fromValue(anyTestFunction4);
 		QVariant variantTestFunction5 = QVariant.fromValue(anyTestFunction5);
-		Assert.assertEquals(FunctionalTest.TestFunction2.class, variantTestFunction2.metaType().javaType());
-		Assert.assertEquals(FunctionalTest.TestFunction3.class, variantTestFunction3.metaType().javaType());
-		Assert.assertEquals(FunctionalTest.TestFunction4.class, variantTestFunction4.metaType().javaType());
-		Assert.assertEquals(FunctionalTest.TestFunction5.class, variantTestFunction5.metaType().javaType());
-		Assert.assertTrue(variantTestFunction2.value() instanceof FunctionalTest.TestFunction2);
-		Assert.assertTrue(variantTestFunction3.value() instanceof FunctionalTest.TestFunction3);
-		Assert.assertTrue(variantTestFunction4.value() instanceof FunctionalTest.TestFunction4);
-		Assert.assertTrue(variantTestFunction5.value() instanceof FunctionalTest.TestFunction5);
+		Assertions.assertEquals(FunctionalTest.TestFunction2.class, variantTestFunction2.metaType().javaType());
+		Assertions.assertEquals(FunctionalTest.TestFunction3.class, variantTestFunction3.metaType().javaType());
+		Assertions.assertEquals(FunctionalTest.TestFunction4.class, variantTestFunction4.metaType().javaType());
+		Assertions.assertEquals(FunctionalTest.TestFunction5.class, variantTestFunction5.metaType().javaType());
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction2.class, variantTestFunction2.value());
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction3.class, variantTestFunction3.value());
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction4.class, variantTestFunction4.value());
+		Assertions.assertInstanceOf(FunctionalTest.TestFunction5.class, variantTestFunction5.value());
 		functionalTest.takeTestFunction2((FunctionalTest.TestFunction2)anyTestFunction2);
 		functionalTest.takeTestFunction3((FunctionalTest.TestFunction3)anyTestFunction3);
 		functionalTest.takeTestFunction4((FunctionalTest.TestFunction4)anyTestFunction4);
@@ -761,7 +783,7 @@ public class TestInterfaces extends ApplicationInitializer {
 		QVariant.fromMetaType(new QMetaType(QMetaType.Type.Int), 5);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QObject_inherit_functional() throws InterruptedException {
 		AtomicInteger ai = new AtomicInteger();
 		{
@@ -780,9 +802,9 @@ public class TestInterfaces extends ApplicationInitializer {
 	    	assertEquals(0, functionalTest.convertWithLast1(5, true));
 	    	try {
 	    		functionalTest.convert(ft, 6, true);
-	    		assertTrue("QNoNativeResourcesException expected", false);
+	    		fail("QNoNativeResourcesException expected");
 	    	}catch (QNoNativeResourcesException e) {
-	    		assertTrue("QNoNativeResourcesException expected", true);
+	    		assertTrue(true, "QNoNativeResourcesException expected");
 			}
 	    	assertEquals(0, ai.get());
 	    	last1 = null;
@@ -802,13 +824,11 @@ public class TestInterfaces extends ApplicationInitializer {
     	QApplication.processEvents();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_customEasingCurve() {
 		QEasingCurve ec = new QEasingCurve();
 		QEasingCurve.EasingFunction lambda;
-		ec.setCustomType(lambda = a -> {
-			return a < 0.5 ? 0.2 : 0.8;
-		});
+		ec.setCustomType(lambda = a -> a < 0.5 ? 0.2 : 0.8);
 		assertEquals(0.2, ec.valueForProgress(0.1), 0.01);
 		assertEquals(0.8, ec.valueForProgress(0.7), 0.01);
 		QEasingCurve.EasingFunction f1 = ec.customType();
@@ -819,19 +839,15 @@ public class TestInterfaces extends ApplicationInitializer {
 		assertEquals(0.2, ec2.valueForProgress(0.1), 0.01);
 		assertEquals(0.8, ec2.valueForProgress(0.7), 0.01);
 		f2.dispose();
-		try {
-			ec.valueForProgress(0.1);
-			Assert.assertTrue(false);
-		} catch (Exception e) {
-			Assert.assertTrue(e instanceof NullPointerException);
-		}
+		Exception e = Assertions.assertThrows(Exception.class, () -> ec.valueForProgress(0.1));
+		Assertions.assertInstanceOf(NullPointerException.class, e);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_manyEasingFunctions() {
 		QList<QEasingCurve.EasingFunction> container = createListOfEasingFunctions();
-    	Assert.assertTrue(container!=null);
-    	Assert.assertEquals(1, container.size());
+    	Assertions.assertNotNull(container);
+    	Assertions.assertEquals(1, container.size());
     	TreeMap<Integer,Double> calls = new TreeMap<>();
     	for(int i=0; i<100; ++i) {
     		int _i = i;
@@ -849,9 +865,9 @@ public class TestInterfaces extends ApplicationInitializer {
     	QCoreApplication.processEvents();
     	System.gc();
     	testEasingFunctions(container);
-        Assert.assertEquals(100, calls.size());
+        Assertions.assertEquals(100, calls.size());
         for (int i = 0; i < calls.size(); i++) {
-        	Assert.assertEquals(i+1, calls.get(i).intValue());
+        	Assertions.assertEquals(i+1, calls.get(i).intValue());
 		}
 	}
 	
@@ -870,7 +886,7 @@ public class TestInterfaces extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_customEasingCurve_multiinheritance() {
 		QEasingCurve ec = new QEasingCurve();
 		ec.setCustomType(new EasingFunctionImpl());
@@ -879,38 +895,38 @@ public class TestInterfaces extends ApplicationInitializer {
 	
 	interface CustomInterface extends QtObjectInterface { public void call(); }
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_InterfaceLiveCircle2() {
 		QRunnable object = ()->{};
-		Assert.assertFalse(object.isDisposed());
+		Assertions.assertFalse(object.isDisposed());
 		object.autoDelete();
 		object.dispose();
-		assertTrue("object not destroyed.", TestUtility.tryIsObjectDisposed(object));
+		assertTrue(TestUtility.tryIsObjectDisposed(object), "object not destroyed.");
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_InterfaceLiveCircle3() {
 		QtObjectInterface object = new QtObjectInterface() {};
 		assertTrue(object.isDisposed());
 		object.dispose();
-		assertTrue("object not destroyed.", TestUtility.tryIsObjectDisposed(object));
+		assertTrue(TestUtility.tryIsObjectDisposed(object), "object not destroyed.");
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_InterfaceLiveCircle5() {
 		CustomInterface object = ()->{};
 		assertTrue(object.isDisposed());
 		object.call();
 		object.dispose();
-		assertTrue("object not destroyed.", TestUtility.tryIsObjectDisposed(object));
+		assertTrue(TestUtility.tryIsObjectDisposed(object), "object not destroyed.");
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_InterfaceLiveCircle6() {
 		QtObject object = new QtObject() {};
 		assertTrue(object.isDisposed());
 		object.dispose();
-		assertTrue("object not destroyed.", TestUtility.tryIsObjectDisposed(object));
+		assertTrue(TestUtility.tryIsObjectDisposed(object), "object not destroyed.");
 	}
 	
 	static class VirtualOverrideTest extends TestAbstractClass implements TestInterface{
@@ -942,7 +958,7 @@ public class TestInterfaces extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_VirtualOverride() {
 		VirtualOverrideTest test = new VirtualOverrideTest();
 		assertEquals("TestAbstractClass::method1", TestAbstractClass.callMethod1(test));
@@ -957,54 +973,54 @@ public class TestInterfaces extends ApplicationInitializer {
 		assertEquals("TestAbstractClass::method5", TestInterface.callMethod5(test));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_castInterfaceFromQObject() {
 		QObject object = TestAbstractClass.createInterfaceImplementingQObject();
-		assertTrue(object instanceof QTimer);
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(object));
+		assertInstanceOf(QTimer.class, object);
+		assertTrue(General.internalAccess.isJavaOwnership(object), "not java ownership");
 		TestInterface testInterface = QMetaObject.cast(TestInterface.class, object);
-		assertTrue(testInterface instanceof TestInterface);
+		assertInstanceOf(TestInterface.class, testInterface);
 		assertEquals("InterfaceImplementingObject", testInterface.method4());
 		testInterface.setReferenceCountTest1(null);
-		assertTrue("not split ownership", General.internalAccess.isSplitOwnership(testInterface));
-		assertTrue(object==QMetaObject.cast(QObject.class, testInterface));
-		assertTrue(testInterface==QMetaObject.cast(TestInterface.class, object));
+		assertTrue(General.internalAccess.isSplitOwnership(testInterface), "not split ownership");
+		assertSame(object,QMetaObject.cast(QObject.class, testInterface));
+		assertSame(testInterface,QMetaObject.cast(TestInterface.class, object));
 		testInterface.dispose();
 		assertFalse(object.isDisposed());
 		assertEquals("InterfaceImplementingObject", object.objectName());
 		testInterface = QMetaObject.cast(TestInterface.class, object);
-		assertTrue(testInterface instanceof TestInterface);
+		assertInstanceOf(TestInterface.class, testInterface);
 		assertFalse(testInterface.isDisposed());
 		object.dispose();
 		assertTrue(testInterface.isDisposed());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_castInterfaceToQObject() {
 		TestInterface testInterface = TestAbstractClass.createQObjectInheritingInterface();
-		assertTrue(testInterface instanceof TestInterface);
+		assertInstanceOf(TestInterface.class, testInterface);
 		assertEquals("InterfaceImplementingObject", testInterface.method4());
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(testInterface));
+		assertTrue(General.internalAccess.isJavaOwnership(testInterface), "not java ownership");
 		QObject object = QMetaObject.cast(QObject.class, testInterface);
-		assertTrue(object instanceof QTimer);
-		assertTrue("not split ownership", General.internalAccess.isSplitOwnership(object));
+		assertInstanceOf(QTimer.class, object);
+		assertTrue(General.internalAccess.isSplitOwnership(object), "not split ownership");
 		assertEquals("InterfaceImplementingObject", object.objectName());
 		QScrollPrepareEvent event = new QScrollPrepareEvent(new QPointF(1,2));
 		assertTrue(object.event(event));
 		assertEquals(new QSizeF(20,30), event.viewportSize());
 		assertEquals(new QPointF(5,5), event.contentPos());
 		assertEquals(new QRectF(5,7,9,2), event.contentPosRange());
-		assertTrue(testInterface==QMetaObject.cast(TestInterface.class, object));
+		assertSame(testInterface,QMetaObject.cast(TestInterface.class, object));
 		object.dispose();
 		assertFalse(testInterface.isDisposed());
 		object = QMetaObject.cast(QObject.class, testInterface);
-		assertTrue(object instanceof QTimer);
+		assertInstanceOf(QTimer.class, object);
 		assertFalse(object.isDisposed());
 		testInterface.dispose();
 		assertTrue(object.isDisposed());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
 	public void test_MultiInterfaceImpl() {
 		class MultiImpl extends QtObject implements QLayoutItem, QPaintDevice, QEasingCurve.EasingFunction, QTextDocument.ResourceProvider, QSettings.ReadFunc{
 			@Override
@@ -1061,10 +1077,10 @@ public class TestInterfaces extends ApplicationInitializer {
 			}
 		}
 		MultiImpl object = new MultiImpl();
-		Assert.assertFalse(object.isDisposed());
+		Assertions.assertFalse(object.isDisposed());
 		object.alignment();
 		object.paintingActive();
 		object.dispose();
-		Assert.assertTrue("object not destroyed.", TestUtility.tryIsObjectDisposed(object));
+		Assertions.assertTrue(TestUtility.tryIsObjectDisposed(object), "object not destroyed.");
 	}
 }

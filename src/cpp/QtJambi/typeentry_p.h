@@ -46,9 +46,10 @@ public:
         NativeToJavaResult(const QSharedPointer<QtJambiLink>& link);
         inline operator bool() const {return m_success;}
         inline bool operator!() const {return !m_success;}
-        //inline const QSharedPointer<QtJambiLink>& link() const {return m_link;}
+        // The link of the returned object, whether newly created or already existing; empty for types without link.
+        inline const QSharedPointer<QtJambiLink>& link() const {return m_link;}
     private:
-        //QSharedPointer<QtJambiLink> m_link;
+        QSharedPointer<QtJambiLink> m_link;
         bool m_success;
     };
     virtual ~QtJambiTypeEntry();

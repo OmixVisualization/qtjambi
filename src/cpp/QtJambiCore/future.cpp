@@ -37,9 +37,6 @@
 #include <qfuturewatcher.h>
 #endif //QT_CONFIG(future)
 #include <QtJambi/QtJambiAPI>
-#include <QtCore/QList>
-#include <QtCore/QVariant>
-#include <QtCore/QVector>
 #include <QtCore/private/qmetaobjectbuilder_p.h>
 #if QT_CONFIG(future)
 #include <qfuture.h>
@@ -49,14 +46,13 @@
 #if QT_CONFIG(thread)
 #include <qthreadpool.h>
 #endif //QT_CONFIG(thread)
-#include "utils_p.h"
 #include <QtJambi/JObjectWrapper>
 #include <QtJambi/RegistryAPI>
 #include <QtJambi/JavaAPI>
-#include <QtJambi/Cast>
 #include <QtJambi/Template1Cast>
 #include <QtJambi/FutureCast>
 #include "future_p.h"
+#include "qtjambi_cast.h"
 
 // QFutureWatcher:
 
@@ -153,11 +149,10 @@ void QFutureWatcher_oshell::childEvent(QChildEvent* event0)
 {
     if(jmethodID method_id = __shell_javaMethod(0)){
         QTJAMBI_JAVA_METHOD_CALL("QFutureWatcher::childEvent(QChildEvent*)", this)
-        if (JniEnvironmentExceptionHandler __jni_env{300}) {
+        if (JniEnvironmentScopeExceptionHandler __jni_env{QFutureWatcher_shell::__shell(), 300}) {
             QTJAMBI_TRY {
-                if(jobject __java_this = QFutureWatcher_shell::__shell()->getJavaObjectLocalRef(__jni_env)){
-                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, event0);
-                    QTJAMBI_INVALIDATE_AFTER_USE(__jni_env, __java_event0);
+                if(jobject __java_this = __jni_env.getJavaObjectLocalRef()){
+                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, __jni_env.scope(), event0);
                     __jni_env->CallVoidMethod(__java_this, method_id, __java_event0);
                     __jni_env.checkException( QTJAMBI_STACKTRACEINFO_NOENV );
                 } else {
@@ -208,11 +203,10 @@ void QFutureWatcher_oshell::customEvent(QEvent* event0)
 {
     if(jmethodID method_id = __shell_javaMethod(2)){
         QTJAMBI_JAVA_METHOD_CALL("QFutureWatcher::customEvent(QEvent*)", this)
-        if (JniEnvironmentExceptionHandler __jni_env{300}) {
+        if (JniEnvironmentScopeExceptionHandler __jni_env{QFutureWatcher_shell::__shell(), 300}) {
             QTJAMBI_TRY {
-                if(jobject __java_this = QFutureWatcher_shell::__shell()->getJavaObjectLocalRef(__jni_env)){
-                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, event0);
-                    QTJAMBI_INVALIDATE_AFTER_USE(__jni_env, __java_event0);
+                if(jobject __java_this = __jni_env.getJavaObjectLocalRef()){
+                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, __jni_env.scope(), event0);
                     __jni_env->CallVoidMethod(__java_this, method_id, __java_event0);
                     __jni_env.checkException( QTJAMBI_STACKTRACEINFO_NOENV );
                 } else {
@@ -257,12 +251,11 @@ bool QFutureWatcher_oshell::event(QEvent* event0)
 {
     if(jmethodID method_id = __shell_javaMethod(4)){
         QTJAMBI_JAVA_METHOD_CALL("QFutureWatcher::event(QEvent*)", this)
-        if (JniEnvironmentExceptionHandler __jni_env{300}) {
+        if (JniEnvironmentScopeExceptionHandler __jni_env{QFutureWatcher_shell::__shell(), 300}) {
             bool  __qt_return_value = false;
             QTJAMBI_TRY {
-                if(jobject __java_this = QFutureWatcher_shell::__shell()->getJavaObjectLocalRef(__jni_env)){
-                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, event0);
-                    QTJAMBI_INVALIDATE_AFTER_USE(__jni_env, __java_event0);
+                if(jobject __java_this = __jni_env.getJavaObjectLocalRef()){
+                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, __jni_env.scope(), event0);
                     jboolean __java_return_value = __jni_env->CallBooleanMethod(__java_this, method_id, __java_event0);
                     __jni_env.checkException( QTJAMBI_STACKTRACEINFO_NOENV );
                     __qt_return_value = static_cast<bool>(__java_return_value);
@@ -289,10 +282,10 @@ bool QFutureWatcher_oshell::eventFilter(QObject* watched0, QEvent* event1)
 {
     if(jmethodID method_id = __shell_javaMethod(5)){
         QTJAMBI_JAVA_METHOD_CALL("QFutureWatcher::eventFilter(QObject*,QEvent*)", this)
-        if (JniEnvironmentExceptionInhibitorAndBlocker __jni_env{400}) {
+        if (JniEnvironmentScopeExceptionInhibitorAndBlocker __jni_env{QFutureWatcher_shell::__shell(), 400}) {
             bool  __qt_return_value = false;
             QTJAMBI_TRY {
-                if(jobject __java_this = QFutureWatcher_shell::__shell()->getJavaObjectLocalRef(__jni_env)){
+                if(jobject __java_this = __jni_env.getJavaObjectLocalRef()){
                     jobject __java_watched0;
                     try{
                         __java_watched0 = qtjambi_cast<jobject>(__jni_env, watched0);
@@ -303,11 +296,10 @@ bool QFutureWatcher_oshell::eventFilter(QObject* watched0, QEvent* event1)
                     }
                     jobject __java_event1;
                     try{
-                        __java_event1 = qtjambi_cast<jobject>(__jni_env, event1);
+                        __java_event1 = qtjambi_cast<jobject>(__jni_env, __jni_env.scope(), event1);
                     }catch(const JavaException&){
                         return QObject::eventFilter(watched0, event1);
                     }
-                    QTJAMBI_INVALIDATE_AFTER_USE(__jni_env, __java_event1);
                     jboolean __java_return_value = __jni_env->CallBooleanMethod(__java_this, method_id, __java_watched0, __java_event1);
                     __jni_env.checkException( QTJAMBI_STACKTRACEINFO_NOENV );
                     __qt_return_value = static_cast<bool>(__java_return_value);
@@ -341,11 +333,10 @@ void QFutureWatcher_oshell::timerEvent(QTimerEvent* event0)
 {
     if(jmethodID method_id = __shell_javaMethod(8)){
         QTJAMBI_JAVA_METHOD_CALL("QFutureWatcher::timerEvent(QTimerEvent*)", this)
-        if (JniEnvironmentExceptionHandler __jni_env{300}) {
+        if (JniEnvironmentScopeExceptionHandler __jni_env{QFutureWatcher_shell::__shell(), 300}) {
             QTJAMBI_TRY {
-                if(jobject __java_this = QFutureWatcher_shell::__shell()->getJavaObjectLocalRef(__jni_env)){
-                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, event0);
-                    QTJAMBI_INVALIDATE_AFTER_USE(__jni_env, __java_event0);
+                if(jobject __java_this = __jni_env.getJavaObjectLocalRef()){
+                    jobject __java_event0 = qtjambi_cast<jobject>(__jni_env, __jni_env.scope(), event0);
                     __jni_env->CallVoidMethod(__java_this, method_id, __java_event0);
                     __jni_env.checkException( QTJAMBI_STACKTRACEINFO_NOENV );
                 } else {
@@ -421,7 +412,7 @@ void __qt_destruct_QFutureWatcher(void* ptr)
 #endif // QT_CONFIG(future)
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFutureWatcher_initialize_1native__Lio_qt_core_QFutureWatcher_2Lio_qt_core_QObject_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFutureWatcher_initialize_1native
 (JNIEnv *__jni_env,
  jclass __jni_class,
  jobject __jni_object,
@@ -553,39 +544,65 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QFutureInterface_metaType
 // emitting Field accessors (writeFieldAccessors)
 // emitting (writeCustomStructors)
 // emitting (writeJavaLangObjectOverrideFunctions)
-void initialize_meta_info_QFutureInterface(){
-    using namespace RegistryAPI;
 #if QT_CONFIG(future)
-    {
-        struct Deleter{
-            void operator()(QMetaObject* m) const{
-                free(m);
-            }
-        };
-        static std::unique_ptr<QMetaObject,Deleter> FutureWatcherMetaObject{[]()->QMetaObject*{
-            QMetaObjectBuilder builder;
-            builder.setClassName("QFutureWatcher<QVariant>");
-            builder.setSuperClass(&QFutureWatcherBase::staticMetaObject);
-            //builder.setFlags();
-            return builder.toMetaObject();
-        }()};
-        const std::type_info& typeId = registerQObjectTypeInfo<QFutureWatcher<QVariant>>("QFutureWatcher<QVariant>", "io/qt/core/QFutureWatcher");
-        registerMetaObject(typeId, *FutureWatcherMetaObject, false, nullptr);
-        registerSizeOfShell(typeId, sizeof(QFutureWatcher_shell), alignof(QFutureWatcher_shell));
-        registerFunctionInfos(typeId, {
-                                       FunctionInfo{/* 0 */ "childEvent", "(Lio/qt/core/QChildEvent;)V"},
-                                       FunctionInfo{/* 1 */ "connectNotify", "(Lio/qt/core/QMetaMethod;)V"},
-                                       FunctionInfo{/* 2 */ "customEvent", "(Lio/qt/core/QEvent;)V"},
-                                       FunctionInfo{/* 3 */ "disconnectNotify", "(Lio/qt/core/QMetaMethod;)V"},
-                                       FunctionInfo{/* 4 */ "event", "(Lio/qt/core/QEvent;)Z"},
-                                       FunctionInfo{/* 5 */ "eventFilter", "(Lio/qt/core/QObject;Lio/qt/core/QEvent;)Z"},
-                                       FunctionInfo{/* 6 */ "timerEvent", "(Lio/qt/core/QTimerEvent;)V"}});
-        registerConstructorInfos(typeId, 0, &__qt_destruct_QFutureWatcher, {
-                                                                                   ConstructorInfo{&__qt_construct_QFutureWatcher, nullptr}
-                                                                                   ,ConstructorInfo{&__qt_construct_QFutureWatcher_QObject_ptr, "Lio/qt/core/QObject;"}
-                                                                               });
-    }
-    registerIteratorTypeInfo<QFuture<QVariant>, QFuture<QVariant>::const_iterator>( "QFuture::const_iterator", "io/qt/core/QFuture$ConstIterator");
-#endif //QT_CONFIG(future)
-
+// meta object of QFutureWatcher<QVariant>, built once at the first call
+static const QMetaObject* futureWatcherMetaObject(const QtPrivate::QMetaTypeInterface*){
+    struct Deleter{
+        void operator()(QMetaObject* m) const{
+            free(m);
+        }
+    };
+    static std::unique_ptr<QMetaObject,Deleter> FutureWatcherMetaObject{[]()->QMetaObject*{
+        QMetaObjectBuilder builder;
+        builder.setClassName("QFutureWatcher<QVariant>");
+        builder.setSuperClass(&QFutureWatcherBase::staticMetaObject);
+        //builder.setFlags();
+        return builder.toMetaObject();
+    }()};
+    return FutureWatcherMetaObject.get();
 }
+
+// details of QFutureWatcher<QVariant>, loaded on demand
+static void load_meta_info_impl_QFutureWatcher_QVariant(RegistryAPI::TypeRegistry& registry){
+    using namespace RegistryAPI;
+    registry.setSizeOfShell(sizeof(QFutureWatcher_shell), alignof(QFutureWatcher_shell));
+    registry.setFunctionInfos({
+                                FunctionInfo{/* 0 */ "childEvent", "(Lio/qt/core/QChildEvent;)V"},
+                                FunctionInfo{/* 1 */ "connectNotify", "(Lio/qt/core/QMetaMethod;)V"},
+                                FunctionInfo{/* 2 */ "customEvent", "(Lio/qt/core/QEvent;)V"},
+                                FunctionInfo{/* 3 */ "disconnectNotify", "(Lio/qt/core/QMetaMethod;)V"},
+                                FunctionInfo{/* 4 */ "event", "(Lio/qt/core/QEvent;)Z"},
+                                FunctionInfo{/* 5 */ "eventFilter", "(Lio/qt/core/QObject;Lio/qt/core/QEvent;)Z"},
+                                FunctionInfo{/* 6 */ "timerEvent", "(Lio/qt/core/QTimerEvent;)V"}});
+    registry.setConstructorInfos(&__qt_destruct_QFutureWatcher, {
+                                    ConstructorInfo{&__qt_construct_QFutureWatcher, nullptr}
+                                    ,ConstructorInfo{&__qt_construct_QFutureWatcher_QObject_ptr, "Lio/qt/core/QObject;"}
+                                });
+}
+
+// static type entry of the hand written QObject type QFutureWatcher<QVariant>, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QFutureWatcher_QVariant{
+    &typeid(QFutureWatcher<QVariant>), "QFutureWatcher<QVariant>", "io/qt/core/QFutureWatcher", RegistryAPI::StaticTypeKind::QObjectType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QFutureWatcher<QVariant>), alignof(QFutureWatcher<QVariant>),
+    &futureWatcherMetaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QFutureWatcher<QVariant>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QFutureWatcher_QVariant
+};
+
+// static type entry of the iterator type QFuture<QVariant>::const_iterator, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QFuture_QVariant_const_iterator{
+    &typeid(QFuture<QVariant>::const_iterator), "QFuture::const_iterator", "io/qt/core/QFuture$ConstIterator", RegistryAPI::StaticTypeKind::IteratorType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    &typeid(QFuture<QVariant>),
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader
+};
+#endif //QT_CONFIG(future)

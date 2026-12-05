@@ -37,6 +37,5 @@
 #define QVULKANWINDOW_H
 #endif
 
-void initialize_meta_info_vulkan();
 
 #endif // UTILS_P_H

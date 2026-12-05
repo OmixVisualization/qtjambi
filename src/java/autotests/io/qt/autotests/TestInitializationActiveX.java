@@ -29,18 +29,19 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 public class TestInitializationActiveX extends UnitTestInitializer {
     @Test
     public void initialize() {
+    	assumeNotAndroid("ActiveX");
     	try {
-    		Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.activex"));
+    		Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.activex"));
     	} catch (Error e) {
 			if(e.getMessage().startsWith("Cannot mix incompatible Qt library."))
-				Assume.assumeNoException(e.getMessage(), e);
+				throw new org.opentest4j.TestAbortedException(e.getMessage(), e);
 			else throw e;
 		}
     }

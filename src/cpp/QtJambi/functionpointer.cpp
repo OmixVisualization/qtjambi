@@ -30,6 +30,7 @@
 ****************************************************************************/
 
 #include "pch_p.h"
+#include "thunkpool_p.h"
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 #define qAsConst std::as_const
@@ -66,7 +67,7 @@ public:
     LibraryFunction()
         : caller(nullptr), disposer(nullptr), fn(nullptr) {}
     LibraryFunction(const LibraryFunction& f) : caller(f.caller), disposer(f.disposer), fn(f.fn) {}
-    LibraryFunction(LibraryFunction&& f) : caller(std::move(f.caller)), disposer(std::move(f.disposer)), fn(std::move(f.fn)) {}
+    LibraryFunction(LibraryFunction&& f) noexcept : caller(std::exchange(f.caller, nullptr)), disposer(std::exchange(f.disposer, nullptr)), fn(std::exchange(f.fn, nullptr)) {}
     ~LibraryFunction()
     {
         if(disposer)
@@ -78,10 +79,14 @@ public:
         fn = f.fn;
         return *this;
     }
-    LibraryFunction& operator=(LibraryFunction&& f) {
-        caller = std::move(f.caller);
-        disposer = std::move(f.disposer);
-        fn = std::move(f.fn);
+    LibraryFunction& operator=(LibraryFunction&& f) noexcept {
+        if(this!=&f){
+            if(disposer)
+                disposer(fn);
+            caller = std::exchange(f.caller, nullptr);
+            disposer = std::exchange(f.disposer, nullptr);
+            fn = std::exchange(f.fn, nullptr);
+        }
         return *this;
     }
 
@@ -252,7 +257,62 @@ void clearFunctionPointersAtShutdown(){
     }
 }
 
+namespace{
+// allocated function pointers (default) or function pointer libraries (legacy), set at startup
+std::atomic<bool> gUseAllocatedFunctions{false};
+// test hook (TestUtility.simulateFunctionPointerAllocationFailure): every allocation fails
+std::atomic<bool> gSimulateAllocationFailure{false};
+}
+
+// Called at startup (setup) and on Android before running the application's pre-routines.
+// Allocated function pointers (thunks) are the default wherever the platform supports them.
+// The compiled functions and function pointer libraries remain as legacy option:
+// -Dio.qt.legacy-function-pointers=true or the environment variable QTJAMBI_LEGACY_FUNCTION_POINTERS.
+// The former start flag -Dio.qt.experimental.allocated-function-pointers=false is still accepted.
+void initializeFunctionPointerMode(JNIEnv *env){
+    bool legacy = Java::Runtime::Boolean::getBoolean(env, env->NewStringUTF("io.qt.legacy-function-pointers"))
+                  || qEnvironmentVariableIsSet("QTJAMBI_LEGACY_FUNCTION_POINTERS");
+    if(!legacy){
+        if(jstring value = Java::Runtime::System::getProperty(env, env->NewStringUTF("io.qt.experimental.allocated-function-pointers"), nullptr)){
+            if(const char* chars = env->GetStringUTFChars(value, nullptr)){
+                legacy = qstricmp(chars, "false")==0;
+                env->ReleaseStringUTFChars(value, chars);
+            }
+        }
+    }
+    bool enabled = !legacy;
+    if(enabled && !QtJambiThunks::isSupported()){
+        // not a warning: this is the regular mode of platforms without thunk pool
+        qCDebug(DebugAPI::internalCategory) << "Allocated function pointers are not supported on this platform. Using function pointer libraries instead.";
+        enabled = false;
+    }
+    gUseAllocatedFunctions.store(enabled, std::memory_order_relaxed);
+}
+
 namespace FunctionPointerPrivate{
+
+bool useAllocatedFunctions(){
+    return gUseAllocatedFunctions.load(std::memory_order_relaxed);
+}
+
+void simulateAllocationFailure(bool fail){
+    gSimulateAllocationFailure.store(fail, std::memory_order_relaxed);
+}
+
+QFunctionPointer allocateFunction(QFunctionPointer invoker){
+    QFunctionPointer fn = gSimulateAllocationFailure.load(std::memory_order_relaxed)
+                            ? nullptr
+                            : QFunctionPointer(QtJambiThunks::acquireSelf(invoker));
+    // disable allocation for all further function pointers; existing thunks stay valid
+    if(!fn && gUseAllocatedFunctions.exchange(false)){
+        qCWarning(DebugAPI::internalCategory) << "Unable to allocate function pointer. Using function pointer libraries instead.";
+    }
+    return fn;
+}
+
+QFunctionPointer currentAllocatedFunction() noexcept{
+    return QFunctionPointer(QtJambiThunks::currentContext());
+}
 
 QRecursiveMutex* functionPointerLock(){
     return gMutex();
@@ -272,13 +332,8 @@ void unregisterFunctionPointerCleanup(void* ptr){
 
 typedef QFunctionPointer* (*Initialize)(QFunctionPointer onNull, std::vector<QFunctionPointer>& functions);
 
-QFunctionPointer extractFunction(
-        QVector<FunctionParamTypeInfo> functionParamTypeInfos,
-        const std::type_info& functionTypeId,
-        FunctionPointerDisposer disposer,
-        QFunctionPointer caller){
-    //void(*disposer)(QFunctionPointer) = nullptr;
-    QFunctionPointer result = nullptr;
+// name of the function pointer library for the signature (resource :/io/qt/qtjambi/functionpointers/<name>)
+static QString functionLibraryName(const QVector<FunctionParamTypeInfo>& functionParamTypeInfos, const std::type_info& functionTypeId){
     Q_ASSERT(functionParamTypeInfos.size()>0);
     QString typeName = functionParamTypeInfos.size()==1 || functionParamTypeInfos.size()>7
             ? QString(QLatin1String("GenericFunction"))
@@ -295,15 +350,45 @@ QFunctionPointer extractFunction(
                 typeName = funTypeName;
                 break;
             }
-            /*if(info.isArithmetic
-                    && (typeid_equals(info.plainTypeId, typeid(double))
-                        || typeid_equals(info.plainTypeId, typeid(float)))){
-
-            }*/
+            // Generic*Function passes every argument and the return value as qintptr.
+            // Floating point values use different registers and values wider than qintptr
+            // (e.g. 64-bit integers on 32-bit platforms) use two slots, so such signatures
+            // need an exact library. Without one, raising an error is better than corrupting values.
+            if(!info.isPointer
+                    && !info.isReference
+                    && (info.isArithmetic || info.isEnum)
+                    && (info.sizeOfType>sizeof(qintptr)
+                        || typeid_equals(info.plainTypeId, typeid(double))
+                        || typeid_equals(info.plainTypeId, typeid(float))
+                        || typeid_equals(info.plainTypeId, typeid(long double)))){
+                typeName = funTypeName;
+                break;
+            }
         }
     }else{
         typeName = funTypeName;
     }
+    return typeName;
+}
+
+bool hasFunctionLibrary(const QVector<FunctionParamTypeInfo>& functionParamTypeInfos, const std::type_info& functionTypeId){
+    return QFileInfo::exists(":/io/qt/qtjambi/functionpointers/"+functionLibraryName(functionParamTypeInfos, functionTypeId));
+}
+
+QFunctionPointer allocateFallbackFunction(QFunctionPointer invoker){
+    // also in legacy mode (io.qt.legacy-function-pointers); a failure does not change the mode
+    if(!QtJambiThunks::isSupported() || gSimulateAllocationFailure.load(std::memory_order_relaxed))
+        return nullptr;
+    return QFunctionPointer(QtJambiThunks::acquireSelf(invoker));
+}
+
+QFunctionPointer extractFunction(
+        QVector<FunctionParamTypeInfo> functionParamTypeInfos,
+        const std::type_info& functionTypeId,
+        FunctionPointerDisposer disposer,
+        QFunctionPointer caller){
+    QFunctionPointer result = nullptr;
+    const QString typeName = functionLibraryName(functionParamTypeInfos, functionTypeId);
     {
         QMutexLocker locker(gMutex());
         result = gLibraries->nextFunction(typeName, disposer, caller);
@@ -322,7 +407,17 @@ QFunctionPointer extractFunction(
     file.copy(tmpFile);
     if(QFileInfo::exists(tmpFile)){
         std::unique_ptr<QLibrary> library(new QLibrary(tmpFile));
-        if(library->load()){
+        bool loaded = library->load();
+#ifdef Q_OS_WIN
+        // A virus scanner may still keep the freshly copied library open for checking it,
+        // then loading fails with a sharing violation. Retry for a short while.
+        for(int attempt = 0; !loaded && attempt < 20 && QFileInfo::exists(tmpFile); ++attempt){
+            QThread::msleep(50);
+            library.reset(new QLibrary(tmpFile));
+            loaded = library->load();
+        }
+#endif
+        if(loaded){
             if(Initialize initialize = Initialize(library->resolve("initialize"))){
                 std::vector<QFunctionPointer> functions;
                 QFunctionPointer* callers = initialize(on_null_ptr, functions);
@@ -377,6 +472,12 @@ QFunctionPointer extractFunction(
 }
 
 bool disposeFunction(QFunctionPointer fn){
+    // Allocated function pointer: keep the thunk, the caller enqueues it for reuse like a
+    // compiled function. C++ may still hold the pointer after its Java side was disposed
+    // (e.g. QEasingCurve::setCustomType); a call then has to reach caller() and raise a
+    // NullPointerException. A released thunk would end the process (fast fail / trap).
+    if(QtJambiThunks::isThunk(reinterpret_cast<const void*>(fn)))
+        return false;
     if(Q_LIKELY(!gLibraries.isDestroyed())){
         QMutexLocker locker(gMutex());
         return gLibraries->disposeFunction(fn);

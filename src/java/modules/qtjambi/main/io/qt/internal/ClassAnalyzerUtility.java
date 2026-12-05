@@ -34,7 +34,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleInfo;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.invoke.SerializedLambda;
 import java.lang.invoke.MethodHandles.Lookup;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Array;
@@ -59,6 +58,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
+import io.qt.InternalAccess;
 import io.qt.NativeAccess;
 import io.qt.QMissingVirtualOverridingException;
 import io.qt.QNonVirtualOverridingException;
@@ -124,6 +124,62 @@ final class ClassAnalyzerUtility {
 		private final Exception exn;
 	}
 
+	private static final java.util.Set<Class<?>> unresolvableClasses = Collections.synchronizedSet(new java.util.HashSet<>());
+
+	private static void reportUnresolvable(Class<?> cls, Throwable t) {
+		if(unresolvableClasses.add(cls)) {
+			java.util.logging.Logger.getLogger("io.qt.internal").log(java.util.logging.Level.FINE,
+					"Methods of "+cls.getName()+" are not accessible by reflection: "+t, t);
+		}
+	}
+
+	/**
+	 * Class.getDeclaredMethods() resolves the parameter and return types of all methods.
+	 * A generated class may use types of a module required static (module-info) which is not
+	 * resolved at runtime. Then its methods are not accessible by reflection and the result is empty.
+	 */
+	static Method[] getDeclaredMethods(Class<?> cls) {
+		try {
+			return cls.getDeclaredMethods();
+		}catch(LinkageError | TypeNotPresentException e) {
+			reportUnresolvable(cls, e);
+			return new Method[0];
+		}
+	}
+
+	/**
+	 * Class.getMethods() without failing on unresolvable types:
+	 * then the public methods of all resolvable classes and interfaces of the hierarchy.
+	 */
+	static Method[] getMethods(Class<?> cls) {
+		try {
+			return cls.getMethods();
+		}catch(LinkageError | TypeNotPresentException e) {
+			reportUnresolvable(cls, e);
+			Map<List<Object>,Method> methods = new java.util.LinkedHashMap<>();
+			List<Class<?>> pending = new ArrayList<>();
+			java.util.Set<Class<?>> visited = new java.util.HashSet<>();
+			pending.add(cls);
+			while(!pending.isEmpty()) {
+				Class<?> c = pending.remove(0);
+				if(c==null || !visited.add(c))
+					continue;
+				for(Method method : getDeclaredMethods(c)) {
+					if(Modifier.isPublic(method.getModifiers())) {
+						List<Object> key = new ArrayList<>();
+						key.add(method.getName());
+						key.addAll(Arrays.asList(method.getParameterTypes()));
+						// the most derived declaration wins
+						methods.putIfAbsent(key, method);
+					}
+				}
+				pending.add(c.getSuperclass());
+				pending.addAll(Arrays.asList(c.getInterfaces()));
+			}
+			return methods.values().toArray(new Method[methods.size()]);
+		}
+	}
+
 	private static Class<?> findDefaultImplementation(Class<? extends QtObjectInterface> interfaceClass) {
 		for (Class<?> cls : interfaceClass.getClasses()) {
 			if (interfaceClass.isAssignableFrom(cls) && "Impl".equals(cls.getSimpleName())) {
@@ -164,7 +220,7 @@ final class ClassAnalyzerUtility {
 			List<Method> finalMethods = new ArrayList<>();
 			if(pair.getKey().isInterface()) {
 				while (cls != null) {
-					for (Method method : cls.getDeclaredMethods()) {
+					for (Method method : getDeclaredMethods(cls)) {
 						int mod = method.getModifiers();
 						if (!Modifier.isStatic(mod)) {
 							boolean isFinal = method.isAnnotationPresent(QtDeclaredFinal.class) || Modifier.isFinal(mod);
@@ -181,7 +237,7 @@ final class ClassAnalyzerUtility {
 				}
 			}else if(pair.getKey()!=pair.getValue() && !isGeneratedClass(pair.getValue())){
 				while (cls != null) {
-					for (Method method : cls.getDeclaredMethods()) {
+					for (Method method : getDeclaredMethods(cls)) {
 						int mod = method.getModifiers();
 						if (!Modifier.isStatic(mod)) {
 							boolean isFinal = method.isAnnotationPresent(QtDeclaredFinal.class);
@@ -214,7 +270,10 @@ final class ClassAnalyzerUtility {
 							nonFinalMethods.add(implMethod);
 						}
 					} else if (implMethod != null) {
-						if (implMethod.getDeclaringClass() != pair.getKey()
+						// a java.lang.reflect.Proxy (e.g. of QFunctionPointer.cast) implements every interface method;
+						// its handler passes the final ones (dispose(), isDisposed()) on to the interface's default methods
+						if (!Proxy.isProxyClass(pair.getValue())
+								&& implMethod.getDeclaringClass() != pair.getKey()
 								&& implMethod.getDeclaringClass() != QtObject.class
 								&& !isGeneratedClass(implMethod.getDeclaringClass())
 								&& !implMethod.isAnnotationPresent(QtFinalOverride.class)
@@ -620,7 +679,7 @@ final class ClassAnalyzerUtility {
 		case 1:
 			return findDeclaredMethod(cls, isStatic, name, type, args[0]);
 		default:
-			for(Method mtd : cls.getDeclaredMethods()) {
+			for(Method mtd : getDeclaredMethods(cls)) {
 				if(mtd.getParameterCount()==args.length
 						&& Modifier.isStatic(mtd.getModifiers())==isStatic 
 						&& (type==null || Objects.equals(mtd.getReturnType(), type))
@@ -635,7 +694,7 @@ final class ClassAnalyzerUtility {
 	
 	@NativeAccess
 	private static Method findDeclaredMethod(Class<?> cls, boolean isStatic, String name, Class<?> type){
-		for(Method mtd : cls.getDeclaredMethods()) {
+		for(Method mtd : getDeclaredMethods(cls)) {
 			if(mtd.getParameterCount()==0
 					&& Modifier.isStatic(mtd.getModifiers())==isStatic
 					&& (type==null || Objects.equals(mtd.getReturnType(), type))
@@ -648,7 +707,7 @@ final class ClassAnalyzerUtility {
 	
 	@NativeAccess
 	private static Method findDeclaredMethod(Class<?> cls, boolean isStatic, String name, Class<?> type, Class<?> arg){
-		for(Method mtd : cls.getDeclaredMethods()) {
+		for(Method mtd : getDeclaredMethods(cls)) {
 			if(mtd.getParameterCount()==1
 					&& Modifier.isStatic(mtd.getModifiers())==isStatic
 					&& (type==null || Objects.equals(mtd.getReturnType(), type))
@@ -681,7 +740,7 @@ final class ClassAnalyzerUtility {
 			}
 		}
 		if(result[0]!=null) {
-			for(Method mtd : cls.getDeclaredMethods()) {
+			for(Method mtd : getDeclaredMethods(cls)) {
 				if(!Modifier.isStatic(mtd.getModifiers())) {
 					boolean writeTo = false;
 					switch(mtd.getName()) {
@@ -710,7 +769,7 @@ final class ClassAnalyzerUtility {
 				}
 			}
 			if((result[2]==null || result[3]==null) && cls.getSuperclass()!=null) {
-				for(Method mtd : cls.getSuperclass().getMethods()) {
+				for(Method mtd : getMethods(cls.getSuperclass())) {
 					if(!Modifier.isStatic(mtd.getModifiers())) {
 						boolean writeTo = false;
 						switch(mtd.getName()) {
@@ -828,51 +887,51 @@ final class ClassAnalyzerUtility {
 			QtJambi_LibraryUtilities.initialize();
 		}
 		
-		static int getCapturedArgCount(SerializedLambda serializedLambda) {
+		static int getCapturedArgCount(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getCapturedArgCount();
 		}
 		
-		static Object getCapturedArg(SerializedLambda serializedLambda, int i) {
+		static Object getCapturedArg(InternalAccess.LambdaDescriptor serializedLambda, int i) {
 			return serializedLambda.getCapturedArg(i);
 		}
 		
-		static String getCapturingClass(SerializedLambda serializedLambda) {
+		static String getCapturingClass(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getCapturingClass();
 		}
 		
-		static String getFunctionalInterfaceClass(SerializedLambda serializedLambda) {
+		static String getFunctionalInterfaceClass(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getFunctionalInterfaceClass();
 		}
 		
-		static String getFunctionalInterfaceMethodSignature(SerializedLambda serializedLambda) {
+		static String getFunctionalInterfaceMethodSignature(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getFunctionalInterfaceMethodSignature();
 		}
 		
-		static String getFunctionalInterfaceMethodName(SerializedLambda serializedLambda) {
+		static String getFunctionalInterfaceMethodName(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getFunctionalInterfaceMethodName();
 		}
 		
-		static String getImplClass(SerializedLambda serializedLambda) {
+		static String getImplClass(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getImplClass();
 		}
 		
-		static String getImplMethodName(SerializedLambda serializedLambda) {
+		static String getImplMethodName(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getImplMethodName();
 		}
 		
-		static int getImplMethodKind(SerializedLambda serializedLambda) {
+		static int getImplMethodKind(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getImplMethodKind();
 		}
 		
-		static String getImplMethodSignature(SerializedLambda serializedLambda) {
+		static String getImplMethodSignature(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getImplMethodSignature();
 		}
 		
-		static String getInstantiatedMethodType(SerializedLambda serializedLambda) {
+		static String getInstantiatedMethodType(InternalAccess.LambdaDescriptor serializedLambda) {
 			return serializedLambda.getInstantiatedMethodType();
 		}
 
-		static int hashcode(SerializedLambda serializedLambda) {
+		static int hashcode(InternalAccess.LambdaDescriptor serializedLambda) {
 			if(serializedLambda==null)
 				return 0;
 			final int prime = 31;
@@ -907,7 +966,7 @@ final class ClassAnalyzerUtility {
 				//&& className.contains("Lambda$") && className.contains("/")
 				) {
 			LambdaInfo.MethodInfo methodInfo = ClassAnalyzerUtility.lambdaSlotHandles(slotClass);
-			SerializedLambda serializedLambda = null;
+			InternalAccess.LambdaDescriptor serializedLambda = null;
 			if(methodInfo==null) {
 				serializedLambda = serializeLambdaExpression(slotObject);
 				if(serializedLambda != null)
@@ -1000,7 +1059,7 @@ final class ClassAnalyzerUtility {
 				//&& className.contains("Lambda$") && className.contains("/")
 				) {
 			LambdaInfo.MethodInfo methodInfo = ClassAnalyzerUtility.lambdaSlotHandles(slotClass);
-			SerializedLambda serializedLambda = null;
+			InternalAccess.LambdaDescriptor serializedLambda = null;
 			if(methodInfo==null) {
 				serializedLambda = serializeLambdaExpression(slotObject);
 				if(serializedLambda != null)
@@ -1047,7 +1106,7 @@ final class ClassAnalyzerUtility {
 		return null;
 	}
 
-	static SerializedLambda serializeLambdaExpression(Serializable slotObject) {
+	static InternalAccess.LambdaDescriptor serializeLambdaExpression(Serializable slotObject) {
 		Class<?> slotClass = AccessUtility.instance.getClass(slotObject);
 		if (slotClass.isSynthetic()) {
 			Function<Object,Object> writeReplaceHandle = lambdaWriteReplaceHandles.computeIfAbsent(slotClass, cls -> {
@@ -1063,9 +1122,18 @@ final class ClassAnalyzerUtility {
 			if (writeReplaceHandle != null) {
 				try {
 					Object serializedResult = writeReplaceHandle.apply(slotObject);
-					if (serializedResult instanceof SerializedLambda) {
-						return (SerializedLambda) serializedResult;
+					InternalAccess.LambdaDescriptor descriptor = SerializedLambdaDescriptor.of(serializedResult);
+					if (descriptor != null) {
+						return descriptor;
 					}
+				} catch (Throwable e) {
+					java.util.logging.Logger.getLogger("io.qt.internal").log(java.util.logging.Level.WARNING,
+							"Exception caught while analyzing lambda expression", e);
+				}
+			}else if(DexLambdaAnalyzer.isAvailable()) {
+				// Android: d8 desugars lambdas into classes without writeReplace
+				try {
+					return DexLambdaAnalyzer.describe(slotClass, slotObject);
 				} catch (Throwable e) {
 					java.util.logging.Logger.getLogger("io.qt.internal").log(java.util.logging.Level.WARNING,
 							"Exception caught while analyzing lambda expression", e);
@@ -1073,6 +1141,37 @@ final class ClassAnalyzerUtility {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The only class referring to java.lang.invoke.SerializedLambda, which Android does not have:
+	 * it is loaded only when a lambda class provides writeReplace.
+	 */
+	private static final class SerializedLambdaDescriptor implements InternalAccess.LambdaDescriptor {
+		private final java.lang.invoke.SerializedLambda lambda;
+
+		private SerializedLambdaDescriptor(java.lang.invoke.SerializedLambda lambda) {
+			this.lambda = lambda;
+		}
+
+		static InternalAccess.LambdaDescriptor of(Object serializedResult) {
+			if (serializedResult instanceof java.lang.invoke.SerializedLambda)
+				return new SerializedLambdaDescriptor((java.lang.invoke.SerializedLambda) serializedResult);
+			return null;
+		}
+
+		@Override public String getCapturingClass() { return lambda.getCapturingClass(); }
+		@Override public String getFunctionalInterfaceClass() { return lambda.getFunctionalInterfaceClass(); }
+		@Override public String getFunctionalInterfaceMethodName() { return lambda.getFunctionalInterfaceMethodName(); }
+		@Override public String getFunctionalInterfaceMethodSignature() { return lambda.getFunctionalInterfaceMethodSignature(); }
+		@Override public String getImplClass() { return lambda.getImplClass(); }
+		@Override public String getImplMethodName() { return lambda.getImplMethodName(); }
+		@Override public String getImplMethodSignature() { return lambda.getImplMethodSignature(); }
+		@Override public int getImplMethodKind() { return lambda.getImplMethodKind(); }
+		@Override public String getInstantiatedMethodType() { return lambda.getInstantiatedMethodType(); }
+		@Override public int getCapturedArgCount() { return lambda.getCapturedArgCount(); }
+		@Override public Object getCapturedArg(int i) { return lambda.getCapturedArg(i); }
+		@Override public String toString() { return lambda.toString(); }
 	}
 
 	static <S extends java.io.Serializable> io.qt.core.QObject lambdaContext(S lambdaExpression){
@@ -1135,7 +1234,13 @@ final class ClassAnalyzerUtility {
 	static <S extends java.io.Serializable> int[] lambdaMetaTypes(Class<S> type, S lambdaExpression) {
 		LambdaInfo lamdaInfo = lambdaInfo(lambdaExpression);
 		if (lamdaInfo!=null && lamdaInfo.methodInfo.reflectiveMethod != null) {
-			int[] metaTypes = new int[1+lamdaInfo.methodInfo.reflectiveMethod.getParameterCount()];
+			int parameterCount = lamdaInfo.methodInfo.reflectiveMethod.getParameterCount();
+			// Skip the leading parameters receiving the captured values of a capturing lambda.
+			int offset = 0;
+			Method functionalMethod = functionalMethod(type);
+			if(functionalMethod!=null && lamdaInfo.methodInfo.reflectiveMethod.isSynthetic() && parameterCount > functionalMethod.getParameterCount())
+				offset = parameterCount - functionalMethod.getParameterCount();
+			int[] metaTypes = new int[1+parameterCount-offset];
 			AnnotatedElement rt = null;
 			if(useAnnotatedType)
 				rt = lamdaInfo.methodInfo.reflectiveMethod.getAnnotatedReturnType();
@@ -1144,15 +1249,15 @@ final class ClassAnalyzerUtility {
 			metaTypes[0] = MetaTypeUtility.registerMetaType(returnType, genericReturnType, rt, false, false);
 			try {
 				Parameter[] parameters = lamdaInfo.methodInfo.reflectiveMethod.getParameters();
-				for (int i = 0; i < parameters.length; i++) {
-					metaTypes[i+1] = MetaTypeUtility.registerMetaType(parameters[i]);
+				for (int i = offset; i < parameters.length; i++) {
+					metaTypes[i-offset+1] = MetaTypeUtility.registerMetaType(parameters[i]);
 				}
 			}catch(java.lang.reflect.MalformedParametersException e) {
-				for (int i = 0; i < lamdaInfo.methodInfo.reflectiveMethod.getParameterCount(); i++) {
+				for (int i = offset; i < parameterCount; i++) {
 					AnnotatedElement annotatedParameterType = null;
 			    	if(useAnnotatedType)
 			    		annotatedParameterType = lamdaInfo.methodInfo.reflectiveMethod.getAnnotatedParameterTypes()[i];
-					metaTypes[i+1] = MetaTypeUtility.registerMetaType(lamdaInfo.methodInfo.reflectiveMethod.getParameterTypes()[i], lamdaInfo.methodInfo.reflectiveMethod.getGenericParameterTypes()[i], annotatedParameterType, false, false);
+					metaTypes[i-offset+1] = MetaTypeUtility.registerMetaType(lamdaInfo.methodInfo.reflectiveMethod.getParameterTypes()[i], lamdaInfo.methodInfo.reflectiveMethod.getGenericParameterTypes()[i], annotatedParameterType, false, false);
 				}
 			}
 			return metaTypes;
@@ -1219,14 +1324,24 @@ final class ClassAnalyzerUtility {
 	static <S extends java.io.Serializable> Class<?>[] lambdaClassTypes(Class<S> type, S lambdaExpression) {
 		LambdaInfo lamdaInfo = lambdaInfo(lambdaExpression);
 		if (lamdaInfo!=null && lamdaInfo.methodInfo.reflectiveMethod != null) {
-			Class<?>[] classTypes = new Class[1+lamdaInfo.methodInfo.reflectiveMethod.getParameterCount()];
-			classTypes[0] = lamdaInfo.methodInfo.reflectiveMethod.getReturnType();
+			Class<?>[] parameters;
 			try {
-				Class<?>[] parameters = lamdaInfo.methodInfo.reflectiveMethod.getParameterTypes();
-				for (int i = 0; i < parameters.length; i++) {
-					classTypes[i+1] = parameters[i];
-				}
-			}catch(java.lang.reflect.MalformedParametersException e) {}
+				parameters = lamdaInfo.methodInfo.reflectiveMethod.getParameterTypes();
+			}catch(java.lang.reflect.MalformedParametersException e) {
+				parameters = new Class[lamdaInfo.methodInfo.reflectiveMethod.getParameterCount()];
+			}
+			// The synthetic method of a capturing lambda receives the captured values
+			// as leading parameters. Skip them so that the result only describes
+			// the parameters of the functional interface.
+			int offset = 0;
+			Method functionalMethod = functionalMethod(type);
+			if(functionalMethod!=null && lamdaInfo.methodInfo.reflectiveMethod.isSynthetic() && parameters.length > functionalMethod.getParameterCount())
+				offset = parameters.length - functionalMethod.getParameterCount();
+			Class<?>[] classTypes = new Class[1+parameters.length-offset];
+			classTypes[0] = lamdaInfo.methodInfo.reflectiveMethod.getReturnType();
+			for (int i = offset; i < parameters.length; i++) {
+				classTypes[i-offset+1] = parameters[i];
+			}
 			return classTypes;
 		}else {
 			Class<?> objectType = AccessUtility.instance.getClass(lambdaExpression);
@@ -1273,6 +1388,19 @@ final class ClassAnalyzerUtility {
 		}
 	}
 	
+	private static Method functionalMethod(Class<?> type) {
+		if(type!=null && type.isInterface()) {
+			for(Method method : type.getMethods()) {
+				if(!method.isDefault()
+						&& !Modifier.isStatic(method.getModifiers())
+						&& method.getDeclaringClass()!=Object.class) {
+					return method;
+				}
+			}
+		}
+		return null;
+	}
+
 	static <S extends java.io.Serializable> java.lang.reflect.Executable lambdaExecutable(S lambdaExpression){
 		LambdaInfo lamdaInfo = lambdaInfo(lambdaExpression);
 		if (lamdaInfo!=null) {
@@ -1302,7 +1430,7 @@ final class ClassAnalyzerUtility {
 		return lambdaSlotHandles.get(slotClass);
 	}
 
-	static LambdaInfo.MethodInfo lambdaSlotHandles(Class<?> slotClass, SerializedLambda serializedLambda) {
+	static LambdaInfo.MethodInfo lambdaSlotHandles(Class<?> slotClass, InternalAccess.LambdaDescriptor serializedLambda) {
 		return lambdaSlotHandles.computeIfAbsent(slotClass, cls -> {
 			Class<?> implClass = null;
 			MethodHandle methodHandle = null;

@@ -39,12 +39,8 @@ template<typename T>
 struct QObjectListExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QOBJECT_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QObject*>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QObject*>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QObject*>;
-#endif
+extern template QTJAMBI_EXPORT QListAccess<QObject*>* QListAccess<QObject*>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_OBJECTLIST_H

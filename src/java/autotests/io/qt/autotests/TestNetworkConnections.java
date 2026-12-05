@@ -29,14 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.List;
 
-import org.junit.Test;
-
 import io.qt.QtPointerType;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.AbstractSocketSubclass;
 import io.qt.core.QObject;
 import io.qt.network.QAuthenticator;
@@ -68,7 +69,7 @@ public class TestNetworkConnections extends ApplicationInitializer
 		Auth auth = new Auth();
 //		auth.metaObject().methods().forEach(m->System.out.println(m.cppMethodSignature()));
     	QNetworkAccessManager accessManager = new QNetworkAccessManager();
-    	assertTrue(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired)!=null);
+    	assertNotNull(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired));
     	QAuthenticator authenticator = new QAuthenticator();
     	assertEquals("", authenticator.user());
     	assertEquals("", authenticator.password());
@@ -82,7 +83,7 @@ public class TestNetworkConnections extends ApplicationInitializer
 		Auth auth = new Auth();
 //		auth.metaObject().methods().forEach(m->System.out.println(m.cppMethodSignature()));
     	QNetworkAccessManager accessManager = new QNetworkAccessManager();
-    	assertTrue(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired2)!=null);
+    	assertNotNull(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired2));
     	QAuthenticator authenticator = new QAuthenticator();
     	assertEquals("", authenticator.user());
     	assertEquals("", authenticator.password());
@@ -95,14 +96,14 @@ public class TestNetworkConnections extends ApplicationInitializer
     public void testAuthenticatorPointerCppCall() {
 		Auth auth = new Auth();
     	QNetworkAccessManager accessManager = new QNetworkAccessManager();
-    	assertTrue(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired)!=null);
+    	assertNotNull(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired));
     	List<String> result = AbstractSocketSubclass.emitAuthenticationRequired(accessManager, null);
     	assertEquals(4, result.size());
     	assertEquals("", result.get(0));
     	assertEquals("", result.get(1));
     	assertEquals("TEST", result.get(2));
     	assertEquals("PW", result.get(3));
-    	assertTrue(auth.authenticator!=null);
+    	assertNotNull(auth.authenticator);
     	assertTrue(auth.authenticator.isDisposed());
     }
 	
@@ -110,18 +111,14 @@ public class TestNetworkConnections extends ApplicationInitializer
     public void testAuthenticatorCppCall() {
 		Auth auth = new Auth();
     	QNetworkAccessManager accessManager = new QNetworkAccessManager();
-    	assertTrue(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired2)!=null);
+    	assertNotNull(accessManager.authenticationRequired.connect(auth::onAuthenticationRequired2));
     	List<String> result = AbstractSocketSubclass.emitAuthenticationRequired(accessManager, null);
     	assertEquals(4, result.size());
     	assertEquals("", result.get(0));
     	assertEquals("", result.get(1));
     	assertEquals("TEST", result.get(2));
     	assertEquals("PW", result.get(3));
-    	assertTrue(auth.authenticator!=null);
+    	assertNotNull(auth.authenticator);
     	assertTrue(auth.authenticator.isDisposed());
-    }
-
-    public static void main(String args[]) {
-    	org.junit.runner.JUnitCore.main(TestNetworkConnections.class.getName());
     }
 }

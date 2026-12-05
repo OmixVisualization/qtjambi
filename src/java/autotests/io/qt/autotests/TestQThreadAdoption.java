@@ -33,9 +33,9 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QNoNativeResourcesException;
 import io.qt.autotests.generated.General;
@@ -44,20 +44,22 @@ import io.qt.autotests.generated.ThreadFactory;
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
 import io.qt.core.QEventLoop;
+import io.qt.core.QLibraryInfo;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QSemaphore;
 import io.qt.core.QThread;
 import io.qt.core.QTimer;
+import io.qt.core.QVersionNumber;
 import io.qt.core.Qt;
 import io.qt.internal.TestUtility;
 
 public class TestQThreadAdoption extends ApplicationInitializer{
-	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-    }
+
+	/** MinGW x64 with Qt 6.12 or later: adopted QThreads of ended std::threads are not finished (Qt 6.8 passes). */
+	private static boolean isMinGWx64AdoptedThreadLeak() {
+		return "windows-mingw-x64".equals(TestUtility.osArchName())
+				&& QLibraryInfo.version().compareTo(new QVersionNumber(6, 12, 0))>=0;
+	}
 	
 	private static class Stopper extends QObject{
 		public final Signal0 stop = new Signal0();
@@ -86,7 +88,7 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		currentThread = null;
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testNativeCreatedNativeStartedQLoopThread() throws InterruptedException {
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
@@ -96,119 +98,9 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		AtomicReference<QThread> qthreads = new AtomicReference<>();
 		AtomicReference<Thread> jthreads = new AtomicReference<>();
 		AtomicInteger ownership = new AtomicInteger();
-		Stopper stopper = new Stopper();
-		// QThread 0 is natively started looping Qt thread adopted by Java
-		QThread thread;
-		QSemaphore semaphore = new QSemaphore();
-		{
-			thread = ThreadFactory.startQLoopThread();
-			Assert.assertTrue("QThread NativeCreatedNativeStartedQLoopThread has not split ownership", General.internalAccess.isSplitOwnership(thread));
-			thread.setObjectName("thread-NativeCreatedNativeStartedQLoopThread");
-			QObject obj = new QObject();
-			obj.destroyed.connect(()->{
-				initializeThread(qthreads, jthreads, ownership, running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, destroyedReceiver, finishedReceiver, false);
-				QTimer.singleShot(1, semaphore::release);
-			}, Qt.ConnectionType.DirectConnection);
-			obj.moveToThread(thread);
-			obj.disposeLater();
-			stopper.stop.connect(thread::quit, Qt.ConnectionType.DirectConnection);
-		}
-		
-		int i=0;
-		semaphore.acquire();
-		Assert.assertEquals(1, running.get());
-		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
-		{
-			Assert.assertTrue(jthreads.get()!=null);
-			Assert.assertTrue(runningThreads.contains(jthreads.get()));
-			Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-			Assert.assertEquals("Java thread NativeCreatedNativeStartedQLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-			Assert.assertEquals("Qt thread NativeCreatedNativeStartedQLoopThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
-		}
-		Assert.assertEquals(thread, qthreads.get());
-		thread = null;
-		{
-			Assert.assertTrue("QThread NativeCreatedNativeStartedQLoopThread is null", qthreads.get()!=null);
-			Assert.assertEquals("QThread NativeCreatedNativeStartedQLoopThread has wrong thread-affinity", QThread.currentThread(), qthreads.get().thread());
-			Assert.assertFalse("QThread NativeCreatedNativeStartedQLoopThread is disposed", qthreads.get().isDisposed());
-			Assert.assertTrue("QThread NativeCreatedNativeStartedQLoopThread not alive", qthreads.get().isAlive());
-			Assert.assertTrue("QThread NativeCreatedNativeStartedQLoopThread not running", qthreads.get().isRunning());
-			Assert.assertFalse("QThread NativeCreatedNativeStartedQLoopThread is finished", qthreads.get().isFinished());
-			Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-			Assert.assertFalse("QThread NativeCreatedNativeStartedQLoopThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-			Assert.assertTrue("running QThread NativeCreatedNativeStartedQLoopThread has not split ownership", ownership.get()==3);
-		}
-		stopper.stop.emit();
-		stopper.stop.disconnect();
-		finishedReceiver.waitForReleased(2000);
-		
-		i = 0;
-		while(i<20) {
-			Thread.yield();
-			Thread.sleep(150);
-			runGC();
-			++i;
-		}
-		{
-			try {
-				if(qthreads.get().isRunning()) {
-					i = 0;
-					while(i<20 && qthreads.get().isRunning()) {
-						Thread.yield();
-						Thread.sleep(150);
-						runGC();
-						++i;
-					}
-				}
-			}catch(Throwable t){}
-		}
-		runningThreads = Thread.getAllStackTraces().keySet();
-		{
-			try {
-				if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-						|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-					Assert.assertTrue("post-mortem Java thread NativeCreatedNativeStartedQLoopThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
-				else
-					Assert.assertEquals("post-mortem Java thread NativeCreatedNativeStartedQLoopThread state", Thread.State.TERMINATED, jthreads.get().getState());
-			} catch (AssertionError e) {
-				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
-				if(stackTraces!=null) {
-					AssertionError error = new AssertionError("Thread stack");
-					error.setStackTrace(stackTraces);
-					e.addSuppressed(error);
-					throw e;
-				}else {
-					runningThreads = Thread.getAllStackTraces().keySet();
-				}
-			}
-			Assert.assertFalse("post-mortem Java thread NativeCreatedNativeStartedQLoopThread is still running", runningThreads.contains(jthreads.get()));
-			if(!qthreads.get().isDisposed()) {
-				Assert.assertEquals("post-mortem Java thread NativeCreatedNativeStartedQLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertEquals("post-mortem Qt thread NativeCreatedNativeStartedQLoopThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
-			}else {
-				Assert.assertEquals("post-mortem Java thread NativeCreatedNativeStartedQLoopThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
-			}
-			jthreads.set(null);
-		}
-		runningThreads = null;
-		{
-			Assert.assertTrue("QThread NativeCreatedNativeStartedQLoopThread is null", qthreads.get()!=null);
-			Assert.assertFalse("post-mortem QThread NativeCreatedNativeStartedQLoopThread still alive", qthreads.get().isAlive());
-			Assert.assertFalse("post-mortem QThread NativeCreatedNativeStartedQLoopThread still running", qthreads.get().isRunning());
-			Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQLoopThread not finished", qthreads.get().isFinished());
-			switch(ownership.get()) {
-			case 1:
-				Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQLoopThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
-				break;
-			case 2:
-				Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQLoopThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-				break;
-			case 3:
-				Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQLoopThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
-				break;
-			}
-			qthreads.set(null);
-		}
+		// Runs in its own method: on Android (ART) the interpreter treats all registers of a frame as GC roots,
+		// so thread objects referenced in this frame would stay reachable until the test method returns.
+		testNativeCreatedNativeStartedQLoopThreadThreadPhase(running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, finishedReceiver, destroyedReceiver, qthreads, jthreads, ownership);
 		QEventLoop loop = new QEventLoop();
 		{
 			QTimer timer = new QTimer();
@@ -264,12 +156,127 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			loop.exec();
 			timer.dispose();
 		}
-		Assert.assertEquals("Java thread object NativeCreatedNativeStartedQLoopThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-		Assert.assertTrue("QWorkerThread has not been deleted", destroyedReceiver.received());
-		Assert.assertEquals("QThread object NativeCreatedNativeStartedQLoopThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+		Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object NativeCreatedNativeStartedQLoopThread not GC-removed");
+		Assertions.assertTrue(destroyedReceiver.received(), "QWorkerThread has not been deleted");
+		Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object NativeCreatedNativeStartedQLoopThread  not GC-removed");
 	}
 	
-	@org.junit.Test
+	private void testNativeCreatedNativeStartedQLoopThreadThreadPhase(AtomicInteger running, AtomicInteger gcQtThreadObjectsCounter, AtomicInteger gcJavaThreadObjectsCounter, SignalReceiver finishedReceiver, SignalReceiver destroyedReceiver, AtomicReference<QThread> qthreads, AtomicReference<Thread> jthreads, AtomicInteger ownership) throws InterruptedException {
+		Stopper stopper = new Stopper();
+		// QThread 0 is natively started looping Qt thread adopted by Java
+		QThread thread;
+		QSemaphore semaphore = new QSemaphore();
+		{
+			thread = ThreadFactory.startQLoopThread();
+			Assertions.assertTrue(General.internalAccess.isSplitOwnership(thread), "QThread NativeCreatedNativeStartedQLoopThread has not split ownership");
+			thread.setObjectName("thread-NativeCreatedNativeStartedQLoopThread");
+			QObject obj = new QObject();
+			obj.destroyed.connect(()->{
+				initializeThread(qthreads, jthreads, ownership, running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, destroyedReceiver, finishedReceiver, false);
+				QTimer.singleShot(1, semaphore::release);
+			}, Qt.ConnectionType.DirectConnection);
+			obj.moveToThread(thread);
+			obj.disposeLater();
+			stopper.stop.connect(thread::quit, Qt.ConnectionType.DirectConnection);
+		}
+		
+		int i=0;
+		semaphore.acquire();
+		Assertions.assertEquals(1, running.get());
+		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
+		{
+			Assertions.assertNotNull(jthreads.get());
+			Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+			Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+			Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread NativeCreatedNativeStartedQLoopThread is not associated to Qt thread");
+			Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread NativeCreatedNativeStartedQLoopThread is not associated to Java thread");
+		}
+		Assertions.assertEquals(thread, qthreads.get());
+		thread = null;
+		{
+			Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedNativeStartedQLoopThread is null");
+			Assertions.assertEquals(QThread.currentThread(), qthreads.get().thread(), "QThread NativeCreatedNativeStartedQLoopThread has wrong thread-affinity");
+			Assertions.assertFalse(qthreads.get().isDisposed(), "QThread NativeCreatedNativeStartedQLoopThread is disposed");
+			Assertions.assertTrue(qthreads.get().isAlive(), "QThread NativeCreatedNativeStartedQLoopThread not alive");
+			Assertions.assertTrue(qthreads.get().isRunning(), "QThread NativeCreatedNativeStartedQLoopThread not running");
+			Assertions.assertFalse(qthreads.get().isFinished(), "QThread NativeCreatedNativeStartedQLoopThread is finished");
+			Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+			Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread NativeCreatedNativeStartedQLoopThread has Cpp ownership");
+			Assertions.assertEquals(3, ownership.get(), "running QThread NativeCreatedNativeStartedQLoopThread has not split ownership");
+		}
+		stopper.stop.emit();
+		stopper.stop.disconnect();
+		finishedReceiver.waitForReleased(2000);
+		
+		i = 0;
+		while(i<20) {
+			Thread.yield();
+			Thread.sleep(150);
+			runGC();
+			++i;
+		}
+		{
+			try {
+				if(qthreads.get().isRunning()) {
+					i = 0;
+					while(i<20 && qthreads.get().isRunning()) {
+						Thread.yield();
+						Thread.sleep(150);
+						runGC();
+						++i;
+					}
+				}
+			}catch(Throwable t){}
+		}
+		runningThreads = Thread.getAllStackTraces().keySet();
+		{
+			try {
+				if("windows-mingw-x64".equals(TestUtility.osArchName()))
+					Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread NativeCreatedNativeStartedQLoopThread state==RUNNABLE");
+				else
+					Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread NativeCreatedNativeStartedQLoopThread state");
+			} catch (AssertionError e) {
+				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
+				if(stackTraces!=null) {
+					AssertionError error = new AssertionError("Thread stack");
+					error.setStackTrace(stackTraces);
+					e.addSuppressed(error);
+					throw e;
+				}else {
+					runningThreads = Thread.getAllStackTraces().keySet();
+				}
+			}
+			Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread NativeCreatedNativeStartedQLoopThread is still running");
+			if(!qthreads.get().isDisposed()) {
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedNativeStartedQLoopThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread NativeCreatedNativeStartedQLoopThread is not associated to Java thread");
+			}else {
+				Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedNativeStartedQLoopThread is still associated to Qt thread");
+			}
+			jthreads.set(null);
+		}
+		runningThreads = null;
+		{
+			Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedNativeStartedQLoopThread is null");
+			Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread NativeCreatedNativeStartedQLoopThread still alive");
+			Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread NativeCreatedNativeStartedQLoopThread still running");
+			Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread NativeCreatedNativeStartedQLoopThread not finished");
+			switch(ownership.get()) {
+			case 1:
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread NativeCreatedNativeStartedQLoopThread not Java ownership");
+				break;
+			case 2:
+				Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread NativeCreatedNativeStartedQLoopThread not Cpp ownership");
+				break;
+			case 3:
+				Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread NativeCreatedNativeStartedQLoopThread not split ownership");
+				break;
+			}
+			qthreads.set(null);
+		}
+	}
+	
+	@Test
 	public void testNativeCreatedNativeStartedQWorkerThread() throws InterruptedException {
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
@@ -298,35 +305,35 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						throwable.set(t);
 					}					
 				});
-				Assert.assertTrue("QThread NativeCreatedNativeStartedQWorkerThread has not split ownership", General.internalAccess.isSplitOwnership(thread));
+				Assertions.assertTrue(General.internalAccess.isSplitOwnership(thread), "QThread NativeCreatedNativeStartedQWorkerThread has not split ownership");
 				thread.setObjectName("thread-NativeCreatedNativeStartedQWorkerThread");
 			}
 			
 			int i=0;
 			semaphore.acquire();
-			Assert.assertEquals(1, running.get());
+			Assertions.assertEquals(1, running.get());
 			Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
 			{
-				Assert.assertTrue(jthreads.get()!=null);
-				Assert.assertTrue(runningThreads.contains(jthreads.get()));
-				Assert.assertEquals(null, throwable.get());
+				Assertions.assertNotNull(jthreads.get());
+				Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+				Assertions.assertNull(throwable.get());
 				throwable.set(null);
-				Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-				Assert.assertEquals("Java thread NativeCreatedNativeStartedQWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertEquals("Qt thread NativeCreatedNativeStartedQWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread NativeCreatedNativeStartedQWorkerThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread NativeCreatedNativeStartedQWorkerThread is not associated to Java thread");
 			}
-			Assert.assertEquals(thread, qthreads.get());
+			Assertions.assertEquals(thread, qthreads.get());
 			thread = null;
 			{
-				Assert.assertTrue("QThread NativeCreatedNativeStartedQWorkerThread is null", qthreads.get()!=null);
-				Assert.assertEquals("QThread NativeCreatedNativeStartedQWorkerThread has wrong thread-affinity", QThread.currentThread(), qthreads.get().thread());
-				Assert.assertFalse("QThread NativeCreatedNativeStartedQWorkerThread is disposed", qthreads.get().isDisposed());
-				Assert.assertTrue("QThread NativeCreatedNativeStartedQWorkerThread not alive", qthreads.get().isAlive());
-				Assert.assertTrue("QThread NativeCreatedNativeStartedQWorkerThread not running", qthreads.get().isRunning());
-				Assert.assertFalse("QThread NativeCreatedNativeStartedQWorkerThread is finished", qthreads.get().isFinished());
-				Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-				Assert.assertFalse("QThread NativeCreatedNativeStartedQWorkerThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-				Assert.assertTrue("running QThread NativeCreatedNativeStartedQWorkerThread has not split ownership", ownership.get()==3);
+				Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedNativeStartedQWorkerThread is null");
+				Assertions.assertEquals(QThread.currentThread(), qthreads.get().thread(), "QThread NativeCreatedNativeStartedQWorkerThread has wrong thread-affinity");
+				Assertions.assertFalse(qthreads.get().isDisposed(), "QThread NativeCreatedNativeStartedQWorkerThread is disposed");
+				Assertions.assertTrue(qthreads.get().isAlive(), "QThread NativeCreatedNativeStartedQWorkerThread not alive");
+				Assertions.assertTrue(qthreads.get().isRunning(), "QThread NativeCreatedNativeStartedQWorkerThread not running");
+				Assertions.assertFalse(qthreads.get().isFinished(), "QThread NativeCreatedNativeStartedQWorkerThread is finished");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread NativeCreatedNativeStartedQWorkerThread has Cpp ownership");
+				Assertions.assertEquals(3, ownership.get(), "running QThread NativeCreatedNativeStartedQWorkerThread has not split ownership");
 			}
 			stopper.stop.emit();
 			stopper.stop.disconnect();
@@ -355,11 +362,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			runningThreads = Thread.getAllStackTraces().keySet();
 			{
 				try {
-					if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-							|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-						Assert.assertTrue("post-mortem Java thread NativeCreatedNativeStartedQWorkerThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+					if("windows-mingw-x64".equals(TestUtility.osArchName()))
+						Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread NativeCreatedNativeStartedQWorkerThread state==RUNNABLE");
 					else
-						Assert.assertEquals("post-mortem Java thread NativeCreatedNativeStartedQWorkerThread state", Thread.State.TERMINATED, jthreads.get().getState());
+						Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread NativeCreatedNativeStartedQWorkerThread state");
 				} catch (AssertionError e) {
 					StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 					if(stackTraces!=null) {
@@ -371,30 +377,30 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						runningThreads = Thread.getAllStackTraces().keySet();
 					}
 				}
-				Assert.assertFalse("post-mortem Java thread NativeCreatedNativeStartedQWorkerThread is still running", runningThreads.contains(jthreads.get()));
+				Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread NativeCreatedNativeStartedQWorkerThread is still running");
 				if(!qthreads.get().isDisposed()) {
-					Assert.assertEquals("post-mortem Java thread NativeCreatedNativeStartedQWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-					Assert.assertEquals("post-mortem Qt thread NativeCreatedNativeStartedQWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+					Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedNativeStartedQWorkerThread is not associated to Qt thread");
+					Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread NativeCreatedNativeStartedQWorkerThread is not associated to Java thread");
 				}else {
-					Assert.assertEquals("post-mortem Java thread NativeCreatedNativeStartedQWorkerThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
+					Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedNativeStartedQWorkerThread is still associated to Qt thread");
 				}
 				jthreads.set(null);
 			}
 			runningThreads = null;
 			{
-				Assert.assertTrue("QThread NativeCreatedNativeStartedQWorkerThread is null", qthreads.get()!=null);
-				Assert.assertFalse("post-mortem QThread NativeCreatedNativeStartedQWorkerThread still alive", qthreads.get().isAlive());
-				Assert.assertFalse("post-mortem QThread NativeCreatedNativeStartedQWorkerThread still running", qthreads.get().isRunning());
-				Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQWorkerThread not finished", qthreads.get().isFinished());
+				Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedNativeStartedQWorkerThread is null");
+				Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread NativeCreatedNativeStartedQWorkerThread still alive");
+				Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread NativeCreatedNativeStartedQWorkerThread still running");
+				Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread NativeCreatedNativeStartedQWorkerThread not finished");
 				switch(ownership.get()) {
 				case 1:
-					Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQWorkerThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread NativeCreatedNativeStartedQWorkerThread not Java ownership");
 					break;
 				case 2:
-					Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQWorkerThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread NativeCreatedNativeStartedQWorkerThread not Cpp ownership");
 					break;
 				case 3:
-					Assert.assertTrue("post-mortem QThread NativeCreatedNativeStartedQWorkerThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread NativeCreatedNativeStartedQWorkerThread not split ownership");
 					break;
 				}
 				qthreads.set(null);
@@ -454,9 +460,9 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 				loop.exec();
 				timer.dispose();
 			}
-			Assert.assertEquals("Java thread object NativeCreatedNativeStartedQWorkerThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-			Assert.assertTrue("NativeCreatedNativeStartedQWorkerThread has not been deleted", destroyedReceiver.received());
-			Assert.assertEquals("QThread object NativeCreatedNativeStartedQWorkerThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+			Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object NativeCreatedNativeStartedQWorkerThread not GC-removed");
+			Assertions.assertTrue(destroyedReceiver.received(), "NativeCreatedNativeStartedQWorkerThread has not been deleted");
+			Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object NativeCreatedNativeStartedQWorkerThread  not GC-removed");
 		}catch(Error | RuntimeException e) {
 			Throwable t = throwable.get();
 			if(t!=null) {
@@ -466,9 +472,11 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testStdWorkerThread() throws InterruptedException {
-		Assume.assumeFalse("Always fails on MINGW", "windows-mingw-x64".equals(TestUtility.osArchName()) || QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		// MinGW x64 (not llvm-mingw) with Qt 6.12 (Qt 6.8 passes): Qt does not finish the QThread adopted for a native thread when the thread ends
+		// ("post-mortem QThread still alive"), the thread_local cleanup of QtCore is not run for it
+		Assumptions.assumeFalse(isMinGWx64AdoptedThreadLeak(), "Qt 6.12 does not finish adopted QThreads of ended native threads on MinGW");
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
 		AtomicInteger gcJavaThreadObjectsCounter = new AtomicInteger(0);
@@ -496,35 +504,35 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						throwable.set(t);
 					}
 				});
-				Assert.assertTrue("QThread StdWorkerThread has not split ownership", General.internalAccess.isSplitOwnership(thread));
+				Assertions.assertTrue(General.internalAccess.isSplitOwnership(thread), "QThread StdWorkerThread has not split ownership");
 				thread.setObjectName("thread-StdWorkerThread");
 			}
 			
 			int i=0;
 			semaphore.acquire();
-			Assert.assertEquals(1, running.get());
+			Assertions.assertEquals(1, running.get());
 			Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
-			Assert.assertEquals(thread, qthreads.get());
+			Assertions.assertEquals(thread, qthreads.get());
 			{
-				Assert.assertTrue(jthreads.get()!=null);
-				Assert.assertTrue(runningThreads.contains(jthreads.get()));
-				Assert.assertEquals(null, throwable.get());
+				Assertions.assertNotNull(jthreads.get());
+				Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+				Assertions.assertNull(throwable.get());
 				throwable.set(null);
-				Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-				Assert.assertEquals("Java thread StdWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertEquals("Qt thread StdWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread StdWorkerThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread StdWorkerThread is not associated to Java thread");
 			}
 			thread = null;
 			{
-				Assert.assertTrue("QThread StdWorkerThread is null", qthreads.get()!=null);
-				Assert.assertEquals("QThread StdWorkerThread has wrong thread-affinity", qthreads.get(), qthreads.get().thread());
-				Assert.assertFalse("QThread StdWorkerThread is disposed", qthreads.get().isDisposed());
-				Assert.assertTrue("QThread StdWorkerThread not alive", qthreads.get().isAlive());
-				Assert.assertTrue("QThread StdWorkerThread not running", qthreads.get().isRunning());
-				Assert.assertFalse("QThread StdWorkerThread is finished", qthreads.get().isFinished());
-				Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-				Assert.assertFalse("QThread StdWorkerThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-				Assert.assertTrue("running QThread StdWorkerThread has not split ownership", ownership.get()==3);
+				Assertions.assertNotNull(qthreads.get(), "QThread StdWorkerThread is null");
+				Assertions.assertEquals(qthreads.get(), qthreads.get().thread(), "QThread StdWorkerThread has wrong thread-affinity");
+				Assertions.assertFalse(qthreads.get().isDisposed(), "QThread StdWorkerThread is disposed");
+				Assertions.assertTrue(qthreads.get().isAlive(), "QThread StdWorkerThread not alive");
+				Assertions.assertTrue(qthreads.get().isRunning(), "QThread StdWorkerThread not running");
+				Assertions.assertFalse(qthreads.get().isFinished(), "QThread StdWorkerThread is finished");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread StdWorkerThread has Cpp ownership");
+				Assertions.assertEquals(3, ownership.get(), "running QThread StdWorkerThread has not split ownership");
 			}
 			stopper.stop.emit();
 			stopper.stop.disconnect();
@@ -560,11 +568,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			}
 			{
 				try {
-					if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-							|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-						Assert.assertTrue("post-mortem Java thread StdWorkerThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+					if("windows-mingw-x64".equals(TestUtility.osArchName()))
+						Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread StdWorkerThread state==RUNNABLE");
 					else
-						Assert.assertEquals("post-mortem Java thread StdWorkerThread state", Thread.State.TERMINATED, jthreads.get().getState());
+						Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread StdWorkerThread state");
 				} catch (AssertionError e) {
 					StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 					if(stackTraces!=null) {
@@ -576,33 +583,33 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						runningThreads = Thread.getAllStackTraces().keySet();
 					}
 				}
-				Assert.assertFalse("post-mortem Java thread StdWorkerThread is still running", runningThreads.contains(jthreads.get()));
+				Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread StdWorkerThread is still running");
 				if(!qthreads.get().isDisposed()) {
-					Assert.assertEquals("post-mortem Java thread StdWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-					Assert.assertTrue("post-mortem Qt thread StdWorkerThread is not associated to Java thread", jthreads.get()==qthreads.get().javaThread() || qthreads.get().javaThread()==null);
+					Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread StdWorkerThread is not associated to Qt thread");
+					Assertions.assertTrue(jthreads.get()==qthreads.get().javaThread() || qthreads.get().javaThread()==null, "post-mortem Qt thread StdWorkerThread is not associated to Java thread");
 				}else {
-					Assert.assertEquals("post-mortem Java thread StdWorkerThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
+					Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread StdWorkerThread is still associated to Qt thread");
 				}
 				jthreads.set(null);
 			}
 			runningThreads = null;
 			{
-				Assert.assertTrue("QThread StdWorkerThread is null", qthreads.get()!=null);
+				Assertions.assertNotNull(qthreads.get(), "QThread StdWorkerThread is null");
 				try {
 					// threads2 and thread3 might already be deleted or
 					// are deleted in parallel to this test
-					Assert.assertFalse("post-mortem QThread StdWorkerThread still alive", qthreads.get().isAlive());
-					Assert.assertFalse("post-mortem QThread StdWorkerThread still running", qthreads.get().isRunning());
-					Assert.assertTrue("post-mortem QThread StdWorkerThread not finished", qthreads.get().isFinished());
+					Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread StdWorkerThread still alive");
+					Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread StdWorkerThread still running");
+					Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread StdWorkerThread not finished");
 					switch(ownership.get()) {
 					case 1:
-						Assert.assertTrue("post-mortem QThread StdWorkerThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+						Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread StdWorkerThread not Java ownership");
 						break;
 					case 2:
-						Assert.assertTrue("post-mortem QThread StdWorkerThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+						Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread StdWorkerThread not Cpp ownership");
 						break;
 					case 3:
-						Assert.assertTrue("post-mortem QThread StdWorkerThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+						Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread StdWorkerThread not split ownership");
 						break;
 					}
 				}catch(QNoNativeResourcesException e){
@@ -664,9 +671,9 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 				loop.exec();
 				timer.dispose();
 			}
-			Assert.assertEquals("Java thread object StdWorkerThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-			Assert.assertTrue("StdWorkerThread has not been deleted natively", destroyedReceiver.received());
-			Assert.assertEquals("QThread object StdWorkerThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+			Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object StdWorkerThread not GC-removed");
+			Assertions.assertTrue(destroyedReceiver.received(), "StdWorkerThread has not been deleted natively");
+			Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object StdWorkerThread  not GC-removed");
 		}catch(Error | RuntimeException e) {
 			Throwable t = throwable.get();
 			if(t!=null) {
@@ -676,9 +683,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testStdLoopThread() throws InterruptedException {
-		Assume.assumeFalse("Always fails on MINGW", "windows-mingw-x64".equals(TestUtility.osArchName()) || QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		// MinGW x64: see testStdWorkerThread
+		Assumptions.assumeFalse(isMinGWx64AdoptedThreadLeak(), "Qt 6.12 does not finish adopted QThreads of ended native threads on MinGW");
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
 		AtomicInteger gcJavaThreadObjectsCounter = new AtomicInteger(0);
@@ -687,120 +695,9 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		AtomicReference<QThread> qthreads = new AtomicReference<>();
 		AtomicReference<Thread> jthreads = new AtomicReference<>();
 		AtomicInteger ownership = new AtomicInteger();
-		Stopper stopper = new Stopper();
-		// QThread 2 is natively started C++ thread adopted by Qt and by Java
-		QThread thread;
-		QSemaphore semaphore = new QSemaphore();
-		{
-			thread = ThreadFactory.startNativeLoopThread();
-			Assert.assertTrue("QThread StdLoopThread has not split ownership", General.internalAccess.isSplitOwnership(thread));
-			thread.setObjectName("thread-StdLoopThread");
-			QObject obj = new QObject();
-			obj.destroyed.connect(()->{
-				initializeThread(qthreads, jthreads, ownership, running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, destroyedReceiver, finishedReceiver, false);
-				QTimer.singleShot(1, semaphore::release);
-			}, Qt.ConnectionType.DirectConnection);
-			obj.moveToThread(thread);
-			obj.disposeLater();
-			stopper.stop.connect(thread::quit, Qt.ConnectionType.DirectConnection);
-		}
-		
-		int i=0;
-		semaphore.acquire();
-		Assert.assertEquals(1, running.get());
-		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
-		{
-			Assert.assertTrue(jthreads.get()!=null);
-			Assert.assertEquals("Java thread StdLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-		}
-		Assert.assertEquals(thread, qthreads.get());
-		thread = null;
-		{
-			Assert.assertTrue("QThread StdLoopThread is null", qthreads.get()!=null);
-			Assert.assertEquals("QThread StdLoopThread has wrong thread-affinity", qthreads.get(), qthreads.get().thread());
-			Assert.assertFalse("QThread StdLoopThread is disposed", qthreads.get().isDisposed());
-			Assert.assertTrue("QThread StdLoopThread not alive", qthreads.get().isAlive());
-			Assert.assertTrue("QThread StdLoopThread not running", qthreads.get().isRunning());
-			Assert.assertFalse("QThread StdLoopThread is finished", qthreads.get().isFinished());
-			Assert.assertFalse("QThread StdLoopThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-			Assert.assertTrue("running QThread StdLoopThread has not split ownership", ownership.get()==3);
-		}
-		stopper.stop.emit();
-		stopper.stop.disconnect();
-		finishedReceiver.waitForReleased(2000);
-		
-		i = 0;
-		while(i<20) {
-			Thread.yield();
-			Thread.sleep(150);
-			runGC();
-			++i;
-		}
-		{
-			try {
-				if(qthreads.get().isRunning()) {
-					i = 0;
-					while(i<20 && qthreads.get().isRunning()) {
-						Thread.yield();
-						Thread.sleep(150);
-						runGC();
-						++i;
-					}
-				}
-			}catch(Throwable t){}
-		}
-		runningThreads = Thread.getAllStackTraces().keySet();
-		{
-			try {
-				if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-						|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-					Assert.assertTrue("post-mortem Java thread StdLoopThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
-				else
-					Assert.assertEquals("post-mortem Java thread StdLoopThread state", Thread.State.TERMINATED, jthreads.get().getState());
-			} catch (AssertionError e) {
-				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
-				if(stackTraces!=null) {
-					AssertionError error = new AssertionError("Thread stack");
-					error.setStackTrace(stackTraces);
-					e.addSuppressed(error);
-					throw e;
-				}else {
-					runningThreads = Thread.getAllStackTraces().keySet();
-				}
-			}
-			Assert.assertFalse("post-mortem Java thread StdLoopThread is still running", runningThreads.contains(jthreads.get()));
-			if(!qthreads.get().isDisposed()) {
-				Assert.assertEquals("post-mortem Java thread StdLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertTrue("post-mortem Qt thread StdLoopThread is not associated to Java thread", jthreads.get()==qthreads.get().javaThread() || qthreads.get().javaThread()==null);
-			}else {
-				Assert.assertEquals("post-mortem Java thread StdLoopThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
-			}
-			jthreads.set(null);
-		}
-		runningThreads = null;
-		{
-			Assert.assertTrue("QThread StdLoopThread is null", qthreads.get()!=null);
-			try {
-				// threads2 and thread3 might already be deleted or
-				// are deleted in parallel to this test
-				Assert.assertFalse("post-mortem QThread StdLoopThread still alive", qthreads.get().isAlive());
-				Assert.assertFalse("post-mortem QThread StdLoopThread still running", qthreads.get().isRunning());
-				Assert.assertTrue("post-mortem QThread StdLoopThread not finished", qthreads.get().isFinished());
-				switch(ownership.get()) {
-				case 1:
-					Assert.assertTrue("post-mortem QThread StdLoopThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
-					break;
-				case 2:
-					Assert.assertTrue("post-mortem QThread StdLoopThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-					break;
-				case 3:
-					Assert.assertTrue("post-mortem QThread StdLoopThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
-					break;
-				}
-			}catch(QNoNativeResourcesException e){
-			}
-			qthreads.set(null);
-		}
+		// Runs in its own method: on Android (ART) the interpreter treats all registers of a frame as GC roots,
+		// so thread objects referenced in this frame would stay reachable until the test method returns.
+		testStdLoopThreadThreadPhase(running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, finishedReceiver, destroyedReceiver, qthreads, jthreads, ownership);
 		QEventLoop loop = new QEventLoop();
 		{
 			QTimer timer = new QTimer();
@@ -856,12 +753,128 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			loop.exec();
 			timer.dispose();
 		}
-		Assert.assertEquals("Java thread object StdLoopThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-		Assert.assertTrue("StdLoopThread has not been deleted natively", destroyedReceiver.received());
-		Assert.assertEquals("QThread object StdLoopThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+		Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object StdLoopThread not GC-removed");
+		Assertions.assertTrue(destroyedReceiver.received(), "StdLoopThread has not been deleted natively");
+		Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object StdLoopThread  not GC-removed");
 	}
 	
-	@org.junit.Test
+	private void testStdLoopThreadThreadPhase(AtomicInteger running, AtomicInteger gcQtThreadObjectsCounter, AtomicInteger gcJavaThreadObjectsCounter, SignalReceiver finishedReceiver, SignalReceiver destroyedReceiver, AtomicReference<QThread> qthreads, AtomicReference<Thread> jthreads, AtomicInteger ownership) throws InterruptedException {
+		Stopper stopper = new Stopper();
+		// QThread 2 is natively started C++ thread adopted by Qt and by Java
+		QThread thread;
+		QSemaphore semaphore = new QSemaphore();
+		{
+			thread = ThreadFactory.startNativeLoopThread();
+			Assertions.assertTrue(General.internalAccess.isSplitOwnership(thread), "QThread StdLoopThread has not split ownership");
+			thread.setObjectName("thread-StdLoopThread");
+			QObject obj = new QObject();
+			obj.destroyed.connect(()->{
+				initializeThread(qthreads, jthreads, ownership, running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, destroyedReceiver, finishedReceiver, false);
+				QTimer.singleShot(1, semaphore::release);
+			}, Qt.ConnectionType.DirectConnection);
+			obj.moveToThread(thread);
+			obj.disposeLater();
+			stopper.stop.connect(thread::quit, Qt.ConnectionType.DirectConnection);
+		}
+		
+		int i=0;
+		semaphore.acquire();
+		Assertions.assertEquals(1, running.get());
+		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
+		{
+			Assertions.assertNotNull(jthreads.get());
+			Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread StdLoopThread is not associated to Qt thread");
+		}
+		Assertions.assertEquals(thread, qthreads.get());
+		thread = null;
+		{
+			Assertions.assertNotNull(qthreads.get(), "QThread StdLoopThread is null");
+			Assertions.assertEquals(qthreads.get(), qthreads.get().thread(), "QThread StdLoopThread has wrong thread-affinity");
+			Assertions.assertFalse(qthreads.get().isDisposed(), "QThread StdLoopThread is disposed");
+			Assertions.assertTrue(qthreads.get().isAlive(), "QThread StdLoopThread not alive");
+			Assertions.assertTrue(qthreads.get().isRunning(), "QThread StdLoopThread not running");
+			Assertions.assertFalse(qthreads.get().isFinished(), "QThread StdLoopThread is finished");
+			Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread StdLoopThread has Cpp ownership");
+			Assertions.assertEquals(3, ownership.get(), "running QThread StdLoopThread has not split ownership");
+		}
+		stopper.stop.emit();
+		stopper.stop.disconnect();
+		finishedReceiver.waitForReleased(2000);
+		
+		i = 0;
+		while(i<20) {
+			Thread.yield();
+			Thread.sleep(150);
+			runGC();
+			++i;
+		}
+		{
+			try {
+				if(qthreads.get().isRunning()) {
+					i = 0;
+					while(i<20 && qthreads.get().isRunning()) {
+						Thread.yield();
+						Thread.sleep(150);
+						runGC();
+						++i;
+					}
+				}
+			}catch(Throwable t){}
+		}
+		runningThreads = Thread.getAllStackTraces().keySet();
+		{
+			try {
+				if("windows-mingw-x64".equals(TestUtility.osArchName()))
+					Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread StdLoopThread state==RUNNABLE");
+				else
+					Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread StdLoopThread state");
+			} catch (AssertionError e) {
+				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
+				if(stackTraces!=null) {
+					AssertionError error = new AssertionError("Thread stack");
+					error.setStackTrace(stackTraces);
+					e.addSuppressed(error);
+					throw e;
+				}else {
+					runningThreads = Thread.getAllStackTraces().keySet();
+				}
+			}
+			Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread StdLoopThread is still running");
+			if(!qthreads.get().isDisposed()) {
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread StdLoopThread is not associated to Qt thread");
+				Assertions.assertTrue(jthreads.get()==qthreads.get().javaThread() || qthreads.get().javaThread()==null, "post-mortem Qt thread StdLoopThread is not associated to Java thread");
+			}else {
+				Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread StdLoopThread is still associated to Qt thread");
+			}
+			jthreads.set(null);
+		}
+		runningThreads = null;
+		{
+			Assertions.assertNotNull(qthreads.get(), "QThread StdLoopThread is null");
+			try {
+				// threads2 and thread3 might already be deleted or
+				// are deleted in parallel to this test
+				Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread StdLoopThread still alive");
+				Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread StdLoopThread still running");
+				Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread StdLoopThread not finished");
+				switch(ownership.get()) {
+				case 1:
+					Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread StdLoopThread not Java ownership");
+					break;
+				case 2:
+					Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread StdLoopThread not Cpp ownership");
+					break;
+				case 3:
+					Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread StdLoopThread not split ownership");
+					break;
+				}
+			}catch(QNoNativeResourcesException e){
+			}
+			qthreads.set(null);
+		}
+	}
+	
+	@Test
 	public void testJavaThread() throws InterruptedException {
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
@@ -871,6 +884,70 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		AtomicReference<QThread> qthreads = new AtomicReference<>();
 		AtomicReference<Thread> jthreads = new AtomicReference<>();
 		AtomicInteger ownership = new AtomicInteger();
+		// Runs in its own method: on Android (ART) the interpreter treats all registers of a frame as GC roots,
+		// so thread objects referenced in this frame would stay reachable until the test method returns.
+		testJavaThreadThreadPhase(running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, finishedReceiver, destroyedReceiver, qthreads, jthreads, ownership);
+		QEventLoop loop = new QEventLoop();
+		{
+			QTimer timer = new QTimer();
+			long t1 = System.currentTimeMillis();
+			timer.timeout.connect(()->{
+				Thread.yield();
+				Thread.sleep(250);
+				runGC();
+				QCoreApplication.processEvents();
+				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+				if(finishedReceiver.received() || System.currentTimeMillis()-t1>15000) {
+					loop.quit();
+				}
+			});
+			timer.setInterval(300);
+			timer.start();
+			loop.exec();
+			timer.dispose();
+		}
+		{
+			QTimer timer = new QTimer();
+			long t1 = System.currentTimeMillis();
+			timer.timeout.connect(()->{
+				Thread.yield();
+				Thread.sleep(250);
+				runGC();
+				QCoreApplication.processEvents();
+				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+				if(gcQtThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
+					loop.quit();
+				}
+			});
+			timer.setInterval(300);
+			timer.start();
+			loop.exec();
+			timer.dispose();
+		}
+		{
+			QTimer timer = new QTimer();
+			long t1 = System.currentTimeMillis();
+			timer.timeout.connect(()->{
+				Thread.yield();
+				Thread.sleep(250);
+				runGC();
+				QCoreApplication.processEvents();
+				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+				if(gcJavaThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
+					loop.quit();
+				}
+			});
+			timer.setInterval(300);
+			timer.start();
+			loop.exec();
+			timer.dispose();
+		}
+		Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object JavaThread not GC-removed");
+		Assertions.assertTrue(destroyedReceiver.received(), "JavaThread has not been deleted natively");
+		Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object JavaThread  not GC-removed");
+	}
+	
+	private void testJavaThreadThreadPhase(AtomicInteger running, AtomicInteger gcQtThreadObjectsCounter, AtomicInteger gcJavaThreadObjectsCounter, SignalReceiver finishedReceiver, SignalReceiver destroyedReceiver, AtomicReference<QThread> qthreads, AtomicReference<Thread> jthreads, AtomicInteger ownership) throws InterruptedException {
 		Stopper stopper = new Stopper();
 		// QThread 3 is Java thread adopted by Qt
 		Thread thread;
@@ -890,24 +967,24 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		
 		int i=0;
 		semaphore.acquire();
-		Assert.assertEquals(1, running.get());
+		Assertions.assertEquals(1, running.get());
 		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
-		Assert.assertTrue(jthreads.get()!=null);
-		Assert.assertTrue(runningThreads.contains(jthreads.get()));
-		Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-		Assert.assertEquals("Java thread JavaThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-		Assert.assertEquals("Qt thread JavaThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
-		Assert.assertEquals(thread, jthreads.get());
+		Assertions.assertNotNull(jthreads.get());
+		Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+		Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+		Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread JavaThread is not associated to Qt thread");
+		Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread JavaThread is not associated to Java thread");
+		Assertions.assertEquals(thread, jthreads.get());
 		thread = null;
-		Assert.assertTrue("QThread JavaThread is null", qthreads.get()!=null);
-		Assert.assertEquals("QThread JavaThread has wrong thread-affinity", qthreads.get(), qthreads.get().thread());
-		Assert.assertFalse("QThread JavaThread is disposed", qthreads.get().isDisposed());
-		Assert.assertTrue("QThread JavaThread not alive", qthreads.get().isAlive());
-		Assert.assertTrue("QThread JavaThread not running", qthreads.get().isRunning());
-		Assert.assertFalse("QThread JavaThread is finished", qthreads.get().isFinished());
-		Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-		Assert.assertFalse("QThread JavaThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-		Assert.assertTrue("running QThread JavaThread has not split ownership", ownership.get()==3);
+		Assertions.assertNotNull(qthreads.get(), "QThread JavaThread is null");
+		Assertions.assertEquals(qthreads.get(), qthreads.get().thread(), "QThread JavaThread has wrong thread-affinity");
+		Assertions.assertFalse(qthreads.get().isDisposed(), "QThread JavaThread is disposed");
+		Assertions.assertTrue(qthreads.get().isAlive(), "QThread JavaThread not alive");
+		Assertions.assertTrue(qthreads.get().isRunning(), "QThread JavaThread not running");
+		Assertions.assertFalse(qthreads.get().isFinished(), "QThread JavaThread is finished");
+		Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+		Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread JavaThread has Cpp ownership");
+		Assertions.assertEquals(3, ownership.get(), "running QThread JavaThread has not split ownership");
 		
 		stopper.stop.emit();
 		stopper.stop.disconnect();
@@ -941,11 +1018,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		runningThreads = Thread.getAllStackTraces().keySet();
 		{
 			try {
-				if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-						|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-					Assert.assertTrue("post-mortem Java thread JavaThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+				if("windows-mingw-x64".equals(TestUtility.osArchName()))
+					Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread JavaThread state==RUNNABLE");
 				else
-					Assert.assertEquals("post-mortem Java thread JavaThread state", Thread.State.TERMINATED, jthreads.get().getState());
+					Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread JavaThread state");
 			} catch (AssertionError e) {
 				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 				if(stackTraces!=null) {
@@ -957,97 +1033,39 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 					runningThreads = Thread.getAllStackTraces().keySet();
 				}
 			}
-			Assert.assertFalse("post-mortem Java thread JavaThread is still running", runningThreads.contains(jthreads.get()));
+			Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread JavaThread is still running");
 			QThread reverse = QThread.thread(jthreads.get());
 			if(reverse!=null) {
-				Assert.assertTrue("post-mortem Java thread JavaThread is not associated to Qt thread", qthreads.get()==reverse);
-				Assert.assertEquals("post-mortem Qt thread JavaThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertSame(qthreads.get(),reverse, "post-mortem Java thread JavaThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread JavaThread is not associated to Java thread");
 			}
 			jthreads.set(null);
 		}
 		runningThreads = null;
-		Assert.assertTrue("QThread JavaThread is null", qthreads.get()!=null);
+		Assertions.assertNotNull(qthreads.get(), "QThread JavaThread is null");
 		try {
 			// threads2 and thread3 might already be deleted or
 			// are deleted in parallel to this test
-			Assert.assertFalse("post-mortem QThread JavaThread still alive", qthreads.get().isAlive());
-			Assert.assertFalse("post-mortem QThread JavaThread still running", qthreads.get().isRunning());
-			Assert.assertTrue("post-mortem QThread JavaThread not finished", qthreads.get().isFinished());
+			Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread JavaThread still alive");
+			Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread JavaThread still running");
+			Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread JavaThread not finished");
 			switch(ownership.get()) {
 			case 1:
-				Assert.assertTrue("post-mortem QThread JavaThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread JavaThread not Java ownership");
 				break;
 			case 2:
-				Assert.assertTrue("post-mortem QThread JavaThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread JavaThread not Cpp ownership");
 				break;
 			case 3:
-				Assert.assertTrue("post-mortem QThread JavaThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread JavaThread not split ownership");
 				break;
 			}
 		}catch(QNoNativeResourcesException e){
 		}
 		qthreads.set(null);
-		QEventLoop loop = new QEventLoop();
-		{
-			QTimer timer = new QTimer();
-			long t1 = System.currentTimeMillis();
-			timer.timeout.connect(()->{
-				Thread.yield();
-				Thread.sleep(250);
-				runGC();
-				QCoreApplication.processEvents();
-				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-				if(finishedReceiver.received() || System.currentTimeMillis()-t1>15000) {
-					loop.quit();
-				}
-			});
-			timer.setInterval(300);
-			timer.start();
-			loop.exec();
-			timer.dispose();
-		}
-		{
-			QTimer timer = new QTimer();
-			long t1 = System.currentTimeMillis();
-			timer.timeout.connect(()->{
-				Thread.yield();
-				Thread.sleep(250);
-				runGC();
-				QCoreApplication.processEvents();
-				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-				if(gcQtThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
-					loop.quit();
-				}
-			});
-			timer.setInterval(300);
-			timer.start();
-			loop.exec();
-			timer.dispose();
-		}
-		{
-			QTimer timer = new QTimer();
-			long t1 = System.currentTimeMillis();
-			timer.timeout.connect(()->{
-				Thread.yield();
-				Thread.sleep(250);
-				runGC();
-				QCoreApplication.processEvents();
-				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-				if(gcJavaThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
-					loop.quit();
-				}
-			});
-			timer.setInterval(300);
-			timer.start();
-			loop.exec();
-			timer.dispose();
-		}
-		Assert.assertEquals("Java thread object JavaThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-		Assert.assertTrue("JavaThread has not been deleted natively", destroyedReceiver.received());
-		Assert.assertEquals("QThread object JavaThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testJavaCreatedJavaStartedQWorkerThread() throws InterruptedException {
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
@@ -1076,34 +1094,34 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						throwable.set(t);
 					}
 				});
-				Assert.assertTrue("QThread JavaCreatedJavaStartedQWorkerThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread JavaCreatedJavaStartedQWorkerThread has not java ownership");
 				thread.setName("thread-JavaCreatedJavaStartedQWorkerThread");
 				thread.start();
-				Assert.assertTrue("QThread JavaCreatedJavaStartedQWorkerThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread JavaCreatedJavaStartedQWorkerThread has not java ownership");
 			}
 			int i=0;
 			semaphore.acquire();
-			Assert.assertEquals(1, running.get());
+			Assertions.assertEquals(1, running.get());
 			Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
-			Assert.assertTrue(jthreads.get()!=null);
-			Assert.assertTrue(runningThreads.contains(jthreads.get()));
-			Assert.assertEquals(null, throwable.get());
+			Assertions.assertNotNull(jthreads.get());
+			Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+			Assertions.assertNull(throwable.get());
 			throwable.set(null);
-			Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-			Assert.assertEquals("Java thread JavaCreatedJavaStartedQWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-			Assert.assertEquals("Qt thread JavaCreatedJavaStartedQWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
-			Assert.assertEquals(thread, qthreads.get());
+			Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+			Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread JavaCreatedJavaStartedQWorkerThread is not associated to Qt thread");
+			Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread JavaCreatedJavaStartedQWorkerThread is not associated to Java thread");
+			Assertions.assertEquals(thread, qthreads.get());
 			thread = null;
 			{
-				Assert.assertTrue("QThread JavaCreatedJavaStartedQWorkerThread is null", qthreads.get()!=null);
-				Assert.assertEquals("QThread JavaCreatedJavaStartedQWorkerThread has wrong thread-affinity", QThread.currentThread(), qthreads.get().thread());
-				Assert.assertFalse("QThread JavaCreatedJavaStartedQWorkerThread is disposed", qthreads.get().isDisposed());
-				Assert.assertTrue("QThread JavaCreatedJavaStartedQWorkerThread not alive", qthreads.get().isAlive());
-				Assert.assertTrue("QThread JavaCreatedJavaStartedQWorkerThread not running", qthreads.get().isRunning());
-				Assert.assertFalse("QThread JavaCreatedJavaStartedQWorkerThread is finished", qthreads.get().isFinished());
-				Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-				Assert.assertFalse("QThread JavaCreatedJavaStartedQWorkerThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-				Assert.assertTrue("running QThread JavaCreatedJavaStartedQWorkerThread has not Java ownership", ownership.get()==1);
+				Assertions.assertNotNull(qthreads.get(), "QThread JavaCreatedJavaStartedQWorkerThread is null");
+				Assertions.assertEquals(QThread.currentThread(), qthreads.get().thread(), "QThread JavaCreatedJavaStartedQWorkerThread has wrong thread-affinity");
+				Assertions.assertFalse(qthreads.get().isDisposed(), "QThread JavaCreatedJavaStartedQWorkerThread is disposed");
+				Assertions.assertTrue(qthreads.get().isAlive(), "QThread JavaCreatedJavaStartedQWorkerThread not alive");
+				Assertions.assertTrue(qthreads.get().isRunning(), "QThread JavaCreatedJavaStartedQWorkerThread not running");
+				Assertions.assertFalse(qthreads.get().isFinished(), "QThread JavaCreatedJavaStartedQWorkerThread is finished");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread JavaCreatedJavaStartedQWorkerThread has Cpp ownership");
+				Assertions.assertEquals(1, ownership.get(), "running QThread JavaCreatedJavaStartedQWorkerThread has not Java ownership");
 			}
 			
 			stopper.stop.emit();
@@ -1133,11 +1151,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			runningThreads = Thread.getAllStackTraces().keySet();
 			{
 				try {
-					if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-							|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-						Assert.assertTrue("post-mortem Java thread JavaCreatedJavaStartedQWorkerThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+					if("windows-mingw-x64".equals(TestUtility.osArchName()))
+						Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread JavaCreatedJavaStartedQWorkerThread state==RUNNABLE");
 					else
-						Assert.assertEquals("post-mortem Java thread JavaCreatedJavaStartedQWorkerThread state", Thread.State.TERMINATED, jthreads.get().getState());
+						Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread JavaCreatedJavaStartedQWorkerThread state");
 				} catch (AssertionError e) {
 					StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 					if(stackTraces!=null) {
@@ -1150,30 +1167,30 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						runningThreads = Thread.getAllStackTraces().keySet();
 					}
 				}
-				Assert.assertFalse("post-mortem Java thread JavaCreatedJavaStartedQWorkerThread is still running", runningThreads.contains(jthreads.get()));
+				Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread JavaCreatedJavaStartedQWorkerThread is still running");
 				if(!qthreads.get().isDisposed()) {
-					Assert.assertEquals("post-mortem Java thread JavaCreatedJavaStartedQWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-					Assert.assertEquals("post-mortem Qt thread JavaCreatedJavaStartedQWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+					Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread JavaCreatedJavaStartedQWorkerThread is not associated to Qt thread");
+					Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread JavaCreatedJavaStartedQWorkerThread is not associated to Java thread");
 				}else {
-					Assert.assertEquals("post-mortem Java thread JavaCreatedJavaStartedQWorkerThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
+					Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread JavaCreatedJavaStartedQWorkerThread is still associated to Qt thread");
 				}
 				jthreads.set(null);
 			}
 			runningThreads = null;
 			{
-				Assert.assertTrue("QThread JavaCreatedJavaStartedQWorkerThread is null", qthreads.get()!=null);
-				Assert.assertFalse("post-mortem QThread JavaCreatedJavaStartedQWorkerThread still alive", qthreads.get().isAlive());
-				Assert.assertFalse("post-mortem QThread JavaCreatedJavaStartedQWorkerThread still running", qthreads.get().isRunning());
-				Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQWorkerThread not finished", qthreads.get().isFinished());
+				Assertions.assertNotNull(qthreads.get(), "QThread JavaCreatedJavaStartedQWorkerThread is null");
+				Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread JavaCreatedJavaStartedQWorkerThread still alive");
+				Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread JavaCreatedJavaStartedQWorkerThread still running");
+				Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread JavaCreatedJavaStartedQWorkerThread not finished");
 				switch(ownership.get()) {
 				case 1:
-					Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQWorkerThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread JavaCreatedJavaStartedQWorkerThread not Java ownership");
 					break;
 				case 2:
-					Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQWorkerThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread JavaCreatedJavaStartedQWorkerThread not Cpp ownership");
 					break;
 				case 3:
-					Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQWorkerThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread JavaCreatedJavaStartedQWorkerThread not split ownership");
 					break;
 				}
 				qthreads.set(null);
@@ -1233,10 +1250,9 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 				loop.exec();
 				timer.dispose();
 			}
-			if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
-				Assert.assertEquals("Java thread object JavaCreatedJavaStartedQWorkerThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-			Assert.assertTrue("JavaCreatedJavaStartedQWorkerThread has not been deleted natively", destroyedReceiver.received());
-			Assert.assertEquals("QThread object JavaCreatedJavaStartedQWorkerThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+			Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object JavaCreatedJavaStartedQWorkerThread not GC-removed");
+			Assertions.assertTrue(destroyedReceiver.received(), "JavaCreatedJavaStartedQWorkerThread has not been deleted natively");
+			Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object JavaCreatedJavaStartedQWorkerThread  not GC-removed");
 		}catch(Error | RuntimeException e) {
 			Throwable t = throwable.get();
 			if(t!=null) {
@@ -1246,7 +1262,7 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testJavaCreatedJavaStartedQLoopThread() throws InterruptedException {
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
@@ -1256,6 +1272,70 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		AtomicReference<QThread> qthreads = new AtomicReference<>();
 		AtomicReference<Thread> jthreads = new AtomicReference<>();
 		AtomicInteger ownership = new AtomicInteger();
+		// Runs in its own method: on Android (ART) the interpreter treats all registers of a frame as GC roots,
+		// so thread objects referenced in this frame would stay reachable until the test method returns.
+		testJavaCreatedJavaStartedQLoopThreadThreadPhase(running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, finishedReceiver, destroyedReceiver, qthreads, jthreads, ownership);
+		QEventLoop loop = new QEventLoop();
+		{
+			QTimer timer = new QTimer();
+			long t1 = System.currentTimeMillis();
+			timer.timeout.connect(()->{
+				Thread.yield();
+				Thread.sleep(250);
+				runGC();
+				QCoreApplication.processEvents();
+				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+				if(finishedReceiver.received() || System.currentTimeMillis()-t1>15000) {
+					loop.quit();
+				}
+			});
+			timer.setInterval(300);
+			timer.start();
+			loop.exec();
+			timer.dispose();
+		}
+		{
+			QTimer timer = new QTimer();
+			long t1 = System.currentTimeMillis();
+			timer.timeout.connect(()->{
+				Thread.yield();
+				Thread.sleep(250);
+				runGC();
+				QCoreApplication.processEvents();
+				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+				if(gcQtThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
+					loop.quit();
+				}
+			});
+			timer.setInterval(300);
+			timer.start();
+			loop.exec();
+			timer.dispose();
+		}
+		{
+			QTimer timer = new QTimer();
+			long t1 = System.currentTimeMillis();
+			timer.timeout.connect(()->{
+				Thread.yield();
+				Thread.sleep(250);
+				runGC();
+				QCoreApplication.processEvents();
+				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+				if(gcJavaThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
+					loop.quit();
+				}
+			});
+			timer.setInterval(300);
+			timer.start();
+			loop.exec();
+			timer.dispose();
+		}
+		Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object JavaCreatedJavaStartedQLoopThread not GC-removed");
+		Assertions.assertTrue(destroyedReceiver.received(), "JavaCreatedJavaStartedQLoopThread has not been deleted natively");
+		Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object JavaCreatedJavaStartedQLoopThread  not GC-removed");
+	}
+	
+	private void testJavaCreatedJavaStartedQLoopThreadThreadPhase(AtomicInteger running, AtomicInteger gcQtThreadObjectsCounter, AtomicInteger gcJavaThreadObjectsCounter, SignalReceiver finishedReceiver, SignalReceiver destroyedReceiver, AtomicReference<QThread> qthreads, AtomicReference<Thread> jthreads, AtomicInteger ownership) throws InterruptedException {
 		Stopper stopper = new Stopper();
 		// QThread 5 is Java-started looping Qt thread adopted by Java
 		QThread thread;
@@ -1272,31 +1352,31 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 				obj.moveToThread(thread);
 				obj.disposeLater();
 			}
-			Assert.assertTrue("QThread JavaCreatedJavaStartedQLoopThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread JavaCreatedJavaStartedQLoopThread has not java ownership");
 			thread.start();
 			stopper.stop.connect(thread::quit, Qt.ConnectionType.DirectConnection);
-			Assert.assertTrue("QThread JavaCreatedJavaStartedQLoopThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread JavaCreatedJavaStartedQLoopThread has not java ownership");
 		}
 		int i=0;
 		semaphore.acquire();
-		Assert.assertEquals(1, running.get());
+		Assertions.assertEquals(1, running.get());
 		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
-		Assert.assertTrue(jthreads.get()!=null);
-		Assert.assertTrue(runningThreads.contains(jthreads.get()));
-		Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-		Assert.assertEquals("Java thread JavaCreatedJavaStartedQLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-		Assert.assertEquals("Qt thread JavaCreatedJavaStartedQLoopThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
-		Assert.assertEquals(thread, qthreads.get());
+		Assertions.assertNotNull(jthreads.get());
+		Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+		Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+		Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread JavaCreatedJavaStartedQLoopThread is not associated to Qt thread");
+		Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread JavaCreatedJavaStartedQLoopThread is not associated to Java thread");
+		Assertions.assertEquals(thread, qthreads.get());
 		thread = null;
-		Assert.assertTrue("QThread JavaCreatedJavaStartedQLoopThread is null", qthreads.get()!=null);
-		Assert.assertEquals("QThread JavaCreatedJavaStartedQLoopThread has wrong thread-affinity", QThread.currentThread(), qthreads.get().thread());
-		Assert.assertFalse("QThread JavaCreatedJavaStartedQLoopThread is disposed", qthreads.get().isDisposed());
-		Assert.assertTrue("QThread JavaCreatedJavaStartedQLoopThread not alive", qthreads.get().isAlive());
-		Assert.assertTrue("QThread JavaCreatedJavaStartedQLoopThread not running", qthreads.get().isRunning());
-		Assert.assertFalse("QThread JavaCreatedJavaStartedQLoopThread is finished", qthreads.get().isFinished());
-		Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-		Assert.assertFalse("QThread JavaCreatedJavaStartedQLoopThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-		Assert.assertTrue("running QThread JavaCreatedJavaStartedQLoopThread has not Java ownership", ownership.get()==1);
+		Assertions.assertNotNull(qthreads.get(), "QThread JavaCreatedJavaStartedQLoopThread is null");
+		Assertions.assertEquals(QThread.currentThread(), qthreads.get().thread(), "QThread JavaCreatedJavaStartedQLoopThread has wrong thread-affinity");
+		Assertions.assertFalse(qthreads.get().isDisposed(), "QThread JavaCreatedJavaStartedQLoopThread is disposed");
+		Assertions.assertTrue(qthreads.get().isAlive(), "QThread JavaCreatedJavaStartedQLoopThread not alive");
+		Assertions.assertTrue(qthreads.get().isRunning(), "QThread JavaCreatedJavaStartedQLoopThread not running");
+		Assertions.assertFalse(qthreads.get().isFinished(), "QThread JavaCreatedJavaStartedQLoopThread is finished");
+		Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+		Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread JavaCreatedJavaStartedQLoopThread has Cpp ownership");
+		Assertions.assertEquals(1, ownership.get(), "running QThread JavaCreatedJavaStartedQLoopThread has not Java ownership");
 
 		stopper.stop.emit();
 		stopper.stop.disconnect();
@@ -1325,11 +1405,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		runningThreads = Thread.getAllStackTraces().keySet();
 		{
 			try {
-				if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-						|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-					Assert.assertTrue("post-mortem Java thread JavaCreatedJavaStartedQLoopThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+				if("windows-mingw-x64".equals(TestUtility.osArchName()))
+					Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread JavaCreatedJavaStartedQLoopThread state==RUNNABLE");
 				else
-					Assert.assertEquals("post-mortem Java thread JavaCreatedJavaStartedQLoopThread state", Thread.State.TERMINATED, jthreads.get().getState());
+					Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread JavaCreatedJavaStartedQLoopThread state");
 			} catch (AssertionError e) {
 				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 				if(stackTraces!=null) {
@@ -1341,34 +1420,49 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 					runningThreads = Thread.getAllStackTraces().keySet();
 				}
 			}
-			Assert.assertFalse("post-mortem Java thread JavaCreatedJavaStartedQLoopThread is still running", runningThreads.contains(jthreads.get()));
+			Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread JavaCreatedJavaStartedQLoopThread is still running");
 			if(!qthreads.get().isDisposed()) {
-				Assert.assertEquals("post-mortem Java thread JavaCreatedJavaStartedQLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertEquals("post-mortem Qt thread JavaCreatedJavaStartedQLoopThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread JavaCreatedJavaStartedQLoopThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread JavaCreatedJavaStartedQLoopThread is not associated to Java thread");
 			}else {
-				Assert.assertEquals("post-mortem Java thread JavaCreatedJavaStartedQLoopThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
+				Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread JavaCreatedJavaStartedQLoopThread is still associated to Qt thread");
 			}
 			jthreads.set(null);
 		}
 		runningThreads = null;
 		{
-			Assert.assertTrue("QThread JavaCreatedJavaStartedQLoopThread is null", qthreads.get()!=null);
-			Assert.assertFalse("post-mortem QThread JavaCreatedJavaStartedQLoopThread still alive", qthreads.get().isAlive());
-			Assert.assertFalse("post-mortem QThread JavaCreatedJavaStartedQLoopThread still running", qthreads.get().isRunning());
-			Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQLoopThread not finished", qthreads.get().isFinished());
+			Assertions.assertNotNull(qthreads.get(), "QThread JavaCreatedJavaStartedQLoopThread is null");
+			Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread JavaCreatedJavaStartedQLoopThread still alive");
+			Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread JavaCreatedJavaStartedQLoopThread still running");
+			Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread JavaCreatedJavaStartedQLoopThread not finished");
 			switch(ownership.get()) {
 			case 1:
-				Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQLoopThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread JavaCreatedJavaStartedQLoopThread not Java ownership");
 				break;
 			case 2:
-				Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQLoopThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread JavaCreatedJavaStartedQLoopThread not Cpp ownership");
 				break;
 			case 3:
-				Assert.assertTrue("post-mortem QThread JavaCreatedJavaStartedQLoopThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread JavaCreatedJavaStartedQLoopThread not split ownership");
 				break;
 			}
 			qthreads.set(null);
 		}
+	}
+	
+	@Test
+	public void testNativeCreatedJavaStartedQLoopThread() throws InterruptedException {
+		AtomicInteger running = new AtomicInteger(0);
+		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
+		AtomicInteger gcJavaThreadObjectsCounter = new AtomicInteger(0);
+		SignalReceiver finishedReceiver = new SignalReceiver();
+		SignalReceiver destroyedReceiver = new SignalReceiver();
+		AtomicReference<QThread> qthreads = new AtomicReference<>();
+		AtomicReference<Thread> jthreads = new AtomicReference<>();
+		AtomicInteger ownership = new AtomicInteger();
+		// Runs in its own method: on Android (ART) the interpreter treats all registers of a frame as GC roots,
+		// so thread objects referenced in this frame would stay reachable until the test method returns.
+		testNativeCreatedJavaStartedQLoopThreadThreadPhase(running, gcQtThreadObjectsCounter, gcJavaThreadObjectsCounter, finishedReceiver, destroyedReceiver, qthreads, jthreads, ownership);
 		QEventLoop loop = new QEventLoop();
 		{
 			QTimer timer = new QTimer();
@@ -1424,21 +1518,12 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			loop.exec();
 			timer.dispose();
 		}
-		Assert.assertEquals("Java thread object JavaCreatedJavaStartedQLoopThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-		Assert.assertTrue("JavaCreatedJavaStartedQLoopThread has not been deleted natively", destroyedReceiver.received());
-		Assert.assertEquals("QThread object JavaCreatedJavaStartedQLoopThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+		Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object NativeCreatedJavaStartedQLoopThread not GC-removed");
+		Assertions.assertTrue(destroyedReceiver.received(), "NativeCreatedJavaStartedQLoopThread has not been deleted natively");
+		Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object NativeCreatedJavaStartedQLoopThread  not GC-removed");
 	}
 	
-	@org.junit.Test
-	public void testNativeCreatedJavaStartedQLoopThread() throws InterruptedException {
-		AtomicInteger running = new AtomicInteger(0);
-		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
-		AtomicInteger gcJavaThreadObjectsCounter = new AtomicInteger(0);
-		SignalReceiver finishedReceiver = new SignalReceiver();
-		SignalReceiver destroyedReceiver = new SignalReceiver();
-		AtomicReference<QThread> qthreads = new AtomicReference<>();
-		AtomicReference<Thread> jthreads = new AtomicReference<>();
-		AtomicInteger ownership = new AtomicInteger();
+	private void testNativeCreatedJavaStartedQLoopThreadThreadPhase(AtomicInteger running, AtomicInteger gcQtThreadObjectsCounter, AtomicInteger gcJavaThreadObjectsCounter, SignalReceiver finishedReceiver, SignalReceiver destroyedReceiver, AtomicReference<QThread> qthreads, AtomicReference<Thread> jthreads, AtomicInteger ownership) throws InterruptedException {
 		Stopper stopper = new Stopper();
 		// QThread 6 is natively created looping Qt thread adopted by Java
 		QThread thread;
@@ -1455,34 +1540,34 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 				obj.moveToThread(thread);
 				obj.disposeLater();
 			}
-			Assert.assertTrue("QThread NativeCreatedJavaStartedQLoopThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread NativeCreatedJavaStartedQLoopThread has not java ownership");
 			thread.start();
 			stopper.stop.connect(thread::quit, Qt.ConnectionType.DirectConnection);
-			Assert.assertTrue("QThread NativeCreatedJavaStartedQLoopThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread NativeCreatedJavaStartedQLoopThread has not java ownership");
 		}
 		int i=0;
 		semaphore.acquire();
-		Assert.assertEquals(1, running.get());
+		Assertions.assertEquals(1, running.get());
 		Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
 		{
-			Assert.assertTrue(jthreads.get()!=null);
-			Assert.assertTrue(runningThreads.contains(jthreads.get()));
-			Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-			Assert.assertEquals("Java thread NativeCreatedJavaStartedQLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-			Assert.assertEquals("Qt thread NativeCreatedJavaStartedQLoopThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+			Assertions.assertNotNull(jthreads.get());
+			Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+			Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+			Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread NativeCreatedJavaStartedQLoopThread is not associated to Qt thread");
+			Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread NativeCreatedJavaStartedQLoopThread is not associated to Java thread");
 		}
-		Assert.assertEquals(thread, qthreads.get());
+		Assertions.assertEquals(thread, qthreads.get());
 		thread = null;
 		{
-			Assert.assertTrue("QThread NativeCreatedJavaStartedQLoopThread is null", qthreads.get()!=null);
-			Assert.assertEquals("QThread NativeCreatedJavaStartedQLoopThread has wrong thread-affinity", QThread.currentThread(), qthreads.get().thread());
-			Assert.assertFalse("QThread NativeCreatedJavaStartedQLoopThread is disposed", qthreads.get().isDisposed());
-			Assert.assertTrue("QThread NativeCreatedJavaStartedQLoopThread not alive", qthreads.get().isAlive());
-			Assert.assertTrue("QThread NativeCreatedJavaStartedQLoopThread not running", qthreads.get().isRunning());
-			Assert.assertFalse("QThread NativeCreatedJavaStartedQLoopThread is finished", qthreads.get().isFinished());
-			Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-			Assert.assertFalse("QThread NativeCreatedJavaStartedQLoopThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-			Assert.assertTrue("running QThread NativeCreatedJavaStartedQLoopThread has not Java ownership", ownership.get()==1);
+			Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedJavaStartedQLoopThread is null");
+			Assertions.assertEquals(QThread.currentThread(), qthreads.get().thread(), "QThread NativeCreatedJavaStartedQLoopThread has wrong thread-affinity");
+			Assertions.assertFalse(qthreads.get().isDisposed(), "QThread NativeCreatedJavaStartedQLoopThread is disposed");
+			Assertions.assertTrue(qthreads.get().isAlive(), "QThread NativeCreatedJavaStartedQLoopThread not alive");
+			Assertions.assertTrue(qthreads.get().isRunning(), "QThread NativeCreatedJavaStartedQLoopThread not running");
+			Assertions.assertFalse(qthreads.get().isFinished(), "QThread NativeCreatedJavaStartedQLoopThread is finished");
+			Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+			Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread NativeCreatedJavaStartedQLoopThread has Cpp ownership");
+			Assertions.assertEquals(1, ownership.get(), "running QThread NativeCreatedJavaStartedQLoopThread has not Java ownership");
 		}
 		
 		stopper.stop.emit();
@@ -1512,11 +1597,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 		runningThreads = Thread.getAllStackTraces().keySet();
 		{
 			try {
-				if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-						|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-					Assert.assertTrue("post-mortem Java thread NativeCreatedJavaStartedQLoopThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+				if("windows-mingw-x64".equals(TestUtility.osArchName()))
+					Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread NativeCreatedJavaStartedQLoopThread state==RUNNABLE");
 				else
-					Assert.assertEquals("post-mortem Java thread NativeCreatedJavaStartedQLoopThread state", Thread.State.TERMINATED, jthreads.get().getState());
+					Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread NativeCreatedJavaStartedQLoopThread state");
 			} catch (AssertionError e) {
 				StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 				if(stackTraces!=null) {
@@ -1528,95 +1612,37 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 					runningThreads = Thread.getAllStackTraces().keySet();
 				}
 			}
-			Assert.assertFalse("post-mortem Java thread NativeCreatedJavaStartedQLoopThread is still running", runningThreads.contains(jthreads.get()));
+			Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread NativeCreatedJavaStartedQLoopThread is still running");
 			if(!qthreads.get().isDisposed()) {
-				Assert.assertEquals("post-mortem Java thread NativeCreatedJavaStartedQLoopThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertEquals("post-mortem Qt thread NativeCreatedJavaStartedQLoopThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedJavaStartedQLoopThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread NativeCreatedJavaStartedQLoopThread is not associated to Java thread");
 			}else {
-				Assert.assertEquals("post-mortem Java thread NativeCreatedJavaStartedQLoopThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
+				Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedJavaStartedQLoopThread is still associated to Qt thread");
 			}
 			jthreads.set(null);
 		}
 		runningThreads = null;
 		{
-			Assert.assertTrue("QThread NativeCreatedJavaStartedQLoopThread is null", qthreads.get()!=null);
-			Assert.assertFalse("post-mortem QThread NativeCreatedJavaStartedQLoopThread still alive", qthreads.get().isAlive());
-			Assert.assertFalse("post-mortem QThread NativeCreatedJavaStartedQLoopThread still running", qthreads.get().isRunning());
-			Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQLoopThread not finished", qthreads.get().isFinished());
+			Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedJavaStartedQLoopThread is null");
+			Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread NativeCreatedJavaStartedQLoopThread still alive");
+			Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread NativeCreatedJavaStartedQLoopThread still running");
+			Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread NativeCreatedJavaStartedQLoopThread not finished");
 			switch(ownership.get()) {
 			case 1:
-				Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQLoopThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread NativeCreatedJavaStartedQLoopThread not Java ownership");
 				break;
 			case 2:
-				Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQLoopThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread NativeCreatedJavaStartedQLoopThread not Cpp ownership");
 				break;
 			case 3:
-				Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQLoopThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+				Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread NativeCreatedJavaStartedQLoopThread not split ownership");
 				break;
 			}
 			qthreads.set(null);
 		}
-		QEventLoop loop = new QEventLoop();
-		{
-			QTimer timer = new QTimer();
-			long t1 = System.currentTimeMillis();
-			timer.timeout.connect(()->{
-				Thread.yield();
-				Thread.sleep(250);
-				runGC();
-				QCoreApplication.processEvents();
-				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-				if(finishedReceiver.received() || System.currentTimeMillis()-t1>15000) {
-					loop.quit();
-				}
-			});
-			timer.setInterval(300);
-			timer.start();
-			loop.exec();
-			timer.dispose();
-		}
-		{
-			QTimer timer = new QTimer();
-			long t1 = System.currentTimeMillis();
-			timer.timeout.connect(()->{
-				Thread.yield();
-				Thread.sleep(250);
-				runGC();
-				QCoreApplication.processEvents();
-				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-				if(gcQtThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
-					loop.quit();
-				}
-			});
-			timer.setInterval(300);
-			timer.start();
-			loop.exec();
-			timer.dispose();
-		}
-		{
-			QTimer timer = new QTimer();
-			long t1 = System.currentTimeMillis();
-			timer.timeout.connect(()->{
-				Thread.yield();
-				Thread.sleep(250);
-				runGC();
-				QCoreApplication.processEvents();
-				QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-				if(gcJavaThreadObjectsCounter.get()==1 || System.currentTimeMillis()-t1>15000) {
-					loop.quit();
-				}
-			});
-			timer.setInterval(300);
-			timer.start();
-			loop.exec();
-			timer.dispose();
-		}
-		Assert.assertEquals("Java thread object NativeCreatedJavaStartedQLoopThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-		Assert.assertTrue("NativeCreatedJavaStartedQLoopThread has not been deleted natively", destroyedReceiver.received());
-		Assert.assertEquals("QThread object NativeCreatedJavaStartedQLoopThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testNativeCreatedJavaStartedQWorkerThread() throws InterruptedException {
 		AtomicInteger running = new AtomicInteger(0);
 		AtomicInteger gcQtThreadObjectsCounter = new AtomicInteger(0);
@@ -1645,36 +1671,36 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						throwable.set(t);
 					}					
 				});
-				Assert.assertTrue("QThread NativeCreatedJavaStartedQWorkerThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread NativeCreatedJavaStartedQWorkerThread has not java ownership");
 				thread.setObjectName("thread-NativeCreatedJavaStartedQWorkerThread");
 				thread.start();
-				Assert.assertTrue("QThread NativeCreatedJavaStartedQWorkerThread has not java ownership", General.internalAccess.isJavaOwnership(thread));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread), "QThread NativeCreatedJavaStartedQWorkerThread has not java ownership");
 			}
 			int i=0;
 			semaphore.acquire();
-			Assert.assertEquals(1, running.get());
+			Assertions.assertEquals(1, running.get());
 			Set<Thread> runningThreads = Thread.getAllStackTraces().keySet();
 			{
-				Assert.assertTrue(jthreads.get()!=null);
-				Assert.assertTrue(runningThreads.contains(jthreads.get()));
-				Assert.assertEquals(null, throwable.get());
+				Assertions.assertNotNull(jthreads.get());
+				Assertions.assertTrue(runningThreads.contains(jthreads.get()));
+				Assertions.assertNull(throwable.get());
 				throwable.set(null);
-				Assert.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
-				Assert.assertEquals("Java thread NativeCreatedJavaStartedQWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-				Assert.assertEquals("Qt thread NativeCreatedJavaStartedQWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertEquals(Thread.State.RUNNABLE, jthreads.get().getState());
+				Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "Java thread NativeCreatedJavaStartedQWorkerThread is not associated to Qt thread");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "Qt thread NativeCreatedJavaStartedQWorkerThread is not associated to Java thread");
 			}
-			Assert.assertEquals(thread, qthreads.get());
+			Assertions.assertEquals(thread, qthreads.get());
 			thread = null;
 			{
-				Assert.assertTrue("QThread NativeCreatedJavaStartedQWorkerThread is null", qthreads.get()!=null);
-				Assert.assertEquals("QThread NativeCreatedJavaStartedQWorkerThread has wrong thread-affinity", QThread.currentThread(), qthreads.get().thread());
-				Assert.assertFalse("QThread NativeCreatedJavaStartedQWorkerThread is disposed", qthreads.get().isDisposed());
-				Assert.assertTrue("QThread NativeCreatedJavaStartedQWorkerThread not alive", qthreads.get().isAlive());
-				Assert.assertTrue("QThread NativeCreatedJavaStartedQWorkerThread not running", qthreads.get().isRunning());
-				Assert.assertFalse("QThread NativeCreatedJavaStartedQWorkerThread is finished", qthreads.get().isFinished());
-				Assert.assertEquals(jthreads.get(), qthreads.get().javaThread());
-				Assert.assertFalse("QThread NativeCreatedJavaStartedQWorkerThread has Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
-				Assert.assertTrue("running QThread NativeCreatedJavaStartedQWorkerThread has not Java ownership", ownership.get()==1);
+				Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedJavaStartedQWorkerThread is null");
+				Assertions.assertEquals(QThread.currentThread(), qthreads.get().thread(), "QThread NativeCreatedJavaStartedQWorkerThread has wrong thread-affinity");
+				Assertions.assertFalse(qthreads.get().isDisposed(), "QThread NativeCreatedJavaStartedQWorkerThread is disposed");
+				Assertions.assertTrue(qthreads.get().isAlive(), "QThread NativeCreatedJavaStartedQWorkerThread not alive");
+				Assertions.assertTrue(qthreads.get().isRunning(), "QThread NativeCreatedJavaStartedQWorkerThread not running");
+				Assertions.assertFalse(qthreads.get().isFinished(), "QThread NativeCreatedJavaStartedQWorkerThread is finished");
+				Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread());
+				Assertions.assertFalse(General.internalAccess.isCppOwnership(qthreads.get()), "QThread NativeCreatedJavaStartedQWorkerThread has Cpp ownership");
+				Assertions.assertEquals(1, ownership.get(), "running QThread NativeCreatedJavaStartedQWorkerThread has not Java ownership");
 			}
 			
 			stopper.stop.emit();
@@ -1704,11 +1730,10 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 			runningThreads = Thread.getAllStackTraces().keySet();
 			{
 				try {
-					if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
-							|| "windows-mingw-x64".equals(TestUtility.osArchName()))
-						Assert.assertTrue("post-mortem Java thread NativeCreatedJavaStartedQWorkerThread state==RUNNABLE", Thread.State.RUNNABLE!=jthreads.get().getState());
+					if("windows-mingw-x64".equals(TestUtility.osArchName()))
+						Assertions.assertNotSame(Thread.State.RUNNABLE,jthreads.get().getState(), "post-mortem Java thread NativeCreatedJavaStartedQWorkerThread state==RUNNABLE");
 					else
-						Assert.assertEquals("post-mortem Java thread NativeCreatedJavaStartedQWorkerThread state", Thread.State.TERMINATED, jthreads.get().getState());
+						Assertions.assertEquals(Thread.State.TERMINATED, jthreads.get().getState(), "post-mortem Java thread NativeCreatedJavaStartedQWorkerThread state");
 				} catch (AssertionError e) {
 					StackTraceElement[] stackTraces = Thread.getAllStackTraces().get(jthreads.get());
 					if(stackTraces!=null) {
@@ -1720,30 +1745,30 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 						runningThreads = Thread.getAllStackTraces().keySet();
 					}
 				}
-				Assert.assertFalse("post-mortem Java thread NativeCreatedJavaStartedQWorkerThread is still running", runningThreads.contains(jthreads.get()));
+				Assertions.assertFalse(runningThreads.contains(jthreads.get()), "post-mortem Java thread NativeCreatedJavaStartedQWorkerThread is still running");
 				if(!qthreads.get().isDisposed()) {
-					Assert.assertEquals("post-mortem Java thread NativeCreatedJavaStartedQWorkerThread is not associated to Qt thread", qthreads.get(), QThread.thread(jthreads.get()));
-					Assert.assertEquals("post-mortem Qt thread NativeCreatedJavaStartedQWorkerThread is not associated to Java thread", jthreads.get(), qthreads.get().javaThread());
+					Assertions.assertEquals(qthreads.get(), QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedJavaStartedQWorkerThread is not associated to Qt thread");
+					Assertions.assertEquals(jthreads.get(), qthreads.get().javaThread(), "post-mortem Qt thread NativeCreatedJavaStartedQWorkerThread is not associated to Java thread");
 				}else {
-					Assert.assertEquals("post-mortem Java thread NativeCreatedJavaStartedQWorkerThread is still associated to Qt thread", null, QThread.thread(jthreads.get()));
+					Assertions.assertNull(QThread.thread(jthreads.get()), "post-mortem Java thread NativeCreatedJavaStartedQWorkerThread is still associated to Qt thread");
 				}
 				jthreads.set(null);
 			}
 			runningThreads = null;
 			{
-				Assert.assertTrue("QThread NativeCreatedJavaStartedQWorkerThread is null", qthreads.get()!=null);
-				Assert.assertFalse("post-mortem QThread NativeCreatedJavaStartedQWorkerThread still alive", qthreads.get().isAlive());
-				Assert.assertFalse("post-mortem QThread NativeCreatedJavaStartedQWorkerThread still running", qthreads.get().isRunning());
-				Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQWorkerThread not finished", qthreads.get().isFinished());
+				Assertions.assertNotNull(qthreads.get(), "QThread NativeCreatedJavaStartedQWorkerThread is null");
+				Assertions.assertFalse(qthreads.get().isAlive(), "post-mortem QThread NativeCreatedJavaStartedQWorkerThread still alive");
+				Assertions.assertFalse(qthreads.get().isRunning(), "post-mortem QThread NativeCreatedJavaStartedQWorkerThread still running");
+				Assertions.assertTrue(qthreads.get().isFinished(), "post-mortem QThread NativeCreatedJavaStartedQWorkerThread not finished");
 				switch(ownership.get()) {
 				case 1:
-					Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQWorkerThread not Java ownership", General.internalAccess.isJavaOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isJavaOwnership(qthreads.get()), "post-mortem QThread NativeCreatedJavaStartedQWorkerThread not Java ownership");
 					break;
 				case 2:
-					Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQWorkerThread not Cpp ownership", General.internalAccess.isCppOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isCppOwnership(qthreads.get()), "post-mortem QThread NativeCreatedJavaStartedQWorkerThread not Cpp ownership");
 					break;
 				case 3:
-					Assert.assertTrue("post-mortem QThread NativeCreatedJavaStartedQWorkerThread not split ownership", General.internalAccess.isSplitOwnership(qthreads.get()));
+					Assertions.assertTrue(General.internalAccess.isSplitOwnership(qthreads.get()), "post-mortem QThread NativeCreatedJavaStartedQWorkerThread not split ownership");
 					break;
 				}
 				qthreads.set(null);
@@ -1803,10 +1828,9 @@ public class TestQThreadAdoption extends ApplicationInitializer{
 				loop.exec();
 				timer.dispose();
 			}
-			if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
-				Assert.assertEquals("Java thread object NativeCreatedJavaStartedQWorkerThread not GC-removed", 1, gcJavaThreadObjectsCounter.get());
-			Assert.assertTrue("NativeCreatedJavaStartedQWorkerThread has not been deleted natively", destroyedReceiver.received());
-			Assert.assertEquals("QThread object NativeCreatedJavaStartedQWorkerThread  not GC-removed", 1, gcQtThreadObjectsCounter.get());
+			Assertions.assertEquals(1, gcJavaThreadObjectsCounter.get(), "Java thread object NativeCreatedJavaStartedQWorkerThread not GC-removed");
+			Assertions.assertTrue(destroyedReceiver.received(), "NativeCreatedJavaStartedQWorkerThread has not been deleted natively");
+			Assertions.assertEquals(1, gcQtThreadObjectsCounter.get(), "QThread object NativeCreatedJavaStartedQWorkerThread  not GC-removed");
 		}catch(Error | RuntimeException e) {
 			Throwable t = throwable.get();
 			if(t!=null) {

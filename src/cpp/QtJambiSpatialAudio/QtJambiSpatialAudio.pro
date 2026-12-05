@@ -30,5 +30,6 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
 
 QT = core multimedia spatialaudio

@@ -28,11 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assume.*;
-
 import java.util.concurrent.atomic.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -46,18 +47,19 @@ import io.qt.webengine.core.*;
 import io.qt.webengine.quick.*;
 import io.qt.websockets.*;
 import io.qt.widgets.*;
+import static org.junit.jupiter.api.Assumptions.*;
 
 public class TestWebSockets extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
     			&& "x86_64".equals(System.getProperty("os.arch").toLowerCase())
     			&& QLibraryInfo.version().compareTo(new QVersionNumber(6,5,4))>=0) {
-    		Assert.assertFalse("env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64", "10.16".equals(General.stringSysctlByName("kern.osproductversion")));
+			Assertions.assertNotEquals("10.16", General.stringSysctlByName("kern.osproductversion"), "env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64");
     	}
-        Assume.assumeFalse("Cannot run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
-        Assume.assumeFalse("Cannot run on Windows MINGW", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && !QLibraryInfo.build().contains("MSVC"));
+        Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android), "Cannot run on Android");
+        Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && !QLibraryInfo.build().contains("MSVC"), "QtWebEngine is not available for MinGW");
 //        QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGLRhi);
     	QtUtilities.initializePackage("io.qt.webengine.widgets");
         QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
@@ -68,11 +70,11 @@ public class TestWebSockets extends ApplicationInitializer {
 				found = true;
 		} catch (ClassNotFoundException e) {
 		}
-    	assumeTrue("QWebEngineView not available.", found);
+    	assumeTrue(found, "QWebEngineView not available.");
     	QtWebEngineQuick.initialize();
         ApplicationInitializer.testInitializeWithWidgets();
-    	assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
-    	assumeTrue("global share context not available.", QOpenGLContext.globalShareContext()!=null);
+    	assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
+    	assumeTrue(QOpenGLContext.globalShareContext()!=null, "global share context not available.");
     	QWebEngineProfile.defaultProfile().settings().setAttribute(QWebEngineSettings.WebAttribute.PluginsEnabled, true);
         QWebEngineProfile.defaultProfile().settings().setAttribute(QWebEngineSettings.WebAttribute.DnsPrefetchEnabled, true);
         QWebEngineProfile.defaultProfile().setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies);
@@ -94,7 +96,7 @@ public class TestWebSockets extends ApplicationInitializer {
             		port[0] = random.getAsInt();
             	}while(!m_pWebSocketServer.listen(QHostAddress.SpecialAddress.LocalHost, port[0]));
             }
-        	Assert.assertTrue(m_pWebSocketServer.errorString(), m_pWebSocketServer.isListening());
+        	Assertions.assertTrue(m_pWebSocketServer.isListening(), m_pWebSocketServer.errorString());
     		System.out.println("Server listening on port "+port[0]);
             connect(m_pWebSocketServer.newConnection, this, Server::onNewConnection);
         }
@@ -145,7 +147,7 @@ public class TestWebSockets extends ApplicationInitializer {
         private final AtomicReference<String> received;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test() throws Throwable {
     	QQmlWebChannel.staticMetaObject.hashCode();
         QQuickWindow.staticMetaObject.hashCode();
@@ -191,7 +193,7 @@ public class TestWebSockets extends ApplicationInitializer {
     			+ "}"
     			+ "}"));
     	QList<QObject> rootObjects = engine.rootObjects();
-        Assert.assertTrue(rootObjects.get(0)!=null);
+        Assertions.assertNotNull(rootObjects.get(0));
         QQuickWindow window = (QQuickWindow)rootObjects.get(0);
         QQuickItem webEngineView = window.findChild(QQuickItem.class, "QQuickWebEngineView");
         Object wreceived[] = {null};
@@ -209,11 +211,28 @@ public class TestWebSockets extends ApplicationInitializer {
         			{
                 		mtd.invoke(webEngineView, "triggerConnect("+port[0]+")", this);
                 		QApplication.processEvents();
-                		QTimer.singleShot(8000, ()->{
-                			mtd.invoke(webEngineView, "triggerMessage('A', 'B')", this);
-                			QApplication.processEvents();
-                			QTimer.singleShot(8000, QCoreApplication::quit);
+                		// Poll instead of fixed delays: connecting may take much longer on slow (e.g. emulated) systems.
+                		long deadline = System.currentTimeMillis() + 120000;
+                		boolean[] sent = {false};
+                		QTimer poll = new QTimer(this);
+                		poll.timeout.connect(()->{
+                			if(!sent[0]) {
+                				if(connected.get()) {
+                					sent[0] = true;
+                					// the page defers sending until the socket is open
+                					mtd.invoke(webEngineView, "triggerMessage('A', 'B')", this);
+                				}
+                			}else if(received.get()!=null) {
+                				poll.stop();
+                				QCoreApplication.quit();
+                				return;
+                			}
+                			if(System.currentTimeMillis()>deadline) {
+                				poll.stop();
+                				QCoreApplication.quit();
+                			}
                 		});
+                		poll.start(200);
                 	}
         				break;
         			default:
@@ -233,11 +252,7 @@ public class TestWebSockets extends ApplicationInitializer {
         QCoreApplication.exec();
     	thread.quit();
     	thread.join();
-    	Assert.assertTrue(connected.get());
-    	Assert.assertEquals("A: B", received.get());
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestWebSockets.class.getName());
+    	Assertions.assertTrue(connected.get());
+    	Assertions.assertEquals("A: B", received.get());
     }
 }

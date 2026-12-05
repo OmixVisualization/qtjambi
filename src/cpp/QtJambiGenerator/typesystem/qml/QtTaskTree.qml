@@ -37,17 +37,10 @@ TypeSystem{
     description: "Qt TaskTree provides a declarative way to compose and execute asynchronous task workflows with proper error handling and execution policies."
     LoadTypeSystem{name: "QtCore"}
 
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Position1
-        Text{content: "void initialize_meta_info_QtTaskTree_impl();"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QtTaskTree_QCustomTask"
     }
 
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.End
-        Text{content: "initialize_meta_info_QtTaskTree_impl();"}
-    }
     CodeTemplate{
         name: "ifelse.ctr.overloads"
         ImportFile{
@@ -236,6 +229,7 @@ TypeSystem{
             Rejection{className: "TaskHandler"}
             Rejection{className: "GroupHandler"}
             Rejection{className: "GroupData"}
+            Rejection{className: "TaskAdapterCreator"}
             Rejection{enumName: "Type"}
             ExtraIncludes{
                 Include{

@@ -188,16 +188,86 @@ class RequiredPackage : public AbstractObject{
     Q_OBJECT
     QML_ELEMENT
 public:
+    // Static: the package is only used by a few functions of the Java API; its dependency
+    // derived from the Java API becomes "requires static" in module-info (optional Maven dependency).
+    // Inside a NativeLibrary the packages of other modules are always required static.
+    enum Mode{
+        Mandatory,
+        Static
+    };
+    Q_ENUM(Mode)
     explicit RequiredPackage(QObject* parent = nullptr):AbstractObject(parent){}
     const QString &getName() const;
     void setName(const QString &newName);
 
+    Mode getMode() const;
+    void setMode(Mode newMode);
+
 signals:
     void nameChanged();
 
+    void modeChanged();
+
 private:
     QString name;
+    Mode mode = Mandatory;
     Q_PROPERTY(QString name READ getName WRITE setName NOTIFY nameChanged)
+    Q_PROPERTY(RequiredPackage::Mode mode READ getMode WRITE setMode NOTIFY modeChanged)
+};
+
+// Types declared as children of NativeLibrary belong to the Java package of the enclosing TypeSystem
+// but their native bindings are generated into a separate native library (targetName).
+class NativeLibrary : public AbstractObject{
+    Q_OBJECT
+    QML_ELEMENT
+public:
+    explicit NativeLibrary(QObject* parent = nullptr):AbstractObject(parent){}
+    const QString &getTargetName() const;
+    void setTargetName(const QString &newTargetName);
+
+signals:
+    void targetNameChanged();
+
+private:
+    QString targetName;
+    Q_PROPERTY(QString targetName READ getTargetName WRITE setTargetName NOTIFY targetNameChanged)
+};
+
+// Child of NativeLibrary: functions of a class of the enclosing TypeSystem whose native bindings
+// belong to the NativeLibrary. Without signatures the functions are assigned automatically:
+// a function belongs to the NativeLibrary providing all type systems of its argument and return types.
+class NativeFunctions : public AbstractObject{
+    Q_OBJECT
+    QML_ELEMENT
+public:
+    explicit NativeFunctions(QObject* parent = nullptr):AbstractObject(parent){}
+    const QString &getClassName() const;
+    void setClassName(const QString &newClassName);
+    const QStringList &getSignatures() const;
+    void setSignatures(const QStringList &newSignatures);
+    const QStringList &getIncludes() const;
+    void setIncludes(const QStringList &newIncludes);
+    const QStringList &getFields() const;
+    void setFields(const QStringList &newFields);
+
+signals:
+    void classNameChanged();
+    void signaturesChanged();
+    void includesChanged();
+    void fieldsChanged();
+
+private:
+    QString className;
+    QStringList signatures;
+    // includes of the class (e.g. "QtTest/qtest_gui.h") only to be used in the NativeLibrary;
+    // the class' enums declared in these headers are registered by the NativeLibrary
+    QStringList includes;
+    // fields of the class whose accessors belong to the NativeLibrary
+    QStringList fields;
+    Q_PROPERTY(QString className READ getClassName WRITE setClassName NOTIFY classNameChanged)
+    Q_PROPERTY(QStringList signatures READ getSignatures WRITE setSignatures NOTIFY signaturesChanged)
+    Q_PROPERTY(QStringList includes READ getIncludes WRITE setIncludes NOTIFY includesChanged)
+    Q_PROPERTY(QStringList fields READ getFields WRITE setFields NOTIFY fieldsChanged)
 };
 
 class ForwardDeclaration : public AbstractObject{
@@ -298,6 +368,8 @@ QML_DECLARE_TYPE(ForwardDeclaration)
 QML_DECLARE_TYPE(Rejection)
 QML_DECLARE_TYPE(RequiredPackage)
 QML_DECLARE_TYPE(RequiredLibrary)
+QML_DECLARE_TYPE(NativeLibrary)
+QML_DECLARE_TYPE(NativeFunctions)
 
 Q_DECLARE_METATYPE(RequiredLibrary::Mode)
 

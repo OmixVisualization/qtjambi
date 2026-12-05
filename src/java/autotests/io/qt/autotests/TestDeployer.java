@@ -28,16 +28,23 @@
 ****************************************************************************/
 package io.qt.autotests;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.util.Collections;
 
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 public class TestDeployer extends UnitTestInitializer {
-	@org.junit.BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeFalse("Cannot run on Android.",
-				io.qt.core.QOperatingSystemVersion.current().isAnyOfType(io.qt.core.QOperatingSystemVersion.OSType.Android));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeNotAndroid("TestDeployer");
 	}
 	
     @Test
@@ -45,7 +52,62 @@ public class TestDeployer extends UnitTestInitializer {
     	ApplicationInitializer.testDeployerApp("Deployment");
     }
 
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDeployer.class.getName());
+    /**
+     * The deployer replaces the icon resource of the Windows launcher executable (--ico).
+     * The generated application must still start and must contain the images of the icon file.
+     */
+    @Test
+    public void testApplicationIcon() throws InterruptedException, IOException {
+    	Assumptions.assumeTrue(io.qt.core.QOperatingSystemVersion.current().isAnyOfType(io.qt.core.QOperatingSystemVersion.OSType.Windows), "windows only");
+    	byte[] image = createIconImage();
+    	byte[] ico = createIcoFile(image);
+    	File icoFile = File.createTempFile("qtjambi-test-icon", ".ico");
+    	try {
+    		Files.write(icoFile.toPath(), ico);
+    		ApplicationInitializer.testDeployerApp("Deployment",
+    				Collections.singletonList("--ico="+icoFile.getAbsolutePath()),
+    				targetDir -> {
+    					File exe = new File(targetDir, "Deployment.exe");
+    					try {
+    						byte[] exeData = Files.readAllBytes(exe.toPath());
+    						Assertions.assertTrue(indexOf(exeData, image)>=0, "icon image not found in "+exe);
+    					} catch (IOException e) {
+    						throw new AssertionError(e);
+    					}
+    				});
+    	}finally {
+    		icoFile.delete();
+    	}
+    }
+
+    /** 16x16 32bpp DIB (BITMAPINFOHEADER, pixels, AND mask) with a pattern that does not occur in the launcher. */
+    private static byte[] createIconImage() {
+    	ByteBuffer b = ByteBuffer.allocate(40 + 16*16*4 + 16*4).order(ByteOrder.LITTLE_ENDIAN);
+    	b.putInt(40).putInt(16).putInt(32).putShort((short)1).putShort((short)32).putInt(0).putInt(16*16*4).putInt(0).putInt(0).putInt(0).putInt(0);
+    	long seed = System.nanoTime();
+    	for (int i = 0; i < 16*16; i++) {
+    		seed = seed * 6364136223846793005L + 1442695040888963407L;
+    		b.putInt((int)(seed >>> 32) | 0xff000000);
+    	}
+    	return b.array();
+    }
+
+    private static byte[] createIcoFile(byte[] image) {
+    	ByteBuffer b = ByteBuffer.allocate(6 + 16 + image.length).order(ByteOrder.LITTLE_ENDIAN);
+    	b.putShort((short)0).putShort((short)1).putShort((short)1);
+    	b.put((byte)16).put((byte)16).put((byte)0).put((byte)0).putShort((short)1).putShort((short)32).putInt(image.length).putInt(6 + 16);
+    	b.put(image);
+    	return b.array();
+    }
+
+    private static int indexOf(byte[] data, byte[] pattern) {
+    	outer: for (int i = 0; i + pattern.length <= data.length; i++) {
+    		for (int j = 0; j < pattern.length; j++) {
+    			if(data[i+j]!=pattern[j])
+    				continue outer;
+    		}
+    		return i;
+    	}
+    	return -1;
     }
 }

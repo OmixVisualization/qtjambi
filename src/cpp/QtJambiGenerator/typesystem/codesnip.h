@@ -119,6 +119,7 @@ class CodeSnip : public CodeSnipAbstract {
             Clone,
             CommentIntro,
             Comment,
+            BaseCall,
             End = 1024
         };
 

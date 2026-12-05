@@ -29,14 +29,14 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUninvokable;
 import io.qt.autotests.generated.CustomEvent;
@@ -47,6 +47,7 @@ import io.qt.core.QEvent;
 import io.qt.core.QRect;
 import io.qt.core.QRectF;
 import io.qt.core.QSize;
+import io.qt.core.QTimer;
 import io.qt.core.Qt.Orientations;
 import io.qt.gui.QPaintEvent;
 import io.qt.gui.QPainter;
@@ -75,12 +76,8 @@ import io.qt.widgets.QStyleOptionSlider;
 import io.qt.widgets.QWidget;
 import io.qt.widgets.QWidgetItem;
 
+@QtApplication(AppType.QApplication)
 public class TestPolymorphicTypes extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	public static class TestWidget extends QWidget{
 		TestWidget(){
@@ -106,12 +103,12 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
 	
 	private TestWidget widget;
 	
-	@Before
+	@BeforeEach
 	public void init() {
 		widget = new TestWidget();
 	}
 	
-	@After
+	@AfterEach
 	public void after() {
 		if(widget!=null)
 			widget.dispose();
@@ -185,9 +182,9 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
 		} catch (Throwable e) {}
 		for (QGraphicsItem item : scene.items()) {
 			if(item.toGraphicsObject()!=null){
-				assertEquals(General.internalAccess.getClass(item.toGraphicsObject()).getName()+" == "+General.internalAccess.getClass(item).getName(), General.internalAccess.getClass(item.toGraphicsObject()), General.internalAccess.getClass(item));
+				assertEquals(General.internalAccess.getClass(item.toGraphicsObject()), General.internalAccess.getClass(item), General.internalAccess.getClass(item.toGraphicsObject()).getName()+" == "+General.internalAccess.getClass(item).getName());
 			}else{
-				assertFalse("class is not ConcreteWrapper "+General.internalAccess.getClass(item).getName(), General.internalAccess.getClass(item).getName().endsWith("$ConcreteWrapper"));
+				assertFalse(General.internalAccess.getClass(item).getName().endsWith("$ConcreteWrapper"), "class is not ConcreteWrapper "+General.internalAccess.getClass(item).getName());
 			}
 		}
     }
@@ -322,8 +319,8 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
 		layout.addItem(item8);
 		for (int j = 0; j < layout.count(); j++) {
 			QLayoutItem item = layout.itemAt(j);
-			assertFalse(item==null);
-			assertFalse("class is not ConcreteWrapper "+General.internalAccess.getClass(item).getName(), General.internalAccess.getClass(item).getName().endsWith("$ConcreteWrapper"));
+			assertNotNull(item);
+			assertFalse(General.internalAccess.getClass(item).getName().endsWith("$ConcreteWrapper"), "class is not ConcreteWrapper "+General.internalAccess.getClass(item).getName());
 		}
     }
 	
@@ -370,7 +367,7 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
     {
         QEvent event = PolymorphicType.getPaintEvent();
         assertEquals(event.type(), QEvent.Type.Paint);
-        assertTrue(event instanceof QPaintEvent);
+        assertInstanceOf(QPaintEvent.class, event);
     }
 
     @Test
@@ -378,7 +375,7 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
     {
         QEvent event = PolymorphicType.getCustomEvent(10);
         assertEquals(event.type(), CustomEvent.customType());
-        assertTrue(event instanceof CustomEvent);
+        assertInstanceOf(CustomEvent.class, event);
 
         CustomEvent customEvent = (CustomEvent) event;
         assertEquals(customEvent.something(), 10);
@@ -407,14 +404,14 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
     public void testGetButtonStyleOption()
     {
         QStyleOption opt = PolymorphicType.getButtonStyleOption();
-        assertTrue(opt==null ? "" : General.internalAccess.getClass(opt).getName(), opt instanceof QStyleOptionButton);
+        assertInstanceOf(QStyleOptionButton.class, opt, opt==null ? "" : General.internalAccess.getClass(opt).getName());
     }
 
     @Test
     public void testGetCustomStyleOption()
     {
         QStyleOption opt = PolymorphicType.getCustomStyleOption(30);
-        assertTrue(opt instanceof CustomStyleOption);
+        assertInstanceOf(CustomStyleOption.class, opt);
 
         CustomStyleOption customOpt = (CustomStyleOption) opt;
         assertEquals(customOpt.something(), 30);
@@ -424,12 +421,13 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
     public void testGetUnmappedCustomStyleOption()
     {
         QStyleOption opt = PolymorphicType.getUnmappedCustomStyleOption();
-        assertTrue(opt instanceof QStyleOption);
+        assertInstanceOf(QStyleOption.class, opt);
         assertEquals(General.internalAccess.getClass(opt).getName(), "io.qt.widgets.QStyleOption");
     }
     
     @Test
     public void testSliderStyleOption() {
+    	UnitTestInitializer.assumeNoArm32Translation("Showing a styled QSlider");
     	QStyleOptionComplex[] option = {null};
     	QProxyStyle style = new QProxyStyle(){
 			@Override
@@ -443,23 +441,21 @@ public class TestPolymorphicTypes extends ApplicationInitializer {
     	QSlider slider = new QSlider();
     	slider.setStyle(style);
     	slider.show();
+    	// without a desktop (e.g. session 0 of a Windows service) the slider is never painted: no endless wait
+    	QTimer.singleShot(10000, QApplication::quit);
     	QApplication.exec();
     	slider.hide();
     	slider.dispose();
-    	assertTrue("Type unexpected: " + (option[0]==null ? "null" : General.internalAccess.getClass(option[0]).getName()), option[0] instanceof QStyleOptionSlider);
+    	assertInstanceOf(QStyleOptionSlider.class, option[0], "Type unexpected: " + (option[0]==null ? "null" : General.internalAccess.getClass(option[0]).getName()));
     }
     
-    @Before
+    @BeforeEach
     public void setUp() {
 //    	System.out.println("Start test "+testClassName()+"."+testMethodName());
     }
     
-    @After
+    @AfterEach
     public void tearDown() {
 //    	System.out.println("Test "+testClassName()+"."+testMethodName()+" finished!");
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPolymorphicTypes.class.getName());
     }
 }

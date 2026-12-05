@@ -269,8 +269,12 @@ namespace rpp {
                     //exit(1);
                 }
                 file.close();
-                if (!data.isEmpty()) {
-                    process(data.constData(), (data.constData() + data.size()), result);
+                // a UTF-8 byte order mark (e.g. some headers of Qt 6.8) is no input for the lexer
+                const char *begin = data.constData();
+                if (data.startsWith("\xEF\xBB\xBF"))
+                    begin += 3;
+                if (begin != data.constData() + data.size()) {
+                    process(begin, (data.constData() + data.size()), result);
                 }
             }
 

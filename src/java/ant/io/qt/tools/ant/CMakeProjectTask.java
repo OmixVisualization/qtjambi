@@ -1,0 +1,322 @@
+/****************************************************************************
+**
+** Copyright (C) 2009-2026 Dr. Peter Droste, Omix Visualization GmbH & Co. KG. All rights reserved.
+**
+** This file is part of Qt Jambi.
+**
+** $BEGIN_LICENSE$
+**
+** GNU Lesser General Public License Usage
+** This file may be used under the terms of the GNU Lesser
+** General Public License version 2.1 as published by the Free Software
+** Foundation and appearing in the file LICENSE.LGPL included in the
+** packaging of this file.  Please review the following information to
+** ensure the GNU Lesser General Public License version 2.1 requirements
+** will be met: http://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+**
+** GNU General Public License Usage
+** Alternatively, this file may be used under the terms of the GNU
+** General Public License version 3.0 as published by the Free Software
+** Foundation and appearing in the file LICENSE.GPL included in the
+** packaging of this file.  Please review the following information to
+** ensure the GNU General Public License version 3.0 requirements will be
+** met: http://www.gnu.org/copyleft/gpl.html.
+**
+** $END_LICENSE$
+**
+** This file is provided AS IS with NO WARRANTY OF ANY KIND, INCLUDING THE
+** WARRANTY OF DESIGN, MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+**
+****************************************************************************/
+
+package io.qt.tools.ant;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.apache.tools.ant.BuildException;
+import org.apache.tools.ant.Project;
+import org.apache.tools.ant.Task;
+
+/**
+ * Writes a CMake project for IDEs reading CMake presets (Qt Creator, VS Code, CLion, Visual Studio) into
+ * {@code <version>/cmake-project}, outside of the source tree:
+ * <ul>
+ * <li>{@code CMakeLists.txt} - includes {@code src/cpp} by add_subdirectory()</li>
+ * <li>{@code CMakePresets.json} - one configure and one build preset per CMake build directory Ant has
+ *     configured on this machine ({@code <version>/build/<configuration>/<part>/cmake-<variant>}: native libraries,
+ *     generator, autotests; release and debug) with the cache variables CMakeTask passed, and with
+ *     compile_commands.json for clangd based tools</li>
+ * </ul>
+ * The IDE builds in {@code <version>/cmake-project/build/<preset>} (CMake binds a build directory to its source
+ * directory, so Ant's build directories cannot be shared), but the libraries are written to Ant's output folders
+ * (QTJAMBI_PLATFORM_BUILDDIR) as by the Ant build. The IDEs' own files (e.g. Qt Creator's .qtcreator and
+ * CMakeLists.txt.user) are created next to the generated files, not in the source tree. Build directories of other source trees (e.g.
+ * synchronized back from a WSL or ssh host) are skipped.
+ */
+public class CMakeProjectTask extends Task {
+
+	/** Top level vendor entry marking a presets file as generated. */
+	private static final String VENDOR = "io.qtjambi/ant";
+
+	/** Cache variables set by CMakeTask (besides QTJAMBI_*) that the presets repeat. */
+	private static final List<String> VARIABLES = Arrays.asList("CMAKE_BUILD_TYPE", "CMAKE_PREFIX_PATH", "CMAKE_MAKE_PROGRAM",
+			"CMAKE_CXX_COMPILER", "CMAKE_TOOLCHAIN_FILE", "QT_HOST_PATH", "ANDROID_NDK_ROOT", "JAVA_HOME_TARGET",
+			"CMAKE_LINK_DEPENDS_NO_SHARED");
+
+	@Override
+	public void execute() throws BuildException {
+		if (buildDir == null || sourceDir == null || dir == null)
+			throw new BuildException("cmake-project: 'builddir', 'sourcedir' and 'dir' are required.");
+		try {
+			removeOldPresetsInSourceTree();
+			String version = buildDir.getAbsoluteFile().getParentFile().getName();
+			List<String> configure = new ArrayList<>();
+			List<String> build = new ArrayList<>();
+			Set<String> names = new LinkedHashSet<>();
+			List<File> caches = caches();
+			qmlImportPath = generatorQmlModule(caches);
+			for (File cache : caches) {
+				String[] preset = preset(cache, version, names);
+				if (preset != null) {
+					configure.add(preset[0]);
+					build.add(preset[1]);
+				}
+			}
+			IdeProjectModel.writeText(new File(dir, "CMakeLists.txt"), cmakeLists(version));
+			IdeProjectModel.writeText(new File(dir, "CMakePresets.json"), presetsFile(configure, build));
+			log("CMake project written to " + dir + ": " + names.size() + " CMake presets" + (names.isEmpty() ? "" : " (" + String.join(", ", names) + ")"), Project.MSG_INFO);
+			if (names.isEmpty())
+				log("cmake-project: no CMake build directory of " + version + " configured here; build with ant first (e.g. ant native).", Project.MSG_WARN);
+		} catch (IOException e) {
+			throw new BuildException(e);
+		}
+	}
+
+	private String cmakeLists(String version) {
+		return "# generated by ant cmake-project: QtJambi " + version + " for IDEs, regenerate instead of editing\n"
+				+ "cmake_minimum_required(VERSION 3.25)\n"
+				+ "project(QtJambi" + version.replaceAll("[^0-9]", "") + " LANGUAGES NONE)\n"
+				+ "add_subdirectory(\"" + slashes(sourceDir) + "\" \"${CMAKE_CURRENT_BINARY_DIR}/qtjambi\")\n";
+	}
+
+	/** An earlier version of this task wrote src/cpp/CMakeUserPresets.json: removed if it is a generated one. */
+	private void removeOldPresetsInSourceTree() throws IOException {
+		File old = new File(sourceDir, "CMakeUserPresets.json");
+		if (old.isFile() && new String(Files.readAllBytes(old.toPath()), StandardCharsets.UTF_8).contains("\"" + VENDOR + "\"") && old.delete())
+			log("Removed " + old + " (the presets are now in " + dir + ")", Project.MSG_INFO);
+		// list of presets per version written by that earlier version
+		new File(dir, "presets.txt").delete();
+	}
+
+	/**
+	 * QML module of the generator's typesystem files (import QtJambiGenerator 1.0) for the IDE's QML tooling,
+	 * without building in the IDE: the most recent qtjambigenerator.qmltypes of Ant's builds of the version
+	 * (written by qmltyperegistrar when the generator is built) is copied with a qmldir to
+	 * {@code <dir>/qml/QtJambiGenerator}.
+	 * @return the import path (&lt;dir&gt;/qml), or null if no generator has been built yet
+	 */
+	private String generatorQmlModule(List<File> caches) throws IOException {
+		File newest = null;
+		for (File cache : caches) {
+			File binaryDir = cache.getParentFile();
+			for (File candidate : new File[] { new File(binaryDir, "qml/QtJambiGenerator/qtjambigenerator.qmltypes"),
+					new File(binaryDir, "QtJambiGenerator/qtjambigenerator.qmltypes") }) {
+				if (candidate.isFile() && (newest == null || candidate.lastModified() > newest.lastModified()))
+					newest = candidate;
+			}
+		}
+		File importDir = new File(dir, "qml");
+		File moduleDir = new File(importDir, "QtJambiGenerator");
+		if (newest == null) {
+			log("cmake-project: no qtjambigenerator.qmltypes in the build directories (build the generator with ant generate); "
+					+ "the typesystem files are shown without type information.", Project.MSG_WARN);
+			return null;
+		}
+		IdeProjectModel.writeText(new File(moduleDir, "qtjambigenerator.qmltypes"),
+				new String(Files.readAllBytes(newest.toPath()), StandardCharsets.UTF_8));
+		IdeProjectModel.writeText(new File(moduleDir, "qmldir"), "module QtJambiGenerator\ntypeinfo qtjambigenerator.qmltypes\ndepends QtQml\n");
+		log("QML module QtJambiGenerator for the IDE from " + newest, Project.MSG_VERBOSE);
+		return slashes(importDir);
+	}
+
+	/** See {@link #generatorQmlModule(List)}. */
+	private String qmlImportPath;
+
+	/** CMakeCache.txt files of <version>/build/<configuration>/<part>/cmake-*. */
+	private List<File> caches() {
+		List<File> result = new ArrayList<>();
+		File[] configurations = buildDir.listFiles(File::isDirectory);
+		if (configurations == null)
+			return result;
+		Arrays.sort(configurations);
+		for (File configuration : configurations) {
+			File[] parts = configuration.listFiles(File::isDirectory);
+			if (parts == null)
+				continue;
+			Arrays.sort(parts);
+			for (File part : parts) {
+				File[] dirs = part.listFiles(f -> f.isDirectory() && f.getName().startsWith("cmake-"));
+				if (dirs == null)
+					continue;
+				Arrays.sort(dirs);
+				for (File d : dirs) {
+					File cache = new File(d, "CMakeCache.txt");
+					if (cache.isFile())
+						result.add(cache);
+				}
+			}
+		}
+		return result;
+	}
+
+	/** The configure and the build preset (JSON objects), or null. */
+	private String[] preset(File cache, String version, Set<String> names) throws IOException {
+		Map<String, String> values = new LinkedHashMap<>();
+		String home = null;
+		for (String line : Files.readAllLines(cache.toPath(), StandardCharsets.UTF_8)) {
+			if (line.isEmpty() || line.startsWith("#") || line.startsWith("//"))
+				continue;
+			int colon = line.indexOf(':');
+			int equals = line.indexOf('=');
+			if (colon <= 0 || equals < colon)
+				continue;
+			String key = line.substring(0, colon);
+			String type = line.substring(colon + 1, equals);
+			if (key.equals("CMAKE_HOME_DIRECTORY"))
+				home = line.substring(equals + 1);
+			if (type.equals("INTERNAL") || type.equals("STATIC"))
+				continue;
+			values.put(key, line.substring(equals + 1));
+		}
+		// a build directory of this source tree only (not one synchronized back from a host)
+		if (home == null || !same(new File(home), sourceDir)) {
+			log("cmake-project: " + cache.getParentFile() + " skipped (configured for " + home + ")", Project.MSG_VERBOSE);
+			return null;
+		}
+		File binaryDir = cache.getParentFile();
+		String configuration = binaryDir.getParentFile().getParentFile().getName();
+		String part = binaryDir.getParentFile().getName();
+		String variant = binaryDir.getName().substring("cmake-".length());
+		String name = configuration + "-" + variant;
+		if (names.contains(name))
+			name = configuration + "-" + part + "-" + variant;
+		names.add(name);
+
+		StringBuilder sb = new StringBuilder();
+		sb.append("{\"name\": ").append(json(name));
+		sb.append(", \"displayName\": ").append(json("QtJambi " + version + " " + configuration + " " + variant));
+		sb.append(", \"generator\": \"Ninja\"");
+		sb.append(", \"binaryDir\": \"${sourceDir}/build/${presetName}\"");
+		// MSVC: Qt Creator and CMake load the compiler environment of the architecture (x64, arm64)
+		if ("cl.exe".equalsIgnoreCase(values.get("CMAKE_CXX_COMPILER"))) {
+			String arch = configuration.endsWith("arm64") ? "arm64" : "x64";
+			sb.append(", \"architecture\": {\"value\": ").append(json(arch)).append(", \"strategy\": \"external\"}");
+			sb.append(", \"toolset\": {\"value\": \"host=x64\", \"strategy\": \"external\"}");
+		}
+		// compile_commands.json in the build directory for clangd based tools (VS Code, Vim, Emacs, Zed, ...)
+		sb.append(", \"cacheVariables\": {\"CMAKE_EXPORT_COMPILE_COMMANDS\": \"ON\"");
+		// the QML tooling of the IDE finds the module of the typesystem files (also in presets without the generator)
+		if (qmlImportPath != null)
+			sb.append(", \"QML_IMPORT_PATH\": ").append(json(qmlImportPath));
+		// presets of the libraries include the autotests (src/cpp/CMakeLists.txt, QTJAMBI_INCLUDE_AUTOTESTS)
+		Set<String> written = new LinkedHashSet<>(Arrays.asList("CMAKE_EXPORT_COMPILE_COMMANDS", "QML_IMPORT_PATH"));
+		String generatorOutput = values.get("QTJAMBI_GENERATOR_OUTPUT_DIR");
+		if (!"ON".equals(values.get("QTJAMBI_GENERATOR_ONLY")) && !"ON".equals(values.get("QTJAMBI_AUTOTESTS_ONLY")) && generatorOutput != null) {
+			File testGeneratorOutput = new File(new File(generatorOutput).getParentFile(), "tests");
+			sb.append(", \"QTJAMBI_INCLUDE_AUTOTESTS\": \"ON\"");
+			sb.append(", \"QTJAMBI_TEST_GENERATOR_OUTPUT_DIR\": ").append(json(slashes(testGeneratorOutput)));
+			written.add("QTJAMBI_INCLUDE_AUTOTESTS");
+			written.add("QTJAMBI_TEST_GENERATOR_OUTPUT_DIR");
+		}
+		boolean first = false;
+		for (Map.Entry<String, String> e : values.entrySet()) {
+			if (!e.getKey().startsWith("QTJAMBI_") && !VARIABLES.contains(e.getKey()))
+				continue;
+			// values set above win over those of Ant's cache (e.g. QTJAMBI_INCLUDE_AUTOTESTS=OFF)
+			if (!written.add(e.getKey()))
+				continue;
+			if (!first)
+				sb.append(", ");
+			sb.append(json(e.getKey())).append(": ").append(json(e.getValue()));
+			first = false;
+		}
+		sb.append("}}");
+		String buildPreset = "{\"name\": " + json(name) + ", \"configurePreset\": " + json(name) + "}";
+		return new String[] { sb.toString(), buildPreset };
+	}
+
+	private static String presetsFile(List<String> configure, List<String> build) {
+		StringBuilder sb = new StringBuilder();
+		sb.append("{\n  \"version\": 3,\n");
+		sb.append("  \"vendor\": {").append(json(VENDOR)).append(": {\"comment\": \"generated by ant cmake-project from the CMake build directories of Ant; regenerate instead of editing\"}},\n");
+		sb.append("  \"configurePresets\": [\n");
+		appendList(sb, configure);
+		sb.append("  ],\n  \"buildPresets\": [\n");
+		appendList(sb, build);
+		sb.append("  ]\n}\n");
+		return sb.toString();
+	}
+
+	private static void appendList(StringBuilder sb, List<String> items) {
+		for (int i = 0; i < items.size(); i++)
+			sb.append("    ").append(items.get(i)).append(i + 1 < items.size() ? ",\n" : "\n");
+	}
+
+	private static boolean same(File a, File b) {
+		try {
+			return a.getCanonicalFile().equals(b.getCanonicalFile());
+		} catch (IOException e) {
+			return a.getAbsoluteFile().equals(b.getAbsoluteFile());
+		}
+	}
+
+	private static String slashes(File f) {
+		return f.getAbsolutePath().replace('\\', '/');
+	}
+
+	private static String json(String s) {
+		StringBuilder sb = new StringBuilder("\"");
+		for (char c : s.toCharArray()) {
+			switch (c) {
+			case '"': sb.append("\\\""); break;
+			case '\\': sb.append("\\\\"); break;
+			case '\n': sb.append("\\n"); break;
+			case '\r': sb.append("\\r"); break;
+			case '\t': sb.append("\\t"); break;
+			default:
+				if (c < 0x20)
+					sb.append(String.format("\\u%04x", (int) c));
+				else
+					sb.append(c);
+			}
+		}
+		return sb.append('"').toString();
+	}
+
+	private File buildDir;
+	private File sourceDir;
+	private File dir;
+
+	/** Build directory of the version (&lt;version&gt;/build). */
+	public void setBuilddir(File buildDir) {
+		this.buildDir = buildDir;
+	}
+	/** Folder of the top level CMakeLists.txt of the native build (src/cpp). */
+	public void setSourcedir(File sourceDir) {
+		this.sourceDir = sourceDir;
+	}
+	/** Folder of the generated CMake project (&lt;version&gt;/cmake-project). */
+	public void setDir(File dir) {
+		this.dir = dir;
+	}
+}

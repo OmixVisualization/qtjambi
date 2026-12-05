@@ -33,9 +33,9 @@ import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.List;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorPolymorphicOwnedObjectType;
 import io.qt.autotests.generated.PolymorphicOwnedObjectType;
@@ -127,9 +127,6 @@ public class TestMemoryManagementPolymorphicObjectInterfaces extends MemoryManag
 		return true;
 	}
     
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementPolymorphicObjectInterfaces.class.getName());
-    }
 }
 
 class PolymorphicOwnedObjectTypeInterface extends PolymorphicOwnedObjectType implements QFactoryInterface, QRunnable{

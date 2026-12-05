@@ -37,17 +37,20 @@ import static io.qt.core.QLogging.qDebug;
 import static io.qt.core.QLogging.qInstallExceptionMessageHandler;
 import static io.qt.core.QLogging.qInstallMessageHandler;
 import static io.qt.core.QLogging.qWarning;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.EnumMap;
 import java.util.Map;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.MessageHandler;
@@ -55,10 +58,8 @@ import io.qt.core.QCalendar;
 import io.qt.core.QCoreApplication;
 import io.qt.core.QLibraryInfo;
 import io.qt.core.QLoggingCategory;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QResource;
 import io.qt.core.QThread;
-import io.qt.core.QTimer;
 import io.qt.core.QtMessageHandler;
 import io.qt.core.QtMsgType;
 import io.qt.gui.QGuiApplication;
@@ -68,8 +69,8 @@ import io.qt.gui.QWindow;
 public class TestQLogging extends UnitTestInitializer {
 	
     // We don't use ApplicationInitializer since that will by default initialize QMessageHandler
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "TestQMessageHandler.testInitialize(): begin");
         if(QCoreApplication.instance()==null) {
 			java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "ApplicationInitializer.testInitialize(): begin");
@@ -83,19 +84,9 @@ public class TestQLogging extends UnitTestInitializer {
         java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "TestQMessageHandler.testInitialize(): done");
     }
 
-    @AfterClass
-    public static void testDispose() throws Exception {
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+    @AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+    	ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
     
@@ -108,22 +99,22 @@ public class TestQLogging extends UnitTestInitializer {
     	};
     	QtMessageHandler originalHandler = qInstallMessageHandler(handler);
         try {
-        	assertTrue(originalHandler!=handler);
-        	assertTrue("not java ownership", General.internalAccess.isJavaOwnership(originalHandler));
-        	assertTrue("not java ownership", General.internalAccess.isJavaOwnership(handler));
+        	assertNotSame(originalHandler,handler);
+        	assertTrue(General.internalAccess.isJavaOwnership(originalHandler), "not java ownership");
+        	assertTrue(General.internalAccess.isJavaOwnership(handler), "not java ownership");
         	QtMessageHandler oldHandler = qInstallMessageHandler(null);
         	assertEquals(oldHandler, handler);
-        	assertTrue("not java ownership", General.internalAccess.isJavaOwnership(handler));
+        	assertTrue(General.internalAccess.isJavaOwnership(handler), "not java ownership");
         	oldHandler = qInstallMessageHandler(handler, QtMsgType.QtDebugMsg);
-        	assertTrue("not java ownership", General.internalAccess.isJavaOwnership(handler));
+        	assertTrue(General.internalAccess.isJavaOwnership(handler), "not java ownership");
             MessageHandler.sendDebug("debug sent");
             assertEquals("debug sent", lastMessage.get(QtMsgType.QtDebugMsg));
 
             MessageHandler.sendWarning("warning sent");
-            assertEquals(null, lastMessage.get(QtMsgType.QtWarningMsg));
+            assertNull(lastMessage.get(QtMsgType.QtWarningMsg));
 
             MessageHandler.sendCritical("critical sent");
-            assertEquals(null, lastMessage.get(QtMsgType.QtCriticalMsg));
+            assertNull(lastMessage.get(QtMsgType.QtCriticalMsg));
             
             oldHandler = qInstallMessageHandler(handler);
 
@@ -225,10 +216,10 @@ public class TestQLogging extends UnitTestInitializer {
 	            }
 	
 	            qCWarning(category, "warning sent");
-	            assertEquals(null, lastMessage.get(QtMsgType.QtWarningMsg));
+	            assertNull(lastMessage.get(QtMsgType.QtWarningMsg));
 	            if(QLibraryInfo.isDebugBuild()) {
-		            assertEquals(null, lastFile.get(QtMsgType.QtWarningMsg));
-		            assertEquals(null, lastFunction.get(QtMsgType.QtWarningMsg));
+		            assertNull(lastFile.get(QtMsgType.QtWarningMsg));
+		            assertNull(lastFunction.get(QtMsgType.QtWarningMsg));
 	            }
 	
 	            qCCritical(category, "critical sent");
@@ -250,10 +241,10 @@ public class TestQLogging extends UnitTestInitializer {
 	            }
 	
 	            qCWarning(category).append("warning").append("sent").ws().endl().close();
-	            assertEquals(null, lastMessage.get(QtMsgType.QtWarningMsg));
+	            assertNull(lastMessage.get(QtMsgType.QtWarningMsg));
 	            if(QLibraryInfo.isDebugBuild()) {
-		            assertEquals(null, lastFile.get(QtMsgType.QtWarningMsg));
-		            assertEquals(null, lastFunction.get(QtMsgType.QtWarningMsg));
+		            assertNull(lastFile.get(QtMsgType.QtWarningMsg));
+		            assertNull(lastFunction.get(QtMsgType.QtWarningMsg));
 	            }
 	
 	            qCCritical(category).append("critical").append("sent").close();
@@ -306,23 +297,11 @@ public class TestQLogging extends UnitTestInitializer {
 	            lastFunction.clear();
 	            
 	            oldHandler = qInstallExceptionMessageHandler();
-	            try {
-					qWarning("EXN");
-					fail("Exception expected to be thrown.");
-				} catch (RuntimeException e) {
-				}
+	            assertThrows(RuntimeException.class, () -> qWarning("EXN"));
 	            
-	            try {
-					qWarning().append("EXN").close();
-					fail("Exception expected to be thrown.");
-				} catch (RuntimeException e) {
-				}
+	            assertThrows(RuntimeException.class, () -> qWarning().append("EXN").close());
 	            
-	            try {
-					MessageHandler.sendWarning("EXN");
-					fail("Exception expected to be thrown.");
-				} catch (RuntimeException e) {
-				}
+	            assertThrows(RuntimeException.class, () -> MessageHandler.sendWarning("EXN"));
             }finally {
             	oldFilter = QLoggingCategory.installFilter(filter);
             }
@@ -335,8 +314,4 @@ public class TestQLogging extends UnitTestInitializer {
     private Map<QtMsgType,String> lastMessage = new EnumMap<>(QtMsgType.class);
     private Map<QtMsgType,String> lastFile = new EnumMap<>(QtMsgType.class);
     private Map<QtMsgType,String> lastFunction = new EnumMap<>(QtMsgType.class);
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQLogging.class.getName());
-    }
 }

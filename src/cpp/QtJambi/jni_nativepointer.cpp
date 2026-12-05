@@ -135,7 +135,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_QNativePointer_readObject
 {
     try{
         if(QNativePointer::Type(type)==QNativePointer::Type::Pointer && size==-1){
-            if (QSharedPointer<QtJambiLink> link = QtJambiLink::findLinksForPointer(&reinterpret_cast<void **>(ptr)[pos]).value(0)){
+            if (QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(&reinterpret_cast<void **>(ptr)[pos])){
                 return link->getJavaObjectLocalRef(__jni_env);
             }
             return QtJambiAPI::convertNativeToJavaObjectAsWrapper(__jni_env, &reinterpret_cast<void **>(ptr)[pos], valueType);

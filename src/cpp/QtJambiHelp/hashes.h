@@ -30,20 +30,12 @@
 #ifndef QTJAMBIHELP_HASHES_H
 #define QTJAMBIHELP_HASHES_H
 
-#include <QtCore/QtCore>
-#include <QtHelp/QtHelp>
-#include <QtJambi/Global>
+#include <QtHelp/QHelpFilterData>
+#include <QtCore/QVersionNumber>
 
 inline size_t qHash(const QHelpFilterData &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.components());
-    seed = hash(seed, value.versions());
-    return seed;
+    return qHashMulti(seed, value.components(), value.versions());
 }
 
 #endif // QTJAMBI_HELP_HASHES_H

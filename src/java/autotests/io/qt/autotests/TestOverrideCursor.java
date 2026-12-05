@@ -28,33 +28,24 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.Qt;
 import io.qt.gui.QCursor;
 import io.qt.widgets.QApplication;
 
+@QtApplication(AppType.QApplication)
 public class TestOverrideCursor extends ApplicationInitializer {
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
     @Test
     public void test() {
     	QCursor cursor = QApplication.overrideCursor();
-    	Assert.assertTrue(cursor==null);
+    	Assertions.assertNull(cursor);
     	QApplication.setOverrideCursor(new QCursor(Qt.CursorShape.WaitCursor));
     	cursor = QApplication.overrideCursor();
-    	Assert.assertTrue(cursor!=null);
+    	Assertions.assertNotNull(cursor);
     	//this will crash if overrideCursor uses a non-const conversion (i.e. a move conversion)
     	cursor = QApplication.overrideCursor().clone();
-    	Assert.assertTrue(cursor!=null);
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestOverrideCursor.class.getName());
+    	Assertions.assertNotNull(cursor);
     }
 }

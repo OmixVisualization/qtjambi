@@ -28,8 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.*;
 import io.qt.autotests.TestMetaObject.*;
@@ -103,96 +103,96 @@ public class TestMetacallsQt66 extends ApplicationInitializer {
 	@Test
     public void test_instantiateInPlace_QObject() throws NoSuchMethodException {
 		QMetaMethod constructor = SubQObject.staticMetaObject.constructor(int.class, boolean.class, String.class);
-		Assert.assertTrue(constructor.isValid());
+		Assertions.assertTrue(constructor.isValid());
 		Object result = PropertyAndMethodCallTest.instantiateInPlace(constructor, 1, true, "Test1");
-		Assert.assertTrue(result instanceof SubQObject);
+		Assertions.assertInstanceOf(SubQObject.class, result);
 		SubQObject subQObject = (SubQObject)result;
-		Assert.assertTrue(General.internalAccess.isJavaOwnership(subQObject));
-		Assert.assertEquals("Test1", subQObject.s());
-		Assert.assertEquals(1, subQObject.i());
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(subQObject));
+		Assertions.assertEquals("Test1", subQObject.s());
+		Assertions.assertEquals(1, subQObject.i());
 		subQObject.dispose();
 		constructor = SubQObject.staticMetaObject.constructor(int.class, boolean.class);
-		Assert.assertTrue(constructor.isValid());
+		Assertions.assertTrue(constructor.isValid());
 		result = PropertyAndMethodCallTest.instantiateInPlace(constructor, 2, true);
-		Assert.assertTrue(result instanceof SubQObject);
+		Assertions.assertInstanceOf(SubQObject.class, result);
 		subQObject = (SubQObject)result;
-		Assert.assertTrue(General.internalAccess.isJavaOwnership(subQObject));
-		Assert.assertEquals("", subQObject.s());
-		Assert.assertEquals(2, subQObject.i());
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(subQObject));
+		Assertions.assertEquals("", subQObject.s());
+		Assertions.assertEquals(2, subQObject.i());
 		subQObject.dispose();
 		constructor = SubQObject.staticMetaObject.constructor(QObject.class, int.class, boolean.class, String.class);
-		Assert.assertTrue(constructor.isValid());
+		Assertions.assertTrue(constructor.isValid());
 		QObject parent = new QObject();
 		try {
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, parent, 1, true, "Test1");
-			Assert.assertTrue(result instanceof SubQObject);
+			Assertions.assertInstanceOf(SubQObject.class, result);
 			subQObject = (SubQObject)result;
-			Assert.assertEquals(parent, subQObject.parent());
-			Assert.assertFalse(General.internalAccess.isJavaOwnership(subQObject));
-			Assert.assertEquals("Test1", subQObject.s());
-			Assert.assertEquals(1, subQObject.i());
+			Assertions.assertEquals(parent, subQObject.parent());
+			Assertions.assertFalse(General.internalAccess.isJavaOwnership(subQObject));
+			Assertions.assertEquals("Test1", subQObject.s());
+			Assertions.assertEquals(1, subQObject.i());
 			constructor = SubQObject.staticMetaObject.constructor(QObject.class, int.class, boolean.class);
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, parent, 2, true);
-			Assert.assertTrue(result instanceof SubQObject);
+			Assertions.assertInstanceOf(SubQObject.class, result);
 			subQObject = (SubQObject)result;
-			Assert.assertEquals(parent, subQObject.parent());
-			Assert.assertFalse(General.internalAccess.isJavaOwnership(subQObject));
-			Assert.assertEquals("", subQObject.s());
-			Assert.assertEquals(2, subQObject.i());
-			Assert.assertEquals(parent, subQObject.parent());
+			Assertions.assertEquals(parent, subQObject.parent());
+			Assertions.assertFalse(General.internalAccess.isJavaOwnership(subQObject));
+			Assertions.assertEquals("", subQObject.s());
+			Assertions.assertEquals(2, subQObject.i());
+			Assertions.assertEquals(parent, subQObject.parent());
 			constructor = SubQObject2.staticMetaObject.constructor(boolean.class, int.class, String.class, double.class);
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, true, 1, "Test1", 2.2);
-			Assert.assertTrue(result instanceof SubQObject2);
+			Assertions.assertInstanceOf(SubQObject2.class, result);
 			SubQObject2 subQObject2 = (SubQObject2)result;
-			Assert.assertTrue(General.internalAccess.isJavaOwnership(subQObject2));
-			Assert.assertEquals("Test1", subQObject2.s());
-			Assert.assertEquals(1, subQObject2.i());
-			Assert.assertEquals(0.1, 2.2, subQObject2.d());
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(subQObject2));
+			Assertions.assertEquals("Test1", subQObject2.s());
+			Assertions.assertEquals(1, subQObject2.i());
+			Assertions.assertEquals(0.1, 2.2, subQObject2.d());
 			subQObject2.dispose();
 			constructor = SubQObject2.staticMetaObject.constructor(boolean.class, int.class, double.class, QObject.class);
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, false, 3, 5.5, parent);
-			Assert.assertTrue(result instanceof SubQObject2);
+			Assertions.assertInstanceOf(SubQObject2.class, result);
 			subQObject2 = (SubQObject2)result;
-			Assert.assertEquals(parent, subQObject2.parent());
-			Assert.assertFalse(General.internalAccess.isJavaOwnership(subQObject2));
-			Assert.assertEquals("", subQObject2.s());
-			Assert.assertEquals(3, subQObject2.i());
-			Assert.assertEquals(0.1, 5.5, subQObject2.d());
+			Assertions.assertEquals(parent, subQObject2.parent());
+			Assertions.assertFalse(General.internalAccess.isJavaOwnership(subQObject2));
+			Assertions.assertEquals("", subQObject2.s());
+			Assertions.assertEquals(3, subQObject2.i());
+			Assertions.assertEquals(0.1, 5.5, subQObject2.d());
 			
 			constructor = MultiInheritanceObject.staticMetaObject.constructor(String.class);
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, "Test1");
-			Assert.assertTrue(result instanceof MultiInheritanceObject);
+			Assertions.assertInstanceOf(MultiInheritanceObject.class, result);
 			MultiInheritanceObject miObject = (MultiInheritanceObject)result;
-			Assert.assertEquals(null, miObject.parent());
-			Assert.assertEquals("Test1", miObject.stringArgument);
+			Assertions.assertNull(miObject.parent());
+			Assertions.assertEquals("Test1", miObject.stringArgument);
 			
 			constructor = MultiInheritanceObject.staticMetaObject.constructor(QObject.class, String.class);
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, parent, "Test1");
-			Assert.assertTrue(result instanceof MultiInheritanceObject);
+			Assertions.assertInstanceOf(MultiInheritanceObject.class, result);
 			miObject = (MultiInheritanceObject)result;
-			Assert.assertEquals(parent, miObject.parent());
-			Assert.assertEquals("Test1", miObject.stringArgument);
+			Assertions.assertEquals(parent, miObject.parent());
+			Assertions.assertEquals("Test1", miObject.stringArgument);
 			
 			constructor = MultiInheritanceObject.staticMetaObject.constructor(QObject.class);
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor, parent);
-			Assert.assertTrue(result instanceof MultiInheritanceObject);
+			Assertions.assertInstanceOf(MultiInheritanceObject.class, result);
 			miObject = (MultiInheritanceObject)result;
-			Assert.assertEquals(parent, miObject.parent());
-			Assert.assertEquals("Default", miObject.stringArgument);
+			Assertions.assertEquals(parent, miObject.parent());
+			Assertions.assertEquals("Default", miObject.stringArgument);
 			
 			constructor = MultiInheritanceObject.staticMetaObject.constructor();
-			Assert.assertTrue(constructor.isValid());
+			Assertions.assertTrue(constructor.isValid());
 			result = PropertyAndMethodCallTest.instantiateInPlace(constructor);
-			Assert.assertTrue(result instanceof MultiInheritanceObject);
+			Assertions.assertInstanceOf(MultiInheritanceObject.class, result);
 			miObject = (MultiInheritanceObject)result;
-			Assert.assertEquals(null, miObject.parent());
-			Assert.assertEquals("Default", miObject.stringArgument);
+			Assertions.assertNull(miObject.parent());
+			Assertions.assertEquals("Default", miObject.stringArgument);
 		}finally {
 			parent.dispose();
 		}
@@ -201,24 +201,20 @@ public class TestMetacallsQt66 extends ApplicationInitializer {
 	@Test
     public void test_QtObject() {
 		QMetaMethod constructor = SubQtObject.staticMetaObject.constructor(int.class, boolean.class);
-		Assert.assertTrue(constructor.isValid());
+		Assertions.assertTrue(constructor.isValid());
 		Object result = PropertyAndMethodCallTest.instantiateInPlace(constructor, 1, false); 
-		Assert.assertTrue(result instanceof SubQtObject);
-		Assert.assertTrue(General.internalAccess.isJavaOwnership((QtObject)result));
+		Assertions.assertInstanceOf(SubQtObject.class, result);
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership((QtObject)result));
     }
 	
 	@Test
     public void test_NonQtType() {
 		QMetaMethod constructor = NonQtType.staticMetaObject.constructor(int.class, String.class);
-		Assert.assertTrue(constructor.isValid());
+		Assertions.assertTrue(constructor.isValid());
 		Object result = PropertyAndMethodCallTest.instantiateInPlace(constructor, 5, "Test5"); 
-		Assert.assertTrue(result instanceof NonQtType);
+		Assertions.assertInstanceOf(NonQtType.class, result);
 		NonQtType nonQtType = (NonQtType)result;
-		Assert.assertEquals("Test5", nonQtType.getText());
-		Assert.assertEquals(5, nonQtType.getIntegerNumber());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetacallsQt66.class.getName());
+		Assertions.assertEquals("Test5", nonQtType.getText());
+		Assertions.assertEquals(5, nonQtType.getIntegerNumber());
     }
 }

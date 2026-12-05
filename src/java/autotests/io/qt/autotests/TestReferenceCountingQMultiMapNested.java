@@ -1,7 +1,7 @@
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QList;
@@ -20,8 +20,8 @@ public class TestReferenceCountingQMultiMapNested extends ApplicationInitializer
     	QTextDocument owner = new QTextDocument();
 		QMultiMap<String,QSet<QList<QTextCursor>>> container = QMultiMap.of("A", new QSet<>(QMetaType.fromType(QList.class, QMetaType.fromType(QTextCursor.class))), 
 															      "Z", QSet.of(QList.of(new QTextCursor(owner))));
-		Assert.assertEquals(2, container.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(container));
+		Assertions.assertEquals(2, container.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(container));
 		container = null;
     }
 }

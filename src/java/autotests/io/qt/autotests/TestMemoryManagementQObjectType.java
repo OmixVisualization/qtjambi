@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorQObjectType;
 import io.qt.autotests.generated.QObjectType;
@@ -184,8 +184,4 @@ public class TestMemoryManagementQObjectType extends MemoryManagement {
 		}
 		return ref[0];
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementQObjectType.class.getName());
-    }
 }

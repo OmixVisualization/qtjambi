@@ -1,10 +1,85 @@
-# What's new in QtJambi 6.12.0
+# What's new in QtJambi 6.12.1
+
+* Native function pointers without JNA: `QFunctionPointer.invoke(...)` and `cast(...)` call through QtJambi's own native code.
+* `QFunctionPointer.of(Class<T>, T)` creates a native function pointer calling Java code. The signature is taken from the functional interface (with `@QtMetaType`, `@QtPointerType` and `@QtReferenceType` where needed). It can be called from any thread; exceptions are reported and the native caller gets the default return value.
+* New `QFunctionPointer` methods `address()`, `clone()`, `returnType()` and `argumentTypes()`. Function pointers created by `of()` check and convert their arguments, `cast()` checks matching signatures.
+* Variadic native functions (e.g. `printf`) can be called: mark the first variadic argument with `QGenericArgument.asVariadic()`.
+* `QtFuture.RunnableWithPromise`/`RunnableWithPromise1`...`8` now extend `Runnable1`...`Runnable9` (with `QPromise<T>` as first argument) and `RunnableWithVoidPromise`...`RunnableWithVoidPromise9` extend the corresponding `RunnableWithPromise` with `Void`. Overloads taking both (e.g. `QtConcurrent.task(...)`) are no longer ambiguous for IDEs and for lambdas without parameter types: the promise variant is chosen.
+* Native function pointers for Java callbacks (e.g. `QEasingCurve.setCustomType`, `QVariantAnimation.registerInterpolator`) are allocated at runtime: no limit on their number and every signature is supported. The previous precompiled functions and function pointer libraries remain as legacy option (`-Dio.qt.legacy-function-pointers=true`) and are used on platforms without runtime allocation.
+* The deployer creates Android apps: `app --platform=android-arm64` (or several platforms) builds a signed APK from your jars, the QtJambi native bundles and the Qt bundles, packing only the Qt libraries, plugins and QML modules the app needs. It needs an Android SDK (build-tools and platform), but neither Gradle nor Android Studio. With `--android-format=aab` it creates an Android App Bundle for Google Play (using bundletool). Own resources (e.g. launcher icons, translated strings) and manifest entries are added by `--android-res` and `--android-manifest`. The documentation contains complete Maven and Gradle builds. See [Deploying on Android](How-to-deploy-QtJambi-applications.md#deploying-on-android).
+* New module **qtjambi-shadertools** providing `QShaderBaker` (package `io.qt.gui.rhi.tools`).
+* `QVulkanInstance` now provides `installDebugOutputFilter(DebugFilter)`, `removeDebugOutputFilter(DebugFilter)` and, since Qt 6.5, `installDebugOutputFilter(DebugUtilsFilter)` with `DebugMessageSeverityFlag` and `DebugMessageTypeFlag`. Installed filters are kept alive until removed or `clearDebugOutputFilters()` is called.
+* `grabCanvas()` with a Java callback (`GrabCallback`) in `QCanvasPainterItemRenderer`, `QCanvasPainterWidget` and `QCanvasRhiPaintDriver`.
+* `QHttpServerRequest` is a value type since Qt 6.10 (where Qt made it copyable): handlers receive copies that stay valid after the handler returns.
+* Java enums declared in Java-defined `QObject` classes are registered as scoped enums; `QtLongEnumerator` enums as 64 bit enums (Qt 6.9 and higher).
+* Improved performance: invalid `QModelIndex` objects passed from Qt to Java (e.g. the root index in `rowCount(QModelIndex)`, or `parent()` of a top-level index) are no longer copied. All of them share one immutable Java object, so comparing two invalid indexes with `==` now yields `true`. Avoid calling `dispose()` on such an index. Use `-Dio.qt.disable-invalid-modelindex-singleton=true` to restore the previous behavior. The experimental property `io.qt.experimental.enable-invalid-modelindex-singleton` is no longer evaluated.
+
+Improved performance (compared to 6.12.0):
+* Simple calls from Java to native methods are three to four times faster.
+* Virtual calls from native code to Java overrides (events, event filters, item model methods) are about a third faster; wrapping a native object not yet known to Java (e.g. an event) costs about half as much.
+* Value types returned by native methods (e.g. `QPoint`, `QRect`, `QModelIndex`) are created about a third faster; `dispose()` of a value type is more than ten times faster.
+* Startup is about 8% faster, and QtJambi's native libraries export fewer symbols.
+
+Fewer dependencies between modules:
+* Dependencies needed by single classes only are optional (`requires static`): quick and qt3drender on opengl, graphs on canvaspainter, httpserver and mqtt on websockets, webenginecore on qml, webenginewidgets on printsupport.
+* qtjambi-sql no longer depends on QtGui and QtWidgets.
+* qtjambi-test no longer depends on QtWidgets (the event simulation of `QTest` for QtGui and QtWidgets is in libraries of their own).
+* The native libraries of qtjambi-opcua and qtjambi-coap no longer depend on QtGui. The GDS and X509 classes of QtOpcUa are in a library of their own, so qtjambi-opcua also loads where Qt lacks them.
+
+Native library deployment:
+* `-Dio.qt.deploymentdir=user` and `common` now use the platform's cache locations (user: `%LOCALAPPDATA%\QtJambi`, `~/Library/Caches/QtJambi`, `$XDG_CACHE_HOME/qtjambi`; common: `%ProgramData%\QtJambi`, `/Library/Caches/QtJambi`, `/var/cache/qtjambi`). An unsafe common directory falls back to the user cache.
+* Persistent deployments are named after a hash of the bundle's content and written atomically, so a rebuilt bundle of the same version is detected. Unused deployments are deleted after `io.qt.deployment-cleanup-days` (default 30).
+* `io.qt.internal.LibraryExtractor` extracts into a deployment directory (`<dir>`, `user` or `common`) without loading any library.
+* New option `io.qt.software-opengl=async|lazy|eager`: `opengl32sw.dll` is no longer extracted together with Qt6Gui on Windows.
+* On Windows, a deployment path exceeding the length Windows can load from falls back to the user cache with a warning.
+* Bugfix: the user's `QML_IMPORT_PATH` is no longer overwritten. Qt libraries providing QML modules are extracted when QtQml loads.
+* Bugfix: concurrent extraction of native bundles (`IllegalMonitorStateException`, hang after a failed extraction).
+* Bugfix: ARM architecture detection (`armv7l`, `armv8l`, `aarch64`).
+* MinGW and LLVM-MinGW: the debug information is split off the native libraries into `<library>.debug` files (linked by GNU debuglink) in the debuginfo jars. By default it contains line tables only, which makes the native bundles considerably smaller.
+
+Deployer:
+* New command `batch --jobs=<file>` running several deployer jobs in one JVM.
+* `application --ico=<file.ico>` replaces the launcher's icon on Windows again, on any host.
+* Plugins generated on macOS get a valid ad-hoc code signature.
+* `plugin` and `qml` commands find the native libraries per platform (`--plugin-library`, `--jarimport`) and copy their debug information.
+* Faster generation of Qt bundles (`qt` command).
+* Bugfix: generated plugins contained uninitialized memory.
+
+Android:
+* Lambda expressions are analyzed from the app's dex code: slot context and receiver of connected lambdas, `disconnect` by lambda and constructor references in `QStandardItemEditorCreator` work as on desktop platforms.
+* The debug information contains no paths of the build host: sources appear relative (as under `sources/` in the debuginfo jars), the NDK as `/android-ndk` and Qt as `/qt`. Libraries built on macOS, Windows and Linux hosts are thus comparable. With the NDK's Clang 17 (Qt 6.8) names of anonymous types keep their absolute paths.
+
+Bugfixes:
+* Native memory leak: objects constructed in Java and deleted by Qt, e.g. a `QEvent` passed to `QCoreApplication.postEvent`, left an expired entry of about 100 bytes in QtJambi's pointer table.
+* The documentation of `dispose()` stated that native objects not owned by Java are not deleted; they are, with split ownership as well as with C++ ownership. Do not dispose an object whose deletion is up to C++, e.g. a posted event during its delivery.
+* Automatic values of `QtLongFlagEnumerator` for bits 31 and higher; limits of byte and short flag enumerators.
+* `QMessageLogContext` passed to an installed message handler is invalidated after the call.
+* Reading Java-serialized objects from a `QDataStream` left the stream in state `ReadPastEnd` or broke outer transactions (e.g. in QtRemoteObjects).
+* Exceptions in runnables created by `QRunnable.create()` are reported on the pool thread.
+* `QVariantAnimation.registerAnimationInterpolator()` works for any number of meta types; registering again replaces the interpolator.
+* Deadlock when a native-typed `QFuture` (e.g. `QFuture<QString>`) converted from a Java future was suspended or resumed in one thread while another thread reported progress or results.
+* Crash or hang when a Java `QFuture` was converted to a native-typed future while another thread finished it.
+* Crash when the thread engine of a `QtConcurrent.ThreadEngineStarter` (e.g. from `startFilteredReduced`) finished before `startAsynchronously()` returned.
+* QML debugging with Qt 6.11 and higher: the process aborted at exit ("Qml debugging framework was cleaned up from wrong thread") because Qt deleted the debug services in the thread exiting the process. They are now deleted when `QCoreApplication` is destroyed.
+
+Build system:
+* The native libraries are built with CMake and Ninja by default.
+* A Qt 6 kit of the Qt installer is detected from its files, without running qmake. The Android NDK is chosen matching the Qt kit.
+* `-Dplatform` selects the configurations to build and test (configurations, groups, shortcuts, patterns, exclusions); cross builds on WSL or ssh hosts are configured in `platform.properties`. See [How to build QtJambi](How-to-build-QtJambi.md).
+* `host@<spec>` and `test.host@<spec>` accept alternative hosts separated by `|` (`local` for this machine): the first reachable one is used.
+* The test launcher counts a test JVM ending with an abnormal exit code after its last test (e.g. a native abort at exit) as crashed.
+* `-Ddebuginfo.level=full|lines` (also per configuration as `debuginfo.level@<spec>`) sets the amount of debug information of release libraries built with GCC or Clang: full or line tables only. Default: lines for MinGW and LLVM-MinGW, full otherwise.
+* IDE projects generated from the Ant build files, per Qt version in the version directory:
+  * `ant idea` (IntelliJ IDEA) and `ant eclipse` (Eclipse, also VS Code with its Java extensions) for the Java modules with the source folders, dependencies and run configurations of the build
+  * `ant cmake-project` (alias `ant qtcreator`) for the native libraries: a CMake project with presets of the build directories Ant has configured, for Qt Creator, VS Code, CLion or Visual Studio, with `compile_commands.json` for clangd
+
+# History
+
+## What's new in QtJambi 6.12.0
 
 * Full support for native event filters
 * Removing deprecated serializability from QFlags
 * Support for Qtr's CoAP, MQTT and OpcUA modules
-
-# History
 
 ## What's new in QtJambi 6.11.2
 

@@ -34,6 +34,25 @@ TEMPLATE = subdirs
 SUBDIRS = functionpointers QtJambi
 QtJambi.depends = functionpointers
 
+GUI_DEPENDENT_MODULES = QtJambiWidgets QtJambiQuick QtJambiDataVisualization \
+                        QtJambiGraphs QtJambiLocation QtJambiMultimedia QtJambiOpenGL \
+                        QtJambiShaderTools QtJambiStateMachine QtJambiVirtualKeyboard QtJambiWebSockets \
+                        QtJambi3DAnimation QtJambi3DCore QtJambi3DExtras QtJambi3DQuickExtras \
+                        QtJambi3DRender QtJambiLabsStyleKit QtJambiPdf QtJambiWebEngineCore \
+                        QtJambiWebView
+WIDGETS_DEPENDENT_MODULES = QtJambiActiveX QtJambiCanvasPainter QtJambiCharts \
+                            QtJambiDesigner QtJambiGraphsWidgets QtJambiHelp \
+                            QtJambiMultimediaWidgets QtJambiOpenGLWidgets \
+                            QtJambiPdfWidgets QtJambiPrintSupport QtJambiQuickWidgets \
+                            QtJambiSvg QtJambiUiTools QtJambiWebEngineWidgets \
+                            QtJambiLabsStyleKit
+QML_DEPENDENT_MODULES = QtJambiQuick QtJambiWebEngineCore
+QUICK_DEPENDENT_MODULES = QtJambiCanvasPainter QtJambiQuick3D QtJambiQuickControls2 \
+                          QtJambiQuickTest QtJambiQuickWidgets QtJambiWebChannelQuick \
+                          QtJambiWebEngineQuick
+NETWORK_DEPENDENT_MODULES = QtJambiHttpServer QtJambiMqtt QtJambiNetworkAuth QtJambiOpcUa
+WEBENGINE_DEPENDENT_MODULES = QtJambiWebEngineWidgets QtJambiWebEngineQuick
+
 contains(QTJAMBI_MODULE, QtJambiCore) {
     for(MOD, QTJAMBI_MODULE) {
         exists($$member(MOD,0)/$$member(MOD,0).pro):{
@@ -56,15 +75,35 @@ contains(QTJAMBI_MODULE, QtJambiCore) {
         QtJambiActiveX.depends = QtJambiWidgets
     }
 
-    greaterThan(QT_MAJOR_VERSION, 5) {
-        greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 5){
-        contains(QTJAMBI_MODULE, QtJambiGui-private) {
-            SUBDIRS += QtJambiGuiRhi
-            QtJambiGuiRhi.depends = QtJambiGui
-            SUBDIRS += QtJambiGuiVulkan
-            QtJambiGuiVulkan.depends = QtJambiGui
-        }
-        }
+    # io.qt.sql types depending on QtWidgets (NativeLibrary in QtSql.qml)
+    contains(QTJAMBI_MODULE, QtJambiSql):contains(QTJAMBI_MODULE, QtJambiWidgets) {
+        SUBDIRS += QtJambiSqlWidgets
+        QtJambiSqlWidgets.depends = QtJambiSql QtJambiWidgets
+    }
+
+    # io.qt.opcua GDS client and X509 types depending on the QtOpcUa feature gds (NativeLibrary in QtOpcUa.qml)
+    contains(QTJAMBI_MODULE, QtJambiOpcUa) {
+        SUBDIRS += QtJambiOpcUaX509
+        QtJambiOpcUaX509.depends = QtJambiOpcUa
+    }
+
+    # io.qt.test types and QTest functions depending on QtGui or QtWidgets (NativeLibrary in QtTest.qml)
+    contains(QTJAMBI_MODULE, QtJambiTest):contains(QTJAMBI_MODULE, QtJambiGui) {
+        SUBDIRS += QtJambiTestGui
+        QtJambiTestGui.depends = QtJambiTest QtJambiGui
+    }
+    contains(QTJAMBI_MODULE, QtJambiTest):contains(QTJAMBI_MODULE, QtJambiWidgets) {
+        SUBDIRS += QtJambiTestWidgets
+        QtJambiTestWidgets.depends = QtJambiTest QtJambiWidgets
+    }
+
+    greaterThan(QT_MAJOR_VERSION, 6) | greaterThan(QT_MINOR_VERSION, 5){
+    contains(QTJAMBI_MODULE, QtJambiGui-private) {
+        SUBDIRS += QtJambiGuiRhi
+        QtJambiGuiRhi.depends = QtJambiGui
+        SUBDIRS += QtJambiGuiVulkan
+        QtJambiGuiVulkan.depends = QtJambiGui
+    }
     }
 
     greaterThan(QT_MAJOR_VERSION, 6) {
@@ -93,6 +132,55 @@ contains(QTJAMBI_MODULE, QtJambiCore) {
 
     SUBDIRS += QtJambiPlugin
     QtJambiPlugin.depends = QtJambiCore
+
+    for(MOD, GUI_DEPENDENT_MODULES) {
+        contains(QTJAMBI_MODULE, $${MOD}) {
+            $${MOD}.depends += QtJambiGui
+        }
+    }
+
+    for(MOD, WIDGETS_DEPENDENT_MODULES) {
+        contains(QTJAMBI_MODULE, $${MOD}) {
+            $${MOD}.depends += QtJambiWidgets
+        }
+    }
+
+    for(MOD, NETWORK_DEPENDENT_MODULES) {
+        contains(QTJAMBI_MODULE, $${MOD}) {
+            $${MOD}.depends += QtJambiNetwork
+        }
+    }
+
+    for(MOD, QUICK_DEPENDENT_MODULES) {
+        contains(QTJAMBI_MODULE, $${MOD}) {
+            $${MOD}.depends += QtJambiQuick
+        }
+    }
+
+    for(MOD, QML_DEPENDENT_MODULES) {
+        contains(QTJAMBI_MODULE, $${MOD}) {
+            $${MOD}.depends += QtJambiQml
+        }
+    }
+
+    for(MOD, WEBENGINE_DEPENDENT_MODULES) {
+        contains(QTJAMBI_MODULE, $${MOD}) {
+            $${MOD}.depends += QtJambiWebEngineCore
+        }
+    }
+
+    contains(QTJAMBI_MODULE, QtJambiPdfWidgets) {
+        QtJambiPdfWidgets.depends += QtJambiPdf
+    }
+    contains(QTJAMBI_MODULE, QtJambiLocation) {
+        QtJambiLocation.depends += QtJambiPositioning
+    }
+    contains(QTJAMBI_MODULE, QtJambiSpatialAudio) {
+        QtJambiSpatialAudio.depends += QtJambiMultimedia
+    }
+    contains(QTJAMBI_MODULE, QtJambiSvgWidgets) {
+        QtJambiSvgWidgets.depends += QtJambiSvg
+    }
 }
 
 contains(QT_CONFIG, release):contains(QT_CONFIG, debug) {

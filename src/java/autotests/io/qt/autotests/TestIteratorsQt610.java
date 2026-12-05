@@ -28,16 +28,16 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.Map;
 import java.util.TreeMap;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCborMap;
 import io.qt.core.QCborValue;
@@ -49,19 +49,15 @@ import io.qt.core.QMap;
 import io.qt.core.QMetaType;
 import io.qt.core.QPair;
 
+@QtApplication(AppType.QApplication)
 public class TestIteratorsQt610 extends ApplicationInitializer {
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
     @Test
     public void test_QJsonObject() {
     	QJsonObject container = new QJsonObject();
-    	assertTrue(container.begin() instanceof QJsonObject.Iterator);
-    	assertTrue(container.constBegin() instanceof QJsonObject.ConstIterator);
-    	assertTrue(container.keyValueBegin() instanceof QJsonObject.KeyValueIterator);
-    	assertTrue(container.constKeyValueBegin() instanceof QJsonObject.ConstKeyValueIterator);
+    	assertInstanceOf(QJsonObject.Iterator.class, container.begin());
+    	assertInstanceOf(QJsonObject.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QJsonObject.KeyValueIterator.class, container.keyValueBegin());
+    	assertInstanceOf(QJsonObject.ConstKeyValueIterator.class, container.constKeyValueBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QJsonValue.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -131,8 +127,8 @@ public class TestIteratorsQt610 extends ApplicationInitializer {
 		assertEquals(QList.of(new QPair<>("A", new QJsonValue(5)), new QPair<>("B", new QJsonValue(2)), new QPair<>("C", new QJsonValue(3))), lkv);
 
 		container.swap(new QJsonObject());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertFalse("const iterator not invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertFalse(iter1.isValid(), "const iterator not invalid after concurrent mutation");
 		
 		container = new QJsonObject();
     	container.insert("A", 1);
@@ -179,10 +175,10 @@ public class TestIteratorsQt610 extends ApplicationInitializer {
 	@Test
     public void test_QCborMap() {
     	QCborMap container = QCborMap.fromVariantMap(QMap.of("A", 1, "B", 2));
-    	assertTrue(container.begin() instanceof QCborMap.Iterator);
-    	assertTrue(container.constBegin() instanceof QCborMap.ConstIterator);
-    	assertTrue(container.keyValueBegin() instanceof QCborMap.KeyValueIterator);
-    	assertTrue(container.constKeyValueBegin() instanceof QCborMap.ConstKeyValueIterator);
+    	assertInstanceOf(QCborMap.Iterator.class, container.begin());
+    	assertInstanceOf(QCborMap.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QCborMap.KeyValueIterator.class, container.keyValueBegin());
+    	assertInstanceOf(QCborMap.ConstKeyValueIterator.class, container.constKeyValueBegin());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.constBegin().keyMetaType());
@@ -244,8 +240,8 @@ public class TestIteratorsQt610 extends ApplicationInitializer {
 		assertEquals(QList.of(new QPair<>(new QCborValue("A"), new QCborValue(1)), new QPair<>(new QCborValue("B"), new QCborValue(2))), lkv);
 		
 		container.swap(new QCborMap());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QCborMap.fromVariantMap(QMap.of("A", 1, "B", 2));
 		QCborMap.Iterator erasedIter = container.erase(container.begin());

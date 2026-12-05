@@ -31,7 +31,10 @@ package io.qt.autotests;
 
 import static io.qt.autotests.TestQuick.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -41,10 +44,10 @@ import io.qt.quick.*;
 
 public class TestQuickPaintItem extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 	
@@ -82,7 +85,7 @@ public class TestQuickPaintItem extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQuickWindow_Painted()
     {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software);
@@ -116,9 +119,9 @@ public class TestQuickPaintItem extends ApplicationInitializer {
 		    timer.stop();
 		    timer.dispose();
 		    component.dispose();
-		    Assert.assertTrue("updatePaintNode not begone", updatePaintNode_begone);
-		    Assert.assertTrue("updatePaintNode not ended", updatePaintNode_ended);
-		    Assert.assertTrue("not createRenderer", painted);
+		    Assertions.assertTrue(updatePaintNode_begone, "updatePaintNode not begone");
+		    Assertions.assertTrue(updatePaintNode_ended, "updatePaintNode not ended");
+		    Assertions.assertTrue(painted, "not createRenderer");
 		}finally{
 			loop = null;
 		}

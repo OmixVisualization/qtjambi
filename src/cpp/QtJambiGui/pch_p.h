@@ -33,10 +33,12 @@
 #define PCH_P_H
 
 #include <QtGui/QtGui>
+#if QT_CONFIG(vulkan)
+#include <QtGui/QVulkanInstance>
+#endif
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/RegistryAPI>
 #include "hashes.h"
 #include "utils_p.h"
-#include <QtJambi/Cast>
 
 #endif // PCH_P_H

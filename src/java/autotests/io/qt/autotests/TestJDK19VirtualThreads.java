@@ -28,9 +28,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QMetaObject;
 import io.qt.core.QThread;
@@ -38,8 +39,9 @@ import io.qt.autotests.generated.PerformanceTests;
 
 public class TestJDK19VirtualThreads extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeNotAndroid("Virtual threads");
 		ApplicationInitializer.testInitializeWithWidgets();
 		QMetaObject.forType(TestJDK19VirtualThreads.class);
     }
@@ -52,10 +54,10 @@ public class TestJDK19VirtualThreads extends ApplicationInitializer {
 					currentThreads[1] = QThread.currentThread();
 				}
 			);
-		Assert.assertTrue(vthread.isVirtual());
+		Assertions.assertTrue(vthread.isVirtual());
 		vthread.join();
-		Assert.assertTrue(currentThreads[1]!=null);
-		Assert.assertEquals(vthread, currentThreads[1].javaThread());
+		Assertions.assertNotNull(currentThreads[1]);
+		Assertions.assertEquals(vthread, currentThreads[1].javaThread());
     }
 	
 	@Test
@@ -73,8 +75,4 @@ public class TestJDK19VirtualThreads extends ApplicationInitializer {
 		Thread vThread = Thread.ofVirtual().start(PerformanceTests::acquireQThreadStorage);
 		vThread.join();
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestJDK19VirtualThreads.class.getName());
-    }
 }

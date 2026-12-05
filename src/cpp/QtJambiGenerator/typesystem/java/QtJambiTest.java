@@ -619,7 +619,14 @@ class QTest__{
      * <p>See <a href="@docRoot/qtest.html#touchEvent-1"><code>QTest::touchEvent(QWindow *window, QPointingDevice *device, bool autoCommit = true)</code></a></p>
      */
     @QtUninvokable
-    public static native io.qt.test.QTest.QTouchEventWidgetSequence touchEvent(io.qt.widgets.QWidget window, io.qt.gui.QPointingDevice device, boolean autoCommit);
+    public static io.qt.test.QTest.QTouchEventWidgetSequence touchEvent(io.qt.widgets.QWidget window, io.qt.gui.QPointingDevice device, boolean autoCommit){
+        // the native implementation is located in library QtJambiTestWidgets
+        QtJambiTestWidgets_LibraryUtilities.initialize();
+        return touchWidgetEvent(window, device, autoCommit);
+    }
+
+    @QtUninvokable
+    private static native io.qt.test.QTest.QTouchEventWidgetSequence touchWidgetEvent(io.qt.widgets.QWidget window, io.qt.gui.QPointingDevice device, boolean autoCommit);
         
     /**
      * <p>See <a href="@docRoot/qtest.html#QFINDTESTDATA"><code>QFINDTESTDATA(filename,builddir)</code></a></p>

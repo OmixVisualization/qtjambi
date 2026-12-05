@@ -84,9 +84,66 @@ struct QDebugStreamOperatorForType<QVariant::Type, true>
 #define JNI_VERSION_1_8 JNI_VERSION_1_6
 #endif
 
-void shutdown(JNIEnv * env, bool regular);
+#if defined(_MSC_VER) && defined(_DEBUG)
+#include <crtdbg.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <intrin.h>
+#ifndef FAST_FAIL_FATAL_APP_EXIT
+#define FAST_FAIL_FATAL_APP_EXIT 7
+#endif
+
+namespace{
+// Reports CRT asserts/errors (including Qt's qFatal/Q_ASSERT via _CrtDbgReportW) on stderr
+// and terminates immediately: no modal dialog, no nested message loop, no static destructors,
+// and a WER report (dump) at the point of failure.
+int __cdecl crtReportHookW(int reportType, wchar_t* message, int* returnValue){
+    if(reportType == _CRT_WARN)
+        return 0; // not handled: default reporting (stderr)
+    if(message)
+        fputws(message, stderr);
+    fflush(stderr);
+    if(returnValue)
+        *returnValue = 0;
+    __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+}
+
+int __cdecl crtReportHookA(int reportType, char* message, int* returnValue){
+    if(reportType == _CRT_WARN)
+        return 0; // not handled: default reporting (stderr)
+    if(message)
+        fputs(message, stderr);
+    fflush(stderr);
+    if(returnValue)
+        *returnValue = 0;
+    __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+}
+}
+#endif
+
+// Disables the modal dialogs of the MSVC debug runtime (asserts, errors, abort()) when
+// the system property io.qt.no-crt-dialogs is set. ucrtbased.dll is shared by all /MDd modules,
+// so this also applies to the debug Qt libraries.
+void disableCrtDialogs(JNIEnv* env){
+#if defined(_MSC_VER) && defined(_DEBUG)
+    if(!Java::Runtime::Boolean::getBoolean(env, env->NewStringUTF("io.qt.no-crt-dialogs")))
+        return;
+    for(int reportType : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}){
+        _CrtSetReportMode(reportType, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
+        _CrtSetReportFile(reportType, _CRTDBG_FILE_STDERR);
+    }
+    _CrtSetReportHookW2(_CRT_RPTHOOK_INSTALL, &crtReportHookW);
+    _CrtSetReportHook2(_CRT_RPTHOOK_INSTALL, &crtReportHookA);
+    // keep _CALL_REPORTFAULT so that abort() still produces a WER report
+    _set_abort_behavior(0, _WRITE_ABORT_MSG);
+#else
+    Q_UNUSED(env)
+#endif
+}
+
 void clearMessageHandlerAtShutdown(JNIEnv * env);
 void clearFunctionPointersAtShutdown();
+void initializeFunctionPointerMode(JNIEnv *env);
 void initializeFileEngineResources();
 void clearFileEngineResourcesAtShutdown(JNIEnv* env);
 void clearPurgeThreadAtShutdown(JNIEnv *env);
@@ -105,53 +162,121 @@ namespace DebugAPI{
 void initialize();
 }
 
+// registrations of JNI_OnLoad: no other thread accesses the registry yet, so they are entered directly into the storage without registryLock()
 template<typename T, size_t N1, size_t N2>
-const std::type_info& registerSpecialTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2], bool registerJavaToQtType = true)
+const std::type_info& registerValueTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2])
 {
-    using namespace RegistryAPI;
     const std::type_info& id = typeid(T);
-    registerTypeInfo(id, qt_name, java_name, EntryTypes::SpecialTypeInfo, registerJavaToQtType);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerOperators<T>();
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, id, qt_name, java_name, EntryTypes::ValueTypeInfo);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    QtJambiPrivate::registerTypeInfoSupplierUnlocked(storage, id, RegistryAPI::Private::PolymorphicTypeInfoSupplier<T>::value);
     return id;
 }
 
 template<typename T, size_t N1, size_t N2>
-const std::type_info& registerStringTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
+const std::type_info& registerEnumTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2])
 {
-    using namespace RegistryAPI;
     const std::type_info& id = typeid(T);
-    registerTypeInfo(id, qt_name, java_name, EntryTypes::StringTypeInfo);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerOperators<T>();
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, id, qt_name, java_name, EntryTypes::EnumTypeInfo);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    {
+        QMetaType metaType = QMetaType::fromType<T>();
+        if(QByteArrayView(metaType.name())!=qt_name){
+            QMetaType::registerNormalizedTypedef(qt_name, metaType);
+        }
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, id, id, metaType);
+    }
+    QtJambiPrivate::registerOperatorsUnlocked<T>(storage);
+    return id;
+}
+
+template<typename T, size_t N1, size_t N2, size_t N3, size_t N4, size_t N5>
+const std::type_info& registerEnumTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2], const char (&flags_qt_name)[N3], const char (&flags_qt_name_alias)[N4], const char (&flags_java_name)[N5])
+{
+    const std::type_info& id = typeid(T);
+    const std::type_info& fid = typeid(QFlags<T>);
+    QtJambiPrivate::registerEnumTypeInfoUnlocked(storage, id, qt_name, java_name, fid, flags_qt_name, flags_qt_name_alias, flags_java_name);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, fid, sizeof(QFlags<T>), alignof(QFlags<T>));
+    {
+        QMetaType metaType = QMetaType::fromType<QFlags<T>>();
+        if(QByteArrayView(metaType.name())!=flags_qt_name){
+            QMetaType::registerNormalizedTypedef(flags_qt_name, metaType);
+        }
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, fid, fid, metaType);
+    }
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    {
+        QMetaType metaType = QMetaType::fromType<T>();
+        if(QByteArrayView(metaType.name())!=qt_name){
+            QMetaType::registerNormalizedTypedef(qt_name, metaType);
+        }
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, id, id, metaType);
+    }
+    QtJambiPrivate::registerOperatorsUnlocked<T>(storage);
+    QtJambiPrivate::registerOperatorsUnlocked<QFlags<T>>(storage);
     return id;
 }
 
 template<typename T, size_t N1, size_t N2>
-const std::type_info& registerPrimitiveMetaTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
+const std::type_info& registerSpecialTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2], bool registerJavaToQtType = true)
 {
-    using namespace RegistryAPI;
-    const std::type_info& id = registerPrimitiveTypeInfo<T>(qt_name, java_name);
+    const std::type_info& id = typeid(T);
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, id, qt_name, java_name, EntryTypes::SpecialTypeInfo, registerJavaToQtType);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    QtJambiPrivate::registerOperatorsUnlocked<T>(storage);
+    return id;
+}
+
+template<typename T, size_t N1, size_t N2>
+const std::type_info& registerStringTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2])
+{
+    const std::type_info& id = typeid(T);
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, id, qt_name, java_name, EntryTypes::StringTypeInfo);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    QtJambiPrivate::registerOperatorsUnlocked<T>(storage);
+    return id;
+}
+
+template<typename T, size_t N1, size_t N2>
+const std::type_info& registerPrimitiveTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2])
+{
+    const std::type_info& id = typeid(T);
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, id, qt_name, java_name, EntryTypes::PrimitiveTypeInfo);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    QtJambiPrivate::registerOperatorsUnlocked<T>(storage);
+    return id;
+}
+
+template<typename T, size_t N1, size_t N2>
+const std::type_info& registerPrimitiveMetaTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2])
+{
+    const std::type_info& id = registerPrimitiveTypeInfo<T>(storage, qt_name, java_name);
     QMetaType metaType = QMetaType::fromType<T>();
     if(QByteArrayView(metaType.name())!=qt_name)
         QMetaType::registerNormalizedTypedef(qt_name, metaType);
-    registerMetaType(id, metaType);
-    registerOperators<T>();
+    QtJambiPrivate::registerMetaTypeUnlocked(storage, id, id, metaType);
     return id;
 }
 
 template<typename T, size_t N1, size_t N2, size_t N3>
-const std::type_info& registerContainerTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2], const char (&java_interface)[N3])
+const std::type_info& registerContainerTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2], const char (&java_interface)[N3])
 {
-    using namespace RegistryAPI;
     const std::type_info& id = typeid(T);
-    registerContainerTypeInfo(id, qt_name, java_name, java_interface);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    //registerOperators<T>();
+    QtJambiPrivate::registerContainerTypeInfoUnlocked(storage, id, qt_name, java_name, java_interface);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
     return id;
 }
 
-bool enabledMethodTracePrints(JNIEnv*);
+template<typename T, size_t N1, size_t N2>
+const std::type_info& registerUnspecificTypeInfo(QtJambiStorage* storage, const char (&qt_name)[N1], const char (&java_name)[N2])
+{
+    const std::type_info& id = typeid(T);
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, id, qt_name, java_name, EntryTypes::Unspecific);
+    QtJambiPrivate::registerSizeOfTypeUnlocked(storage, id, sizeof(T), alignof(T));
+    QtJambiPrivate::registerTypeInfoSupplierUnlocked(storage, id, RegistryAPI::Private::PolymorphicTypeInfoSupplier<T>::value);
+    return id;
+}
+
 bool enabledEventPrints(JNIEnv*);
 bool useFastEnvForOverrides(JNIEnv*);
 bool dontUseEventNotify(JNIEnv *);
@@ -160,24 +285,10 @@ bool useHiddenObjectData(JNIEnv *);
 void forceRemoveObjectData(QObject* object);
 void clearQtJambiStorage(JNIEnv*, bool regular);
 
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
-    using namespace RegistryAPI;
-    if(std::atomic<bool>* atm = getJVMLoaded()){
-        if(atm->load())
-            return JNI_VERSION_1_8;
-        atm->store(true);
-    }else{
-        return JNI_VERSION_1_8;
-    }
-    if(std::atomic<JavaVM *>* atm = getJVM()){
-        if(atm->load()!=nullptr)
-            return JNI_VERSION_1_8;
-        atm->store(vm);
-    }else{
-        return JNI_VERSION_1_8;
-    }
+jint setup(JavaVM *vm){
     DebugAPI::initialize();
     //::atexit([]{shutdown(nullptr, true);});
+    QtJambiStorage* storage = getQtJambiStorage();
     QThread* currentThread = ThreadPrivate::currentThread();
     bool requiresDetach = false;
     JNIEnv * env = currentJNIEnvironment(vm, requiresDetach, JniEnvironmentFlag::Default);
@@ -186,11 +297,13 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
     try{
         JniLocalFrame __jniLocalFrame(env, 200);
         // BEGIN these need to be the first steps
+        disableCrtDialogs(env);
         avoidJNIGlobalRefs(env);
         useFastEnvForOverrides(env);
         dontUseEventNotify(env);
         useFastEnv(env);
-        enabledMethodTracePrints(env);
+        initializeMethodTraceState(env);
+        initializeFunctionPointerMode(env);
         enabledEventPrints(env);
         useHiddenObjectData(env);
         enabledDanglingPointerCheck(env);
@@ -204,7 +317,6 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
         QThreadObjectData* threadData;
         QThreadObjectData* init{nullptr};
         {
-            auto locker = QtJambiObjectData::readLock();
             threadData = QtJambiObjectData::userData<QThreadObjectData>(currentThread);
         }
         if(!threadData){
@@ -212,7 +324,6 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
             threadData = new QThreadObjectData();
             init = threadData;
             {
-                auto locker = QtJambiObjectData::writeLock();
                 _threadData = QtJambiObjectData::setUserData<QThreadObjectData>(currentThread, threadData);
             }
             if(_threadData)
@@ -233,82 +344,82 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
         }
         //qtjambi_register_containeraccess_all();
 
-        registerMetaType(typeid(JObjectWrapper), QMetaType::fromType<JObjectWrapper>());
-        registerSpecialTypeInfo<JObjectWrapper>("JObjectWrapper", "java/lang/Object");
-        registerSpecialTypeInfo<JObjectArrayWrapper>("JObjectArrayWrapper", "[Ljava/lang/Object;");
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(JObjectWrapper), typeid(JObjectWrapper), QMetaType::fromType<JObjectWrapper>());
+        registerSpecialTypeInfo<JObjectWrapper>(storage, "JObjectWrapper", "java/lang/Object");
+        registerSpecialTypeInfo<JObjectArrayWrapper>(storage, "JObjectArrayWrapper", "[Ljava/lang/Object;");
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JIntArrayWrapper>("JIntArrayWrapper", "[I");
-            registerMetaType(typeId, QMetaType::fromType<JIntArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JIntArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JIntArrayWrapper>(storage, "JIntArrayWrapper", "[I");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JIntArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JIntArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JShortArrayWrapper>("JShortArrayWrapper", "[S");
-            registerMetaType(typeId, QMetaType::fromType<JShortArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JShortArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JShortArrayWrapper>(storage, "JShortArrayWrapper", "[S");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JShortArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JShortArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JByteArrayWrapper>("JByteArrayWrapper", "[B");
-            registerMetaType(typeId, QMetaType::fromType<JByteArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JByteArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JByteArrayWrapper>(storage, "JByteArrayWrapper", "[B");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JByteArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JByteArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JLongArrayWrapper>("JLongArrayWrapper", "[J");
-            registerMetaType(typeId, QMetaType::fromType<JLongArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JLongArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JLongArrayWrapper>(storage, "JLongArrayWrapper", "[J");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JLongArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JLongArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JBooleanArrayWrapper>("JBooleanArrayWrapper", "[Z");
-            registerMetaType(typeId, QMetaType::fromType<JBooleanArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JBooleanArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JBooleanArrayWrapper>(storage, "JBooleanArrayWrapper", "[Z");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JBooleanArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JBooleanArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JCharArrayWrapper>("JCharArrayWrapper", "[C");
-            registerMetaType(typeId, QMetaType::fromType<JCharArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JCharArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JCharArrayWrapper>(storage, "JCharArrayWrapper", "[C");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JCharArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JCharArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JDoubleArrayWrapper>("JDoubleArrayWrapper", "[D");
-            registerMetaType(typeId, QMetaType::fromType<JDoubleArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JDoubleArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JDoubleArrayWrapper>(storage, "JDoubleArrayWrapper", "[D");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JDoubleArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JDoubleArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<JFloatArrayWrapper>("JFloatArrayWrapper", "[F");
-            registerMetaType(typeId, QMetaType::fromType<JFloatArrayWrapper>());
-            registerTypeAlias(typeId, QMetaType::fromType<JFloatArrayWrapper>().name(), nullptr);
+            const std::type_info& typeId = registerSpecialTypeInfo<JFloatArrayWrapper>(storage, "JFloatArrayWrapper", "[F");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType::fromType<JFloatArrayWrapper>());
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, QMetaType::fromType<JFloatArrayWrapper>().name(), nullptr);
         }
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<std::nullptr_t>("std::nullptr_t", "java/lang/Object");
-            registerMetaType(typeId, QMetaType(QMetaType::Nullptr));
+            const std::type_info& typeId = registerSpecialTypeInfo<std::nullptr_t>(storage, "std::nullptr_t", "java/lang/Object");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType(QMetaType::Nullptr));
         }
-        registerMetaType(typeid(QObject*), typeid(QObject), QMetaType(QMetaType::QObjectStar));
-        registerMetaType<JNIEnv*>("JNIEnv*");
-        registerMetaType<jobject>("jobject");
-        registerMetaType<jobjectArray>("jobjectArray");
-        registerMetaType<jintArray>("jintArray");
-        registerMetaType<jshortArray>("jshortArray");
-        registerMetaType<jbyteArray>("jbyteArray");
-        registerMetaType<jlongArray>("jlongArray");
-        registerMetaType<jbooleanArray>("jbooleanArray");
-        registerMetaType<jcharArray>("jcharArray");
-        registerMetaType<jfloatArray>("jfloatArray");
-        registerMetaType<jdoubleArray>("jdoubleArray");
-        registerSpecialTypeInfo<void*>("void*", "io/qt/QNativePointer");
-        registerMetaType(typeid(void*), QMetaType(QMetaType::VoidStar));
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(QObject*), typeid(QObject), QMetaType(QMetaType::QObjectStar));
+        QtJambiPrivate::registerMetaTypeUnlocked<JNIEnv*>(storage, "JNIEnv*");
+        QtJambiPrivate::registerMetaTypeUnlocked<jobject>(storage, "jobject");
+        QtJambiPrivate::registerMetaTypeUnlocked<jobjectArray>(storage, "jobjectArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jintArray>(storage, "jintArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jshortArray>(storage, "jshortArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jbyteArray>(storage, "jbyteArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jlongArray>(storage, "jlongArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jbooleanArray>(storage, "jbooleanArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jcharArray>(storage, "jcharArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jfloatArray>(storage, "jfloatArray");
+        QtJambiPrivate::registerMetaTypeUnlocked<jdoubleArray>(storage, "jdoubleArray");
+        registerSpecialTypeInfo<void*>(storage, "void*", "io/qt/QNativePointer");
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(void*), typeid(void*), QMetaType(QMetaType::VoidStar));
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<QVariant>("QVariant", "java/lang/Object");
-            registerTypeAlias(typeId, nullptr, "io/qt/core/QVariant");
-            registerMetaType(typeId, QMetaType(QMetaType::QVariant));
+            const std::type_info& typeId = registerSpecialTypeInfo<QVariant>(storage, "QVariant", "java/lang/Object");
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeId, nullptr, "io/qt/core/QVariant");
+            QtJambiPrivate::registerMetaTypeUnlocked(storage, typeId, typeId, QMetaType(QMetaType::QVariant));
         }
 
         {
-            registerEnumTypeInfo<QVariant::Type>("QVariant::Type", "io/qt/core/QVariant$Type");
+            registerEnumTypeInfo<QVariant::Type>(storage, "QVariant::Type", "io/qt/core/QVariant$Type");
         }
-        registerMetaType(typeid(JObjectArrayWrapper), QMetaType::fromType<JObjectArrayWrapper>());
-        registerMetaType(typeid(JMapWrapper), QMetaType::fromType<JMapWrapper>());
-        registerMetaType(typeid(JCollectionWrapper), QMetaType::fromType<JCollectionWrapper>());
-        registerMetaType<QMap<QVariant,QVariant> >("QMap<QVariant,QVariant>");
-        registerSpecialTypeInfo<JCollectionWrapper>("JCollectionWrapper", "java/util/Collection");
-        registerSpecialTypeInfo<JMapWrapper>("JMapWrapper", "java/util/Map");
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(JObjectArrayWrapper), typeid(JObjectArrayWrapper), QMetaType::fromType<JObjectArrayWrapper>());
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(JMapWrapper), typeid(JMapWrapper), QMetaType::fromType<JMapWrapper>());
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(JCollectionWrapper), typeid(JCollectionWrapper), QMetaType::fromType<JCollectionWrapper>());
+        QtJambiPrivate::registerMetaTypeUnlocked<QMap<QVariant,QVariant> >(storage, "QMap<QVariant,QVariant>");
+        registerSpecialTypeInfo<JCollectionWrapper>(storage, "JCollectionWrapper", "java/util/Collection");
+        registerSpecialTypeInfo<JMapWrapper>(storage, "JMapWrapper", "java/util/Map");
         //qRegisterMetaTypeStreamOperators<JCollectionWrapper>();
         QMetaType::registerConverter<JCollectionWrapper,QList<QVariant>>(&JCollectionWrapper::toList);
         QMetaType::registerConverter<JCollectionWrapper,QStringList>(&JCollectionWrapper::toStringList);
@@ -382,7 +493,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && !Java::Runtime::Class::isPrimitive(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && !Java::Runtime::Class::isPrimitive(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JObjectArrayWrapper(env, jobjectArray(obj));
                         }
                     }
@@ -398,7 +509,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Integer::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Integer::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JIntArrayWrapper(env, jintArray(obj));
                         }
                     }
@@ -414,7 +525,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Long::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Long::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JLongArrayWrapper(env, jlongArray(obj));
                         }
                     }
@@ -430,7 +541,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Short::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Short::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JShortArrayWrapper(env, jshortArray(obj));
                         }
                     }
@@ -446,7 +557,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Byte::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Byte::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JByteArrayWrapper(env, jbyteArray(obj));
                         }
                     }
@@ -462,7 +573,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Boolean::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Boolean::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JBooleanArrayWrapper(env, jbooleanArray(obj));
                         }
                     }
@@ -478,7 +589,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Character::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Character::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JCharArrayWrapper(env, jcharArray(obj));
                         }
                     }
@@ -494,7 +605,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Float::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Float::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JFloatArrayWrapper(env, jfloatArray(obj));
                         }
                     }
@@ -510,7 +621,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                     if(jobject obj = w.object(env)){
                         jclass objectClass = env->GetObjectClass(obj);
                         if(Java::Runtime::Class::isArray(env, objectClass)
-                                && Java::Runtime::Double::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
+                            && Java::Runtime::Double::isPrimitiveType(env, Java::Runtime::Class::getComponentType(env, objectClass))){
                             return JDoubleArrayWrapper(env, jdoubleArray(obj));
                         }
                     }
@@ -539,118 +650,118 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
         QMetaType::registerConverter<JMapWrapper,QMap<QVariant,QVariant>>(&JMapWrapper::toMap);
         QMetaType::registerConverter<JMapWrapper,QMap<QString,QVariant>>(&JMapWrapper::toStringMap);
         QMetaType::registerConverter<JMapWrapper,QHash<QString,QVariant>>(&JMapWrapper::toStringHash);
-        registerTypeInfo(typeid(void), "void", "void", EntryTypes::PrimitiveTypeInfo);
-        registerMetaType(typeid(void), QMetaType(QMetaType::Void));
-        registerPrimitiveMetaTypeInfo<qint64>("qint64", "long");
-        registerPrimitiveMetaTypeInfo<quint64>("quint64", "long");
-        registerPrimitiveMetaTypeInfo<qulonglong>("qulonglong", "long");
-        registerPrimitiveMetaTypeInfo<qlonglong>("qlonglong", "long");
-        registerPrimitiveMetaTypeInfo<qint32>("qint32", "int");
-        registerPrimitiveMetaTypeInfo<quint32>("quint32", "int");
-        registerPrimitiveMetaTypeInfo<qint16>("qint16", "short");
-        registerPrimitiveMetaTypeInfo<quint16>("quint16", "short");
-        registerPrimitiveMetaTypeInfo<qint8>("qint8", "byte");
-        registerPrimitiveMetaTypeInfo<quint8>("quint8", "byte");
-        registerPrimitiveMetaTypeInfo<uchar>("uchar", "byte");
-        registerPrimitiveMetaTypeInfo<std::byte>("char", "byte");
-        registerPrimitiveMetaTypeInfo<float>("float", "float");
-        registerPrimitiveMetaTypeInfo<double>("double", "double");
-        registerPrimitiveMetaTypeInfo<bool>("bool", "boolean");
-        registerPrimitiveMetaTypeInfo<int>("int", "int");
-        registerPrimitiveMetaTypeInfo<char>("char", "byte");
-        registerPrimitiveMetaTypeInfo<long long>("long long", "long");
-        registerPrimitiveMetaTypeInfo<short>("short", "short");
-        registerPrimitiveMetaTypeInfo<QChar>("QChar", "char");
-        registerPrimitiveMetaTypeInfo<wchar_t>("wchar_t", "char");
-        registerPrimitiveMetaTypeInfo<char16_t>("char16_t", "char");
-        registerPrimitiveMetaTypeInfo<char32_t>("char32_t", "int");
-        registerPrimitiveTypeInfo<QLatin1Char>("QLatin1Char", "char");
+        QtJambiPrivate::registerTypeInfoUnlocked(storage, typeid(void), "void", "void", EntryTypes::PrimitiveTypeInfo);
+        QtJambiPrivate::registerMetaTypeUnlocked(storage, typeid(void), typeid(void), QMetaType(QMetaType::Void));
+        registerPrimitiveMetaTypeInfo<qint64>(storage, "qint64", "long");
+        registerPrimitiveMetaTypeInfo<quint64>(storage, "quint64", "long");
+        registerPrimitiveMetaTypeInfo<qulonglong>(storage, "qulonglong", "long");
+        registerPrimitiveMetaTypeInfo<qlonglong>(storage, "qlonglong", "long");
+        registerPrimitiveMetaTypeInfo<qint32>(storage, "qint32", "int");
+        registerPrimitiveMetaTypeInfo<quint32>(storage, "quint32", "int");
+        registerPrimitiveMetaTypeInfo<qint16>(storage, "qint16", "short");
+        registerPrimitiveMetaTypeInfo<quint16>(storage, "quint16", "short");
+        registerPrimitiveMetaTypeInfo<qint8>(storage, "qint8", "byte");
+        registerPrimitiveMetaTypeInfo<quint8>(storage, "quint8", "byte");
+        registerPrimitiveMetaTypeInfo<uchar>(storage, "uchar", "byte");
+        registerPrimitiveMetaTypeInfo<std::byte>(storage, "char", "byte");
+        registerPrimitiveMetaTypeInfo<float>(storage, "float", "float");
+        registerPrimitiveMetaTypeInfo<double>(storage, "double", "double");
+        registerPrimitiveMetaTypeInfo<bool>(storage, "bool", "boolean");
+        registerPrimitiveMetaTypeInfo<int>(storage, "int", "int");
+        registerPrimitiveMetaTypeInfo<char>(storage, "char", "byte");
+        registerPrimitiveMetaTypeInfo<long long>(storage, "long long", "long");
+        registerPrimitiveMetaTypeInfo<short>(storage, "short", "short");
+        registerPrimitiveMetaTypeInfo<QChar>(storage, "QChar", "char");
+        registerPrimitiveMetaTypeInfo<wchar_t>(storage, "wchar_t", "char");
+        registerPrimitiveMetaTypeInfo<char16_t>(storage, "char16_t", "char");
+        registerPrimitiveMetaTypeInfo<char32_t>(storage, "char32_t", "int");
+        registerPrimitiveTypeInfo<QLatin1Char>(storage, "QLatin1Char", "char");
 
-        registerStringTypeInfo<QString>("QString", "java/lang/String");
-        registerMetaType<QString>("QString");
-        registerTypeAlias(typeid(QString), nullptr, "io/qt/core/QString");
-        registerTypeAlias(typeid(unsigned int), "QRgb", nullptr);
+        registerStringTypeInfo<QString>(storage, "QString", "java/lang/String");
+        QtJambiPrivate::registerMetaTypeUnlocked<QString>(storage, "QString");
+        QtJambiPrivate::registerTypeAliasUnlocked(storage, typeid(QString), nullptr, "io/qt/core/QString");
+        QtJambiPrivate::registerTypeAliasUnlocked(storage, typeid(unsigned int), "QRgb", nullptr);
 
-        registerStringTypeInfo<QAnyStringView>("QAnyStringView", "java/lang/String");
-        registerMetaType<QAnyStringView>("QAnyStringView");
-        registerStringTypeInfo<QUtf8StringView>("QUtf8StringView", "java/lang/String");
-        registerMetaType<QUtf8StringView>("QUtf8StringView");
+        registerStringTypeInfo<QAnyStringView>(storage, "QAnyStringView", "java/lang/String");
+        QtJambiPrivate::registerMetaTypeUnlocked<QAnyStringView>(storage, "QAnyStringView");
+        registerStringTypeInfo<QUtf8StringView>(storage, "QUtf8StringView", "java/lang/String");
+        QtJambiPrivate::registerMetaTypeUnlocked<QUtf8StringView>(storage, "QUtf8StringView");
 
-        registerStringTypeInfo<QLatin1String>("QLatin1String", "java/lang/String");
+        registerStringTypeInfo<QLatin1String>(storage, "QLatin1String", "java/lang/String");
 
-        registerStringTypeInfo<QStringView>("QStringView", "java/lang/String");
-        registerMetaType<QStringView>("QStringView");
+        registerStringTypeInfo<QStringView>(storage, "QStringView", "java/lang/String");
+        QtJambiPrivate::registerMetaTypeUnlocked<QStringView>(storage, "QStringView");
 
-        registerSpecialTypeInfo<QMessageLogContext>("QMessageLogContext", "io/qt/core/QMessageLogContext");
-        registerSpecialTypeInfo<QMetaObject>("QMetaObject", "io/qt/core/QMetaObject");
-        registerEnumTypeInfo<QMetaObject::Call>("QMetaObject::Call", "io/qt/core/QMetaObject$Call");
-        registerSpecialTypeInfo<QMetaEnum>("QMetaEnum", "io/qt/core/QMetaEnum");
-        registerMetaType<QMetaEnum>("QMetaEnum");
+        registerSpecialTypeInfo<QMessageLogContext>(storage, "QMessageLogContext", "io/qt/core/QMessageLogContext");
+        registerSpecialTypeInfo<QMetaObject>(storage, "QMetaObject", "io/qt/core/QMetaObject");
+        registerEnumTypeInfo<QMetaObject::Call>(storage, "QMetaObject::Call", "io/qt/core/QMetaObject$Call");
+        registerSpecialTypeInfo<QMetaEnum>(storage, "QMetaEnum", "io/qt/core/QMetaEnum");
+        QtJambiPrivate::registerMetaTypeUnlocked<QMetaEnum>(storage, "QMetaEnum");
 
-        registerSpecialTypeInfo<QMetaMethod>("QMetaMethod", "io/qt/core/QMetaMethod");
-        registerMetaType<QMetaMethod>("QMetaMethod");
+        registerSpecialTypeInfo<QMetaMethod>(storage, "QMetaMethod", "io/qt/core/QMetaMethod");
+        QtJambiPrivate::registerMetaTypeUnlocked<QMetaMethod>(storage, "QMetaMethod");
 
-        registerSpecialTypeInfo<QMetaProperty>("QMetaProperty", "io/qt/core/QMetaProperty");
-        registerMetaType<QMetaProperty>("QMetaProperty");
+        registerSpecialTypeInfo<QMetaProperty>(storage, "QMetaProperty", "io/qt/core/QMetaProperty");
+        QtJambiPrivate::registerMetaTypeUnlocked<QMetaProperty>(storage, "QMetaProperty");
 
         {
-            const std::type_info& typeId = registerSpecialTypeInfo<QMetaObject::Connection>("QMetaObject::Connection", "io/qt/core/QMetaObject$Connection");
-            registerMetaType<QMetaObject::Connection>("QMetaObject::Connection");
-            registerOwnerFunction(typeId, [](const void* p) -> const QObject* {
+            const std::type_info& typeId = registerSpecialTypeInfo<QMetaObject::Connection>(storage, "QMetaObject::Connection", "io/qt/core/QMetaObject$Connection");
+            QtJambiPrivate::registerMetaTypeUnlocked<QMetaObject::Connection>(storage, "QMetaObject::Connection");
+            QtJambiPrivate::registerOwnerFunctionUnlocked(storage, typeId, [](const void* p) -> const QObject* {
                 return connectionSender(reinterpret_cast<const QMetaObject::Connection*>(p));
             });
         }
 
-        registerSpecialTypeInfo<QJsonValueRef>("QJsonValueRef", "io/qt/core/QJsonValue", false);
-        registerSpecialTypeInfo<QJsonValueConstRef>("QJsonValueConstRef", "io/qt/core/QJsonValue", false);
-        registerSpecialTypeInfo<QCborValueRef>("QCborValueRef", "io/qt/core/QCborValue", false);
+        registerSpecialTypeInfo<QJsonValueRef>(storage, "QJsonValueRef", "io/qt/core/QJsonValue", false);
+        registerSpecialTypeInfo<QJsonValueConstRef>(storage, "QJsonValueConstRef", "io/qt/core/QJsonValue", false);
+        registerSpecialTypeInfo<QCborValueRef>(storage, "QCborValueRef", "io/qt/core/QCborValue", false);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
-        registerSpecialTypeInfo<QCborValueConstRef>("QCborValueConstRef", "io/qt/core/QCborValue", false);
+        registerSpecialTypeInfo<QCborValueConstRef>(storage, "QCborValueConstRef", "io/qt/core/QCborValue", false);
 #endif
         {
-            registerSpecialTypeInfo<QUrl::FormattingOptions>("QUrlTwoFlags<QUrl::UrlFormattingOption,QUrl::ComponentFormattingOption>", "io/qt/core/QUrl$FormattingOptions");
-            registerTypeAlias(typeid(QUrl::FormattingOptions), "QUrl::FormattingOptions", nullptr);
-            registerMetaType<QUrl::FormattingOptions>("QUrlTwoFlags<QUrl::UrlFormattingOption,QUrl::ComponentFormattingOption>");
+            registerSpecialTypeInfo<QUrl::FormattingOptions>(storage, "QUrlTwoFlags<QUrl::UrlFormattingOption,QUrl::ComponentFormattingOption>", "io/qt/core/QUrl$FormattingOptions");
+            QtJambiPrivate::registerTypeAliasUnlocked(storage, typeid(QUrl::FormattingOptions), "QUrl::FormattingOptions", nullptr);
+            QtJambiPrivate::registerMetaTypeUnlocked<QUrl::FormattingOptions>(storage, "QUrlTwoFlags<QUrl::UrlFormattingOption,QUrl::ComponentFormattingOption>");
 
-            registerValueTypeInfo<QStringList>("QStringList", "io/qt/core/QStringList");
+            registerValueTypeInfo<QStringList>(storage, "QStringList", "io/qt/core/QStringList");
             QMetaType::registerNormalizedTypedef("QList<QString>", QMetaType(QMetaType::QStringList));
             QMetaType::registerNormalizedTypedef("QList<QByteArray>", QMetaType(QMetaType::QByteArrayList));
             QMetaType::registerNormalizedTypedef("QList<QVariant>", QMetaType(QMetaType::QVariantList));
             QMetaType::registerNormalizedTypedef("QMap<QString,QVariant>", QMetaType(QMetaType::QVariantMap));
             QMetaType::registerNormalizedTypedef("QHash<QString,QVariant>", QMetaType(QMetaType::QVariantHash));
-            registerSpecialTypeInfo<QPair<QVariant,QVariant>>("QPair", "io/qt/core/QPair");
-            registerSpecialTypeInfo<std::pair<QVariant,QVariant>>("QPair", "io/qt/core/QPair");
-            registerContainerTypeInfo<QHash<QVariant,QVariant>>("QHash", "io/qt/core/QHash", "java/util/Map");
-            registerContainerTypeInfo<QMultiHash<QVariant,QVariant>>("QMultiHash", "io/qt/core/QMultiHash", "java/util/Map");
-            registerContainerTypeInfo<QMultiMap<QVariant,QVariant>>("QMultiMap", "io/qt/core/QMultiMap", "java/util/NavigableMap");
-            registerContainerTypeInfo<QMap<QVariant,QVariant>>("QMap", "io/qt/core/QMap", "java/util/NavigableMap");
-            registerContainerTypeInfo<QList<QVariant>::iterator>("QSequentialIterator", "io/qt/core/QSequentialIterator", "java/lang/Iterable");
-            registerContainerTypeInfo<QMap<QVariant,QVariant>::iterator>("QAssociativeIterator", "io/qt/core/QAssociativeIterator", "java/lang/Iterable");
-            registerContainerTypeInfo<QList<QVariant>::const_iterator>("QSequentialConstIterator", "io/qt/core/QSequentialConstIterator", "java/lang/Iterable");
-            registerContainerTypeInfo<QMap<QVariant,QVariant>::const_iterator>("QAssociativeConstIterator", "io/qt/core/QAssociativeConstIterator", "java/lang/Iterable");
-            registerContainerTypeInfo<QList<QVariant>>("QList", "io/qt/core/QList", "java/util/List");
-            registerContainerTypeInfo<std::vector<QVariant>>("std::vector", "java/util/ArrayList", "java/util/List");
-            registerContainerTypeInfo<QQueue<QVariant>>("QQueue", "io/qt/core/QQueue", "java/util/Queue");
-            registerContainerTypeInfo<QSet<QVariant>>("QSet", "io/qt/core/QSet", "java/util/Set");
-            registerContainerTypeInfo<QStack<QVariant>>("QStack", "io/qt/core/QStack", "java/util/Deque");
-            registerEnumTypeInfo<QString::SectionFlag>("QString::SectionFlag", "io/qt/core/QString$SectionFlag", "QFlags<QtString::SectionFlag>", "QtString::SectionFlags", "io/qt/core/QString$SectionFlags");
+            registerSpecialTypeInfo<QPair<QVariant,QVariant>>(storage, "QPair", "io/qt/core/QPair");
+            registerSpecialTypeInfo<std::pair<QVariant,QVariant>>(storage, "QPair", "io/qt/core/QPair");
+            registerContainerTypeInfo<QHash<QVariant,QVariant>>(storage, "QHash", "io/qt/core/QHash", "java/util/Map");
+            registerContainerTypeInfo<QMultiHash<QVariant,QVariant>>(storage, "QMultiHash", "io/qt/core/QMultiHash", "java/util/Map");
+            registerContainerTypeInfo<QMultiMap<QVariant,QVariant>>(storage, "QMultiMap", "io/qt/core/QMultiMap", "java/util/NavigableMap");
+            registerContainerTypeInfo<QMap<QVariant,QVariant>>(storage, "QMap", "io/qt/core/QMap", "java/util/NavigableMap");
+            registerContainerTypeInfo<QList<QVariant>::iterator>(storage, "QSequentialIterator", "io/qt/core/QSequentialIterator", "java/lang/Iterable");
+            registerContainerTypeInfo<QMap<QVariant,QVariant>::iterator>(storage, "QAssociativeIterator", "io/qt/core/QAssociativeIterator", "java/lang/Iterable");
+            registerContainerTypeInfo<QList<QVariant>::const_iterator>(storage, "QSequentialConstIterator", "io/qt/core/QSequentialConstIterator", "java/lang/Iterable");
+            registerContainerTypeInfo<QMap<QVariant,QVariant>::const_iterator>(storage, "QAssociativeConstIterator", "io/qt/core/QAssociativeConstIterator", "java/lang/Iterable");
+            registerContainerTypeInfo<QList<QVariant>>(storage, "QList", "io/qt/core/QList", "java/util/List");
+            registerContainerTypeInfo<std::vector<QVariant>>(storage, "std::vector", "java/util/ArrayList", "java/util/List");
+            registerContainerTypeInfo<QQueue<QVariant>>(storage, "QQueue", "io/qt/core/QQueue", "java/util/Queue");
+            registerContainerTypeInfo<QSet<QVariant>>(storage, "QSet", "io/qt/core/QSet", "java/util/Set");
+            registerContainerTypeInfo<QStack<QVariant>>(storage, "QStack", "io/qt/core/QStack", "java/util/Deque");
+            registerEnumTypeInfo<QString::SectionFlag>(storage, "QString::SectionFlag", "io/qt/core/QString$SectionFlag", "QFlags<QtString::SectionFlag>", "QtString::SectionFlags", "io/qt/core/QString$SectionFlags");
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
-            registerUnspecificTypeInfo<QSpan<QVariant>>("QSpan", "io/qt/core/QSpan");
-            registerUnspecificTypeInfo<QSpan<QVariant>>("std::span", "io/qt/core/QSpan");
+            registerUnspecificTypeInfo<QSpan<QVariant>>(storage, "QSpan", "io/qt/core/QSpan");
+            registerUnspecificTypeInfo<QSpan<QVariant>>(storage, "std::span", "io/qt/core/QSpan");
 #endif
         }
 #if defined(QTJAMBI_LIGHTWEIGHT_MODELINDEX)
         {
-            const std::type_info& typeId = registerValueTypeInfo<QModelIndex>("QModelIndex", "io/qt/core/QModelIndex");
-            registerDeleter(typeId, [](void *ptr, bool isShell) {
-                                QTJAMBI_NATIVE_METHOD_CALL("qtjambi_deleter for QModelIndex")
-                                QModelIndex *_ptr = reinterpret_cast<QModelIndex *>(ptr);
-                                if(!isShell){
-                                    QtJambiAPI::registerNonShellDeletion(ptr);
-                                }
-                                delete _ptr;
-                            });
-            registerMetaType<QModelIndex>("QModelIndex");
+            const std::type_info& typeId = registerValueTypeInfo<QModelIndex>(storage, "QModelIndex", "io/qt/core/QModelIndex");
+            QtJambiPrivate::registerDeleterUnlocked(storage, typeId, [](void *ptr, bool isShell) {
+                QTJAMBI_NATIVE_METHOD_CALL("qtjambi_deleter for QModelIndex")
+                QModelIndex *_ptr = reinterpret_cast<QModelIndex *>(ptr);
+                if(!isShell){
+                    QtJambiAPI::registerNonShellDeletion(ptr);
+                }
+                delete _ptr;
+            });
+            QtJambiPrivate::registerMetaTypeUnlocked<QModelIndex>(storage, "QModelIndex");
         }
 #endif
         registerPluginImporter();
@@ -666,6 +777,51 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
             if(!QtAndroidPrivate::javaVM()){
                 QtAndroidPrivate::initJNI(vm, env);
             }
+            // With a native bridge (e.g. an arm64 app on an x86_64 device by ARM translation) the translated
+            // native code has an environment of its own: the variables set by Qt's Java loader
+            // (QT_BUNDLED_LIBS_PATH, QT_PLUGIN_PATH, ...) are missing, so QML plugins are not found.
+            // Take over the Java environment for all variables not set natively.
+            if(jclass systemClass = env->FindClass("java/lang/System")){
+                jmethodID getenvMethod = env->GetStaticMethodID(systemClass, "getenv", "()Ljava/util/Map;");
+                jobject map = getenvMethod ? env->CallStaticObjectMethod(systemClass, getenvMethod) : nullptr;
+                jclass mapClass = env->FindClass("java/util/Map");
+                jclass setClass = env->FindClass("java/util/Set");
+                jmethodID keySetMethod = mapClass ? env->GetMethodID(mapClass, "keySet", "()Ljava/util/Set;") : nullptr;
+                jmethodID getMethod = mapClass ? env->GetMethodID(mapClass, "get", "(Ljava/lang/Object;)Ljava/lang/Object;") : nullptr;
+                jmethodID toArrayMethod = setClass ? env->GetMethodID(setClass, "toArray", "()[Ljava/lang/Object;") : nullptr;
+                jobject keySet = map && keySetMethod ? env->CallObjectMethod(map, keySetMethod) : nullptr;
+                jobjectArray keys = keySet && toArrayMethod ? jobjectArray(env->CallObjectMethod(keySet, toArrayMethod)) : nullptr;
+                if(keys && getMethod){
+                    for(jsize i = 0, length = env->GetArrayLength(keys); i < length; ++i){
+                        jstring key = jstring(env->GetObjectArrayElement(keys, i));
+                        jstring value = key ? jstring(env->CallObjectMethod(map, getMethod, key)) : nullptr;
+                        if(key && value){
+                            const char* keyChars = env->GetStringUTFChars(key, nullptr);
+                            if(keyChars && keyChars[0] && !qEnvironmentVariableIsSet(keyChars)){
+                                const char* valueChars = env->GetStringUTFChars(value, nullptr);
+                                if(valueChars){
+                                    qputenv(keyChars, valueChars);
+                                    env->ReleaseStringUTFChars(value, valueChars);
+                                }
+                            }
+                            if(keyChars)
+                                env->ReleaseStringUTFChars(key, keyChars);
+                        }
+                        if(value)
+                            env->DeleteLocalRef(value);
+                        if(key)
+                            env->DeleteLocalRef(key);
+                    }
+                }
+                if(env->ExceptionCheck())
+                    env->ExceptionClear();
+                for(jobject ref : {jobject(keys), keySet, map, jobject(mapClass), jobject(setClass), jobject(systemClass)}){
+                    if(ref)
+                        env->DeleteLocalRef(ref);
+                }
+            }else if(env->ExceptionCheck()){
+                env->ExceptionClear();
+            }
             libraryPaths << thisLibraryPath.absolutePath();
             hasChanged = true;
             qputenv("QML_IMPORT_PATH", qPrintable(thisLibraryPath.absolutePath()));
@@ -673,7 +829,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
 #else
             if(thisLibraryPath.isFile()){
                 if(thisLibraryPath.absolutePath().endsWith("bin")
-                        || thisLibraryPath.absolutePath().endsWith("lib")){
+                    || thisLibraryPath.absolutePath().endsWith("lib")){
                     QDir dir = thisLibraryPath.absoluteDir();
                     dir.cdUp();
                     if(dir.cd("plugins")){
@@ -683,7 +839,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                 }
             }else if(thisLibraryPath.isDir()){
                 if(thisLibraryPath.absoluteFilePath().endsWith("bin")
-                        || thisLibraryPath.absoluteFilePath().endsWith("lib")){
+                    || thisLibraryPath.absoluteFilePath().endsWith("lib")){
                     QDir dir = thisLibraryPath.absoluteDir();
                     if(dir.cd("plugins")){
                         libraryPaths << dir.absolutePath();
@@ -727,6 +883,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
                         Java::QtCore::Internal::QCoreApplication::execPreRoutines(env);
 #ifdef Q_OS_ANDROID
                         reinitializeResettableFlags(env);
+                        initializeMethodTraceState(env);
+                        initializeFunctionPointerMode(env);
                         enableThreadAffinity(Java::Runtime::Boolean::getBoolean(env, env->NewStringUTF("io.qt.enable-thread-affinity-check")));
                         enableSignalEmitThreadCheck(Java::Runtime::Boolean::getBoolean(env, env->NewStringUTF("io.qt.enable-signal-emit-thread-check")));
                         if(Java::Runtime::Boolean::getBoolean(env, env->NewStringUTF("io.qt.enable-event-thread-affinity-check"))){
@@ -766,14 +924,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
         qCWarning(DebugAPI::internalCategory, "An error occurred.");
         return JNI_ERR;
     }
+    storage->setupLocks();
     return JNI_VERSION_1_8;
-}
-
-extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *, void *){
-    DefaultJniEnvironment env{32};
-    shutdown(env, true);
-    if(std::atomic<JavaVM *>* atm = getJVM())
-        atm->store(nullptr);
 }
 
 void shutdown(JNIEnv * env, bool regular)
@@ -866,6 +1018,80 @@ void shutdown(JNIEnv * env, bool regular)
         if(exception)
             throw exception;
     }
+}
+
+#ifdef Q_OS_ANDROID
+/**
+ * Copies the environment of the Java side into the one of the native code where they differ.
+ * Under a native bridge (ARM code translated on an x86 device or emulator) the native code has a C library of
+ * its own with an environment of its own: variables set by android.system.Os.setenv are invisible to it, e.g.
+ * TMPDIR and HOME, which Qt's loader sets that way (QDir::tempPath() would fall back to the read-only /tmp).
+ * Without a native bridge both environments are the same and nothing changes.
+ */
+static void synchronizeEnvironment(JavaVM *vm){
+    JNIEnv* env = nullptr;
+    if(vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6)!=JNI_OK || !env)
+        return;
+    if(env->PushLocalFrame(64)!=JNI_OK){
+        env->ExceptionClear();
+        return;
+    }
+    if(jclass osClass = env->FindClass("android/system/Os")){
+        if(jmethodID environMethod = env->GetStaticMethodID(osClass, "environ", "()[Ljava/lang/String;")){
+            jobjectArray entries = jobjectArray(env->CallStaticObjectMethod(osClass, environMethod));
+            if(!env->ExceptionCheck() && entries){
+                for(jsize i=0, length = env->GetArrayLength(entries); i<length; ++i){
+                    jstring entry = jstring(env->GetObjectArrayElement(entries, i));
+                    if(!entry)
+                        continue;
+                    if(const char* chars = env->GetStringUTFChars(entry, nullptr)){
+                        QByteArray line(chars);
+                        env->ReleaseStringUTFChars(entry, chars);
+                        qsizetype idx = line.indexOf('=');
+                        if(idx>0){
+                            QByteArray name = line.left(idx);
+                            QByteArray value = line.mid(idx+1);
+                            if(!qEnvironmentVariableIsSet(name.constData()) || qgetenv(name.constData())!=value)
+                                qputenv(name.constData(), value);
+                        }
+                    }
+                    env->DeleteLocalRef(entry);
+                }
+            }
+        }
+    }
+    env->ExceptionClear();
+    env->PopLocalFrame(nullptr);
+}
+#endif
+
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *){
+    using namespace RegistryAPI;
+    if(std::atomic<bool>* atm = getJVMLoaded()){
+        if(atm->load())
+            return JNI_VERSION_1_8;
+        atm->store(true);
+    }else{
+        return JNI_VERSION_1_8;
+    }
+    if(std::atomic<JavaVM *>* atm = getJVM()){
+        if(atm->load()!=nullptr)
+            return JNI_VERSION_1_8;
+        atm->store(vm);
+    }else{
+        return JNI_VERSION_1_8;
+    }
+#ifdef Q_OS_ANDROID
+    synchronizeEnvironment(vm);
+#endif
+    return setup(vm);
+}
+
+extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *, void *){
+    DefaultJniEnvironment env{32};
+    shutdown(env, true);
+    if(std::atomic<JavaVM *>* atm = getJVM())
+        atm->store(nullptr);
 }
 
 #ifdef Q_OS_ANDROID

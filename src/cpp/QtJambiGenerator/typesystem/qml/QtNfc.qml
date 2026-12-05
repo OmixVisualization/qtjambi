@@ -46,6 +46,7 @@ TypeSystem{
         target: CodeClass.MetaInfo
         Text{content: "#if defined(Q_OS_ANDROID)\ninitialize_meta_info_QtNfc();\n#endif"}
     }
+
     RequiredLibrary{
         name: "QtDBus"
         mode: RequiredLibrary.ProvideOnly
@@ -53,10 +54,6 @@ TypeSystem{
     
     Rejection{
         className: "RequestIdPrivate"
-    }
-    
-    ObjectType{
-        name: "QNearFieldShareTarget"
     }
     
     ObjectType{

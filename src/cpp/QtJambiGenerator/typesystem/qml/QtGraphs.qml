@@ -35,6 +35,11 @@ TypeSystem{
     qtLibrary: "QtGraphs"
     module: "qtjambi.graphs"
     description: "Provides functionality for visualizing data in 3D as bar, scatter, and surface graphs."
+    // only used by one class
+    RequiredPackage{
+        name: "io.qt.canvaspainter"
+        mode: RequiredPackage.Static
+    }
     Rejection{
         className: "*"
         functionName: "dptr"
@@ -192,34 +197,6 @@ TypeSystem{
     
     ObjectType{
         name: "Q3DInputHandler"
-        ModifyFunction{
-            signature: "mouseMoveEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mousePressEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mouseReleaseEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "wheelEvent(QWheelEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -588,48 +565,6 @@ TypeSystem{
 
         EnumType{
             name: "InputView"
-        }
-        ModifyFunction{
-            signature: "mouseMoveEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mousePressEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mouseReleaseEvent(QMouseEvent *,QPoint)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "mouseDoubleClickEvent(QMouseEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "touchEvent(QTouchEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "wheelEvent(QWheelEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "setScene(Q3DScene *)"
@@ -1126,16 +1061,6 @@ TypeSystem{
         }
     }
     
-    ObjectType{
-        name: "QScatterDataRow"
-        ExtraIncludes{
-            Include{
-                fileName: "hashes.h"
-                location: Include.Local
-            }
-        }
-    }
-    
     ValueType{
         name: "QScatterDataArray"
         ExtraIncludes{
@@ -1312,13 +1237,6 @@ TypeSystem{
     
     ObjectType{
         name: "QTouch3DInputHandler"
-        ModifyFunction{
-            signature: "touchEvent(QTouchEvent *)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -1728,18 +1646,6 @@ template<> QExplicitlySharedDataPointer<QGraphsLinePrivate>::~QExplicitlySharedD
 #endif
 `}
             until: [6,8,0]
-        }
-        since: 6.8
-    }
-
-    ObjectType{
-        name: "QQuickGraphsLineValueType"
-        ModifyFunction{
-            signature: "create(QJSValue)"
-            ModifyArgument{
-                index: 1
-                threadAffinity: true
-            }
         }
         since: 6.8
     }
@@ -2179,7 +2085,7 @@ template<> QExplicitlySharedDataPointer<QGraphsLinePrivate>::~QExplicitlySharedD
 
     ObjectType{
         name: "QCustomSeriesCanvasRenderer"
-        ppCondition: "QT_CONFIG(graphs_2d_high_performance_backend)"
+        ppCondition: "QT_CONFIG(graphs_2d_high_performance_backend) && __has_include(<QtGraphs/qcustomseriescanvasrenderer.h>)"
         unless: "QTJAMBI_NO_HEADER_qcustomseriescanvasrenderer"
         since: [6,12]
     }

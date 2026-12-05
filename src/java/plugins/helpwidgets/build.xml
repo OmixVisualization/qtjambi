@@ -48,7 +48,7 @@
                 <path id="sourcedirs">
                     <pathelement location="${java.srcdir}/plugins/${module-name}"/>
                 </path>
-                <ant antfile="${basedir}/../plugins.xml" inheritrefs="true" target="build-plugin">
+                <ant antfile="${basedir}/../plugins.xml" inheritrefs="true" target="-plugin.build">
                     <property name="module" value="${module-name}"/>
                     <property name="jar.excludes" value=""/>
                     <property name="module.excludes" value=""/>

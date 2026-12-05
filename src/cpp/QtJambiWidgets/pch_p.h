@@ -37,7 +37,6 @@
 #include <QtWidgets/QtWidgets>
 #include "hashes.h"
 #include "utils_p.h"
-#include <QtJambi/Cast>
 
 #endif //defined PCH_P_H
 

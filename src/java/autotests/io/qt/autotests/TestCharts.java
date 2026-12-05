@@ -28,22 +28,20 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.charts.*;
 import io.qt.core.*;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.junit.BeforeClass;
-
+@QtApplication(AppType.QApplication)
 public class TestCharts extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     @Test
     public void testBarSeries() {
@@ -52,7 +50,7 @@ public class TestCharts extends ApplicationInitializer {
     	QBarSeries series = new QBarSeries();
     	QBarSet set = new QBarSet("A");
     	series.append(set);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(set));
+    	assertTrue(General.internalAccess.isCppOwnership(set), "not cpp ownership");
     	assertEquals(series, set.parent());
     	set = new QBarSet("B", initialParent);
     	series.append(set);
@@ -65,11 +63,11 @@ public class TestCharts extends ApplicationInitializer {
     	assertEquals(initialParent, set.parent());
     	series.insert(0, set);
     	assertTrue(set.parent()==series || set.parent()==initialParent);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(set));
+    	assertTrue(General.internalAccess.isCppOwnership(set), "not cpp ownership");
     	chart.addSeries(series);
     	QBarCategoryAxis axis = new QBarCategoryAxis();
     	chart.addAxis(axis, Qt.AlignmentFlag.AlignBottom);
-    	assertTrue(axis.parent()!=null);
+    	assertNotNull(axis.parent());
     	assertEquals(0, series.attachedAxes().size());
     	assertTrue(series.attachAxis(axis));
     	assertEquals(1, series.attachedAxes().size());
@@ -86,7 +84,7 @@ public class TestCharts extends ApplicationInitializer {
     	QPieSeries series = new QPieSeries();
     	QPieSlice set = new QPieSlice("A", 1);
     	series.append(set);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(set));
+    	assertTrue(General.internalAccess.isCppOwnership(set), "not cpp ownership");
     	assertEquals(series, set.parent());
     	set = new QPieSlice("B", 1, initialParent);
     	series.append(set);
@@ -111,7 +109,7 @@ public class TestCharts extends ApplicationInitializer {
     	QBoxPlotSeries series = new QBoxPlotSeries();
     	QBoxSet set = new QBoxSet("A");
     	series.append(set);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(set));
+    	assertTrue(General.internalAccess.isCppOwnership(set), "not cpp ownership");
     	assertEquals(series, set.parent());
     	set = new QBoxSet("B", initialParent);
     	series.append(set);
@@ -137,8 +135,8 @@ public class TestCharts extends ApplicationInitializer {
     	QCandlestickSeries series = new QCandlestickSeries();
     	QCandlestickSet set = new QCandlestickSet(1.0);
     	series.append(set);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(set));
-    	assertEquals(null, set.parent());
+    	assertTrue(General.internalAccess.isCppOwnership(set), "not cpp ownership");
+    	assertNull(set.parent());
     	set = new QCandlestickSet(2.0, initialParent);
     	series.append(set);
     	assertEquals(initialParent, set.parent());
@@ -161,13 +159,12 @@ public class TestCharts extends ApplicationInitializer {
     	QLineSeries lower = new QLineSeries();
     	QLineSeries upper = new QLineSeries();
     	QAreaSeries series = new QAreaSeries(upper, lower);
-    	assertEquals(null, lower.parent());
-    	assertEquals(null, upper.parent());
-    	assertTrue("not java ownership", General.internalAccess.isJavaOwnership(lower));
-    	assertTrue("not java ownership", General.internalAccess.isJavaOwnership(upper));
+    	assertNull(lower.parent());
+    	assertNull(upper.parent());
+    	assertTrue(General.internalAccess.isJavaOwnership(lower), "not java ownership");
+    	assertTrue(General.internalAccess.isJavaOwnership(upper), "not java ownership");
     	assertEquals(lower, series.lowerSeries());
     	series.dispose();
     	assertFalse(lower.isDisposed());
     }
-    
 }

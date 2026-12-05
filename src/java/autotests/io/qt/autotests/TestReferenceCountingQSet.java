@@ -3,7 +3,7 @@ package io.qt.autotests;
 import static io.qt.autotests.generated.MapFactory.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
@@ -13,7 +13,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
 	
 	public static final int COUNT = 10;
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_new_QSet_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -32,7 +32,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
 	    }
@@ -44,10 +44,10 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_new_QSet_QRunnable() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -66,7 +66,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
     	}
@@ -78,10 +78,10 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_new_QSet_QGraphicsItem() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -100,7 +100,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
     	}
@@ -112,10 +112,10 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_cpp_QSet_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -134,7 +134,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
 	    }
@@ -146,10 +146,10 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_cpp_QSet_QRunnable() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -168,7 +168,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
     	}
@@ -180,10 +180,10 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQSet_assign() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	QSet<QWidgetItem> container = new QSet<>(QWidgetItem.class);
@@ -200,7 +200,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
     	{
     		QWidgetItem item = new QWidgetItem(null);
     		General.internalAccess.registerCleaner(item, counter::incrementAndGet);
@@ -214,7 +214,7 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
         container.swap(new QSet<>(QWidgetItem.class));
     	for (int i = 0; i < 50 && counter.get()<COUNT+1; i++) {
             ApplicationInitializer.runGC();
@@ -224,6 +224,6 @@ public class TestReferenceCountingQSet extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
 }

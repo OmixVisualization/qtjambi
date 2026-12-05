@@ -88,11 +88,7 @@ TypeSystem{
             Text{
                 until: 6.7
                 content: String.raw`inline size_t qHash(const QMultiMap<QString, QUrl> &value, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
     QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
     seed = hash(seed, value.keys().size());
     for(const QString& key : value.keys()){
         seed = hash(seed, key);

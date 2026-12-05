@@ -41,9 +41,9 @@
                 <available file="${qtjambi.generator.outputdir}/java/${module}" type="dir"/>
             </and>
         </condition>
-        <antcall inheritrefs="true" target="build.impl"/>
+        <antcall inheritrefs="true" target="-build"/>
     </target>
-    <target name="build.impl" if="build.module">
+    <target name="-build" if="build.module">
         <if>
             <and>
                 <istrue value="${qtjambi-build}"/>
@@ -60,7 +60,7 @@
                         <mkdir dir="${resourcesdir}"/>
                         <trycatch>
                             <try>
-                                <get src="${jsr305.url}" dest="${resourcesdir}/jsr305.jar" verbose="true"/>
+                                <download src="${jsr305.url}" dest="${resourcesdir}/jsr305.jar"/>
                             </try>
                             <catch>
                                 <echo>Unable to download ${jsr305.url}. Defaulting to no-jsr305.</echo>
@@ -78,26 +78,42 @@
                     </not>
                     <then>
                         <mkdir dir="${resourcesdir}"/>
-                        <get src="${kotlin-annotations-jvm.url}" dest="${resourcesdir}/kotlin-annotations-jvm.jar" verbose="true"/>
+                        <trycatch>
+                            <try>
+                                <download src="${kotlin-annotations-jvm.url}" dest="${resourcesdir}/kotlin-annotations-jvm.jar"/>
+                            </try>
+                            <catch>
+                                <echo>Unable to download ${kotlin-annotations-jvm.url}. Defaulting to no-jsr305.</echo>
+                                <property name="qtjambi.no.jsr305" value="true"/>
+                            </catch>
+                        </trycatch>
                     </then>
                 </if>
             </then>
         </if>
-        <delete dir="${java.outdir}/${module}" failonerror="no"/>
-        <condition property="retroversion" value="11" else="8">
-            <istrue value="${java.module.based}"/>
-        </condition>
+        <if>
+            <not>
+                <istrue value="${qtjambi-ide}"/>
+            </not>
+            <then>
+                <delete dir="${java.outdir}/${module}" failonerror="no"/>
+            </then>
+        </if>
 		<condition property="vulkan.excludes" value="" else="io/qt/gui/vulkan/**">
             <available file="${qtjambi.generator.outputdir}/java/${module}/io/qt/gui/vulkan/QVulkanInstance.java" type="file"/>
         </condition>
+        <!-- IDE projects (idea, eclipse): always non-jsr305; the jsr305 variant needs the separate compilation of the
+             nullness classes on the class path (see -module.compile in modules.xml), which one IDE module cannot do -->
         <condition property="jsr305-dir" value="non-jsr305" else="jsr305">
-            <istrue value="${qtjambi.no.jsr305}"/>
+            <or>
+                <istrue value="${qtjambi.no.jsr305}"/>
+                <istrue value="${qtjambi-ide}"/>
+            </or>
         </condition>
         <mkdir dir="${deploymentdir}"/>
         <path id="sourcedirs">
             <pathelement location="${qtjambi.generator.outputdir}/java/${module}"/>
             <pathelement location="${antfile.dir}/main"/>
-            <pathelement location="${antfile.dir}/Retro-JDK${retroversion}"/>
             <pathelement location="${antfile.dir}/${jsr305-dir}"/>
         </path>
         <if>
@@ -133,7 +149,7 @@
                 <extendpath refid="sourcedirs" location="${antfile.dir}/Qt6-longflags"/>
             </then>
         </if>
-        <ant antfile="${basedir}/../modules.xml" inheritrefs="true" target="build-impl">
+        <ant antfile="${basedir}/../modules.xml" inheritrefs="true" target="-module.build">
             <property name="jar.excludes" value="${vulkan.excludes}"/>
             <property name="module.excludes" value="${vulkan.excludes}"/>
         </ant>

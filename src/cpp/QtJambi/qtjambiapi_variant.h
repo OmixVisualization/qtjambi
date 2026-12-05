@@ -32,6 +32,8 @@
 
 #include "global.h"
 
+class QtJambiScope;
+
 namespace QtJambiAPI {
 QTJAMBI_EXPORT QVariant convertJavaObjectToQVariant(JNIEnv *env, jobject java_object);
 QTJAMBI_EXPORT jobject convertQVariantToJavaObject(JNIEnv *env, const QVariant &qt_variant);

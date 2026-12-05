@@ -36,7 +36,7 @@
 #include <QtJambi/QList>
 #include <QtJambi/QStringList>
 #include <QtJambi/ArithmeticCast>
-#include <QtJambi/Cast>
+#include <QtJambiWidgets/Cast>
 
 extern "C" JNIEXPORT jstring JNICALL Java_io_qt_uic_java_WriteClass_getExternalTypeName(JNIEnv *env, jclass, jstring externalName){
     jstring result = nullptr;
@@ -49,17 +49,159 @@ extern "C" JNIEXPORT jstring JNICALL Java_io_qt_uic_java_WriteClass_getExternalT
     return result;
 }
 
-void initialize_meta_info_UIC(){
+// container access factories of the UIC module, injected into metainfo.cpp (see InjectStaticTypeEntry in ui4.qml)
 #if !defined(__GLIBCXX__) || !defined(Q_OS_WIN)
-    using namespace RegistryAPI;
-    using namespace QtJambiPrivate;
-    registerContainerAccessFactory(typeid(QHash<DomWidget*,QString>), NewContainerAccessFunction(&QHashAccess<DomWidget*,QString>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<DomSpacer*,QString>), NewContainerAccessFunction(&QHashAccess<DomSpacer*,QString>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<DomLayout*,QString>), NewContainerAccessFunction(&QHashAccess<DomLayout*,QString>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<DomActionGroup*,QString>), NewContainerAccessFunction(&QHashAccess<DomActionGroup*,QString>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<DomButtonGroup*,QString>), NewContainerAccessFunction(&QHashAccess<DomButtonGroup*,QString>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<DomAction*,QString>), NewContainerAccessFunction(&QHashAccess<DomAction*,QString>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<QString,bool>), NewContainerAccessFunction(&QHashAccess<QString,bool>::newInstance));
-    registerContainerAccessFactory(typeid(QHash<QString,DomProperty*>), NewContainerAccessFunction(&QHashAccess<QString,DomProperty*>::newInstance));
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_DomWidget{
+    &typeid(QHash<DomWidget*,QString>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<DomWidget*,QString>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_DomSpacer{
+    &typeid(QHash<DomSpacer*,QString>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<DomSpacer*,QString>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_DomLayout{
+    &typeid(QHash<DomLayout*,QString>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<DomLayout*,QString>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_DomActionGroup{
+    &typeid(QHash<DomActionGroup*,QString>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<DomActionGroup*,QString>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_DomButtonGroup{
+    &typeid(QHash<DomButtonGroup*,QString>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<DomButtonGroup*,QString>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_DomAction{
+    &typeid(QHash<DomAction*,QString>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<DomAction*,QString>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_QString_bool{
+    &typeid(QHash<QString,bool>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<QString,bool>>
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_UIC_QString_DomProperty{
+    &typeid(QHash<QString,DomProperty*>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QHashAccess<QString,DomProperty*>>
+};
+
 #endif // !defined(__GLIBCXX__) || !defined(Q_OS_WIN)
-}
+

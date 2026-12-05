@@ -46,6 +46,8 @@ TypeSystem{
     LoadTypeSystem{name: "QtQuick";             unless: "QTJAMBI_NO_QUICK"; since: 6.6}
     LoadTypeSystem{name: "QtQuickWidgets";      unless: "QTJAMBI_NO_QUICKWIDGETS"; since: 6.6}
     LoadTypeSystem{name: "QtNetwork";           unless: "QTJAMBI_NO_NETWORK"; since: 6.6}
+    LoadTypeSystem{name: "QtGuiVulkan";         unless: "QTJAMBI_NO_VULKAN"; since: 6.6}
+    LoadTypeSystem{name: "QtGuiRhi";            unless: "QTJAMBI_NO_GUI"; since: 6.6}
     
     ObjectType{
         name: "QtCharts::QAbstractAxis"

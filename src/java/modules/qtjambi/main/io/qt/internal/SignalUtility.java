@@ -31,7 +31,6 @@ package io.qt.internal;
 
 import java.io.Serializable;
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.SerializedLambda;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.AnnotatedElement;
@@ -62,6 +61,7 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import io.qt.InternalAccess;
 import io.qt.NativeAccess;
 import io.qt.NonNull;
 import io.qt.Nullable;
@@ -3780,7 +3780,7 @@ abstract class SignalUtility {
 			Class<?> lambdaClass = AccessUtility.instance.getClass(slotObject);
 			LambdaInfo.MethodInfo methodInfo = ClassAnalyzerUtility.lambdaSlotHandles(lambdaClass);
 			boolean lambdaAnalyzed = false;
-			SerializedLambda serializedLambda;
+			InternalAccess.LambdaDescriptor serializedLambda;
 			if(methodInfo==null) {
 				serializedLambda = ClassAnalyzerUtility.serializeLambdaExpression(slotObject);
 				lambdaAnalyzed = true;
@@ -4068,7 +4068,7 @@ abstract class SignalUtility {
 			Class<?> lambdaClass = AccessUtility.instance.getClass(slotObject);
 			LambdaInfo.MethodInfo methodInfo = ClassAnalyzerUtility.lambdaSlotHandles(lambdaClass);
 			boolean lambdaAnalyzed = false;
-			SerializedLambda serializedLambda;
+			InternalAccess.LambdaDescriptor serializedLambda;
 			if(methodInfo==null) {
 				serializedLambda = ClassAnalyzerUtility.serializeLambdaExpression(slotObject);
 				lambdaAnalyzed = true;
@@ -4225,8 +4225,8 @@ abstract class SignalUtility {
 				}
     		}
     		for(int signalTypeCount = signalTypes().size(); signalTypeCount>=0; --signalTypeCount) {
-	    		for(Method mtd : AccessUtility.instance.getClass(signalObject).getMethods()) {
-	    			if(mtd.getName().equals("emit") 
+	    		for(Method mtd : ClassAnalyzerUtility.getMethods(AccessUtility.instance.getClass(signalObject))) {
+	    			if(mtd.getName().equals("emit")
 	    					&& mtd.getReturnType()==void.class
 	    					&& mtd.getParameterCount()==signalTypeCount) {
 	    				return addConnectionToMethod(signalObject, mtd, null, false, null, connectionType);
@@ -4259,8 +4259,8 @@ abstract class SignalUtility {
     				return result;
     		}
     		for(int signalTypeCount = signalTypes().size(); signalTypeCount>=0; --signalTypeCount) {
-	    		for(Method mtd : AccessUtility.instance.getClass(signalObject).getMethods()) {
-	    			if(mtd.getName().equals("emit") 
+	    		for(Method mtd : ClassAnalyzerUtility.getMethods(AccessUtility.instance.getClass(signalObject))) {
+	    			if(mtd.getName().equals("emit")
 	    					&& mtd.getReturnType()==void.class
 	    					&& mtd.getParameterCount()==signalTypeCount) {
 	    				return removeConnectionToMethod(signalObject, mtd, null, true);
@@ -4282,7 +4282,7 @@ abstract class SignalUtility {
         	Class<?> lambdaClass = AccessUtility.instance.getClass(slotObject);
         	LambdaInfo.MethodInfo methodInfo = ClassAnalyzerUtility.lambdaSlotHandles(lambdaClass);
 			boolean lambdaAnalyzed = false;
-			SerializedLambda serializedLambda;
+			InternalAccess.LambdaDescriptor serializedLambda;
 			if(methodInfo==null) {
 				serializedLambda = ClassAnalyzerUtility.serializeLambdaExpression(slotObject);
 				lambdaAnalyzed = true;
@@ -4379,7 +4379,7 @@ abstract class SignalUtility {
         	Class<?> lambdaClass = AccessUtility.instance.getClass(slotObject);
         	LambdaInfo.MethodInfo methodInfo = ClassAnalyzerUtility.lambdaSlotHandles(lambdaClass);
 			boolean lambdaAnalyzed = false;
-			SerializedLambda serializedLambda;
+			InternalAccess.LambdaDescriptor serializedLambda;
 			if(methodInfo==null) {
 				serializedLambda = ClassAnalyzerUtility.serializeLambdaExpression(slotObject);
 				lambdaAnalyzed = true;
@@ -7254,7 +7254,7 @@ abstract class SignalUtility {
 
 	private static Method findFunctionRecursive(Class<?> cls, String functionName, String argumentTypes[]) {
 		Method result = null;
-		for (Method m : cls.getDeclaredMethods()) {
+		for (Method m : ClassAnalyzerUtility.getDeclaredMethods(cls)) {
 			boolean found;
 			if (!m.getName().equals(functionName))
 				continue;
@@ -7322,7 +7322,7 @@ abstract class SignalUtility {
 
 	private static Method findFunctionRecursive(Class<?> cls, String functionName, Class<?> argumentTypes[]) {
 		Method result = null;
-		for (Method m : cls.getDeclaredMethods()) {
+		for (Method m : ClassAnalyzerUtility.getDeclaredMethods(cls)) {
 			if (m.getName().equals(functionName) && Arrays.deepEquals(argumentTypes, m.getParameterTypes())) {
 				result = m;
 				break;
@@ -7533,9 +7533,9 @@ abstract class SignalUtility {
 					|| SignalUtility.AbstractMultiSignal.class.isAssignableFrom(signalClass)) {
 				while (cls != SignalUtility.AbstractSignal.class
 						&& cls != SignalUtility.AbstractMultiSignal.class) {
-					Method methods[] = cls.getDeclaredMethods();
+					Method methods[] = ClassAnalyzerUtility.getDeclaredMethods(cls);
 					for (Method method : methods) {
-						if (!method.isSynthetic() 
+						if (!method.isSynthetic()
                                 && !method.isBridge() 
                                 && !Modifier.isStatic(method.getModifiers())
                                 && method.getName().equals("emit") && method.getParameterCount()<10) {

@@ -1,0 +1,36 @@
+## Known test failures, read by the test report (ant report, task test-report).
+## Matching results are shown muted as "known" and do not count as problems.
+## The report lists every entry with its number of hits; entries without hits are probably outdated.
+##
+## One entry per line, columns separated by '|':
+##   config-glob | test-glob | message-regex | reason
+##
+##   config-glob    test configuration as <version>/<spec>, spec = osname[-arch][-debug] as the directory
+##                  <version>/test/<spec>, e.g. 6.12.1/windows-arm64, 6.12.1/macos-arm64, 6.12.1/windows-x64-debug;
+##                  '*' and '?' as wildcards
+##   test-glob      <class>.<method>, or <class> for problems of the whole class (crash, timeout,
+##                  failure in @BeforeClass); '*' and '?' as wildcards
+##   message-regex  Java regex searched in exception type, message, stack trace and the test's log
+##                  (for crashes and timeouts the whole class log); empty: any failure;
+##                  alternation '|' without surrounding whitespace (' | ' separates the reason)
+##   reason         shown in the report
+##
+## Examples:
+## */windows-arm64*   | *                                  | prl_gldd          | Parallels GL driver without RDP session
+## */windows-arm64*   | io.qt.autotests.TestTextToSpeech*  | sapi              | SAPI crash in the VM
+
+## android-arm runs armeabi-v7a on the x86 Android 11 emulator (system-images;android-30;google_apis;x86, the
+## only image translating 32 bit ARM). Its libndk_translation 0.2.2 crashes in ExecuteGuest when longjmp returns
+## to the setjmp call of Qt's antialiasing rasterizer (qgrayraster.c, gray_convert_glyph_inner: cell pool overflow,
+## a normal case for larger antialiased paths). The guest pc is in esi of the crash dump; its low 12 bits are those
+## of the return address of that setjmp call in libQt6Gui_armeabi-v7a.so (independent of the load address):
+## Qt 6.12.1 0x28944d, Qt 6.8.3 0x271e4d. Another Qt build: the return addresses of all setjmp calls via
+## llvm-readelf -r (JUMP_SLOT setjmp), the .plt stub loading it and llvm-objdump -d (blx to the stub) + 5.
+## When it faults inside TableOfTables::GetPointer, only ecx holds the low 16 bits of the guest pc; sometimes the
+## translator jumps to address 1 instead (backtrace without ExecuteGuest).
+6.12.*/android-arm | * | (?s)(?:esi|ecx) [0-9a-f]{5}44d\b.*(?:ndk_translation::ExecuteGuest|#00 pc 00000001\s+<unknown>) | ARM translator of the x86 emulator: longjmp into qgrayraster (Qt 6.12.1)
+6.8.*/android-arm  | * | (?s)(?:esi|ecx) [0-9a-f]{5}e4d\b.*(?:ndk_translation::ExecuteGuest|#00 pc 00000001\s+<unknown>) | ARM translator of the x86 emulator: longjmp into qgrayraster (Qt 6.8.3)
+## Second form of the same crash: the translator aborts while looking up the guest pc (ExecuteGuest+284,
+## TableOfTables::GetPointer, mmap fails) instead of faulting at ExecuteGuest+288. The abort dump does not contain
+## the guest pc, but the same test class alternates between both forms from run to run.
+*/android-arm | * | (?s)mmap_posix\.cc:\d+: CHECK failed.*TableOfTables<[^>]*>::GetPointer.*ndk_translation::ExecuteGuest | ARM translator of the x86 emulator: guest pc lookup aborts (same trigger as the qgrayraster longjmp)

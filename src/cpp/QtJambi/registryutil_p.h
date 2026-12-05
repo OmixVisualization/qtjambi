@@ -41,7 +41,6 @@
 
 class SuperTypeInfos;
 
-#define QRecursiveMutexLocker QMutexLocker<QRecursiveMutex>
 #define OptionalBool std::optional<bool>
 jclass getGlobalClassRef(JNIEnv *env, jclass cls, QByteArrayView className = {});
 
@@ -132,6 +131,8 @@ QMetaType registerMetaType(JNIEnv *env, jclass clazz, jboolean isPointer = false
 const QVector<const RegistryAPI::ConstructorInfo>* registeredConstructorInfos(const std::type_info& typeId);
 uint returnScopes(const std::type_info& typeId);
 jclass getArrayClass(JNIEnv *env, jclass cls, int arrayDepth);
+
+std::vector<RegistryAPI::ParameterInfo> getParameterInfo(RegistryAPI::ParameterInfoProviderFn ptip, const QMetaMethod& method);
 
 void registerConverterVariant(JNIEnv *env, const QMetaType& metaType, QByteArrayView qtName, QByteArrayView fullJavaName, jclass clazz, const QMetaType& nativeWrapperType = {});
 
@@ -236,5 +237,211 @@ public:
     jobject javaObject(JNIEnv* env) const;
     inline QObject* qobject() const { return m_qobject; }
 };
+
+namespace QtJambiPrivate{
+
+void registerUnspecificTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
+void registerPrimitiveTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
+void registerEnumTypeInfo(const std::type_info& enumTypeId, const char *qt_name, const char *java_name);
+void registerEnumTypeInfo(const std::type_info& enumTypeId, const char *qt_name, const char *java_name, const std::type_info& flagsTypeId, const char *flags_qt_name, const char *flags_qt_name_alias, const char *flags_java_name);
+void registerValueTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
+void registerTypeInfoSupplier(const std::type_info& typeId, TypeInfoSupplier resolver);
+void registerSizeOfType(const std::type_info& typeId, size_t size, size_t alignment);
+void registerOwnerFunction(const std::type_info& typeId, PtrOwnerFunction ownerFunction);
+
+void registerMetaType(const std::type_info& typeId, const QMetaType& qtMetaType);
+
+typedef void (*AfterRegistrationFunction)(const QtPrivate::QMetaTypeInterface *);
+
+QMetaType registerMetaType( const std::type_info& typeId,
+                                         const std::type_info& nonPointerTypeId,
+                                         const char *typeName,
+                                         QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+                                         QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+                                         QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+                                         QtPrivate::QMetaTypeInterface::DtorFn dtor,
+                                         QtPrivate::QMetaTypeInterface::EqualsFn equals,
+                                         QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
+                                         QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
+                                         QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
+                                         QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn,
+                                         QtPrivate::QMetaTypeInterface::LegacyRegisterOp legacyRegisterOp,
+                                         uint size,
+                                         ushort align,
+                                         int builtInTypeId,
+                                         QMetaType::TypeFlags flags,
+                                         const QMetaObject *metaObject,
+                                         AfterRegistrationFunction afterRegistrationFunction);
+
+template<typename T, size_t N>
+QMetaType registerMetaType(const char (&typeName)[N],
+                                   QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+                                   QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+                                   QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+                                   QtPrivate::QMetaTypeInterface::DtorFn dtor,
+                                   QtPrivate::QMetaTypeInterface::EqualsFn equals,
+                                   QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
+                                   QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
+                                   QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
+                                   QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn
+                    )
+{
+    RegistryAPI::registerOperators<T>();
+    return registerMetaType(typeid(T),
+                              typeid(std::remove_pointer_t<T>),
+                              typeName,
+                              defaultCtr,
+                              copyCtr,
+                              moveCtr,
+                              dtor,
+                              equals,
+                              lessThan,
+                              debugStream,
+                              dataStreamOutFn,
+                              dataStreamInFn,
+                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp,
+                              sizeof(T),
+                              alignof(T),
+                              QtPrivate::BuiltinMetaType<T>::value,
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+                              QMetaType::TypeFlags(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
+#else
+                              QMetaType::TypeFlags(QtPrivate::QMetaTypeForType<T>::flags()),
+#endif
+                              QtPrivate::MetaObjectForType<T>::value(),
+                              [](const QtPrivate::QMetaTypeInterface *){
+                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
+                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
+                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
+                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
+                                    QtPrivate::MetaTypePairHelper<T>::registerConverter();
+                                    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
+                                }
+                            );
+}
+
+template<typename T, bool = QMetaTypeId<T>::Defined>
+struct MetaTypeUtil{
+    template<size_t N>
+    static QMetaType registerMetaType(const char (&typeName)[N]){
+        return QtJambiPrivate::registerMetaType<T,N>(typeName,
+                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
+                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
+                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
+                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
+                                  QtPrivate::QEqualityOperatorForType<T>::equals,
+                                  QtPrivate::QLessThanOperatorForType<T>::lessThan,
+                                  QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
+                                  QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
+                                  QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn);
+    }
+};
+
+template<typename T>
+struct MetaTypeUtil<T,true>{
+    template<size_t N>
+    static QMetaType registerMetaType(const char (&)[N]){
+        RegistryAPI::registerOperators<T>();
+        QMetaType mt(QMetaTypeId<T>::qt_metatype_id());
+        QtJambiPrivate::registerMetaType(typeid(T), mt);
+        return mt;
+    }
+};
+
+template<typename T,size_t N>
+QMetaType registerMetaType(const char (&typeName)[N])
+{
+    return MetaTypeUtil<T>::registerMetaType(typeName);
+}
+
+
+/*
+ * Registrations without registryLock(): the caller has to hold registryLock() for writing
+ * or to have exclusive access to the storage (JNI_OnLoad of QtJambi registers the basic types
+ * before any other thread can access the registry).
+ */
+void registerTypeAliasUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name);
+void registerTypeInfoUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, EntryTypes entryTypes, bool registerJavaToQtType = true);
+void registerContainerTypeInfoUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, const char *java_interface);
+void registerEnumTypeInfoUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, const std::type_info& flagsTypeId, const char *flags_qt_name, const char *flags_qt_name_alias, const char *flags_java_name);
+void registerSizeOfTypeUnlocked(QtJambiStorage* storage, const std::type_info& typeId, size_t size, size_t alignment);
+void registerTypeInfoSupplierUnlocked(QtJambiStorage* storage, const std::type_info& typeId, TypeInfoSupplier resolver);
+void registerOwnerFunctionUnlocked(QtJambiStorage* storage, const std::type_info& typeId, PtrOwnerFunction ownerFunction);
+void registerDeleterUnlocked(QtJambiStorage* storage, const std::type_info& typeId, PtrDeleterFunction deleter);
+void registerHashFunctionUnlocked(QtJambiStorage* storage, const std::type_info& typeId, RegistryAPI::qHashFn hashFunction);
+void registerMetaTypeUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const std::type_info& nonPointerTypeId, const QMetaType& metaType);
+QMetaType registerMetaTypeUnlocked(QtJambiStorage* storage,
+                                   const std::type_info& typeId,
+                                   const std::type_info& nonPointerTypeId,
+                                   const char *typeName,
+                                   QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+                                   QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+                                   QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+                                   QtPrivate::QMetaTypeInterface::DtorFn dtor,
+                                   QtPrivate::QMetaTypeInterface::EqualsFn equals,
+                                   QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
+                                   QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
+                                   QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
+                                   QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn,
+                                   QtPrivate::QMetaTypeInterface::LegacyRegisterOp legacyRegisterOp,
+                                   uint size,
+                                   ushort align,
+                                   int builtInTypeId,
+                                   QMetaType::TypeFlags flags,
+                                   const QMetaObject *metaObject,
+                                   AfterRegistrationFunction afterRegistrationFunction);
+
+// hash function of T, without registryLock()
+template<typename T>
+void registerOperatorsUnlocked(QtJambiStorage* storage){
+    if(RegistryAPI::qHashFn hashFunction = RegistryAPI::Private::hashFunctionOf<T>())
+        registerHashFunctionUnlocked(storage, typeid(T), hashFunction);
+}
+
+// like registerMetaType<T>(typeName), without registryLock()
+template<typename T, size_t N>
+QMetaType registerMetaTypeUnlocked(QtJambiStorage* storage, const char (&typeName)[N]){
+    registerOperatorsUnlocked<T>(storage);
+    if constexpr(QMetaTypeId<T>::Defined){
+        QMetaType metaType(QMetaTypeId<T>::qt_metatype_id());
+        registerMetaTypeUnlocked(storage, typeid(T), typeid(T), metaType);
+        return metaType;
+    }else{
+        return registerMetaTypeUnlocked(storage,
+                              typeid(T),
+                              typeid(std::remove_pointer_t<T>),
+                              typeName,
+                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
+                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
+                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
+                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
+                              QtPrivate::QEqualityOperatorForType<T>::equals,
+                              QtPrivate::QLessThanOperatorForType<T>::lessThan,
+                              QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
+                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
+                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
+                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp,
+                              sizeof(T),
+                              alignof(T),
+                              QtPrivate::BuiltinMetaType<T>::value,
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+                              QMetaType::TypeFlags(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
+#else
+                              QMetaType::TypeFlags(QtPrivate::QMetaTypeForType<T>::flags()),
+#endif
+                              QtPrivate::MetaObjectForType<T>::value(),
+                              [](const QtPrivate::QMetaTypeInterface *){
+                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
+                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
+                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
+                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
+                                    QtPrivate::MetaTypePairHelper<T>::registerConverter();
+                                    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
+                                }
+                            );
+    }
+}
+
+} // namespace QtJambiPrivate
 
 #endif // REGISTRYUTIL_P_H

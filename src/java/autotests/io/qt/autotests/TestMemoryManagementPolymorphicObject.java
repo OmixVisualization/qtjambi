@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorPolymorphicObjectType;
 import io.qt.autotests.generated.PolymorphicObjectType;
@@ -191,8 +191,4 @@ public class TestMemoryManagementPolymorphicObject extends MemoryManagement {
 		}
 		return ref[0];
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementPolymorphicObject.class.getName());
-    }
 }

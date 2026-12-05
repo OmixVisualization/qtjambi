@@ -37,9 +37,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.Nullable;
 import io.qt.QtAsGadget;
@@ -84,12 +84,12 @@ public class TestQml4 extends ApplicationInitializer{
 		QJSEngine engine = new QJSEngine();
 		try {
 			QJSValue value = engine.toScriptValue(5.4);
-			Assert.assertTrue(value.isNumber());
-			Assert.assertEquals(0.000001, 5.4, value.toNumber());
+			Assertions.assertTrue(value.isNumber());
+			Assertions.assertEquals(0.000001, 5.4, value.toNumber());
 			value = engine.toScriptValue(QCoreApplication.instance());
-			Assert.assertTrue(value.isObject());
+			Assertions.assertTrue(value.isObject());
 			QObject result = engine.fromScriptValue(value, QObject.class);
-			Assert.assertEquals(QCoreApplication.instance(), result);
+			Assertions.assertEquals(QCoreApplication.instance(), result);
 		}finally {
 			engine.dispose();
 		}
@@ -126,7 +126,7 @@ public class TestQml4 extends ApplicationInitializer{
 		QtQml.qmlClearTypeRegistrations();
 		Singleton s = new Singleton();
 		int id = QtQml.qmlRegisterSingletonInstance("io.qt.test", 1, 0, "Singleton", s);
-		Assert.assertTrue(id!=-1);
+		Assertions.assertTrue(id!=-1);
 		QByteArray data = new QByteArray("import io.qt.test 1.0\n" + 
 				"import QtQuick 2.0\n" +
 				"Item{\n" + 
@@ -137,19 +137,19 @@ public class TestQml4 extends ApplicationInitializer{
 		try {
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
-			Assert.assertEquals("Hello, world!", root.property("text"));
+			Assertions.assertEquals("Hello, world!", root.property("text"));
 			s.text.setValue("Hello, world?");
-			Assert.assertEquals("Hello, world?", root.property("text"));
+			Assertions.assertEquals("Hello, world?", root.property("text"));
 			QIntProperty iprop = new QIntProperty();
 			iprop.setBinding(()->s.number.value());
-			Assert.assertEquals(8, iprop.value());
-			Assert.assertEquals(8, root.property("number"));
+			Assertions.assertEquals(8, iprop.value());
+			Assertions.assertEquals(8, root.property("number"));
 			s.setNumber(29);
-			Assert.assertEquals(29, iprop.value());
-			Assert.assertEquals(29, root.property("number"));
+			Assertions.assertEquals(29, iprop.value());
+			Assertions.assertEquals(29, root.property("number"));
 		}finally {
 			engine.dispose();
 		}
@@ -160,7 +160,7 @@ public class TestQml4 extends ApplicationInitializer{
 		QtQml.qmlClearTypeRegistrations();
 		QList<Integer> ids = new QList<>(int.class);
 		qmlRegisterTypesAndRevisions("io.qt.test", 1, ids, Singleton.class);
-		Assert.assertTrue(ids.value(0)!=-1);
+		Assertions.assertTrue(ids.value(0)!=-1);
 		QByteArray data = new QByteArray("import io.qt.test 1.0\n" + 
 				"import QtQuick 2.0\n" +
 				"Item{\n" + 
@@ -171,20 +171,20 @@ public class TestQml4 extends ApplicationInitializer{
 		try {
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 			Singleton s = engine.singletonInstance(Singleton.class, ids.value(0));
-			Assert.assertEquals("Hello, world!", root.property("text"));
+			Assertions.assertEquals("Hello, world!", root.property("text"));
 			s.text.setValue("Hello, world?");
-			Assert.assertEquals("Hello, world?", root.property("text"));
+			Assertions.assertEquals("Hello, world?", root.property("text"));
 			QIntProperty iprop = new QIntProperty();
 			iprop.setBinding(()->s.number.value());
-			Assert.assertEquals(8, iprop.value());
-			Assert.assertEquals(8, root.property("number"));
+			Assertions.assertEquals(8, iprop.value());
+			Assertions.assertEquals(8, root.property("number"));
 			s.setNumber(29);
-			Assert.assertEquals(29, iprop.value());
-			Assert.assertEquals(29, root.property("number"));
+			Assertions.assertEquals(29, iprop.value());
+			Assertions.assertEquals(29, root.property("number"));
 		}finally {
 			engine.dispose();
 		}
@@ -193,25 +193,17 @@ public class TestQml4 extends ApplicationInitializer{
 	@Test
     public void run_testSingletonTypeNonQObject() {
 		qmlClearTypeRegistrations();
-		try{
-			QmlTypes.registerType(Singleton3.class, "io.qt.test", 1);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
-		try{
-			qmlRegisterTypesAndRevisions("io.qt.test", 1, Singleton3.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QmlTypes.registerType(Singleton3.class, "io.qt.test", 1));
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> qmlRegisterTypesAndRevisions("io.qt.test", 1, Singleton3.class));
 	}
 	
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	@Test
     public void run_testValueType() {
-		Assume.assumeTrue("Qt version >= 6.4", QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0, "Qt version >= 6.4");
 		qmlClearTypeRegistrations();
 		int id = qmlRegisterType(QmlCreatableValue.class, "io.qt.test", 1, 0, "mval");
-		Assert.assertTrue(id!=-1);
+		Assertions.assertTrue(id!=-1);
 		QByteArray data = new QByteArray("import io.qt.test 1.0\n" + 
 				"import QtQuick 2.0\n" +
 				"Item{\n" + 
@@ -222,20 +214,16 @@ public class TestQml4 extends ApplicationInitializer{
 		try {
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 			Object customValue = root.property("customValue");
-			Assert.assertTrue(customValue instanceof QmlCreatableValue);
+			Assertions.assertInstanceOf(QmlCreatableValue.class, customValue);
 			Object customValues = root.property("customValues");
-			Assert.assertTrue(customValues instanceof QList);
+			Assertions.assertInstanceOf(QList.class, customValues);
 			QList list = (QList)customValues;
-			Assert.assertEquals(0, list.size());
-			try {
-				list.add("");
-				Assert.fail("IllegalArgumentException expected");
-			} catch (IllegalArgumentException e) {
-			}
+			Assertions.assertEquals(0, list.size());
+			Assertions.assertThrows(IllegalArgumentException.class, () -> list.add(""));
 			list.add(new QmlCreatableValue());
 		}finally {
 			engine.dispose();
@@ -837,42 +825,42 @@ public class TestQml4 extends ApplicationInitializer{
 			
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 			ObjectType object = (ObjectType)root.property("object");
-			Assert.assertEquals(new QVector4D(1,2,3,4), object.vector);
-			Assert.assertEquals(ObjectType.SomeEnum.D, object.someEnum);
+			Assertions.assertEquals(new QVector4D(1,2,3,4), object.vector);
+			Assertions.assertEquals(ObjectType.SomeEnum.D, object.someEnum);
 			ObjectType.SomeEnum someEnum = QVariant.convert(root.property("someEnum"), ObjectType.SomeEnum.class);
-			Assert.assertEquals(ObjectType.SomeEnum.D, someEnum);
-			Assert.assertEquals(5, object.customValueType.i);
-			Assert.assertEquals(7.9, object.customValueType.d, 0.0001);
-			Assert.assertEquals("TEST", object.customValueType.s);
+			Assertions.assertEquals(ObjectType.SomeEnum.D, someEnum);
+			Assertions.assertEquals(5, object.customValueType.i);
+			Assertions.assertEquals(7.9, object.customValueType.d, 0.0001);
+			Assertions.assertEquals("TEST", object.customValueType.s);
 			
 		    QMetaObject mo = root.metaObject();
 		    object.setIsNull(false);
 		    QMetaMethod changeObject = mo.method("changeObject");
 		    changeObject.invoke(root);
-			Assert.assertEquals(ObjectType.SomeEnum.B, object.someEnum);
+			Assertions.assertEquals(ObjectType.SomeEnum.B, object.someEnum);
 			someEnum = QVariant.convert(root.property("someEnum"), ObjectType.SomeEnum.class);
-			Assert.assertEquals(ObjectType.SomeEnum.B, someEnum);
-			Assert.assertEquals(6, object.customValueType.i);
-			Assert.assertEquals(3.9, object.customValueType.d, 0.0001);
-			Assert.assertEquals("TEST2", object.customValueType.s);
-			Assert.assertTrue(object.getIsNull());
+			Assertions.assertEquals(ObjectType.SomeEnum.B, someEnum);
+			Assertions.assertEquals(6, object.customValueType.i);
+			Assertions.assertEquals(3.9, object.customValueType.d, 0.0001);
+			Assertions.assertEquals("TEST2", object.customValueType.s);
+			Assertions.assertTrue(object.getIsNull());
 			
 			changeObject = mo.method("changeObject2");
 		    changeObject.invoke(root);
-			Assert.assertEquals(ObjectType.SomeEnum.C, object.someEnum);
+			Assertions.assertEquals(ObjectType.SomeEnum.C, object.someEnum);
 			someEnum = QVariant.convert(root.property("someEnum"), ObjectType.SomeEnum.class);
-			Assert.assertEquals(ObjectType.SomeEnum.C, someEnum);
-			Assert.assertEquals(3, object.customValueType.i);
-			Assert.assertEquals(9.6, object.customValueType.d, 0.0001);
-			Assert.assertEquals("TEST8", object.customValueType.s);
+			Assertions.assertEquals(ObjectType.SomeEnum.C, someEnum);
+			Assertions.assertEquals(3, object.customValueType.i);
+			Assertions.assertEquals(9.6, object.customValueType.d, 0.0001);
+			Assertions.assertEquals("TEST8", object.customValueType.s);
 			
-			Assert.assertEquals(QMetaType.fromType(CustomGadgetType.class), QVariant.fromValue(new CustomGadgetType()).metaType());
-			Assert.assertEquals(QMetaType.fromType(CustomValueType.class), QVariant.fromValue(new CustomValueType()).metaType());
-			Assert.assertTrue(QVariant.fromValue(new ObjectType()).metaType().name().startsWith("JObjectWrapper<"));
+			Assertions.assertEquals(QMetaType.fromType(CustomGadgetType.class), QVariant.fromValue(new CustomGadgetType()).metaType());
+			Assertions.assertEquals(QMetaType.fromType(CustomValueType.class), QVariant.fromValue(new CustomValueType()).metaType());
+			Assertions.assertTrue(QVariant.fromValue(new ObjectType()).metaType().name().startsWith("JObjectWrapper<"));
 	//		QMetaObject.forType(ObjectType.class).properties().forEach(p->System.out.println(p.typeName()+" "+p.name()));
 	//		System.out.println(QMetaType.fromType(java.lang.Runnable.class).flags());
 	//		System.out.println(QMetaObject.forType(Runnable.class).methods());
@@ -925,42 +913,42 @@ public class TestQml4 extends ApplicationInitializer{
 			
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 			ObjectType object = (ObjectType)root.property("object");
-			Assert.assertEquals(new QVector4D(1,2,3,4), object.vector);
-			Assert.assertEquals(ObjectType.SomeEnum.D, object.someEnum);
+			Assertions.assertEquals(new QVector4D(1,2,3,4), object.vector);
+			Assertions.assertEquals(ObjectType.SomeEnum.D, object.someEnum);
 			ObjectType.SomeEnum someEnum = QVariant.convert(root.property("someEnum"), ObjectType.SomeEnum.class);
-			Assert.assertEquals(ObjectType.SomeEnum.D, someEnum);
-			Assert.assertEquals(5, object.autoGadgetValueType.i);
-			Assert.assertEquals(7.9, object.autoGadgetValueType.d, 0.0001);
-			Assert.assertEquals("TEST", object.autoGadgetValueType.s);
+			Assertions.assertEquals(ObjectType.SomeEnum.D, someEnum);
+			Assertions.assertEquals(5, object.autoGadgetValueType.i);
+			Assertions.assertEquals(7.9, object.autoGadgetValueType.d, 0.0001);
+			Assertions.assertEquals("TEST", object.autoGadgetValueType.s);
 			
 			object.setIsNull(false);
 		    QMetaObject mo = root.metaObject();
 		    QMetaMethod changeObject = mo.method("changeObject");
 		    changeObject.invoke(root);
-			Assert.assertEquals(ObjectType.SomeEnum.B, object.someEnum);
+			Assertions.assertEquals(ObjectType.SomeEnum.B, object.someEnum);
 			someEnum = QVariant.convert(root.property("someEnum"), ObjectType.SomeEnum.class);
-			Assert.assertEquals(ObjectType.SomeEnum.B, someEnum);
-			Assert.assertEquals(6, object.autoGadgetValueType.i);
-			Assert.assertEquals(3.9, object.autoGadgetValueType.d, 0.0001);
-			Assert.assertEquals("TEST2", object.autoGadgetValueType.s);
-			Assert.assertTrue(object.getIsNull());
+			Assertions.assertEquals(ObjectType.SomeEnum.B, someEnum);
+			Assertions.assertEquals(6, object.autoGadgetValueType.i);
+			Assertions.assertEquals(3.9, object.autoGadgetValueType.d, 0.0001);
+			Assertions.assertEquals("TEST2", object.autoGadgetValueType.s);
+			Assertions.assertTrue(object.getIsNull());
 			
 			changeObject = mo.method("changeObject2");
 		    changeObject.invoke(root);
-			Assert.assertEquals(ObjectType.SomeEnum.C, object.someEnum);
+			Assertions.assertEquals(ObjectType.SomeEnum.C, object.someEnum);
 			someEnum = QVariant.convert(root.property("someEnum"), ObjectType.SomeEnum.class);
-			Assert.assertEquals(ObjectType.SomeEnum.C, someEnum);
-			Assert.assertEquals(3, object.autoGadgetValueType.i);
-			Assert.assertEquals(9.6, object.autoGadgetValueType.d, 0.0001);
-			Assert.assertEquals("TEST8", object.autoGadgetValueType.s);
+			Assertions.assertEquals(ObjectType.SomeEnum.C, someEnum);
+			Assertions.assertEquals(3, object.autoGadgetValueType.i);
+			Assertions.assertEquals(9.6, object.autoGadgetValueType.d, 0.0001);
+			Assertions.assertEquals("TEST8", object.autoGadgetValueType.s);
 			
-			Assert.assertEquals(QMetaType.fromType(AutoGadgetType.class), QVariant.fromValue(new AutoGadgetType()).metaType());
-			Assert.assertEquals(QMetaType.fromType(AutoGadgetValueType.class), QVariant.fromValue(new AutoGadgetValueType()).metaType());
-			Assert.assertTrue(QVariant.fromValue(new ObjectType()).metaType().name().startsWith("JObjectWrapper<"));
+			Assertions.assertEquals(QMetaType.fromType(AutoGadgetType.class), QVariant.fromValue(new AutoGadgetType()).metaType());
+			Assertions.assertEquals(QMetaType.fromType(AutoGadgetValueType.class), QVariant.fromValue(new AutoGadgetValueType()).metaType());
+			Assertions.assertTrue(QVariant.fromValue(new ObjectType()).metaType().name().startsWith("JObjectWrapper<"));
 	//		QMetaObject.forType(ObjectType.class).properties().forEach(p->System.out.println(p.typeName()+" "+p.name()));
 	//		System.out.println(QMetaType.fromType(java.lang.Runnable.class).flags());
 	//		System.out.println(QMetaObject.forType(Runnable.class).methods());
@@ -972,7 +960,7 @@ public class TestQml4 extends ApplicationInitializer{
 	
 	@Test
     public void testCustomValueType() {
-		Assume.assumeTrue("Qt version >= 6.4", QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0, "Qt version >= 6.4");
 		qmlClearTypeRegistrations();
 		qmlRegisterTypesAndRevisions("io.qt.test", 1, CustomValueType.class);
 	    CustomValueType.instances.clear();
@@ -994,17 +982,17 @@ public class TestQml4 extends ApplicationInitializer{
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
 	//		Assert.assertEquals(0, CustomValueType.instances.size());
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 	//		Assert.assertEquals(4, CustomValueType.instances.size());
 			
 			Object someValueTypeVar = root.property("someValueType");
 	//		Assert.assertEquals(7, CustomValueType.instances.size());
 			CustomValueType someValueType = QVariant.convert(someValueTypeVar, CustomValueType.class);
-			Assert.assertEquals(8, someValueType.i);
-			Assert.assertEquals(2.1, someValueType.d, 0.0001);
-			Assert.assertEquals("TEST3", someValueType.s);
+			Assertions.assertEquals(8, someValueType.i);
+			Assertions.assertEquals(2.1, someValueType.d, 0.0001);
+			Assertions.assertEquals("TEST3", someValueType.s);
 			someValueType = null;
 			someValueTypeVar = null;
 			for(int i=0; i<10; ++i) {
@@ -1022,14 +1010,14 @@ public class TestQml4 extends ApplicationInitializer{
 				}
 				++counter;
 			}
-			Assert.assertEquals(null, root.parent());
-			Assert.assertTrue(alife<=2);
+			Assertions.assertNull(root.parent());
+			Assertions.assertTrue(alife<=2);
 			engine.dispose();
-			Assert.assertEquals(null, component.engine());
-			Assert.assertFalse(component.isDisposed());
+			Assertions.assertNull(component.engine());
+			Assertions.assertFalse(component.isDisposed());
 			component.dispose();
-			Assert.assertEquals(null, root.parent());
-			Assert.assertFalse(root.isDisposed());
+			Assertions.assertNull(root.parent());
+			Assertions.assertFalse(root.isDisposed());
 			root.dispose();
 			
 			for(int i=0; i<10; ++i) {
@@ -1047,7 +1035,7 @@ public class TestQml4 extends ApplicationInitializer{
 				}
 				++counter;
 			}
-			Assert.assertEquals("number of CustomValueType alife after GC", 0, alife);
+			Assertions.assertEquals(0, alife, "number of CustomValueType alife after GC");
 		}finally {
 			engine.dispose();
 		}
@@ -1055,7 +1043,7 @@ public class TestQml4 extends ApplicationInitializer{
 	
 	@Test
     public void testConstructValueType() {
-		Assume.assumeTrue("Qt version >= 6.5", QLibraryInfo.version().compareTo(new QVersionNumber(6,5))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,5))>=0, "Qt version >= 6.5");
 		qmlClearTypeRegistrations();
 	    qmlRegisterType(ConstructValueType.class, "io.qt.test", 1, 0, "constructValueType");
 	    ConstructValueType.instances.clear();
@@ -1077,17 +1065,17 @@ public class TestQml4 extends ApplicationInitializer{
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
 	//		Assert.assertEquals(0, ConstructValueType.instances.size());
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 	//		Assert.assertEquals(4, ConstructValueType.instances.size());
 			
 			Object someValueTypeVar = root.property("someValueType");
 	//		Assert.assertEquals(7, ConstructValueType.instances.size());
 			ConstructValueType someValueType = QVariant.convert(someValueTypeVar, ConstructValueType.class);
-			Assert.assertEquals(8, someValueType.i);
-			Assert.assertEquals(2.1, someValueType.d, 0.0001);
-			Assert.assertEquals("TEST4", someValueType.s);
+			Assertions.assertEquals(8, someValueType.i);
+			Assertions.assertEquals(2.1, someValueType.d, 0.0001);
+			Assertions.assertEquals("TEST4", someValueType.s);
 			someValueType = null;
 			someValueTypeVar = null;
 			for(int i=0; i<10; ++i) {
@@ -1105,14 +1093,14 @@ public class TestQml4 extends ApplicationInitializer{
 				}
 				++counter;
 			}
-			Assert.assertEquals(null, root.parent());
-			Assert.assertTrue(alife<=2);
+			Assertions.assertNull(root.parent());
+			Assertions.assertTrue(alife<=2);
 			engine.dispose();
-			Assert.assertEquals(null, component.engine());
-			Assert.assertFalse(component.isDisposed());
+			Assertions.assertNull(component.engine());
+			Assertions.assertFalse(component.isDisposed());
 			component.dispose();
-			Assert.assertEquals(null, root.parent());
-			Assert.assertFalse(root.isDisposed());
+			Assertions.assertNull(root.parent());
+			Assertions.assertFalse(root.isDisposed());
 			root.dispose();
 			
 			for(int i=0; i<10; ++i) {
@@ -1130,7 +1118,7 @@ public class TestQml4 extends ApplicationInitializer{
 				}
 				++counter;
 			}
-			Assert.assertEquals("number of ConstructValueType alife after GC", 0, alife);
+			Assertions.assertEquals(0, alife, "number of ConstructValueType alife after GC");
 		}finally {
 			engine.dispose();
 		}
@@ -1138,7 +1126,7 @@ public class TestQml4 extends ApplicationInitializer{
 	
 	@Test
     public void testStructuredValueType() {
-		Assume.assumeTrue("Qt version >= 6.5", QLibraryInfo.version().compareTo(new QVersionNumber(6,5))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,5))>=0, "Qt version >= 6.5");
 		qmlClearTypeRegistrations();
 	    qmlRegisterType(StructuredValueType.class, "io.qt.test", 1, 0, "structuredValueType");
 	    StructuredValueType.instances.clear();
@@ -1160,17 +1148,17 @@ public class TestQml4 extends ApplicationInitializer{
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
 	//		Assert.assertEquals(0, StructuredValueType.instances.size());
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 	//		Assert.assertEquals(4, StructuredValueType.instances.size());
 			
 			Object someValueTypeVar = root.property("someValueType");
 	//		Assert.assertEquals(7, StructuredValueType.instances.size());
 			StructuredValueType someValueType = QVariant.convert(someValueTypeVar, StructuredValueType.class);
-			Assert.assertEquals(8, someValueType.i);
-			Assert.assertEquals(2.1, someValueType.d, 0.0001);
-			Assert.assertEquals("TEST5", someValueType.s);
+			Assertions.assertEquals(8, someValueType.i);
+			Assertions.assertEquals(2.1, someValueType.d, 0.0001);
+			Assertions.assertEquals("TEST5", someValueType.s);
 			someValueType = null;
 			someValueTypeVar = null;
 			for(int i=0; i<10; ++i) {
@@ -1188,14 +1176,14 @@ public class TestQml4 extends ApplicationInitializer{
 				}
 				++counter;
 			}
-			Assert.assertEquals(null, root.parent());
-			Assert.assertTrue(alife<=2);
+			Assertions.assertNull(root.parent());
+			Assertions.assertTrue(alife<=2);
 			engine.dispose();
-			Assert.assertEquals(null, component.engine());
-			Assert.assertFalse(component.isDisposed());
+			Assertions.assertNull(component.engine());
+			Assertions.assertFalse(component.isDisposed());
 			component.dispose();
-			Assert.assertEquals(null, root.parent());
-			Assert.assertFalse(root.isDisposed());
+			Assertions.assertNull(root.parent());
+			Assertions.assertFalse(root.isDisposed());
 			root.dispose();
 			
 			for(int i=0; i<10; ++i) {
@@ -1213,7 +1201,7 @@ public class TestQml4 extends ApplicationInitializer{
 				}
 				++counter;
 			}
-			Assert.assertEquals("number of StructuredValueType alife after GC", 0, alife);
+			Assertions.assertEquals(0, alife, "number of StructuredValueType alife after GC");
 		}finally {
 			engine.dispose();
 		}
@@ -1223,7 +1211,7 @@ public class TestQml4 extends ApplicationInitializer{
     public void testAutoGadgetValueType() {
 //		QMetaObject.forType(Singleton.class).properties().forEach(p->System.out.println(p.typeName()+" "+p.name()));
 //		QMetaObject.forType(AutoGadgetValueType.class).properties().forEach(p->System.out.println(p.typeName()+" "+p.name()));
-		Assume.assumeTrue("Qt version >= 6.4", QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0, "Qt version >= 6.4");
 		qmlClearTypeRegistrations();
 	    qmlRegisterType(AutoGadgetValueType.class, "io.qt.test", 1, 0, "autoGadgetValueType");
 		QByteArray data = new QByteArray("import io.qt.test 1.0\n" + 
@@ -1242,14 +1230,14 @@ public class TestQml4 extends ApplicationInitializer{
 			
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 			
 			AutoGadgetValueType someValueType = QVariant.convert(root.property("someValueType"), AutoGadgetValueType.class);
-			Assert.assertEquals(8, someValueType.i);
-			Assert.assertEquals(2.1, someValueType.d, 0.0001);
-			Assert.assertEquals("TEST3", someValueType.s);
+			Assertions.assertEquals(8, someValueType.i);
+			Assertions.assertEquals(2.1, someValueType.d, 0.0001);
+			Assertions.assertEquals("TEST3", someValueType.s);
 		}finally {
 			engine.dispose();
 		}
@@ -1294,11 +1282,11 @@ public class TestQml4 extends ApplicationInitializer{
 			
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
-			Assert.assertTrue(root!=null);
-			Assert.assertTrue(root.property("model") instanceof CustomObject);
+			Assertions.assertNotNull(root);
+			Assertions.assertInstanceOf(CustomObject.class, root.property("model"));
 		}finally {
 			engine.dispose();
 		}
@@ -1306,7 +1294,7 @@ public class TestQml4 extends ApplicationInitializer{
 	
 	@Test
     public void testUncreatableValueType() {
-		Assume.assumeTrue("Qt version >= 6.4", QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0);
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0, "Qt version >= 6.4");
 		qmlClearTypeRegistrations();
 //		try {
 //			qmlRegisterTypesAndRevisions("io.qt.test", 1, DamagedValueType.class);
@@ -1336,12 +1324,12 @@ public class TestQml4 extends ApplicationInitializer{
 			
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, (QUrl)null);
-			Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-			Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+			Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+			Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 			QObject root = component.create();
 			System.out.println(root.property("v"));
 			NotAValueType someValueType = QVariant.convert(root.property("dv"), NotAValueType.class);
-			Assert.assertEquals(null, someValueType);
+			Assertions.assertNull(someValueType);
 		}finally {
 			engine.dispose();
 		}

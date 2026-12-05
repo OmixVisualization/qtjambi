@@ -58,10 +58,18 @@ enum class QtJambiNativeID : jlong;
 #  define QTJAMBI_IN_CONSTRUCTOR_CALL(...)
 #  define QTJAMBI_NATIVE_INSTANCE_METHOD_CALL(...)
 #else
+#include <atomic>
+
 namespace DebugAPI{
 
 QTJAMBI_EXPORT void print(const char *location, const char *file, int line, const char *function);
-class QTJAMBI_EXPORT MethodPrint {
+
+class MethodPrintPrivate;
+
+// Used by the QTJAMBI_*_CALL macros. The class itself is not exported:
+// constructors and destructor are inline, so if method trace is disabled
+// a call costs one load and one branch. Only begin() and end() are exported.
+class MethodPrint {
 public:
     enum Type{
         Disabled,
@@ -72,16 +80,38 @@ public:
         ConstructorCall,
         DestructorCall,
     };
-    MethodPrint(Type callType, const QtJambiShellInterface* shellInterface, const char* method, const char* file, int line, const char *function);
-    MethodPrint(Type callType, const QtJambiShell* shell, const char* method, const char* file, int line, const char *function);
-    MethodPrint(Type callType, QtJambiNativeID nativeID, const char* method, const char* file, int line, const char *function);
-    MethodPrint(Type callType, const char* method, const char* file, int line, const char *function);
-    MethodPrint(Type callType, const void* pointer, const char* method, const char* file, int line, const char *function);
-    ~MethodPrint();
+    inline MethodPrint(Type callType, const QtJambiShellInterface* shellInterface, const char* method, const char* file, int line, const char *function)
+        : d(Q_UNLIKELY(methodTraceState.load(std::memory_order_relaxed)) ? begin(callType, shellInterface, method, file, line, function) : nullptr) {}
+    inline MethodPrint(Type callType, const QtJambiShell* shell, const char* method, const char* file, int line, const char *function)
+        : d(Q_UNLIKELY(methodTraceState.load(std::memory_order_relaxed)) ? begin(callType, shell, method, file, line, function) : nullptr) {}
+    inline MethodPrint(Type callType, QtJambiNativeID nativeID, const char* method, const char* file, int line, const char *function)
+        : d(Q_UNLIKELY(methodTraceState.load(std::memory_order_relaxed)) ? begin(callType, nativeID, method, file, line, function) : nullptr) {}
+    inline MethodPrint(Type callType, const char* method, const char* file, int line, const char *function)
+        : d(Q_UNLIKELY(methodTraceState.load(std::memory_order_relaxed)) ? begin(callType, method, file, line, function) : nullptr) {}
+    inline MethodPrint(Type callType, const void* pointer, const char* method, const char* file, int line, const char *function)
+        : d(Q_UNLIKELY(methodTraceState.load(std::memory_order_relaxed)) ? begin(callType, pointer, method, file, line, function) : nullptr) {}
+    inline ~MethodPrint(){
+        if(Q_UNLIKELY(d))
+            end(d);
+    }
 protected:
-    MethodPrint(class MethodPrintPrivate* d);
+    // QtJambi-internal: defined in debug.cpp and not exported, so only usable by QtJambi's own subclasses.
+    MethodPrint(MethodPrintPrivate* _d);
 private:
-    class MethodPrintPrivate* d;
+    // Out-of-line slow path. Returns nullptr unless method trace is enabled.
+    QTJAMBI_EXPORT static MethodPrintPrivate* begin(Type callType, const QtJambiShellInterface* shellInterface, const char* method, const char* file, int line, const char *function);
+    QTJAMBI_EXPORT static MethodPrintPrivate* begin(Type callType, const QtJambiShell* shell, const char* method, const char* file, int line, const char *function);
+    QTJAMBI_EXPORT static MethodPrintPrivate* begin(Type callType, QtJambiNativeID nativeID, const char* method, const char* file, int line, const char *function);
+    QTJAMBI_EXPORT static MethodPrintPrivate* begin(Type callType, const char* method, const char* file, int line, const char *function);
+    QTJAMBI_EXPORT static MethodPrintPrivate* begin(Type callType, const void* pointer, const char* method, const char* file, int line, const char *function);
+    QTJAMBI_EXPORT static void end(MethodPrintPrivate* d);
+    // true if method trace is enabled.
+    // Set by QtJambi (via MethodPrintPrivate) at startup and by QtUtilities.setMethodLogsEnabled;
+    // read inline by the constructors.
+    QTJAMBI_EXPORT static std::atomic<bool> methodTraceState;
+    friend MethodPrintPrivate;
+    Q_DISABLE_COPY_MOVE(MethodPrint)
+    MethodPrintPrivate* d;
 };
 
 }

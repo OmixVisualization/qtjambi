@@ -30,15 +30,38 @@
 ****************************************************************************/
 
 #include "pch_p.h"
+#include <new>
+#include <type_traits>
+
+// Common test for all non-forced invalidations.
+// Evaluated at invalidation time because Java may take ownership during the call.
+static bool invalidateLinkTest(const QSharedPointer<QtJambiLink>& link){
+    return link
+            && link->ownership() != QtJambiLink::Ownership::Java
+//          && !link->createdByJava()
+            && !link->isShell()
+            && !link->isQObject()
+            // the wrapper of an object reporting its deletion is invalidated on deletion
+            && !link->isDeletionReporting();
+}
+static bool forcedInvalidateLinkTest(const QSharedPointer<QtJambiLink>& link){return !link.isNull();}
+
+// For scope.cpp: invalidation by an already known link.
+void invalidateLink(JNIEnv *env, const QSharedPointer<QtJambiLink>& link, bool forced){
+    if(forced ? forcedInvalidateLinkTest(link) : invalidateLinkTest(link))
+        link->invalidate(env);
+}
+
+// for wrappers created for an argument that is invalidated after use
+void invalidateBorrowedLink(JNIEnv *env, const QSharedPointer<QtJambiLink>& link){
+    if(invalidateLinkTest(link))
+        link->invalidateBorrowed(env);
+}
 
 bool invalidateJavaObject(JNIEnv *env, jobject java_object)
 {
-    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinkForJavaInterface(env, java_object)){
-        if (link->ownership() != QtJambiLink::Ownership::Java
-//              && !link->createdByJava()
-                && !link->isShell()
-                && !link->isQObject()
-            ) {
+    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinkForJavaInterface(env, java_object, false, false)){
+        if (invalidateLinkTest(link)) {
             link->invalidate(env);
         }
         return true;
@@ -78,7 +101,7 @@ bool invalidateCollection(JNIEnv *env, jobject java_collection)
 
 bool forcedInvalidateJavaObject(JNIEnv *env, jobject java_object)
 {
-    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinkForJavaInterface(env, java_object)){
+    if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinkForJavaInterface(env, java_object, false, false)){
         link->invalidate(env);
         return true;
     }
@@ -120,11 +143,7 @@ void InvalidateAfterUse::invalidate(JNIEnv *env, jobject java_object){
 }
 
 void InvalidateAfterUse::invalidate(JNIEnv *env, QtJambiNativeID nativeId){
-    if (QSharedPointer<QtJambiLink> link = QtJambiLink::fromNativeId(nativeId)) {
-        if(!link->isShell() && !link->isQObject()){
-            link->invalidate(env);
-        }
-    }
+    invalidateLink(env, QtJambiLink::fromNativeId(nativeId), false);
 }
 
 void InvalidateAfterUse::forcedInvalidate(JNIEnv *env, jobject java_object){
@@ -137,108 +156,108 @@ void InvalidateAfterUse::forcedInvalidate(JNIEnv *env, QtJambiNativeID nativeId)
     }
 }
 
-struct InvalidateAfterUsePrivate{
-    virtual ~InvalidateAfterUsePrivate();
-};
-
-InvalidateAfterUsePrivate::~InvalidateAfterUsePrivate() = default;
-
 template<typename JObject, bool(INVALIDATE)(JNIEnv*, JObject)>
-struct InvalidateObjectAfterUsePrivate : InvalidateAfterUsePrivate{
-    InvalidateObjectAfterUsePrivate(JNIEnv *env, JObject object)
-        : m_env(env),
-          m_object(object)
+struct InvalidateObjectAfterUsePrivate{
+    InvalidateObjectAfterUsePrivate(JObject object) noexcept
+        : m_object(object)
     {}
-    ~InvalidateObjectAfterUsePrivate() override {
+    void invalidate(JNIEnv *env) noexcept {
         jthrowable exn = nullptr;
-        if(m_env->ExceptionCheck()){
-            exn = m_env->ExceptionOccurred();
-            m_env->ExceptionClear();
+        if(env->ExceptionCheck()){
+            exn = env->ExceptionOccurred();
+            env->ExceptionClear();
         }
         QtJambiExceptionInhibitor __exnHandler;
         try{
-            INVALIDATE(m_env, m_object);
+            INVALIDATE(env, m_object);
         }catch(const JavaException& exn){
             m_object = nullptr;
-            __exnHandler.handle(m_env, exn, nullptr);
+            __exnHandler.handle(env, exn, nullptr);
         } catch (const std::exception& e) {
             qCWarning(DebugAPI::internalCategory, "%s", e.what());
         } catch (...) {
         }
         if(exn){
-            m_env->Throw(exn);
+            env->Throw(exn);
         }
     }
 
-    JNIEnv *m_env;
     JObject m_object;
 };
 
 template<bool(TEST)(const QSharedPointer<QtJambiLink>&)>
-struct InvalidateNativeIDAfterUsePrivate : InvalidateAfterUsePrivate{
-    InvalidateNativeIDAfterUsePrivate(JNIEnv *env, const QSharedPointer<QtJambiLink>& link)
-        : m_env(env),
-        m_link(link)
+struct InvalidateNativeIDAfterUsePrivate{
+    InvalidateNativeIDAfterUsePrivate(const QSharedPointer<QtJambiLink>& link) noexcept
+        : m_link(link)
     {}
-    ~InvalidateNativeIDAfterUsePrivate() override {
+    void invalidate(JNIEnv *env) noexcept {
         QtJambiExceptionInhibitor __exnHandler;
         try{
             QSharedPointer<QtJambiLink> link = m_link.toStrongRef();
             if(TEST(link)){
-                link->invalidate(m_env);
+                link->invalidate(env);
             }
         }catch(const JavaException& exn){
-            __exnHandler.handle(m_env, exn, nullptr);
+            __exnHandler.handle(env, exn, nullptr);
         } catch (const std::exception& e) {
             qCWarning(DebugAPI::internalCategory, "%s", e.what());
         } catch (...) {
         }
     }
-    JNIEnv *m_env;
     QWeakPointer<QtJambiLink> m_link;
 };
 
-static bool invalidateLinkTest(const QSharedPointer<QtJambiLink>& link){return link && !link->isShell() && !link->isQObject();}
-static bool forcedInvalidateLinkTest(const QSharedPointer<QtJambiLink>& link){return !link.isNull();}
 
-AbstractInvalidateAfterUse::AbstractInvalidateAfterUse(InvalidateAfterUsePrivate& _p)
-    : p(&_p)
+template<typename Impl>
+static void cleanupAfterUse(JNIEnv *env, void* storage) noexcept {
+    Impl* impl = std::launder(reinterpret_cast<Impl*>(storage));
+    impl->invalidate(env);
+    impl->~Impl();
+}
+
+template<typename Impl, typename... Args>
+AbstractInvalidateAfterUse::AbstractInvalidateAfterUse(std::in_place_type_t<Impl>, JNIEnv *env, Args&&... args) noexcept
+    : m_env(env),
+      m_cleanup(&cleanupAfterUse<Impl>)
 {
+    static_assert(sizeof(Impl) <= sizeof(m_storage), "m_storage too small");
+    static_assert(alignof(Impl) <= alignof(void*), "m_storage insufficiently aligned");
+    new (m_storage) Impl(std::forward<Args>(args)...);
 }
 
 AbstractInvalidateAfterUse::~AbstractInvalidateAfterUse()
 {
-    delete p;
+    m_cleanup(m_env, m_storage);
 }
 
-InvalidateAfterUse::InvalidateAfterUse(JNIEnv *env, jobject object)
-    : AbstractInvalidateAfterUse(*new InvalidateObjectAfterUsePrivate<jobject,invalidateJavaObject>(env, object))
+InvalidateAfterUse::InvalidateAfterUse(JNIEnv *env, jobject object) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateObjectAfterUsePrivate<jobject,invalidateJavaObject>>, env, object)
 {}
 
-InvalidateAfterUse::InvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId)
-    : AbstractInvalidateAfterUse(*new InvalidateNativeIDAfterUsePrivate<invalidateLinkTest>(env, QtJambiLink::fromNativeId(nativeId)))
+InvalidateAfterUse::InvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateNativeIDAfterUsePrivate<invalidateLinkTest>>, env, QtJambiLink::fromNativeId(nativeId))
 {}
 
-ForcedInvalidateAfterUse::ForcedInvalidateAfterUse(JNIEnv *env, jobject object)
-    : AbstractInvalidateAfterUse(*new InvalidateObjectAfterUsePrivate<jobject,forcedInvalidateJavaObject>(env, object))
+ForcedInvalidateAfterUse::ForcedInvalidateAfterUse(JNIEnv *env, jobject object) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateObjectAfterUsePrivate<jobject,forcedInvalidateJavaObject>>, env, object)
 {}
 
-ForcedInvalidateAfterUse::ForcedInvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId)
-    : AbstractInvalidateAfterUse(*new InvalidateNativeIDAfterUsePrivate<forcedInvalidateLinkTest>(env, QtJambiLink::fromNativeId(nativeId)))
+ForcedInvalidateAfterUse::ForcedInvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateNativeIDAfterUsePrivate<forcedInvalidateLinkTest>>, env, QtJambiLink::fromNativeId(nativeId))
 {}
 
-InvalidateContainerAfterUse::InvalidateContainerAfterUse(JNIEnv *env, jobject object)
-    : AbstractInvalidateAfterUse(*new InvalidateObjectAfterUsePrivate<jobject,invalidateCollection>(env, object))
+InvalidateContainerAfterUse::InvalidateContainerAfterUse(JNIEnv *env, jobject object) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateObjectAfterUsePrivate<jobject,invalidateCollection>>, env, object)
 {}
 
-InvalidateArrayAfterUse::InvalidateArrayAfterUse(JNIEnv *env, jobjectArray object)
-    : AbstractInvalidateAfterUse(*new InvalidateObjectAfterUsePrivate<jobjectArray,invalidateArray>(env, object))
+InvalidateArrayAfterUse::InvalidateArrayAfterUse(JNIEnv *env, jobjectArray object) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateObjectAfterUsePrivate<jobjectArray,invalidateArray>>, env, object)
 {}
 
-ForcedInvalidateContainerAfterUse::ForcedInvalidateContainerAfterUse(JNIEnv *env, jobject object)
-    : AbstractInvalidateAfterUse(*new InvalidateObjectAfterUsePrivate<jobject,forcedInvalidateCollection>(env, object))
+ForcedInvalidateContainerAfterUse::ForcedInvalidateContainerAfterUse(JNIEnv *env, jobject object) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateObjectAfterUsePrivate<jobject,forcedInvalidateCollection>>, env, object)
 {}
 
-ForcedInvalidateArrayAfterUse::ForcedInvalidateArrayAfterUse(JNIEnv *env, jobjectArray object)
-    : AbstractInvalidateAfterUse(*new InvalidateObjectAfterUsePrivate<jobjectArray,forcedInvalidateArray>(env, object))
+ForcedInvalidateArrayAfterUse::ForcedInvalidateArrayAfterUse(JNIEnv *env, jobjectArray object) noexcept
+    : AbstractInvalidateAfterUse(std::in_place_type<InvalidateObjectAfterUsePrivate<jobjectArray,forcedInvalidateArray>>, env, object)
 {}

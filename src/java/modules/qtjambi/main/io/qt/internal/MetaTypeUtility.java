@@ -158,26 +158,39 @@ final class MetaTypeUtility {
 		});
 	}
 
+	/** Whether the four bytes are the header of Java object serialization (magic number and version). */
+	private static boolean isJavaSerializationHeader(int ch1, int ch2, int ch3, int ch4) {
+		short magic = (short)((ch1 << 8) + (ch2 & 0xFF));
+		short version = (short)((ch3 << 8) + (ch4 & 0xFF));
+		return magic==ObjectStreamConstants.STREAM_MAGIC && version==ObjectStreamConstants.STREAM_VERSION;
+	}
+
 	@SuppressWarnings({ "removal" })
 	@NativeAccess
 	private static Object readSerializableJavaObject(final QDataStream s) throws ClassNotFoundException, IOException {
 		Object res = null;
-		boolean isSerialized = true;
-		s.startTransaction();
-		{
+		boolean isSerialized;
+		QIODevice device = s.device();
+		if(device!=null && device.isReadable()) {
+			// Peek at the stream header without a QDataStream transaction: rollbackTransaction() always leaves the
+			// stream in status ReadPastEnd (all following reads fail), and within an outer transaction (e.g.
+			// QtRemoteObjects reading a packet) it does not even restore the read position.
+			QByteArray header = device.peek(4);
+			isSerialized = header.size()==4 && isJavaSerializationHeader(header.at(0), header.at(1), header.at(2), header.at(3));
+		}else {
+			QDataStream.Status status = s.status();
+			s.startTransaction();
 			int ch1 = s.readByte();
-	        int ch2 = s.readByte();
+			int ch2 = s.readByte();
 			int ch3 = s.readByte();
-	        int ch4 = s.readByte();
-	        short magic = (short)((ch1 << 8) + (ch2 & 0xFF));
-	        short version = (short)((ch3 << 8) + (ch4 & 0xFF));
-			if(magic!=ObjectStreamConstants.STREAM_MAGIC
-					|| version!=ObjectStreamConstants.STREAM_VERSION) {
-				isSerialized = false;
-			}
+			int ch4 = s.readByte();
+			s.rollbackTransaction();
+			// rollbackTransaction() sets ReadPastEnd also after successful reads
+			if(status==QDataStream.Status.Ok)
+				s.resetStatus();
+			isSerialized = isJavaSerializationHeader(ch1, ch2, ch3, ch4);
 		}
-		s.rollbackTransaction();
-		
+
 		if(isSerialized) {
 			if(s.device()!=null && s.device().isReadable()) {
 				try (ObjectInputStream in = new ObjectInputStream(QIODevice.toInputStream(s.device()))) {

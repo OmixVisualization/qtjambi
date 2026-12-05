@@ -28,23 +28,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.SmartPointerTest;
 import io.qt.core.QByteArray;
 
+@QtApplication(AppType.QApplication)
 public class TestReturnScope extends ApplicationInitializer {
 
-	public static void main(String args[]) {
-		org.junit.runner.JUnitCore.main(TestReturnScope.class.getName());
-	}
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	@Test
 	public void test() {
@@ -53,8 +45,8 @@ public class TestReturnScope extends ApplicationInitializer {
 				return "TEST";
 			}
 		};
-		Assert.assertEquals(new QByteArray("TEST"), object.returnVirtualString());
-		Assert.assertEquals(new QByteArray("Test2"), object.returnString(()->"Test2"));
+		Assertions.assertEquals(new QByteArray("TEST"), object.returnVirtualString());
+		Assertions.assertEquals(new QByteArray("Test2"), object.returnString(()->"Test2"));
 //		object.
 	}
 }

@@ -30,6 +30,8 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
+LIBS += $$libraryName(QtJambiWidgets)
 
 QT += core gui widgets labsstylekit
 CONFIG+=no_private_qt_headers_warning

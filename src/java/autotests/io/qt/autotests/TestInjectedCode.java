@@ -29,7 +29,14 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -42,7 +49,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -50,12 +57,8 @@ import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestInjectedCode extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     static class IODeviceSubclassSubclass extends IODeviceSubclass {
         public byte buffer[];
@@ -408,7 +411,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleAttributes()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -419,7 +422,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(13, endOffset[0]);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleAttributesDontCrashOnNull()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -428,7 +431,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         AccessibleTextInterfaceSubclass.callAttributes(m, 10, startOffset, endOffset);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleSelection()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -439,7 +442,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(13, endOffset[0]);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleSelectionDontCrashOnNull()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -448,7 +451,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         AccessibleTextInterfaceSubclass.callSelection(m, 10, startOffset, endOffset);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleTextBeforeOffset()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -459,7 +462,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(13, endOffset[0]);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleTextBeforeOffsetDontCrashOnNull()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -468,7 +471,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         AccessibleTextInterfaceSubclass.callTextBeforeOffset(m, 10, QAccessible.TextBoundaryType.CharBoundary, startOffset, endOffset);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleTextAfterOffset()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -479,7 +482,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(13, endOffset[0]);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleTextAfterOffsetDontCrashOnNull()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -488,7 +491,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         AccessibleTextInterfaceSubclass.callTextAfterOffset(m, 10, QAccessible.TextBoundaryType.CharBoundary, startOffset, endOffset);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleTextAtOffset()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -499,7 +502,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(13, endOffset[0]);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAccessibleTextAtOffsetDontCrashOnNull()
     {
         MyAccessibleInterface m = new MyAccessibleInterface();
@@ -508,7 +511,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         AccessibleTextInterfaceSubclass.callTextAtOffset(m, 10, QAccessible.TextBoundaryType.CharBoundary, startOffset, endOffset);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQTextDocumentUndoRedo() {
         QTextDocument textDocument = new QTextDocument();
         textDocument.setPlainText("i have plain text");
@@ -533,7 +536,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         ApplicationInitializer.runGC();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQCborValue__fromCbor() {
     	QByteArray data = new QByteArray();
     	QCborStreamWriter writer = new QCborStreamWriter(data);
@@ -544,7 +547,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertEquals("TEST", result.value.toString());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQCborStreamReader__readByteArray() {
     	QByteArray data = new QByteArray();
     	QCborStreamWriter writer = new QCborStreamWriter(data);
@@ -559,7 +562,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertTrue(reader.enterContainer());
     	assertTrue(reader.isString());
     	QCborStreamReader.StringResult<String> result = reader.readString();
-    	assertTrue(result!=null);
+    	assertNotNull(result);
     	assertEquals(QCborStreamReader.StringResultCode.Ok, result.status());
     	assertEquals("TEST", result.data());
     	assertEquals(QCborError.Code.NoError, reader.lastError().code());
@@ -578,7 +581,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertTrue(reader.leaveContainer());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQCborStreamReader__BigInteger() {
     	QByteArray data = new QByteArray();
     	QCborStreamWriter writer = new QCborStreamWriter(data);
@@ -629,7 +632,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     }
     
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQCborStreamReader__fromByteBuffer() {
     	ByteBuffer data = ByteBuffer.allocateDirect(1024*1024);
     	QIODevice device = QIODevice.fromBuffer(data);
@@ -645,7 +648,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertTrue(reader.enterContainer());
     	assertTrue(reader.isByteArray());
     	QCborStreamReader.StringResult<QByteArray> result = reader.readByteArray();
-    	assertTrue(result!=null);
+    	assertNotNull(result);
     	assertEquals(QCborStreamReader.StringResultCode.Ok, result.status());
     	assertEquals(test, result.data());
     	assertEquals(QCborError.Code.NoError, reader.lastError().code());
@@ -656,7 +659,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertFalse(reader.next());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQLockFile_getLockInfo() {
     	QLockFile lockFile = new QLockFile("qtjambi.lock");
     	lockFile.lock();
@@ -664,7 +667,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	lockFile.unlock();
     	lockFile.removeStaleLockFile();
     	assertEquals(QCoreApplication.applicationPid(), info.pid);
-    	if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android) && !QCoreApplication.applicationFilePath().isEmpty()) {
+    	if(!QCoreApplication.applicationFilePath().isEmpty()) {
 	    	QFileInfo applicationFilePath = new QFileInfo(QCoreApplication.applicationFilePath());
 	    	String fileName = applicationFilePath.fileName();
 	    	if(fileName.endsWith(".exe")) {
@@ -674,7 +677,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	}
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void testTextObjectInterface() {
         QTextDocument document = new QTextDocument();
         QAbstractTextDocumentLayout layout = new QPlainTextDocumentLayout(document);
@@ -695,11 +698,11 @@ public class TestInjectedCode extends ApplicationInitializer {
         layout.registerHandler(QTextFormat.ObjectTypes.UserObject.value()+1, myTextObjectInterface);
         assertEquals(myTextObjectInterface, layout.handlerForObject(QTextFormat.ObjectTypes.UserObject.value()+1));
         layout.unregisterHandler(QTextFormat.ObjectTypes.UserObject.value()+1, myTextObjectInterface);
-        assertEquals(null, layout.handlerForObject(QTextFormat.ObjectTypes.UserObject.value()+1));
+        assertNull(layout.handlerForObject(QTextFormat.ObjectTypes.UserObject.value()+1));
     }
 
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void QStylesItemDelegateInitStyleOption() {
         QStyleOptionViewItem item = new QStyleOptionViewItem();
         StyledItemDelegateSubclass delegate = new StyledItemDelegateSubclass() {
@@ -731,19 +734,19 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void QGraphicsWidget_callInitStyleOption() {
         GraphicsWidgetSubclassSubclass gwss = new GraphicsWidgetSubclassSubclass();
         int ret = GraphicsWidgetSubclass.callInitStyleOption(gwss);
         assertEquals(444, ret);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQJsonDocument__fromJson_error() {
     	QJsonDocument.FromJsonResult result = QJsonDocument.fromJson(new QByteArray("asdasd"));
-    	assertTrue(result!=null);
-    	assertTrue(result.document!=null);
-    	assertTrue(result.error!=null);
+    	assertNotNull(result);
+    	assertNotNull(result.document);
+    	assertNotNull(result.error);
     	assertTrue(result.document.isEmpty());
     	if(QLibraryInfo.version().compareTo(new QVersionNumber(6,9,0))>=0) {
     		assertEquals(QJsonParseError.ParseError.IllegalNumber, result.error.error());
@@ -754,7 +757,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	}
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQJsonDocument__fromJson() {
     	QJsonDocument.FromJsonResult result = QJsonDocument.fromJson(
     			new QJsonDocument(
@@ -763,9 +766,9 @@ public class TestInjectedCode extends ApplicationInitializer {
 					    			new QPair<>("C", new QJsonValue("C"))
 	    			)
     			).toJson());
-    	assertTrue(result!=null);
-    	assertTrue(result.document!=null);
-    	assertTrue(result.error!=null);
+    	assertNotNull(result);
+    	assertNotNull(result.document);
+    	assertNotNull(result.error);
     	assertFalse(result.document.isEmpty());
     	assertTrue(result.document.isObject());
     	assertEquals(QJsonParseError.ParseError.NoError, result.error.error());
@@ -773,7 +776,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     }
 
     @SuppressWarnings("removal")
-    @Test
+    @org.junit.jupiter.api.Test
     @Deprecated
     public void testQClipboard_text() {
         QClipboard clipboard = QApplication.clipboard();
@@ -781,20 +784,18 @@ public class TestInjectedCode extends ApplicationInitializer {
 
         QClipboard.Text text = clipboard.text("html");
         assertEquals("html", text.subtype);
-    	assertTrue(text.text!=null);
+    	assertNotNull(text.text);
         
         text = clipboard.text("plain");
         assertEquals("plain", text.subtype);
-    	assertTrue(text.text!=null);
+    	assertNotNull(text.text);
 
-    	if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
-	    	text = clipboard.text((String)null);
-	        assertEquals("", text.subtype);
-	    	assertTrue(text.text!=null);
-    	}
+    	text = clipboard.text((String)null);
+        assertEquals("", text.subtype);
+    	assertNotNull(text.text);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQImageIOHandlerRead() {
         QImage image = new QImage();
         ImageIOHandlerSubclassSubclass iihss = new ImageIOHandlerSubclassSubclass();
@@ -806,29 +807,29 @@ public class TestInjectedCode extends ApplicationInitializer {
 
         assertEquals(ref2.width(), image.width());
         assertEquals(ref2.height(), image.height());
-        assertTrue(ref2.equals(image));
+		assertEquals(ref2, image);
 
         assertEquals(ref1.width(), iihss.image.width());
         assertEquals(ref1.height(), iihss.image.height());
-        assertTrue(ref1.equals(iihss.image));
+		assertEquals(ref1, iihss.image);
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQWidget_contentsMargins() {
         QWidget w = new QWidget();
 
         w.setContentsMargins(10, 11, 12, 13);
 
         QMargins cm = w.contentsMargins();
-        assertTrue(cm!=null);
+        assertNotNull(cm);
         assertEquals(cm.left(), 10);
         assertEquals(cm.top(), 11);
         assertEquals(cm.right(), 12);
         assertEquals(cm.bottom(), 13);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQGridLayout_getItemPosition() {
         QGridLayout layout = new QGridLayout();
 
@@ -855,7 +856,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         }
     }
 
-    @Test // crashes for unknown reason
+    @org.junit.jupiter.api.Test // crashes for unknown reason
     public void testValidatorFixup() {
         ValidatorSubclassSubclass vss = new ValidatorSubclassSubclass();
 
@@ -881,7 +882,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQShortcutConstructor() {
         QShortcut shortcut = new QShortcut(new QKeySequence("Ctrl+F1"), new QWidget());
         assertEquals("Ctrl+F1", shortcut.key().toString());
@@ -893,7 +894,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQPixmapCacheFind() {
         {
             QPixmap pm = new QPixmap(":io/qt/autotests/svgcards-example.png");
@@ -904,11 +905,11 @@ public class TestInjectedCode extends ApplicationInitializer {
         {
         	//FIX: Warning: QPixmap::operator=: Cannot assign to pixmap during painting
             QPixmap pm = QPixmapCache.find("myPixmap");
-            assertTrue(pm!=null);
+            assertNotNull(pm);
             assertEquals(418, pm.width());
             
             pm = QPixmapCache.find("noSuchPixmap");
-            assertFalse(pm!=null);
+            assertNull(pm);
         }
     }
 
@@ -917,7 +918,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         called = true;
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQMenuAddActionJavaSignal() {
 		AnyClass ac = new AnyClass();
 		ac.myActionTriggered.connect(this::myReceiver);
@@ -930,7 +931,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 		assertTrue(called);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQMenuAddActionJavaSlot() {
         AnyClass ac = new AnyClass();
         ac.myActionTriggered.connect(this::myReceiver);
@@ -943,7 +944,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertTrue(called);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQMenuAddActionCpp() {
         SomeQObject sqo = new SomeQObject();
         QMenu menu = new QMenu();
@@ -961,7 +962,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testInitStyleOption() {
         QStyleOptionButton option = new QStyleOptionButton();
         PushButtonAccessor accessor = new PushButtonAccessor();
@@ -994,7 +995,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }*/
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQGraphicsItemPaint() {
         GraphicsItemSubclassSubclass giss = new GraphicsItemSubclassSubclass();
 
@@ -1011,12 +1012,12 @@ public class TestInjectedCode extends ApplicationInitializer {
 
         assertEquals(new QColor(io.qt.core.Qt.GlobalColor.red).rgba(), image.pixel(2, 2));
         assertEquals(new QColor(io.qt.core.Qt.GlobalColor.green).rgba(), image.pixel(52, 2));
-        assertTrue(w == giss.widget);
-        assertTrue(w == giss.widget());
-        assertTrue(giss.widget instanceof QPushButton);
-        assertTrue(giss.widget() instanceof QPushButton);
-        assertTrue(painter == giss.painter);
-        assertTrue(painter == giss.painter());
+        assertSame(w, giss.widget);
+        assertSame(w, giss.widget());
+        assertInstanceOf(QPushButton.class, giss.widget);
+        assertInstanceOf(QPushButton.class, giss.widget());
+        assertSame(painter, giss.painter);
+        assertSame(painter, giss.painter());
         assertEquals(0.0, giss.option.exposedRect().x(), 0.0);
         assertEquals(1.0, giss.option.exposedRect().y(), 0.0);
         assertEquals(2.0, giss.option.exposedRect().width(), 0.0);
@@ -1027,7 +1028,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(3.0, giss.option().exposedRect().height(), 0.0);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQFontMetricsBoundingRect() {
         QFontMetrics metrics = new QFontMetrics(QApplication.font());
 
@@ -1046,15 +1047,15 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertTrue(wideRect.contains(brect));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQBrushGradient() {
         QBrush brush = new QBrush(new QColor(io.qt.core.Qt.GlobalColor.red));
-        assertEquals(null, brush.gradient());
+        assertNull(brush.gradient());
 
         QGradient gradient = new QLinearGradient(0, 0, 11, 12);
         brush = new QBrush(gradient);
 
-        assertTrue(brush.gradient() != null);
+        assertNotNull(brush.gradient());
         assertEquals(QLinearGradient.class, brush.gradient().getClass());
         QLinearGradient lg = (QLinearGradient) brush.gradient();
         assertEquals(0.0, lg.start().x(), 0.0);
@@ -1065,15 +1066,15 @@ public class TestInjectedCode extends ApplicationInitializer {
         gradient = new QRadialGradient(0, 0, 1);
         brush = new QBrush(gradient);
 
-        assertTrue(brush.gradient() != null);
+        assertNotNull(brush.gradient());
         assertEquals(QRadialGradient.class, brush.gradient().getClass());
         
         brush = new QBrush((QGradient)null);
 
-        assertTrue(brush.gradient() == null);
+        assertNull(brush.gradient());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQImageLoadFromData() {
         QImage img;
         QFile file = new QFile(":io/qt/autotests/svgcards-example.png");
@@ -1114,7 +1115,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(418, img.width());
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQCursorBitmap() {
         QCursor cursor = new QCursor(Qt.CursorShape.CrossCursor);
         assertTrue(cursor.bitmap().isNull());
@@ -1130,10 +1131,10 @@ public class TestInjectedCode extends ApplicationInitializer {
         QImage bmImage = bm.toImage();
         QImage otherImage = cursor.bitmap().toImage();
 
-        assertTrue(bmImage.equals(otherImage));
+		assertEquals(bmImage, otherImage);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQImageConstructedFromStringAndStuff() {
         QImage img = new QImage(":io/qt/autotests/svgcards-example.png", "JPEG");
         assertTrue(img.isNull());  // this assert fails when plugins did not load
@@ -1144,7 +1145,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(418, img.width());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQImageConstructedFromData() {
         QImage img = new QImage(":io/qt/autotests/svgcards-example.png");
 
@@ -1168,7 +1169,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         img3.dispose();
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQTextCursorSelectedTableCells() {
         QTextDocument document = new QTextDocument();
         QTextCursor cursor = new QTextCursor(document);
@@ -1186,7 +1187,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(0, cells.firstRow);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQPixmapSaveLoadIODevice() {
         QBuffer buffer = new QBuffer();
         buffer.open(QIODevice.OpenModeFlag.WriteOnly);
@@ -1213,7 +1214,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         QImage imgSave = pmSave.toImage();
         QImage imgLoad = pmLoad.toImage();
 
-        assertTrue(imgSave.equals(imgLoad));
+		assertEquals(imgSave, imgLoad);
 
         buffer = new QBuffer();
         buffer.open(QIODevice.OpenModeFlag.WriteOnly);
@@ -1230,7 +1231,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(418, pmLoad.width());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQRegionSetRects() {
         QRegion region = new QRegion();
 
@@ -1262,7 +1263,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQPictureData() {
         QTemporaryFile file = setUpPicture();
         assertTrue(file.open(QIODevice.OpenModeFlag.ReadOnly));
@@ -1277,7 +1278,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         verifyQPicture(otherPicture);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQPictureSetDataVirtualCall() {
         QTemporaryFile file = setUpPicture();
         assertTrue(file.open(QIODevice.OpenModeFlag.ReadOnly));
@@ -1292,7 +1293,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         verifyQPicture(pss);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQPictureSetDataNormalCall() {
         QTemporaryFile file = setUpPicture();
 
@@ -1306,7 +1307,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         verifyQPicture(picture);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQPictureLoadFromIODevice() {
         QTemporaryFile file = setUpPicture();
 
@@ -1320,7 +1321,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQDataStreamReadWriteBytes() {
         QByteArray ba = new QByteArray();
 
@@ -1342,7 +1343,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     }
 
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQDataStreamByteArrayConstruction() {
         {
             QByteArray ba = new QByteArray();
@@ -1370,7 +1371,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQBitmapFromData() {
         byte bits[] = { 0x01, 0x02, 0x4, 0x8, 0x10, 0x20, 0x40, (byte) 0x80 };
 
@@ -1387,7 +1388,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQBitmapStringStringConstructor() {
         {
             QBitmap bm = new QBitmap(":io/qt/autotests/svgcards-example.png", "PNG");
@@ -1408,7 +1409,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     }
 
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQBufferRetainBuffer() {
         QBuffer buffer;
         {
@@ -1432,7 +1433,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("KLM", buffer.buffer().toString());
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQBufferUseBuffer() {
         QByteArray ba = new QByteArray("CDE".getBytes());
         QBuffer buffer = new QBuffer(ba);
@@ -1453,7 +1454,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("HIJKLM", buffer.buffer().toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODeviceWriteData() {
         IODeviceSubclassSubclass iodss = new IODeviceSubclassSubclass(128);
 
@@ -1469,7 +1470,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("Evil draws men together", new QByteArray(data).toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODeviceReadLineData() {
         IODeviceSubclassSubclass iodss = new IODeviceSubclassSubclass(128);
 
@@ -1486,7 +1487,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("Confucius say: Don't go outside with wet hair", new QByteArray(data).toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODeviceReadData() {
         IODeviceSubclassSubclass iodss = new IODeviceSubclassSubclass(128);
 
@@ -1503,7 +1504,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("I am a boy", new QByteArray(data).toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODeviceRW() {
         QTemporaryFile file = new QTemporaryFile();
         file.setAutoRemove(true);
@@ -1521,7 +1522,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         }
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testStreamBasedIODeviceRW() {
     	ByteArrayOutputStream out = new ByteArrayOutputStream();
         QIODevice iodevice = QIODevice.fromOutputStream(out);
@@ -1543,7 +1544,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         }
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODevicePeek() {
     	QResource.addClassPath(".");
         // This was ":io/qt/autotests/TestInjectedCode.java" by it is not
@@ -1574,15 +1575,15 @@ public class TestInjectedCode extends ApplicationInitializer {
         file.close();
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODeviceGetByteFail() {
         QIODevice file = new QFile();
 
         Byte b = file.getByte();
-        assertEquals(null, b);
+        assertNull(b);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testIODeviceGetByteSuccess() {
     	QResource.addClassPath(".");
         // This was ":io/qt/autotests/TestInjectedCode.java" by it is not
@@ -1605,7 +1606,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         file.close();
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayStartsWithString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1613,7 +1614,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertFalse(ba.startsWith("heaven"));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArraySetNumOverloads() {
         QByteArray ba = new QByteArray();
 
@@ -1632,7 +1633,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("1.333333e+01", ba3.toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayReplaceString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1642,7 +1643,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("hallo", ba2.toString());
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
     public void testByteArrayPushBackString() {
         QByteArray ba = new QByteArray("hello".getBytes());
 
@@ -1650,7 +1651,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("helloh nice", ba.toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayPushFrontString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1658,7 +1659,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("chello", ba.toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayPrependString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1667,7 +1668,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("chello", ba2.toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayInsert() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1676,7 +1677,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals("helgefyllo", ba.toString());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayFill() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1690,7 +1691,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(ba3.toString(), "bbb");
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayEndsWithString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1698,7 +1699,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertFalse(ba.endsWith("lol"));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayCountString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1707,7 +1708,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(2, ba.count("l"));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayContainsString() {
         QByteArray ba = new QByteArray("hello");
 
@@ -1715,7 +1716,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertTrue(ba.contains("hell"));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayFrombytearray() {
         byte hello[] = new byte[5];
         hello[0] = (byte) 'h';
@@ -1733,7 +1734,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals((byte) 'o', ba.at(4));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArray() {
 		io.qt.core.QByteArray bv = new io.qt.core.QByteArray("Byte\0Array");
 		List<Byte> bytes = new ArrayList<>();
@@ -1779,18 +1780,14 @@ public class TestInjectedCode extends ApplicationInitializer {
 		bv.dispose();
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testByteArrayBuffers() {
     	io.qt.core.QByteArray bv = new io.qt.core.QByteArray();
     	bv.fill((byte)'X', 8);
     	assertEquals("XXXXXXXX", bv.toString());
     	assertEquals(8, bv.size());
     	ByteBuffer rbuffer = bv.data();
-    	try{
-    		rbuffer.put((byte)'A');
-    		Assert.fail("ReadOnlyBufferException expected to be thrown");
-    	} catch (ReadOnlyBufferException e) {
-		}
+    	Assertions.assertThrows(ReadOnlyBufferException.class, () -> rbuffer.put((byte)'A'));
     	assertEquals((byte)'X', rbuffer.get());
     	ByteBuffer wbuffer = General.internalAccess.mutableData(bv);
     	assertEquals(bv.capacity(), wbuffer.capacity());
@@ -1804,35 +1801,32 @@ public class TestInjectedCode extends ApplicationInitializer {
 		} catch (Throwable e1) {
 		}
     	if(att instanceof QByteArray) {
-    		Assert.assertTrue(bv.isSharedWith((QByteArray)att));
+    		Assertions.assertTrue(bv.isSharedWith((QByteArray)att));
     		bv.append((byte)'A');
     		assertEquals("AXXXXXXXA", bv.toString());
     		assertEquals("AXXXXXXX", att.toString());
 	    	bv.dispose();
 			wbuffer.put((byte)'M');
     		assertEquals("AMXXXXXX", att.toString());
+    	}else if(hasNoBufferAttachment()){
+    		// the buffer keeps a copy of bv sharing its data, thus disposing bv does not invalidate the buffer
+	    	bv.dispose();
+			wbuffer.put((byte)'M');
+    		assertEquals((byte)'M', wbuffer.get(1));
     	}else{
 	    	bv.dispose();
-	    	try {
-				wbuffer.put((byte)'M');
-				Assert.fail("BufferOverflowException expected to be thrown");
-			} catch (BufferOverflowException e) {
-			}
+	    	Assertions.assertThrows(BufferOverflowException.class, () -> wbuffer.put((byte)'M'));
     	}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQStringBuffers() {
     	io.qt.core.QString strg = new io.qt.core.QString();
     	strg.fill('X', 8);
     	assertEquals("XXXXXXXX", strg.toString());
     	assertEquals(8, strg.size());
     	CharBuffer rbuffer = strg.data();
-    	try{
-    		rbuffer.put('A');
-    		Assert.fail("ReadOnlyBufferException expected to be thrown");
-    	} catch (ReadOnlyBufferException e) {
-		}
+    	Assertions.assertThrows(ReadOnlyBufferException.class, () -> rbuffer.put('A'));
     	assertEquals('X', rbuffer.get());
     	CharBuffer wbuffer = General.internalAccess.mutableData(strg);
     	assertEquals(strg.capacity(), wbuffer.capacity());
@@ -1846,24 +1840,25 @@ public class TestInjectedCode extends ApplicationInitializer {
 		} catch (Throwable e1) {
 		}
     	if(att instanceof QString) {
-    		Assert.assertTrue(strg.isSharedWith((QString)att));
+    		Assertions.assertTrue(strg.isSharedWith((QString)att));
     		strg.append('A');
     		assertEquals("AXXXXXXXA", strg.toString());
     		assertEquals("AXXXXXXX", att.toString());
 	    	strg.dispose();
 			wbuffer.put('M');
     		assertEquals("AMXXXXXX", att.toString());
+    	}else if(hasNoBufferAttachment()){
+    		// the buffer keeps a copy of strg sharing its data, thus disposing strg does not invalidate the buffer
+	    	strg.dispose();
+			wbuffer.put('M');
+    		assertEquals('M', wbuffer.get(1));
     	}else{
 	    	strg.dispose();
-	    	try {
-				wbuffer.put('M');
-				Assert.fail("BufferOverflowException expected to be thrown");
-			} catch (BufferOverflowException e) {
-			}
+	    	Assertions.assertThrows(BufferOverflowException.class, () -> wbuffer.put('M'));
     	}
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQLocaleToDouble() {
         {
             QLocale locale = new QLocale(QLocale.Language.C);
@@ -1920,7 +1915,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQLocaleToInt() {
         QLocale locale = new QLocale(QLocale.Language.NorwegianBokmal, QLocale.Country.Norway);
 
@@ -1930,7 +1925,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 //        assertEquals(10, locale.toInt("10", 10));
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testNestedOperators() {
         QPoint p = new QPoint(2, 3);
         assertEquals(2, p.x());
@@ -1943,7 +1938,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(4, p.y());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testUnarySelfType() {
         QPoint p = new QPoint(2, 3);
         assertEquals(2, p.x());
@@ -1956,7 +1951,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(9, p.y());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testUnaryOtherType() {
         QPoint p = new QPoint(2, 3);
         assertEquals(2, p.x());
@@ -1969,7 +1964,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(9, p.y());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQDate_WeekNumber() {
         QDate date = new QDate(2000, 1, 1);
 
@@ -1984,7 +1979,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(2003, week.yearNumber);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testOperatorAssignOtherTypeTemplate() {
 //        QDir in = new QDir(":io/qt/");
 //        QDir other = new QDir(":io/qt/examples/");
@@ -2000,7 +1995,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 //        assertEquals(other.absolutePath(), in.absolutePath());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testOperatorAssignSelfTypeTemplate() {
 //        QDate date = new QDate(2006, 11, 30);
 //        QTime time = new QTime(8, 19);
@@ -2039,7 +2034,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 //        assertEquals(19, self.time().minute());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testHashQMatrix2x2() {
     	QMatrix2x2 value = new QMatrix2x2();
     	value.fill(2);
@@ -2052,7 +2047,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertFalse(value3.hashCode()==value.hashCode());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testHashQMatrix4x3() {
     	QMatrix4x3 value = new QMatrix4x3();
     	value.fill(2);
@@ -2065,7 +2060,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertFalse(value3.hashCode()==value.hashCode());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testHashQPainterPath() {
     	QPainterPath value = new QPainterPath();
     	value.moveTo(2,9);
@@ -2083,7 +2078,7 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertEquals(value3.elementAt(1).hashCode(), value.elementAt(1).hashCode());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testHashQAccessibleState() {
     	QAccessible.State value = new QAccessible.State();
     	value.setExtSelectable(true);
@@ -2096,31 +2091,31 @@ public class TestInjectedCode extends ApplicationInitializer {
     	assertFalse(value3.hashCode()==value.hashCode());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQAbstractGraphicsShapeItem_isBlockedByModalPanel() {
     	QGraphicsItem.BlockedByModalPanelInfo info = new QGraphicsEllipseItem(1, 2, 3, 4).isBlockedByModalPanel();
-    	Assert.assertTrue(info!=null);
+    	Assertions.assertNotNull(info);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQGraphicsPixmapItem_isBlockedByModalPanel() {
     	QGraphicsItem.BlockedByModalPanelInfo info = new QGraphicsPixmapItem(new QPixmap(100, 100)).isBlockedByModalPanel();
-    	Assert.assertTrue(info!=null);
+    	Assertions.assertNotNull(info);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQGraphicsLineItem_isBlockedByModalPanel() {
     	QGraphicsItem.BlockedByModalPanelInfo info = new QGraphicsLineItem().isBlockedByModalPanel();
-    	Assert.assertTrue(info!=null);
+    	Assertions.assertNotNull(info);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQGraphicsGroup_isBlockedByModalPanel() {
     	QGraphicsItem.BlockedByModalPanelInfo info = new QGraphicsItemGroup().isBlockedByModalPanel();
-    	Assert.assertTrue(info!=null);
+    	Assertions.assertNotNull(info);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQGraphicsItem_isBlockedByModalPanel() {
     	QGraphicsItem item = new QGraphicsItem.Impl() {
 			@Override
@@ -2133,24 +2128,24 @@ public class TestInjectedCode extends ApplicationInitializer {
 			}
 		};
     	QGraphicsItem.BlockedByModalPanelInfo info = item.isBlockedByModalPanel();
-    	Assert.assertTrue(info!=null);
+    	Assertions.assertNotNull(info);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQSplitter_getRange() {
     	QSplitter edit = new QSplitter();
     	QSplitter.Range range = edit.getRange(0);
-    	Assert.assertTrue(range!=null);
+    	Assertions.assertNotNull(range);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testActionMenu() {
     	QAction action = new QAction((QObject)null);
     	action.setMenu(null);
     	action.menu();
     }
     
-	@Test
+	@org.junit.jupiter.api.Test
     public void testByteArrayView() {
 		io.qt.core.QByteArrayView bv = new io.qt.core.QByteArrayView("ByteArray\0View".getBytes());
 		for(@SuppressWarnings("unused") Byte b : bv) {
@@ -2191,7 +2186,7 @@ public class TestInjectedCode extends ApplicationInitializer {
 		bv.dispose();
 	}
 	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQLineFintersection() {
         QLineF line1 = new QLineF(10, 0, 10, 20);
         QLineF line2 = new QLineF(0, 10, 20, 10);
@@ -2211,7 +2206,7 @@ public class TestInjectedCode extends ApplicationInitializer {
         assertEquals(QLineF.IntersectionType.NoIntersection, line1.intersects(line2, null));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQListBuffers() {
     	io.qt.core.QList<Character> list = new io.qt.core.QList<>(char.class);
     	list.fill('X', 8);
@@ -2236,26 +2231,32 @@ public class TestInjectedCode extends ApplicationInitializer {
 		} catch (Throwable e1) {
 		}
     	if(att instanceof QList) {
-    		Assert.assertTrue(list.isSharedWith((QList<?>)att));
+    		Assertions.assertTrue(list.isSharedWith((QList<?>)att));
     		list.append('A');
     		assertArrayEquals(new Character[] {'A','X','X','X','X','X','X','X','A'}, list.toArray(new Character[list.size()]));
     		assertArrayEquals(new Character[] {'A','X','X','X','X','X','X','X'}, list.toArray(new Character[list.size()]));
 	    	list.dispose();
 			wbuffer.put('M');
 			assertArrayEquals(new Character[] {'A','M','X','X','X','X','X','X'}, list.toArray(new Character[list.size()]));
+    	}else if(hasNoBufferAttachment()){
+    		// the buffer keeps a copy of list sharing its data, thus disposing list does not invalidate the buffer
+	    	list.dispose();
+			wbuffer.put('M');
+    		assertEquals('M', wbuffer.get(1));
     	}else{
 	    	list.dispose();
-	    	try {
-				wbuffer.put('M');
-				Assert.fail("BufferOverflowException expected to be thrown");
-			} catch (BufferOverflowException e) {
-			}
+	    	Assertions.assertThrows(BufferOverflowException.class, () -> wbuffer.put('M'));
     	}
     }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestInjectedCode.class.getName());
+
+    /**
+     * Android's direct buffers have no attachment field. Instead of being truncated when the owning
+     * container is disposed, such a buffer keeps a copy of the container alive (see QtJambiAPI::registerDependency).
+     */
+    private static boolean hasNoBufferAttachment() {
+    	return QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android);
     }
+    
 }
 
 // next line is part of test.. leav it

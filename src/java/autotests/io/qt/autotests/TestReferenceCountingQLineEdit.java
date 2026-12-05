@@ -1,13 +1,13 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertTrue;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QCoreApplication;
@@ -15,13 +15,15 @@ import io.qt.core.QEvent;
 import io.qt.gui.QGuiApplication;
 import io.qt.widgets.QCompleter;
 import io.qt.widgets.QLineEdit;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class TestReferenceCountingQLineEdit extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 	
 	public static final int COUNT = 10;
@@ -46,8 +48,8 @@ public class TestReferenceCountingQLineEdit extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(lineEdit.completer() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(lineEdit.completer());
 	        lineEdit = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -58,7 +60,7 @@ public class TestReferenceCountingQLineEdit extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
     }
 	
 	@Test
@@ -81,8 +83,8 @@ public class TestReferenceCountingQLineEdit extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
-	        assertTrue(lineEdit.completer() == null);
+	        Assertions.assertEquals(1, counter.get());
+	        assertNull(lineEdit.completer());
 		}
 	}
 }

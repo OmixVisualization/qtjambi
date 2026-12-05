@@ -1,9 +1,9 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.TestQml.TestObjectExn2;
 import io.qt.core.QUrl;
@@ -18,7 +18,7 @@ public class TestQml3DCore extends ApplicationInitializer{
 		QQmlAspectEngine component = new QQmlAspectEngine();
 		try {
 			component.setSource(QUrl.fromLocalFile(":io/qt/autotests/qml/TestExn.qml"));
-			Assert.assertFalse("Error expected to be thrown", true);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Error e) {

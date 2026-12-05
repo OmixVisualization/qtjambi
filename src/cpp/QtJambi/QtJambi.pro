@@ -38,13 +38,13 @@ SOURCES += \
     containeraccess_hash.cpp \
     containeraccess_iterator.cpp \
     containeraccess_list.cpp \
+    containeraccess_map.cpp \
     containeraccess_multihash.cpp \
+    containeraccess_multimap.cpp \
     containeraccess_optional.cpp \
     containeraccess_pair.cpp \
     containeraccess_set.cpp \
     containeraccess_span.cpp \
-    containeraccess_map.cpp \
-    containeraccess_multimap.cpp \
     containers.cpp \
     convert.cpp \
     coreapi.cpp \
@@ -55,13 +55,13 @@ SOURCES += \
     fileengine.cpp \
     functionalbase.cpp \
     functionpointer.cpp \
+    functionpointerinvocation.cpp \
     future.cpp \
     java.cpp \
     javaarrays.cpp \
     javabuffers.cpp \
     javainvalidate.cpp \
     javastrings.cpp \
-    jna.cpp \
     jni_deployer.cpp \
     jni_enum.cpp \
     jni_metaobjecttools.cpp \
@@ -77,6 +77,7 @@ SOURCES += \
     messagehandler.cpp \
     metainfo.cpp \
     modelapi.cpp \
+    nativecall.cpp \
     objectdata.cpp \
     paint.cpp \
     plugin.cpp \
@@ -90,12 +91,14 @@ SOURCES += \
     setup.cpp \
     supertypeinfo.cpp \
     thread.cpp \
+    thunkpool.cpp \
     typeentry.cpp \
     typemanager.cpp \
     utils.cpp
 
 HEADERS += \
     androidapi.h \
+    cast_p.h \
     containeraccess.h \
     containeraccess_associative.h \
     containeraccess_export_bytearraylist.h \
@@ -123,6 +126,7 @@ HEADERS += \
     futureapi.h \
     global.h \
     guiapi.h \
+    hashcombine.h \
     java_p.h \
     javaapi.h \
     javaarrays.h \
@@ -134,9 +138,11 @@ HEADERS += \
     jobjectwrapper.h \
     metainfo.h \
     modelapi.h \
+    nativecall_p.h \
     objectdata.h \
     paint.h \
     qmlapi.h \
+    qtjambi_cast.h \
     qtjambi_cast_arithmetic.h \
     qtjambi_cast_array.h \
     qtjambi_cast_buffer.h \
@@ -171,9 +177,8 @@ HEADERS += \
     qtjambiapi_thread.h \
     qtjambiapi_time.h \
     qtjambiapi_variant.h \
-    qtjambimetaobject_p.h \
     qtjambilink_p.h \
-    qtjambi_cast.h \
+    qtjambimetaobject_p.h \
     qtjambishell.h \
     qtjambishell_p.h \
     registryapi.h \
@@ -183,6 +188,8 @@ HEADERS += \
     testapi.h \
     threadapi.h \
     threadutils_p.h \
+    thunkpool_dfp_p.h \
+    thunkpool_p.h \
     typeentry_p.h \
     typemanager_p.h \
     typetests.h \
@@ -195,18 +202,7 @@ CONFIG(debug, debug|release) {
     QTJAMBICONF = release
 }
 
-greaterThan(QT_MAJOR_VERSION, 5):{
-    RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0).qrc
-}else{
-    android:{
-        armeabi-v7a:RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0)-armeabi-v7a.qrc
-        arm64-v8a: RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0)-arm64-v8a.qrc
-        x86: RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0)-x86.qrc
-        x86_64: RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0)-x86_64.qrc
-    }else{
-        RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0).qrc
-    }
-}
+RESOURCES = $$QTJAMBI_PLATFORM_BUILDDIR/QtJambi/functionpointers-$$member(QTJAMBICONF,0).qrc
 QMAKE_RESOURCE_FLAGS += -no-compress
 
 win32-g++* {
@@ -218,22 +214,30 @@ win32-g++* {
 !ios:{
     PRECOMPILED_HEADER = pch_p.h
     CONFIG += precompile_header
+    # thunkpool.cpp includes windows.h with its own NOMINMAX/_WIN32_WINNT settings
+    NO_PCH_SOURCES += thunkpool.cpp
+    # precompile_header.prf compiles NO_PCH_SOURCES with an extra compiler of its own;
+    # also listed in SOURCES the object would be linked twice (multiple definitions)
+    SOURCES -= thunkpool.cpp
 }else{
     HEADERS += pch_p.h
 }
 
 android:LIBS += -landroid
 
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc*:{
+# all non-Apple Unix targets including cross mkspecs (e.g. linux-aarch64-gnu-g++);
+# no_qt_rpath keeps the build machine's Qt library path out of RUNPATH
+unix:!macx:!ios:!android:{
     LIBS += -ldl
+    CONFIG += no_default_rpath no_qt_rpath
     QMAKE_RPATHDIR = $ORIGIN/.
 }
 
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | macx | ios | android | win32-g++* {
+linux-* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | macx | ios | android | win32-g++* {
     QMAKE_CXXFLAGS += -ftemplate-depth=20000
 }
 
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | macx | ios | win32-g++* {
+linux-* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc* | macx | ios | win32-g++* {
 QMAKE_CXXFLAGS += -Wall -fexceptions -fnon-call-exceptions
 }
 

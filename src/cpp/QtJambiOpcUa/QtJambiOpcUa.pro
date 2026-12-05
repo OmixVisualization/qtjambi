@@ -31,4 +31,11 @@
 
 include(../QtJambi/configure.pri)
 
-QT += core network opcua
+QT = core network opcua
+
+HEADERS += \
+    utils_p.h
+
+SOURCES += \
+    utils1.cpp \
+    utils2.cpp

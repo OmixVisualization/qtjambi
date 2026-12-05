@@ -31,20 +31,25 @@ package io.qt.autotests;
 import java.util.List;
 
 import io.qt.bluetooth.QBluetoothAddress;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import io.qt.bluetooth.QBluetoothLocalDevice;
 
 public class TestBluetooth extends ApplicationInitializer{
-	@org.junit.Before
+	@BeforeEach
 	public void setUp() throws Exception {
 		
 	}
 	
-	@org.junit.After
+	@AfterEach
 	public void tearDown() throws Exception {
 		
 	}
 	
-	@org.junit.Test
+	@Test
 	public void test() {
 		QBluetoothLocalDevice localDevice = new QBluetoothLocalDevice();
 		@SuppressWarnings("unused")

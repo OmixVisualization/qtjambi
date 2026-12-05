@@ -774,7 +774,7 @@ final class BundleGenerator {
 								File debugLib = new File(libDir, lib+".debug");
 								if(debugLib.exists())
 									list.add(debugLib);
-							}else if(lib.equals("libGLESv2.dll") || lib.equals("libEGL.dll") || lib.equals("opengl32sw.dll")) {
+							}else if(lib.equals("opengl32sw.dll")) {
 								List<File> list = libraries.computeIfAbsent("gui", arrayListFactory());
 								list.add(new File(binDir, lib));
 							}else if(isMingw && (lib.equals("libstdc++-6.dll") || lib.equals("libwinpthread-1.dll") || lib.equals("libgcc_s_seh-1.dll"))) {
@@ -824,12 +824,6 @@ final class BundleGenerator {
 									list.add(0, new File(binDir, lib));
 								else
 									list.add(new File(binDir, lib));
-							}else if((lib.startsWith("libGLESv2") || lib.startsWith("libEGL")) && lib.endsWith("d.dll")) {
-								String libNoSuffix = lib.substring(0, lib.length()-5);
-								if(new File(binDir, libNoSuffix+"dd.dll").exists())
-									continue;
-								List<File> list = libraries.computeIfAbsent("gui", arrayListFactory());
-								list.add(new File(binDir, lib));
 							}else if((lib.startsWith("av") || lib.startsWith("sw")) && lib.endsWith(".dll")) {
 								List<File> list = libraries.computeIfAbsent("multimedia", arrayListFactory());
 								list.add(new File(binDir, lib));
@@ -874,12 +868,6 @@ final class BundleGenerator {
 								list.add(0, new File(binDir, lib));
 							else
 								list.add(new File(binDir, lib));
-						}else if((lib.startsWith("libGLESv2") || lib.startsWith("libEGL")) && lib.endsWith("d.dll")) {
-							String libNoSuffix = lib.substring(0, lib.length()-5);
-							if(new File(binDir, libNoSuffix+".dll").exists())
-								continue;
-							List<File> list = libraries.computeIfAbsent("gui", arrayListFactory());
-							list.add(new File(binDir, lib));
 						}else if(lib.equals("opengl32sw.dll")) {
 							List<File> list = libraries.computeIfAbsent("gui", arrayListFactory());
 							list.add(new File(binDir, lib));
@@ -1182,8 +1170,10 @@ final class BundleGenerator {
 				boolean _isDebug = isDebug;
 				QVersionNumber _version = version;
 				
+				// progress: one line per finished bundle and every 10 s the bundles still running
+				BundleProgress progress = new BundleProgress(osArchName, libraries.size() + plugins.size() + qmllibs.size());
 				for (Map.Entry<String, List<File>> libPair : libraries.entrySet()) {
-					futures.add(executor.submit(()->{
+					futures.add(executor.submit(progress.track("library " + libPair.getKey(), ()->{
 						Transformer transformer = TransformerFactory.newInstance().newTransformer();
 						transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 						transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
@@ -1262,20 +1252,16 @@ final class BundleGenerator {
 											if(_isDebug || isForceDebugInfo) {
 												File debugSym = new File(libraryFile.getParentFile(), libName+".framework.dSYM");
 												if(debugSym.exists() && debugSym.isFile()) {
-													debugJarFile.putNextEntry(new ZipEntry(libraryFile.getParentFile().getName()+"/"+libName+".framework.dSYM"));
-													Files.copy(debugSym.toPath(), debugJarFile);
-													debugJarFile.closeEntry();
-													Element libraryElement = libDoc.createElement("file");
+													copyEntry(debugJarFile, libraryFile.getParentFile().getName()+"/"+libName+".framework.dSYM", debugSym);
+													Element libraryElement = debugDoc.createElement("file");
 													libraryElement.setAttribute("name", libraryFile.getParentFile().getName()+"/"+libName+".framework.dSYM");
-													debugDoc.getDocumentElement().appendChild(libraryElement);									
+													debugDoc.getDocumentElement().appendChild(libraryElement);								
 												}else if(debugSym.isDirectory()) {
 													copyDirectory(debugSym, libDebugInfoJarFile, libDebugInfoJarFile, libDebugInfoJarFile, libraryFile.getParentFile().getName(), osArchName, _isDebug, isForceDebugInfo, debugInfoDoc, debugInfoDoc);
 												}
 											}
 											String libFilePath = libraryFile.getName()+(_version.majorVersion()==5 ? "/Versions/5" : "/Versions/A");
-											libBundleJarFile.putNextEntry(new ZipEntry(libraryFile.getParentFile().getName()+"/"+libFilePath +"/"+ libName));
-											Files.copy(libFile.toPath(), libBundleJarFile);
-											libBundleJarFile.closeEntry();
+											copyEntry(libBundleJarFile, libraryFile.getParentFile().getName()+"/"+libFilePath +"/"+ libName, libFile);
 											Element libraryElement = libDoc.createElement("library");
 											libraryElement.setAttribute("name", libraryFile.getParentFile().getName()+"/"+libFilePath +"/"+ libName);
 											libDoc.getDocumentElement().appendChild(libraryElement);
@@ -1308,29 +1294,26 @@ final class BundleGenerator {
 										}
 									}else if(osArchName.startsWith("linux-") || osArchName.startsWith("solaris-") || osArchName.contains("bsd-")) {
 										if(!Files.isSymbolicLink(libraryFile.toPath()) && Files.isRegularFile(libraryFile.toPath())) {
-											libBundleJarFile.putNextEntry(new ZipEntry("lib/"+libraryFile.getName()));
 											try {
-												Files.copy(libraryFile.toPath(), libBundleJarFile);
+												copyEntry(libBundleJarFile, "lib/"+libraryFile.getName(), libraryFile);
 											} catch (Exception e) {
 												e.printStackTrace();
 											}
-											libBundleJarFile.closeEntry();
 											Element libraryElement = libDoc.createElement("library");
 											libraryElement.setAttribute("name", "lib/"+libraryFile.getName());
 											libDoc.getDocumentElement().appendChild(libraryElement);
 											String libName = libraryFile.getName();
-											if(libName.endsWith(".so."+_version)) {
+											// not only ".so."+_version: QtWebEngine and QtPdf carry their own version (e.g. libQt6Pdf.so.6.140.0 in Qt 6.12.1)
+											if(libName.matches(".+\\.so\\.\\d+(\\.\\d+)*")) {
 												if(_isDebug || isForceDebugInfo) {
 													String _libName;
-													File debugSym = new File(libraryFile.getParentFile(), _libName = libName.replace(".so."+_version, ".debug"));
+													File debugSym = new File(libraryFile.getParentFile(), _libName = libName.replaceFirst("\\.so\\.\\d+(\\.\\d+)*$", ".debug"));
 													if(!debugSym.exists() && _libName.startsWith("lib")) {
 														_libName = _libName.substring(3);
 														debugSym = new File(libraryFile.getParentFile(), _libName);
 													}
 													if(debugSym.exists()) {
-														debugJarFile.putNextEntry(new ZipEntry("lib/"+debugSym.getName()));
-														Files.copy(debugSym.toPath(), debugJarFile);
-														debugJarFile.closeEntry();
+														copyEntry(debugJarFile, "lib/"+debugSym.getName(), debugSym);
 														libraryElement = debugDoc.createElement("file");
 														libraryElement.setAttribute("name", "lib/"+debugSym.getName());
 														debugDoc.getDocumentElement().appendChild(libraryElement);									
@@ -1364,9 +1347,7 @@ final class BundleGenerator {
 											targetDirName = "lib/x86/";
 											break;
 										}
-										libBundleJarFile.putNextEntry(new ZipEntry(targetDirName + libraryFile.getName()));
-										Files.copy(libraryFile.toPath(), libBundleJarFile);
-										libBundleJarFile.closeEntry();
+										copyEntry(libBundleJarFile, targetDirName + libraryFile.getName(), libraryFile);
 										Element libraryElement = libDoc.createElement("library");
 										libraryElement.setAttribute("name", targetDirName + libraryFile.getName());
 										libDoc.getDocumentElement().appendChild(libraryElement);
@@ -1453,9 +1434,7 @@ final class BundleGenerator {
 											}
 										}
 									}else {
-										libBundleJarFile.putNextEntry(new ZipEntry(libraryFile.getParentFile().getName()+"/"+libraryFile.getName()));
-										Files.copy(libraryFile.toPath(), libBundleJarFile);
-										libBundleJarFile.closeEntry();
+										copyEntry(libBundleJarFile, libraryFile.getParentFile().getName()+"/"+libraryFile.getName(), libraryFile);
 										Element libraryElement = libDoc.createElement("library");
 										libraryElement.setAttribute("name", libraryFile.getParentFile().getName()+"/"+libraryFile.getName());
 										libDoc.getDocumentElement().appendChild(libraryElement);
@@ -1463,18 +1442,14 @@ final class BundleGenerator {
 										if(_isDebug || isForceDebugInfo) {
 											File pdb = new File(libraryFile.getParentFile(), libraryFile.getName().substring(0, libraryFile.getName().length()-3)+"pdb");
 											if(pdb.exists()) {
-												debugJarFile.putNextEntry(new ZipEntry(pdb.getParentFile().getName()+"/"+pdb.getName()));
-												Files.copy(pdb.toPath(), debugJarFile);
-												debugJarFile.closeEntry();
+												copyEntry(debugJarFile, pdb.getParentFile().getName()+"/"+pdb.getName(), pdb);
 												libraryElement = debugDoc.createElement("file");
 												libraryElement.setAttribute("name", pdb.getParentFile().getName()+"/"+pdb.getName());
 												debugDoc.getDocumentElement().appendChild(libraryElement);
 											}else if(_isDebug){
 												pdb = new File(libraryFile.getParentFile(), libraryFile.getName()+".debug");
 												if(pdb.exists()) {
-													debugJarFile.putNextEntry(new ZipEntry(pdb.getParentFile().getName()+"/"+pdb.getName()));
-													Files.copy(pdb.toPath(), debugJarFile);
-													debugJarFile.closeEntry();
+													copyEntry(debugJarFile, pdb.getParentFile().getName()+"/"+pdb.getName(), pdb);
 													libraryElement = debugDoc.createElement("file");
 													libraryElement.setAttribute("name", pdb.getParentFile().getName()+"/"+pdb.getName());
 													debugDoc.getDocumentElement().appendChild(libraryElement);
@@ -1502,9 +1477,7 @@ final class BundleGenerator {
 												exe = new File(libexecDir, "QtWebEngineProcess");
 											}
 											if(exe!=null && exe.exists()) {
-												libBundleJarFile.putNextEntry(new ZipEntry(path+"/"+exe.getName()));
-												Files.copy(exe.toPath(), libBundleJarFile);
-												libBundleJarFile.closeEntry();
+												copyEntry(libBundleJarFile, path+"/"+exe.getName(), exe);
 												Element libraryElement = libDoc.createElement("file");
 												libraryElement.setAttribute("name", path+"/"+exe.getName());
 												if(exe.canExecute())
@@ -1566,9 +1539,7 @@ final class BundleGenerator {
 																if(!pluginFile.getName().endsWith(suffix))
 																	continue;
 															}
-															libBundleJarFile.putNextEntry(new ZipEntry(targetDirName + pluginFile.getName()));
-															Files.copy(pluginFile.toPath(), libBundleJarFile);
-															libBundleJarFile.closeEntry();
+															copyEntry(libBundleJarFile, targetDirName + pluginFile.getName(), pluginFile);
 															Element libraryElement = libDoc.createElement("library");
 															libraryElement.setAttribute("name", targetDirName + pluginFile.getName());
 															libDoc.getDocumentElement().appendChild(libraryElement);
@@ -1633,9 +1604,7 @@ final class BundleGenerator {
 															if(!pluginFile.getName().endsWith(suffix))
 																continue;
 														}
-														libBundleJarFile.putNextEntry(new ZipEntry(targetDirName + pluginFile.getName()));
-														Files.copy(pluginFile.toPath(), libBundleJarFile);
-														libBundleJarFile.closeEntry();
+														copyEntry(libBundleJarFile, targetDirName + pluginFile.getName(), pluginFile);
 														Element libraryElement = libDoc.createElement("library");
 														libraryElement.setAttribute("name", targetDirName + pluginFile.getName());
 														libDoc.getDocumentElement().appendChild(libraryElement);
@@ -1818,7 +1787,7 @@ final class BundleGenerator {
 							if(isEmpty)
 								libBundleFile.delete();
 						return null;
-					}));
+					})));
 				}
 				
 				for (Future<?> future : futures) {
@@ -1831,7 +1800,7 @@ final class BundleGenerator {
 				futures.clear();
 				
 				for (Map.Entry<String, File> libPair : plugins.entrySet()) {
-					futures.add(executor.submit(()->{
+					futures.add(executor.submit(progress.track("plugin " + libPair.getKey(), ()->{
 						Transformer transformer = TransformerFactory.newInstance().newTransformer();
 						transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 						transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
@@ -1902,11 +1871,11 @@ final class BundleGenerator {
 						if(isDEmpty || _isDebug || osArchName.startsWith("android") || osArchName.equals("ios"))
 							libDebugInfoFile.delete();
 						return null;
-					}));
+					})));
 				}
 				
 				for (Map.Entry<String, File> libPair : qmllibs.entrySet()) {
-					futures.add(executor.submit(()->{
+					futures.add(executor.submit(progress.track("qml " + libPair.getKey(), ()->{
 						Transformer transformer = TransformerFactory.newInstance().newTransformer();
 						transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 						transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
@@ -1987,7 +1956,7 @@ final class BundleGenerator {
 						if(isDEmpty || _isDebug || osArchName.startsWith("android") || osArchName.equals("ios"))
 							libDebugInfoFile.delete();
 						return null;
-					}));
+					})));
 				}
 				for (Future<?> future : futures) {
 					try{
@@ -1997,12 +1966,67 @@ final class BundleGenerator {
 					}
 				}
 				executor.shutdown();
+				progress.close();
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
 		}
 	}
 	
+	/**
+	 * Progress of the parallel bundle tasks: a line per finished bundle (count of all, elapsed time) and, every
+	 * 10 seconds, the bundles still being written, so that a long bundle can be told apart from a hanging one.
+	 */
+	private static final class BundleProgress implements AutoCloseable {
+		private final String osArchName;
+		private final int total;
+		private final long start = System.currentTimeMillis();
+		private final java.util.concurrent.atomic.AtomicInteger done = new java.util.concurrent.atomic.AtomicInteger();
+		private final Set<String> running = java.util.concurrent.ConcurrentHashMap.newKeySet();
+		private final Thread reporter;
+
+		BundleProgress(String osArchName, int total) {
+			this.osArchName = osArchName;
+			this.total = total;
+			System.out.println("Bundling " + total + " Qt libraries, plugins and QML modules for " + osArchName);
+			reporter = new Thread(()->{
+				try {
+					while(true) {
+						Thread.sleep(10000);
+						if(!running.isEmpty())
+							System.out.println(String.format("Bundling %1$s: %2$d/%3$d done, %4$s, writing %5$s", osArchName, done.get(), total, elapsed(), new TreeSet<>(running)));
+					}
+				} catch (InterruptedException e) {
+				}
+			}, "qtjambi-bundle-progress");
+			reporter.setDaemon(true);
+			reporter.start();
+		}
+
+		private String elapsed() {
+			long seconds = (System.currentTimeMillis()-start)/1000;
+			return seconds<60 ? seconds + " s" : String.format("%d:%02d min", seconds/60, seconds%60);
+		}
+
+		<T> java.util.concurrent.Callable<T> track(String what, java.util.concurrent.Callable<T> task) {
+			return ()->{
+				running.add(what);
+				try {
+					return task.call();
+				} finally {
+					running.remove(what);
+					System.out.println(String.format("Bundling %1$s: %2$d/%3$d %4$s, %5$s", osArchName, done.incrementAndGet(), total, what, elapsed()));
+				}
+			};
+		}
+
+		@Override
+		public void close() {
+			reporter.interrupt();
+			System.out.println(String.format("Bundling %1$s: %2$d bundles done, %3$s", osArchName, done.get(), elapsed()));
+		}
+	}
+
 	private static void copyQmlPaths(Map<String,File> qmllibs, Iterable<String> paths, JarOutputStream jarFile, JarOutputStream jarUtilFile, JarOutputStream libDebugInfoJarFile, String osArchName, boolean isDebug, boolean isForceDebugInfo, Document libDoc, Document debugInfoDoc) throws IOException {
 		for (String path : paths) {
 			File qmlLib = qmllibs.remove(path);
@@ -2028,26 +2052,31 @@ final class BundleGenerator {
 		if("qml/".equals(path) && "QtQml".equals(dir.getName())) {
 			File qmltypesFile = new File(dir.getParentFile(), "builtins.qmltypes");
 			if(qmltypesFile.exists()) {
-				jarUtilFile.putNextEntry(new ZipEntry(path + qmltypesFile.getName()));
-				Files.copy(qmltypesFile.toPath(), jarUtilFile);
-				jarUtilFile.closeEntry();
+				copyEntry(jarUtilFile, path + qmltypesFile.getName(), qmltypesFile);
 				Element element = libDoc.createElement("file");
-				element.setAttribute("name", path + dir.getName() + "/" + qmltypesFile.getName());
+				// stored next to the QtQml directory (qml/builtins.qmltypes), like in Qt's installation
+				element.setAttribute("name", path + qmltypesFile.getName());
 				libDoc.getDocumentElement().appendChild(element);									
 			}
 			qmltypesFile = new File(dir.getParentFile(), "jsroot.qmltypes");
 			if(qmltypesFile.exists()) {
-				jarUtilFile.putNextEntry(new ZipEntry(path + qmltypesFile.getName()));
-				Files.copy(qmltypesFile.toPath(), jarUtilFile);
-				jarUtilFile.closeEntry();
+				copyEntry(jarUtilFile, path + qmltypesFile.getName(), qmltypesFile);
 				Element element = libDoc.createElement("file");
-				element.setAttribute("name", path + dir.getName() + "/" + qmltypesFile.getName());
+				// stored next to the QtQml directory (qml/builtins.qmltypes), like in Qt's installation
+				element.setAttribute("name", path + qmltypesFile.getName());
 				libDoc.getDocumentElement().appendChild(element);									
 			}
 		}
+		// Qt installs static QML plugins (e.g. Qt.labs.assetdownloader) together with their link artifacts:
+		// .lib/.a, .prl and object files in objects-<config> directories. They are only used to link Qt statically
+		// and are never loaded at runtime, so they are not bundled.
+		String qmlCheckPath = path + dir.getName() + "/";
+		boolean isQmlDir = qmlCheckPath.startsWith("qml/") || qmlCheckPath.contains("/qml/");
 		for(File file : dir.listFiles()) {
 			JarOutputStream targetJarFile = jarUtilFile;
 			Document targetDoc = libDoc;
+			if(isQmlDir && isStaticLinkArtifact(file))
+				continue;
 			if(file.isDirectory()) {
 				if(noSubdirs)
 					continue;
@@ -2159,28 +2188,116 @@ final class BundleGenerator {
 					if(file.getName().endsWith(".debug.bin") != isDebug)
 						continue;
 				}
+				// QtWebEngine ships its resource packs twice (e.g. qtwebengine_devtools_resources.pak and
+				// qtwebengine_devtools_resources.debug.pak); each configuration only uses its own variant.
+				if(file.getName().startsWith("qtwebengine") && file.getName().endsWith(".pak")) {
+					if(file.getName().endsWith(".debug.pak") != isDebug)
+						continue;
+				}
 				Element element;
 				if(isLibrary) {
 					element = libDoc.createElement("library");
 					element.setAttribute("name", targetDirName + file.getName());
-					jarFile.putNextEntry(new ZipEntry(targetDirName + file.getName()));
-					Files.copy(file.toPath(), jarFile);
-					jarFile.closeEntry();
+					copyEntry(jarFile, targetDirName + file.getName(), file);
 					libDoc.getDocumentElement().appendChild(element);									
 				}else {
 					element = targetDoc.createElement("file");
 					element.setAttribute("name", targetDirName + file.getName());
 					if(osArchName.equals("macos") && file.getName().equals("QtWebEngineProcess"))
 						element.setAttribute("executable", "true");
-					targetJarFile.putNextEntry(new ZipEntry(targetDirName + file.getName()));
-					Files.copy(file.toPath(), targetJarFile);
-					targetJarFile.closeEntry();
+					copyEntry(targetJarFile, targetDirName + file.getName(), file);
 					targetDoc.getDocumentElement().appendChild(element);									
 				}
 			}
 		}
 	}
 	
+	/** Entries at least this large are compressed with the fastest level (deflate time dominates bundle generation). */
+	private static final long FAST_COMPRESSION_THRESHOLD = 32L*1024*1024;
+	/** Size of the sample used to detect files that do not compress. */
+	private static final int COMPRESSIBILITY_SAMPLE = 1024*1024;
+
+	/**
+	 * Writes file as entry name into jar.
+	 * Files that hardly compress (already compressed data, e.g. resource packs) are stored uncompressed,
+	 * which also saves inflating at runtime. Very large files are deflated with the fastest level.
+	 */
+	private static void copyEntry(JarOutputStream jar, String name, File file) throws IOException {
+		long size = file.length();
+		ZipEntry entry = new ZipEntry(name);
+		if(size>=4096 && !isCompressible(file)) {
+			java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+			byte[] buffer = new byte[1<<16];
+			try(java.io.InputStream in = Files.newInputStream(file.toPath())){
+				int n;
+				while((n = in.read(buffer))>0)
+					crc.update(buffer, 0, n);
+			}
+			entry.setMethod(ZipEntry.STORED);
+			entry.setSize(size);
+			entry.setCompressedSize(size);
+			entry.setCrc(crc.getValue());
+			jar.putNextEntry(entry);
+			Files.copy(file.toPath(), jar);
+			jar.closeEntry();
+		}else if(size>=FAST_COMPRESSION_THRESHOLD) {
+			jar.setLevel(java.util.zip.Deflater.BEST_SPEED);
+			try {
+				jar.putNextEntry(entry);
+				Files.copy(file.toPath(), jar);
+				jar.closeEntry();
+			}finally {
+				jar.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION);
+			}
+		}else {
+			jar.putNextEntry(entry);
+			Files.copy(file.toPath(), jar);
+			jar.closeEntry();
+		}
+	}
+
+	/**
+	 * Deflates samples from the beginning, the middle and the end of the file with the fastest level.
+	 * A file is considered incompressible only if every sample saves less than 5%
+	 * (executables mix compressible code with incompressible embedded data).
+	 */
+	private static boolean isCompressible(File file) throws IOException {
+		long size = file.length();
+		int sampleSize = (int)Math.min(size, COMPRESSIBILITY_SAMPLE/4);
+		byte[] sample = new byte[sampleSize];
+		byte[] out = new byte[1<<16];
+		try(java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file, "r")){
+			for(long position : new long[]{0, (size-sampleSize)/2, size-sampleSize}) {
+				raf.seek(position);
+				raf.readFully(sample);
+				java.util.zip.Deflater deflater = new java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED, true);
+				try {
+					deflater.setInput(sample);
+					deflater.finish();
+					long compressed = 0;
+					while(!deflater.finished())
+						compressed += deflater.deflate(out);
+					if(compressed < sampleSize * 0.95)
+						return true;
+				}finally {
+					deflater.end();
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Link artifacts of static QML plugins: objects-* directories with object files, static libraries and qmake .prl files.
+	 */
+	private static boolean isStaticLinkArtifact(File file) {
+		String name = file.getName();
+		if(file.isDirectory())
+			return name.startsWith("objects-");
+		return name.endsWith(".lib") || name.endsWith(".a") || name.endsWith(".prl")
+				|| name.endsWith(".obj") || name.endsWith(".o");
+	}
+
 	private static <K,V> Function<K, ArrayList<V>> arrayListFactory(){
 		return key->new ArrayList<>();
 	}

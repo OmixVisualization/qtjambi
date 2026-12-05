@@ -33,36 +33,9 @@
 #include <qglobal.h>
 QT_WARNING_DISABLE_DEPRECATED
 
-#include <QtCore/QIODevice>
-#include <QtCore/QFuture>
-#include <QtCore/QModelRoleData>
-#if QT_VERSION >= QT_VERSION_CHECK(6,3,0)
-#include <QtCore/QOperatingSystemVersion>
-#endif
-#include <QtCore/QtEndian>
-#include <QtCore/QVariant>
-#include <QtCore/QCalendar>
-#include <QtJambi/QtJambiAPI>
-#include <QtJambi/CoreAPI>
-#include <QtJambi/RegistryAPI>
-#include <QtJambi/ThreadAPI>
-#include <QtJambi/JObjectWrapper>
-#include <QtJambi/FunctionPointer>
-#include <QtJambi/StringAPI>
-#include <QtJambi/BufferAPI>
-#include <QtJambi/ArrayAPI>
-#include <QtJambi/ArithmeticCast>
-#include <QtJambi/Template1Cast>
-#include <QtJambi/ContainerCast>
-#include <QtJambi/Template2Cast>
-#include <QtJambi/QNativeEvent>
-#include <QtJambi/QMap>
-#include <QtJambi/QHash>
 #include "future_p.h"
-#include "utils_p.h"
-#include "utils.h"
-#include "hashes.h"
 #include "iterators_p.h"
+#include <QtJambi/HashCombine>
 #include <QtCore/private/qcoreapplication_p.h>
 #include <QtCore/private/qthread_p.h>
 #include <QtCore/private/qobject_p.h>
@@ -86,7 +59,36 @@ QT_WARNING_DISABLE_DEPRECATED
 #include <windows.h>
 #endif
 
-#include <QtJambi/Cast>
+#include <QtJambi/QtJambiAPI>
+#include <QtJambi/CoreAPI>
+#include <QtJambi/RegistryAPI>
+#include <QtJambi/ThreadAPI>
+#include <QtJambi/JObjectWrapper>
+#include <QtJambi/FunctionPointer>
+#include <QtJambi/StringAPI>
+#include <QtJambi/BufferAPI>
+#include <QtJambi/ArrayAPI>
+#include <QtJambi/ArithmeticCast>
+#include <QtJambi/Template1Cast>
+#include <QtJambi/ContainerCast>
+#include <QtJambi/Template2Cast>
+#include <QtJambi/QNativeEvent>
+#include <QtJambi/QMap>
+#include <QtJambi/QHash>
+#include <QtJambi/ModelCast>
+#include <QtJambi/FutureCast>
+#include <QtJambi/TimeCast>
+#include <QtJambi/QList>
+#include <QtJambi/QSpan>
+#include <QtJambi/QSet>
+#include <QtJambi/QMultiMap>
+#include <QtJambi/QMultiHash>
+#include <QtJambi/QPair>
+#include <QtJambi/QStringList>
+#include <QtJambi/QByteArrayList>
+#include <QtJambi/QObjectList>
+#include <QtJambi/QVariantList>
+#include "qtjambi_cast.h"
 
 QT_WARNING_DISABLE_GCC("-Wfloat-equal")
 QT_WARNING_DISABLE_CLANG("-Wfloat-equal")
@@ -127,7 +129,7 @@ struct qtjambi_jobject_template1_cast<forward,
 
 } // namespace QtJambiPrivate
 
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QCalendar_unspecified__(JNIEnv *, jclass){
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QCalendar_unspecified(JNIEnv *, jclass){
     return jint(QCalendar::Unspecified);
 }
 
@@ -142,7 +144,11 @@ inline size_t qHash(const QVariant& v, size_t seed = 0){
     return result;
 }
 
-extern "C" JNIEXPORT size_t JNICALL Java_io_qt_core_QtGlobal_qHash(JNIEnv * env, jclass, jobject object, size_t seed){
+// The Java side declares the hashes and seeds as long: jlong here, not size_t, which has only 32 bit on
+// 32 bit platforms (Android arm, x86), where the return value would get garbage in its upper half and the
+// arguments after the seed would be shifted. The hash itself stays a size_t (zero-extended to long).
+extern "C" JNIEXPORT jlong JNICALL Java_io_qt_core_QtGlobal_qHash(JNIEnv * env, jclass, jobject object, jlong _seed){
+    size_t seed = size_t(_seed);
     QVariant v = qtjambi_cast<QVariant>(env, object);
     size_t result = 0;
     try{
@@ -150,15 +156,12 @@ extern "C" JNIEXPORT size_t JNICALL Java_io_qt_core_QtGlobal_qHash(JNIEnv * env,
     }catch(const std::invalid_argument&){
         JavaException::raiseUnsupportedOperationException(env, qPrintable(QStringLiteral("No qHash() found for type %1.").arg(QtJambiAPI::getObjectClassName(env, object)).replace('$', '.')) QTJAMBI_STACKTRACEINFO );
     }
-    return result;
+    return jlong(result);
 }
 
-extern "C" JNIEXPORT size_t JNICALL Java_io_qt_core_QtGlobal_qHashMulti(JNIEnv * env, jclass, size_t seed, jobjectArray objects){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+extern "C" JNIEXPORT jlong JNICALL Java_io_qt_core_QtGlobal_qHashMulti(JNIEnv * env, jclass, jlong _seed, jobjectArray objects){
+    size_t seed = size_t(_seed);
+    HASHCOMBINE(hash,seed);
     jobject object;
     for(jsize i=0, length = env->GetArrayLength(objects); i<length;  ++i){
         object = env->GetObjectArrayElement(objects, i);
@@ -169,15 +172,12 @@ extern "C" JNIEXPORT size_t JNICALL Java_io_qt_core_QtGlobal_qHashMulti(JNIEnv *
             JavaException::raiseUnsupportedOperationException(env, qPrintable(QStringLiteral("No qHash() found for type %1.").arg(QtJambiAPI::getObjectClassName(env, object)).replace('$', '.')) QTJAMBI_STACKTRACEINFO );
         }
     }
-    return seed;
+    return jlong(seed);
 }
 
-extern "C" JNIEXPORT size_t JNICALL Java_io_qt_core_QtGlobal_qHashMultiCommutative(JNIEnv * env, jclass, size_t seed, jobjectArray objects){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
+extern "C" JNIEXPORT jlong JNICALL Java_io_qt_core_QtGlobal_qHashMultiCommutative(JNIEnv * env, jclass, jlong _seed, jobjectArray objects){
+    size_t seed = size_t(_seed);
+    HASHCOMBINE(hash,seed,Commutative);
     jobject object;
     for(jsize i=0, length = env->GetArrayLength(objects); i<length;  ++i){
         object = env->GetObjectArrayElement(objects, i);
@@ -188,7 +188,7 @@ extern "C" JNIEXPORT size_t JNICALL Java_io_qt_core_QtGlobal_qHashMultiCommutati
             JavaException::raiseUnsupportedOperationException(env, qPrintable(QStringLiteral("No qHash() found for type %1.").arg(QtJambiAPI::getObjectClassName(env, object)).replace('$', '.')) QTJAMBI_STACKTRACEINFO );
         }
     }
-    return seed;
+    return jlong(seed);
 }
 
 extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QString_toUtf8(JNIEnv *__jni_env, jclass, jobject string){
@@ -4109,7 +4109,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QAbstractPropertyAlias_initial
 }
 
 // QPropertyChangeHandler::QPropertyChangeHandler()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QPropertyChangeHandler_initialize_1native__Lio_qt_core_QPropertyChangeHandler_2(JNIEnv *__jni_env, jclass __jni_class, jobject __jni_object){
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QPropertyChangeHandler_initialize_1native(JNIEnv *__jni_env, jclass __jni_class, jobject __jni_object){
     QTJAMBI_NATIVE_METHOD_CALL("QPropertyChangeHandler::QPropertyChangeHandler()")
     QTJAMBI_TRY{
         QtJambiShell::initialize(__jni_env, __jni_class, __jni_object, &__qt_construct_QPropertyChangeHandler, sizeof_QPropertyObserver_shell(), alignof_QPropertyObserver_shell(), typeid(QPropertyChangeHandler<void(*)()>), 0, true, &__qt_delete_QPropertyObserver, nullptr, nullptr);
@@ -4118,7 +4118,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QPropertyChangeHandler_initial
     }QTJAMBI_TRY_END
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QPropertyNotifier_initialize_1native__Lio_qt_core_QPropertyNotifier_2(JNIEnv *__jni_env, jclass __jni_class, jobject __jni_object){
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QPropertyNotifier_initialize_1native(JNIEnv *__jni_env, jclass __jni_class, jobject __jni_object){
     QTJAMBI_NATIVE_METHOD_CALL("QPropertyNotifier::QPropertyNotifier()")
     QTJAMBI_TRY{
 #if QT_VERSION >= QT_VERSION_CHECK(6,2,0)
@@ -4531,7 +4531,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_io_qt_core_QByteArrayView_initialize_1na
     return argument[1].j;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QByteArrayView_purgeBuffer__J(JNIEnv * __jni_env, jclass, jlong pointer){
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QByteArrayView_purgeBuffer(JNIEnv * __jni_env, jclass, jlong pointer){
     QTJAMBI_TRY{
         PersistentJBufferConstData* bufferData = reinterpret_cast<PersistentJBufferConstData*>(pointer);
         delete bufferData;
@@ -4575,7 +4575,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_io_qt_core_QByteArrayView_initialize_1na
     return argument[1].j;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QByteArrayView_purgeString__J(JNIEnv * __jni_env, jclass, jlong pointer){
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QByteArrayView_purgeString(JNIEnv * __jni_env, jclass, jlong pointer){
     QTJAMBI_TRY{
         PersistentJ2CStringBuffer* bufferData = reinterpret_cast<PersistentJ2CStringBuffer*>(pointer);
         delete bufferData;
@@ -4621,7 +4621,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_io_qt_core_QByteArrayView_initialize_1na
     return argument[3].j;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QByteArrayView_purgeBytes__J(JNIEnv * __jni_env, jclass, jlong pointer){
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QByteArrayView_purgeBytes(JNIEnv * __jni_env, jclass, jlong pointer){
     QTJAMBI_TRY{
         PersistentJConstByteArrayPointer* bufferData = reinterpret_cast<PersistentJConstByteArrayPointer*>(pointer);
         delete bufferData;
@@ -4690,7 +4690,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_nativeinterface_QAndroidApp
 #endif //QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
 
 
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QFunctionPointer_invoke_1native__Lio_qt_QtObjectInterface_2Ljava_lang_Object_2_3Ljava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QFunctionPointer_invoke_1native
 (JNIEnv * __jni_env, jclass, jobject __this,
  jobject returnType,
  jobjectArray arguments)
@@ -4732,60 +4732,24 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QFunctionPointer_cast
     return _result;
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QFunctionPointerUtil_returnType
-(JNIEnv * __jni_env, jclass, jobject returnType)
+// links the new Java object copy to the address of function (the owner is set in Java)
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFunctionPointer_clone_1native
+(JNIEnv * __jni_env, jclass, jobject function, jobject copy)
 {
-    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointerUtil::returnType(..)")
-    jobject _result{nullptr};
+    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointer::clone()")
     QTJAMBI_TRY{
-        _result = CoreAPI::getFunctionPointerReturnType(__jni_env, returnType);
-    }QTJAMBI_CATCH(const JavaException& exn){
-        exn.raiseInJava(__jni_env);
-    }QTJAMBI_TRY_END
-    return _result;
-}
-
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFunctionPointerUtil_getParameterTypes
-(JNIEnv * __jni_env, jclass, jobjectArray argumentTypes, jobjectArray parameterTypes, jboolean isVarArgs)
-{
-    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointerUtil::getParameterTypes(..)")
-    QTJAMBI_TRY{
-        CoreAPI::getFunctionPointerParameterTypes(__jni_env, argumentTypes, parameterTypes, isVarArgs);
+        CoreAPI::cloneFunctionPointer(__jni_env, function, copy);
     }QTJAMBI_CATCH(const JavaException& exn){
         exn.raiseInJava(__jni_env);
     }QTJAMBI_TRY_END
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFunctionPointerUtil_convertParameters
-(JNIEnv * __jni_env, jclass, jobjectArray argumentTypes, jobjectArray args, jobjectArray convertedArgs, jboolean isVarArgs, jboolean forward)
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFunctionPointerUtil_initializeFunctionPointer
+(JNIEnv * __jni_env, jclass, jobject functionPointer, jclass functionalInterface, jobject handler)
 {
-    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointerUtil::getParameterTypes(..)")
+    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointerUtil::initializeFunctionPointer(..)")
     QTJAMBI_TRY{
-        CoreAPI::convertFunctionPointerParameters(__jni_env, argumentTypes, args, convertedArgs, isVarArgs, forward);
-    }QTJAMBI_CATCH(const JavaException& exn){
-        exn.raiseInJava(__jni_env);
-    }QTJAMBI_TRY_END
-}
-
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QFunctionPointerUtil_convertReturn
-(JNIEnv * __jni_env, jclass, jobject returnType, jobject result)
-{
-    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointerUtil::convertReturn(..)")
-    jobject _result{nullptr};
-    QTJAMBI_TRY{
-        _result = CoreAPI::convertFunctionPointerReturn(__jni_env, returnType, result);
-    }QTJAMBI_CATCH(const JavaException& exn){
-        exn.raiseInJava(__jni_env);
-    }QTJAMBI_TRY_END
-    return _result;
-}
-
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QFunctionPointerUtil_dispose
-(JNIEnv * __jni_env, jclass, jlong peer)
-{
-    QTJAMBI_NATIVE_METHOD_CALL("QFunctionPointerUtil::dispose(..)")
-    QTJAMBI_TRY{
-        CoreAPI::disposeFunctionPointer(__jni_env, peer);
+        CoreAPI::initializeFunctionPointer(__jni_env, functionPointer, functionalInterface, handler);
     }QTJAMBI_CATCH(const JavaException& exn){
         exn.raiseInJava(__jni_env);
     }QTJAMBI_TRY_END
@@ -5396,7 +5360,8 @@ void qRegisterAnimationInterpolator(QVariantAnimation::Interpolator interpolator
 }
 
 QVariantAnimation::Interpolator createInterpolator(std::function<QVariant(const void*, const void*, qreal)> &&fun, int metaType){
-    return qtjambi_function_pointer<14,QVariant(const void*, const void*, qreal)>(std::move(fun), metaType);
+    // registering again for the same meta type replaces the interpolator (like QVariantAnimation::registerInterpolator)
+    return qtjambi_function_pointer<14,QVariant(const void*, const void*, qreal)>(std::move(fun), metaType, nullptr, nullptr, true);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QVariantAnimation_registerAnimationInterpolator
@@ -5455,432 +5420,1070 @@ PRIMITIVE_TYPED_REGISTER_ANIMATION_INTERPOLATOR(C,Char,char16_t)
 PRIMITIVE_TYPED_REGISTER_ANIMATION_INTERPOLATOR(F,Float,float)
 PRIMITIVE_TYPED_REGISTER_ANIMATION_INTERPOLATOR(D,Double,double)
 
-void initialize_meta_info_QFutureInterface();
-
 void __qt_delete_QUntypedPropertyBinding(void *ptr, bool isShell);
 void __qt_delete_QUntypedBindable(void *ptr, bool isShell);
 void __qt_delete_QPropertyObserver(void *ptr, bool isShell);
 
-void initialize_meta_info_QtCore(){
-    using namespace RegistryAPI;
-    initialize_meta_info_QFutureInterface();
-    {
-        struct AccessBindable : QUntypedBindable{
-            const QtPrivate::QBindableInterface *iface() const{
-                return QUntypedBindable::iface;
-            }
-        };
-        const std::type_info& typeId = typeid(QUntypedBindable);
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<bool>>("QBindable<bool>", "io/qt/core/QBooleanBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.id()==QMetaType::Bool;
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<qint8>>("QBindable<qint8>", "io/qt/core/QByteBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==1
-                                                    && (metaType.id()==QMetaType::SChar
-                                                        || metaType.id()==QMetaType::Char
-                                                        || metaType.id()==QMetaType::UChar);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<QChar>>("QBindable<QChar>", "io/qt/core/QCharBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==2
-                                                    && (metaType.id()==QMetaType::QChar);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<char16_t>>("QBindable<char16_t>", "io/qt/core/QCharBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==2
-                                                    && (metaType.id()==QMetaType::Char16);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<qint16>>("QBindable<qint16>", "io/qt/core/QShortBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==2
-                                                    && (metaType.id()==QMetaType::Short
-                                                        || metaType.id()==QMetaType::UShort);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<qint32>>("QBindable<qint32>", "io/qt/core/QIntBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==4
-                                                    && (metaType.id()==QMetaType::Int
-                                                        || metaType.id()==QMetaType::UInt
-                                                        || metaType.id()==QMetaType::Long
-                                                        || metaType.id()==QMetaType::ULong
-                                                        || metaType.id()==QMetaType::Char32);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<qint64>>("QBindable<qint64>", "io/qt/core/QLongBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==8
-                                                    && (metaType.id()==QMetaType::Long
-                                                        || metaType.id()==QMetaType::LongLong
-                                                        || metaType.id()==QMetaType::ULong
-                                                        || metaType.id()==QMetaType::ULongLong);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<char32_t>>("QBindable<char32_t>", "io/qt/core/QIntBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType==QMetaType::fromType<char32_t>();
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<float>>("QBindable<float>", "io/qt/core/QFloatBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==4
-                                                    && (metaType.id()==QMetaType::Float
-                                                        || metaType.id()==QMetaType::Double);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<double>>("QBindable<double>", "io/qt/core/QDoubleBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return metaType.sizeOf()==8
-                                                    && (metaType.id()==QMetaType::Float
-                                                        || metaType.id()==QMetaType::Double);
-                                        }
-                                        return false;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QBindable<QVariant>>("QBindable<QVariant>", "io/qt/core/QBindable"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        AccessBindable *bindable = reinterpret_cast<AccessBindable *>(ptr);
-                                        Q_ASSERT(bindable);
-                                        offset = 0;
-                                        if(bindable->iface()
-                                                && bindable->iface()->metaType){
-                                            QMetaType metaType = bindable->iface()->metaType();
-                                            return !(metaType.id()==QMetaType::SChar
-                                                     || metaType.id()==QMetaType::Char
-                                                     || metaType.id()==QMetaType::UChar
-                                                     || metaType.id()==QMetaType::QChar
-                                                     || metaType.id()==QMetaType::Char16
-                                                     || metaType.id()==QMetaType::Short
-                                                     || metaType.id()==QMetaType::UShort
-                                                     || metaType.id()==QMetaType::Int
-                                                     || metaType.id()==QMetaType::UInt
-                                                     || metaType.id()==QMetaType::Char32
-                                                     || metaType.id()==QMetaType::Long
-                                                     || metaType.id()==QMetaType::LongLong
-                                                     || metaType.id()==QMetaType::ULong
-                                                     || metaType.id()==QMetaType::ULongLong
-                                                     || metaType.id()==QMetaType::Float
-                                                     || metaType.id()==QMetaType::Double
-                                                     || metaType.id()==QMetaType::Bool
-                                                     || metaType.id()==QMetaType::Void
-                                                     || metaType.id()==QMetaType::UnknownType);
-                                        }
-                                        return false;
-                                    });
-        registerMetaType<QBindable<bool>>("QBindable<bool>");
-        registerMetaType<QBindable<qint8>>("QBindable<qint8>");
-        registerMetaType<QBindable<qint16>>("QBindable<qint16>");
-        registerMetaType<QBindable<qint32>>("QBindable<qint32>");
-        registerMetaType<QBindable<qint64>>("QBindable<qint64>");
-        registerMetaType<QBindable<float>>("QBindable<float>");
-        registerMetaType<QBindable<double>>("QBindable<double>");
-        registerMetaType<QBindable<QChar>>("QBindable<QChar>");
-        registerMetaType<QBindable<char32_t>>("QBindable<char32_t>");
-        registerMetaType<QBindable<char16_t>>("QBindable<char16_t>");
-        registerMetaType<QBindable<QVariant>>("QBindable<QVariant>");
-        registerValueTypeInfo<QBindable<bool>>("QBindable<bool>", "io/qt/core/QBooleanBindable");
-        registerValueTypeInfo<QBindable<qint8>>("QBindable<qint8>", "io/qt/core/QByteBindable");
-        registerValueTypeInfo<QBindable<qint16>>("QBindable<qint16>", "io/qt/core/QShortBindable");
-        registerValueTypeInfo<QBindable<qint32>>("QBindable<qint32>", "io/qt/core/QIntBindable");
-        registerValueTypeInfo<QBindable<qint64>>("QBindable<qint64>", "io/qt/core/QLongBindable");
-        registerValueTypeInfo<QBindable<float>>("QBindable<float>", "io/qt/core/QFloatBindable");
-        registerValueTypeInfo<QBindable<double>>("QBindable<double>", "io/qt/core/QDoubleBindable");
-        registerValueTypeInfo<QBindable<QChar>>("QBindable<QChar>", "io/qt/core/QCharBindable");
-        registerValueTypeInfo<QBindable<char32_t>>("QBindable<char32_t>", "io/qt/core/QIntBindable");
-        registerValueTypeInfo<QBindable<char16_t>>("QBindable<char16_t>", "io/qt/core/QCharBindable");
-        registerValueTypeInfo<QBindable<QVariant>>("QBindable<QVariant>", "io/qt/core/QBindable");
-        registerDeleter(typeid(QBindable<bool>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<qint8>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<qint16>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<qint32>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<qint64>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<float>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<double>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<QChar>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<char32_t>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<char16_t>), &__qt_delete_QUntypedBindable);
-        registerDeleter(typeid(QBindable<QVariant>), &__qt_delete_QUntypedBindable);
-    }
+// Static type entries of the hand written QtCore types, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
 
-    {
-        const std::type_info& typeId = typeid(QUntypedPropertyBinding);
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<bool>>("QPropertyBinding<bool>", "io/qt/core/QBooleanPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.id()==QMetaType::Bool;
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<qint8>>("QPropertyBinding<qint8>", "io/qt/core/QBytePropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==1
-                                                && (metaType.id()==QMetaType::SChar
-                                                    || metaType.id()==QMetaType::Char
-                                                    || metaType.id()==QMetaType::UChar);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<QChar>>("QPropertyBinding<QChar>", "io/qt/core/QCharPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==2
-                                                && (metaType.id()==QMetaType::QChar
-                                                    || metaType.id()==QMetaType::Char16);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<qint16>>("QPropertyBinding<qint16>", "io/qt/core/QShortPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==2
-                                                && (metaType.id()==QMetaType::Short
-                                                    || metaType.id()==QMetaType::UShort);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<qint32>>("QPropertyBinding<qint32>", "io/qt/core/QIntPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==4
-                                                && (metaType.id()==QMetaType::Int
-                                                    || metaType.id()==QMetaType::UInt
-                                                    || metaType.id()==QMetaType::Long
-                                                    || metaType.id()==QMetaType::ULong
-                                                    || metaType.id()==QMetaType::Char32);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<qint64>>("QPropertyBinding<qint64>", "io/qt/core/QLongPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==8
-                                                && (metaType.id()==QMetaType::Long
-                                                    || metaType.id()==QMetaType::LongLong
-                                                    || metaType.id()==QMetaType::ULong
-                                                    || metaType.id()==QMetaType::ULongLong);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<float>>("QPropertyBinding<float>", "io/qt/core/QFloatPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==4
-                                                && (metaType.id()==QMetaType::Float
-                                                    || metaType.id()==QMetaType::Double);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<double>>("QPropertyBinding<double>", "io/qt/core/QDoublePropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return metaType.sizeOf()==8
-                                                && (metaType.id()==QMetaType::Float
-                                                    || metaType.id()==QMetaType::Double);
-                                    });
-        registerPolymorphyHandler(typeId, registerValueTypeInfo<QPropertyBinding<QVariant>>("QPropertyBinding<QVariant>", "io/qt/core/QPropertyBinding"),
-                                  [](void *ptr, qintptr& offset) -> bool {
-                                        QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
-                                        Q_ASSERT(binding);
-                                        offset = 0;
-                                        QMetaType metaType = binding->valueMetaType();
-                                        return !(metaType.id()==QMetaType::SChar
-                                                 || metaType.id()==QMetaType::Char
-                                                 || metaType.id()==QMetaType::UChar
-                                                 || metaType.id()==QMetaType::QChar
-                                                 || metaType.id()==QMetaType::Char16
-                                                 || metaType.id()==QMetaType::Short
-                                                 || metaType.id()==QMetaType::UShort
-                                                 || metaType.id()==QMetaType::Int
-                                                 || metaType.id()==QMetaType::UInt
-                                                 || metaType.id()==QMetaType::Char32
-                                                 || metaType.id()==QMetaType::Long
-                                                 || metaType.id()==QMetaType::LongLong
-                                                 || metaType.id()==QMetaType::ULong
-                                                 || metaType.id()==QMetaType::ULongLong
-                                                 || metaType.id()==QMetaType::Float
-                                                 || metaType.id()==QMetaType::Double
-                                                 || metaType.id()==QMetaType::Void
-                                                 || metaType.id()==QMetaType::UnknownType);
-                                    });
-        registerMetaType<QPropertyBinding<bool>>("QPropertyBinding<bool>");
-        registerMetaType<QPropertyBinding<qint8>>("QPropertyBinding<qint8>");
-        registerMetaType<QPropertyBinding<QChar>>("QPropertyBinding<QChar>");
-        registerMetaType<QPropertyBinding<qint16>>("QPropertyBinding<qint16>");
-        registerMetaType<QPropertyBinding<qint32>>("QPropertyBinding<qint32>");
-        registerMetaType<QPropertyBinding<qint64>>("QPropertyBinding<qint64>");
-        registerMetaType<QPropertyBinding<float>>("QPropertyBinding<float>");
-        registerMetaType<QPropertyBinding<double>>("QPropertyBinding<double>");
-        registerMetaType<QPropertyBinding<char32_t>>("QPropertyBinding<char32_t>");
-        registerMetaType<QPropertyBinding<char16_t>>("QPropertyBinding<char16_t>");
-        registerMetaType<QPropertyBinding<QVariant>>("QPropertyBinding<QVariant>");
-        registerValueTypeInfo<QPropertyBinding<bool>>("QPropertyBinding<bool>", "io/qt/core/QBooleanPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<qint8>>("QPropertyBinding<qint8>", "io/qt/core/QBytePropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<qint16>>("QPropertyBinding<qint16>", "io/qt/core/QShortPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<qint32>>("QPropertyBinding<qint32>", "io/qt/core/QIntPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<qint64>>("QPropertyBinding<qint64>", "io/qt/core/QLongPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<float>>("QPropertyBinding<float>", "io/qt/core/QFloatPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<double>>("QPropertyBinding<double>", "io/qt/core/QDoublePropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<QChar>>("QPropertyBinding<QChar>", "io/qt/core/QCharPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<char32_t>>("QPropertyBinding<char32_t>", "io/qt/core/QIntPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<char16_t>>("QPropertyBinding<char16_t>", "io/qt/core/QCharPropertyBinding");
-        registerValueTypeInfo<QPropertyBinding<QVariant>>("QPropertyBinding<QVariant>", "io/qt/core/QPropertyBinding");
-        registerDeleter(typeid(QPropertyBinding<bool>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<qint8>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<QChar>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<qint16>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<qint32>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<qint64>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<float>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<double>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<char32_t>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<char16_t>), &__qt_delete_QUntypedPropertyBinding);
-        registerDeleter(typeid(QPropertyBinding<QVariant>), &__qt_delete_QUntypedPropertyBinding);
+// QBindable<T>: polymorphic subtypes of QUntypedBindable
+struct QtCoreAccessBindable : QUntypedBindable{
+    const QtPrivate::QBindableInterface *iface() const{
+        return QUntypedBindable::iface;
     }
-
-    {
-        registerMetaType<QPropertyAlias<bool>>("QPropertyAlias<bool>");
-        registerMetaType<QPropertyAlias<qint8>>("QPropertyAlias<qint8>");
-        registerMetaType<QPropertyAlias<qint16>>("QPropertyAlias<qint16>");
-        registerMetaType<QPropertyAlias<qint32>>("QPropertyAlias<qint32>");
-        registerMetaType<QPropertyAlias<char32_t>>("QPropertyAlias<char32_t>");
-        registerMetaType<QPropertyAlias<qint64>>("QPropertyAlias<qint64>");
-        registerMetaType<QPropertyAlias<float>>("QPropertyAlias<float>");
-        registerMetaType<QPropertyAlias<double>>("QPropertyAlias<double>");
-        registerMetaType<QPropertyAlias<QChar>>("QPropertyAlias<QChar>");
-        registerMetaType<QPropertyAlias<char16_t>>("QPropertyAlias<char16_t>");
-        registerMetaType<QPropertyAlias<QVariant>>("QPropertyAlias<QVariant>");
-        registerValueTypeInfo<QPropertyAlias<bool>>("QPropertyAlias<bool>", "io/qt/core/QBooleanPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<qint8>>("QPropertyAlias<qint8>", "io/qt/core/QBytePropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<qint16>>("QPropertyAlias<qint16>", "io/qt/core/QShortPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<qint32>>("QPropertyAlias<qint32>", "io/qt/core/QIntPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<char32_t>>("QPropertyAlias<char32_t>", "io/qt/core/QIntPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<qint64>>("QPropertyAlias<qint64>", "io/qt/core/QLongPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<float>>("QPropertyAlias<float>", "io/qt/core/QFloatPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<double>>("QPropertyAlias<double>", "io/qt/core/QDoublePropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<QChar>>("QPropertyAlias<QChar>", "io/qt/core/QCharPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<char16_t>>("QPropertyAlias<char16_t>", "io/qt/core/QCharPropertyAlias");
-        registerValueTypeInfo<QPropertyAlias<QVariant>>("QPropertyAlias<QVariant>", "io/qt/core/QPropertyAlias");
-        registerDeleter(typeid(QPropertyAlias<bool>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<qint8>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<qint16>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<qint32>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<qint64>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<float>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<double>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<QChar>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<char32_t>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<char16_t>), &__qt_delete_QPropertyObserver);
-        registerDeleter(typeid(QPropertyAlias<QVariant>), &__qt_delete_QPropertyObserver);
+};
+static bool polymorphy_handler_impl_QBindable_bool(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.id()==QMetaType::Bool;
     }
-    {
-        const std::type_info& typeId = registerObjectTypeInfo<QPropertyChangeHandler<void(*)()>>("QPropertyChangeHandler", "io/qt/core/QPropertyChangeHandler");
-        registerConstructorInfos(typeId, 0, &__qt_destruct_QPropertyObserver, {
-            {&__qt_construct_QPropertyChangeHandler, nullptr}
-        });
-        registerDeleter(typeId, &__qt_delete_QPropertyObserver);
-        registerSizeOfShell(typeId, sizeof_QPropertyObserver_shell(), alignof_QPropertyObserver_shell());
-    }
-#if QT_VERSION >= QT_VERSION_CHECK(6,2,0)
-    {
-        const std::type_info& typeId = registerObjectTypeInfo<QPropertyNotifier>("QPropertyNotifier", "io/qt/core/QPropertyNotifier");
-        registerConstructorInfos(typeId, 0, &__qt_destruct_QPropertyObserver, {
-            {&__qt_construct_QPropertyNotifier, nullptr}
-        });
-        registerDeleter(typeId, &__qt_delete_QPropertyObserver);
-        registerSizeOfShell(typeId, sizeof_QPropertyObserver_shell(), alignof_QPropertyObserver_shell());
-    }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
-            registerValueTypeInfo<QOperatingSystemVersionBase>("QOperatingSystemVersion", "io/qt/core/QOperatingSystemVersion");
-#endif
-
-#endif
-
+    return false;
 }
+static void load_meta_info_impl_QBindable_bool(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_bool[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_bool, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_bool{
+    &typeid(QBindable<bool>), "QBindable<bool>", "io/qt/core/QBooleanBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<bool>), alignof(QBindable<bool>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<bool>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_bool,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<bool>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<bool>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_bool, sizeof(static_polymorphy_handlers_impl_QBindable_bool)/sizeof(static_polymorphy_handlers_impl_QBindable_bool[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_qint8(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==1
+                && (metaType.id()==QMetaType::SChar
+                    || metaType.id()==QMetaType::Char
+                    || metaType.id()==QMetaType::UChar);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_qint8(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_qint8[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_qint8, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_qint8{
+    &typeid(QBindable<qint8>), "QBindable<qint8>", "io/qt/core/QByteBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<qint8>), alignof(QBindable<qint8>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<qint8>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_qint8,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<qint8>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<qint8>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_qint8, sizeof(static_polymorphy_handlers_impl_QBindable_qint8)/sizeof(static_polymorphy_handlers_impl_QBindable_qint8[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_QChar(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==2
+                && (metaType.id()==QMetaType::QChar);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_QChar(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_QChar[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_QChar, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_QChar{
+    &typeid(QBindable<QChar>), "QBindable<QChar>", "io/qt/core/QCharBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<QChar>), alignof(QBindable<QChar>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<QChar>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_QChar,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<QChar>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<QChar>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_QChar, sizeof(static_polymorphy_handlers_impl_QBindable_QChar)/sizeof(static_polymorphy_handlers_impl_QBindable_QChar[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_char16_t(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==2
+                && (metaType.id()==QMetaType::Char16);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_char16_t(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_char16_t[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_char16_t, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_char16_t{
+    &typeid(QBindable<char16_t>), "QBindable<char16_t>", "io/qt/core/QCharBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<char16_t>), alignof(QBindable<char16_t>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<char16_t>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_char16_t,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<char16_t>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<char16_t>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_char16_t, sizeof(static_polymorphy_handlers_impl_QBindable_char16_t)/sizeof(static_polymorphy_handlers_impl_QBindable_char16_t[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_qint16(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==2
+                && (metaType.id()==QMetaType::Short
+                    || metaType.id()==QMetaType::UShort);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_qint16(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_qint16[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_qint16, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_qint16{
+    &typeid(QBindable<qint16>), "QBindable<qint16>", "io/qt/core/QShortBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<qint16>), alignof(QBindable<qint16>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<qint16>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_qint16,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<qint16>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<qint16>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_qint16, sizeof(static_polymorphy_handlers_impl_QBindable_qint16)/sizeof(static_polymorphy_handlers_impl_QBindable_qint16[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_qint32(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==4
+                && (metaType.id()==QMetaType::Int
+                    || metaType.id()==QMetaType::UInt
+                    || metaType.id()==QMetaType::Long
+                    || metaType.id()==QMetaType::ULong
+                    || metaType.id()==QMetaType::Char32);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_qint32(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_qint32[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_qint32, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_qint32{
+    &typeid(QBindable<qint32>), "QBindable<qint32>", "io/qt/core/QIntBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<qint32>), alignof(QBindable<qint32>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<qint32>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_qint32,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<qint32>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<qint32>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_qint32, sizeof(static_polymorphy_handlers_impl_QBindable_qint32)/sizeof(static_polymorphy_handlers_impl_QBindable_qint32[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_qint64(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==8
+                && (metaType.id()==QMetaType::Long
+                    || metaType.id()==QMetaType::LongLong
+                    || metaType.id()==QMetaType::ULong
+                    || metaType.id()==QMetaType::ULongLong);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_qint64(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_qint64[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_qint64, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_qint64{
+    &typeid(QBindable<qint64>), "QBindable<qint64>", "io/qt/core/QLongBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<qint64>), alignof(QBindable<qint64>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<qint64>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_qint64,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<qint64>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<qint64>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_qint64, sizeof(static_polymorphy_handlers_impl_QBindable_qint64)/sizeof(static_polymorphy_handlers_impl_QBindable_qint64[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_char32_t(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType==QMetaType::fromType<char32_t>();
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_char32_t(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_char32_t[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_char32_t, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_char32_t{
+    &typeid(QBindable<char32_t>), "QBindable<char32_t>", "io/qt/core/QIntBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<char32_t>), alignof(QBindable<char32_t>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<char32_t>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_char32_t,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<char32_t>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<char32_t>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_char32_t, sizeof(static_polymorphy_handlers_impl_QBindable_char32_t)/sizeof(static_polymorphy_handlers_impl_QBindable_char32_t[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_float(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==4
+                && (metaType.id()==QMetaType::Float
+                    || metaType.id()==QMetaType::Double);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_float(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_float[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_float, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_float{
+    &typeid(QBindable<float>), "QBindable<float>", "io/qt/core/QFloatBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<float>), alignof(QBindable<float>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<float>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_float,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<float>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<float>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_float, sizeof(static_polymorphy_handlers_impl_QBindable_float)/sizeof(static_polymorphy_handlers_impl_QBindable_float[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_double(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return metaType.sizeOf()==8
+                && (metaType.id()==QMetaType::Float
+                    || metaType.id()==QMetaType::Double);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_double(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_double[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_double, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_double{
+    &typeid(QBindable<double>), "QBindable<double>", "io/qt/core/QDoubleBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<double>), alignof(QBindable<double>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<double>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_double,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<double>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<double>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_double, sizeof(static_polymorphy_handlers_impl_QBindable_double)/sizeof(static_polymorphy_handlers_impl_QBindable_double[0])
+};
+
+static bool polymorphy_handler_impl_QBindable_QVariant(void *ptr, qintptr& offset){
+    QtCoreAccessBindable *bindable = reinterpret_cast<QtCoreAccessBindable *>(ptr);
+    Q_ASSERT(bindable);
+    offset = 0;
+    if(bindable->iface()
+            && bindable->iface()->metaType){
+        QMetaType metaType = bindable->iface()->metaType();
+        return !(metaType.id()==QMetaType::SChar
+                    || metaType.id()==QMetaType::Char
+                    || metaType.id()==QMetaType::UChar
+                    || metaType.id()==QMetaType::QChar
+                    || metaType.id()==QMetaType::Char16
+                    || metaType.id()==QMetaType::Short
+                    || metaType.id()==QMetaType::UShort
+                    || metaType.id()==QMetaType::Int
+                    || metaType.id()==QMetaType::UInt
+                    || metaType.id()==QMetaType::Char32
+                    || metaType.id()==QMetaType::Long
+                    || metaType.id()==QMetaType::LongLong
+                    || metaType.id()==QMetaType::ULong
+                    || metaType.id()==QMetaType::ULongLong
+                    || metaType.id()==QMetaType::Float
+                    || metaType.id()==QMetaType::Double
+                    || metaType.id()==QMetaType::Bool
+                    || metaType.id()==QMetaType::Void
+                    || metaType.id()==QMetaType::UnknownType);
+    }
+    return false;
+}
+static void load_meta_info_impl_QBindable_QVariant(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedBindable);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QBindable_QVariant[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedBindable), &polymorphy_handler_impl_QBindable_QVariant, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QBindable_QVariant{
+    &typeid(QBindable<QVariant>), "QBindable<QVariant>", "io/qt/core/QBindable", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QBindable<QVariant>), alignof(QBindable<QVariant>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QBindable<QVariant>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QBindable_QVariant,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QBindable<QVariant>>,
+    RegistryAPI::Private::hashFunctionOf<QBindable<QVariant>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QBindable_QVariant, sizeof(static_polymorphy_handlers_impl_QBindable_QVariant)/sizeof(static_polymorphy_handlers_impl_QBindable_QVariant[0])
+};
+
+// QPropertyBinding<T>: polymorphic subtypes of QUntypedPropertyBinding
+static bool polymorphy_handler_impl_QPropertyBinding_bool(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.id()==QMetaType::Bool;
+}
+static void load_meta_info_impl_QPropertyBinding_bool(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_bool[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_bool, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_bool{
+    &typeid(QPropertyBinding<bool>), "QPropertyBinding<bool>", "io/qt/core/QBooleanPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<bool>), alignof(QPropertyBinding<bool>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<bool>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_bool,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<bool>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<bool>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_bool, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_bool)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_bool[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_qint8(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==1
+            && (metaType.id()==QMetaType::SChar
+                || metaType.id()==QMetaType::Char
+                || metaType.id()==QMetaType::UChar);
+}
+static void load_meta_info_impl_QPropertyBinding_qint8(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_qint8[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_qint8, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_qint8{
+    &typeid(QPropertyBinding<qint8>), "QPropertyBinding<qint8>", "io/qt/core/QBytePropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<qint8>), alignof(QPropertyBinding<qint8>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<qint8>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_qint8,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<qint8>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<qint8>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_qint8, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint8)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint8[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_QChar(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==2
+            && (metaType.id()==QMetaType::QChar
+                || metaType.id()==QMetaType::Char16);
+}
+static void load_meta_info_impl_QPropertyBinding_QChar(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_QChar[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_QChar, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_QChar{
+    &typeid(QPropertyBinding<QChar>), "QPropertyBinding<QChar>", "io/qt/core/QCharPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<QChar>), alignof(QPropertyBinding<QChar>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<QChar>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_QChar,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<QChar>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<QChar>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_QChar, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_QChar)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_QChar[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_qint16(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==2
+            && (metaType.id()==QMetaType::Short
+                || metaType.id()==QMetaType::UShort);
+}
+static void load_meta_info_impl_QPropertyBinding_qint16(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_qint16[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_qint16, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_qint16{
+    &typeid(QPropertyBinding<qint16>), "QPropertyBinding<qint16>", "io/qt/core/QShortPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<qint16>), alignof(QPropertyBinding<qint16>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<qint16>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_qint16,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<qint16>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<qint16>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_qint16, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint16)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint16[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_qint32(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==4
+            && (metaType.id()==QMetaType::Int
+                || metaType.id()==QMetaType::UInt
+                || metaType.id()==QMetaType::Long
+                || metaType.id()==QMetaType::ULong
+                || metaType.id()==QMetaType::Char32);
+}
+static void load_meta_info_impl_QPropertyBinding_qint32(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_qint32[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_qint32, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_qint32{
+    &typeid(QPropertyBinding<qint32>), "QPropertyBinding<qint32>", "io/qt/core/QIntPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<qint32>), alignof(QPropertyBinding<qint32>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<qint32>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_qint32,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<qint32>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<qint32>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_qint32, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint32)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint32[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_qint64(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==8
+            && (metaType.id()==QMetaType::Long
+                || metaType.id()==QMetaType::LongLong
+                || metaType.id()==QMetaType::ULong
+                || metaType.id()==QMetaType::ULongLong);
+}
+static void load_meta_info_impl_QPropertyBinding_qint64(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_qint64[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_qint64, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_qint64{
+    &typeid(QPropertyBinding<qint64>), "QPropertyBinding<qint64>", "io/qt/core/QLongPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<qint64>), alignof(QPropertyBinding<qint64>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<qint64>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_qint64,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<qint64>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<qint64>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_qint64, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint64)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_qint64[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_float(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==4
+            && (metaType.id()==QMetaType::Float
+                || metaType.id()==QMetaType::Double);
+}
+static void load_meta_info_impl_QPropertyBinding_float(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_float[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_float, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_float{
+    &typeid(QPropertyBinding<float>), "QPropertyBinding<float>", "io/qt/core/QFloatPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<float>), alignof(QPropertyBinding<float>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<float>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_float,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<float>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<float>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_float, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_float)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_float[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_double(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return metaType.sizeOf()==8
+            && (metaType.id()==QMetaType::Float
+                || metaType.id()==QMetaType::Double);
+}
+static void load_meta_info_impl_QPropertyBinding_double(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_double[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_double, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_double{
+    &typeid(QPropertyBinding<double>), "QPropertyBinding<double>", "io/qt/core/QDoublePropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<double>), alignof(QPropertyBinding<double>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<double>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_double,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<double>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<double>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_double, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_double)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_double[0])
+};
+
+static bool polymorphy_handler_impl_QPropertyBinding_QVariant(void *ptr, qintptr& offset){
+    QUntypedPropertyBinding *binding = reinterpret_cast<QUntypedPropertyBinding *>(ptr);
+    Q_ASSERT(binding);
+    offset = 0;
+    QMetaType metaType = binding->valueMetaType();
+    return !(metaType.id()==QMetaType::SChar
+                || metaType.id()==QMetaType::Char
+                || metaType.id()==QMetaType::UChar
+                || metaType.id()==QMetaType::QChar
+                || metaType.id()==QMetaType::Char16
+                || metaType.id()==QMetaType::Short
+                || metaType.id()==QMetaType::UShort
+                || metaType.id()==QMetaType::Int
+                || metaType.id()==QMetaType::UInt
+                || metaType.id()==QMetaType::Char32
+                || metaType.id()==QMetaType::Long
+                || metaType.id()==QMetaType::LongLong
+                || metaType.id()==QMetaType::ULong
+                || metaType.id()==QMetaType::ULongLong
+                || metaType.id()==QMetaType::Float
+                || metaType.id()==QMetaType::Double
+                || metaType.id()==QMetaType::Void
+                || metaType.id()==QMetaType::UnknownType);
+}
+static void load_meta_info_impl_QPropertyBinding_QVariant(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+static const RegistryAPI::StaticPolymorphyHandler static_polymorphy_handlers_impl_QPropertyBinding_QVariant[] = {
+    RegistryAPI::StaticPolymorphyHandler{&typeid(QUntypedPropertyBinding), &polymorphy_handler_impl_QPropertyBinding_QVariant, RegistryAPI::StaticPolymorphyHandler::BaseConverter},
+};
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_QVariant{
+    &typeid(QPropertyBinding<QVariant>), "QPropertyBinding<QVariant>", "io/qt/core/QPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<QVariant>), alignof(QPropertyBinding<QVariant>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<QVariant>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_QVariant,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<QVariant>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<QVariant>>(),
+    RegistryAPI::no_nestedEntries, 0,
+    static_polymorphy_handlers_impl_QPropertyBinding_QVariant, sizeof(static_polymorphy_handlers_impl_QPropertyBinding_QVariant)/sizeof(static_polymorphy_handlers_impl_QPropertyBinding_QVariant[0])
+};
+
+static void load_meta_info_impl_QPropertyBinding_char32_t(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_char32_t{
+    &typeid(QPropertyBinding<char32_t>), "QPropertyBinding<char32_t>", "io/qt/core/QIntPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<char32_t>), alignof(QPropertyBinding<char32_t>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<char32_t>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_char32_t,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<char32_t>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<char32_t>>()
+};
+
+static void load_meta_info_impl_QPropertyBinding_char16_t(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QUntypedPropertyBinding);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyBinding_char16_t{
+    &typeid(QPropertyBinding<char16_t>), "QPropertyBinding<char16_t>", "io/qt/core/QCharPropertyBinding", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyBinding<char16_t>), alignof(QPropertyBinding<char16_t>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyBinding<char16_t>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyBinding_char16_t,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyBinding<char16_t>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyBinding<char16_t>>()
+};
+
+// QPropertyAlias<T>
+static void load_meta_info_impl_QPropertyAlias_bool(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_bool{
+    &typeid(QPropertyAlias<bool>), "QPropertyAlias<bool>", "io/qt/core/QBooleanPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<bool>), alignof(QPropertyAlias<bool>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<bool>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_bool,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<bool>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<bool>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_qint8(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_qint8{
+    &typeid(QPropertyAlias<qint8>), "QPropertyAlias<qint8>", "io/qt/core/QBytePropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<qint8>), alignof(QPropertyAlias<qint8>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<qint8>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_qint8,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<qint8>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<qint8>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_qint16(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_qint16{
+    &typeid(QPropertyAlias<qint16>), "QPropertyAlias<qint16>", "io/qt/core/QShortPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<qint16>), alignof(QPropertyAlias<qint16>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<qint16>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_qint16,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<qint16>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<qint16>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_qint32(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_qint32{
+    &typeid(QPropertyAlias<qint32>), "QPropertyAlias<qint32>", "io/qt/core/QIntPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<qint32>), alignof(QPropertyAlias<qint32>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<qint32>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_qint32,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<qint32>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<qint32>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_char32_t(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_char32_t{
+    &typeid(QPropertyAlias<char32_t>), "QPropertyAlias<char32_t>", "io/qt/core/QIntPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<char32_t>), alignof(QPropertyAlias<char32_t>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<char32_t>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_char32_t,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<char32_t>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<char32_t>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_qint64(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_qint64{
+    &typeid(QPropertyAlias<qint64>), "QPropertyAlias<qint64>", "io/qt/core/QLongPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<qint64>), alignof(QPropertyAlias<qint64>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<qint64>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_qint64,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<qint64>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<qint64>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_float(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_float{
+    &typeid(QPropertyAlias<float>), "QPropertyAlias<float>", "io/qt/core/QFloatPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<float>), alignof(QPropertyAlias<float>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<float>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_float,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<float>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<float>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_double(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_double{
+    &typeid(QPropertyAlias<double>), "QPropertyAlias<double>", "io/qt/core/QDoublePropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<double>), alignof(QPropertyAlias<double>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<double>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_double,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<double>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<double>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_QChar(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_QChar{
+    &typeid(QPropertyAlias<QChar>), "QPropertyAlias<QChar>", "io/qt/core/QCharPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<QChar>), alignof(QPropertyAlias<QChar>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<QChar>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_QChar,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<QChar>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<QChar>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_char16_t(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_char16_t{
+    &typeid(QPropertyAlias<char16_t>), "QPropertyAlias<char16_t>", "io/qt/core/QCharPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<char16_t>), alignof(QPropertyAlias<char16_t>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<char16_t>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_char16_t,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<char16_t>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<char16_t>>()
+};
+
+static void load_meta_info_impl_QPropertyAlias_QVariant(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+}
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyAlias_QVariant{
+    &typeid(QPropertyAlias<QVariant>), "QPropertyAlias<QVariant>", "io/qt/core/QPropertyAlias", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyAlias<QVariant>), alignof(QPropertyAlias<QVariant>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyAlias<QVariant>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyAlias_QVariant,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QPropertyAlias<QVariant>>,
+    RegistryAPI::Private::hashFunctionOf<QPropertyAlias<QVariant>>()
+};
+
+static void load_meta_info_impl_QPropertyChangeHandler(RegistryAPI::TypeRegistry& registry){
+    using namespace RegistryAPI;
+    registry.setConstructorInfos(&__qt_destruct_QPropertyObserver, {
+        ConstructorInfo{&__qt_construct_QPropertyChangeHandler, nullptr}
+    });
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+    registry.setSizeOfShell(sizeof_QPropertyObserver_shell(), alignof_QPropertyObserver_shell());
+}
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyChangeHandler{
+    &typeid(QPropertyChangeHandler<void(*)()>), "QPropertyChangeHandler", "io/qt/core/QPropertyChangeHandler", RegistryAPI::StaticTypeKind::ObjectType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyChangeHandler<void(*)()>), alignof(QPropertyChangeHandler<void(*)()>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyChangeHandler<void(*)()>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyChangeHandler
+};
+
+#if QT_VERSION >= QT_VERSION_CHECK(6,2,0)
+static void load_meta_info_impl_QPropertyNotifier(RegistryAPI::TypeRegistry& registry){
+    using namespace RegistryAPI;
+    registry.setConstructorInfos(&__qt_destruct_QPropertyObserver, {
+        ConstructorInfo{&__qt_construct_QPropertyNotifier, nullptr}
+    });
+    registry.setDeleter(&__qt_delete_QPropertyObserver);
+    registry.setSizeOfShell(sizeof_QPropertyObserver_shell(), alignof_QPropertyObserver_shell());
+}
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QPropertyNotifier{
+    &typeid(QPropertyNotifier), "QPropertyNotifier", "io/qt/core/QPropertyNotifier", RegistryAPI::StaticTypeKind::ObjectType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QPropertyNotifier), alignof(QPropertyNotifier),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QPropertyNotifier>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QPropertyNotifier
+};
+#endif // QT_VERSION >= QT_VERSION_CHECK(6,2,0)
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0) && !((QT_VERSION >= QT_VERSION_CHECK(6, 5, 5) && QT_VERSION < QT_VERSION_CHECK(6, 6, 0)) || QT_VERSION >= QT_VERSION_CHECK(6, 6, 3))
+// QOperatingSystemVersionBase is QOperatingSystemVersion in Java
+// only for Qt versions in which QOperatingSystemVersionBase is not generated (the generated entry provides deleter and constructors)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QOperatingSystemVersionBase{
+    &typeid(QOperatingSystemVersionBase), "QOperatingSystemVersion", "io/qt/core/QOperatingSystemVersion", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QOperatingSystemVersionBase), alignof(QOperatingSystemVersionBase),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QOperatingSystemVersionBase>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader
+};
+#endif
+
+#if (QT_VERSION >= QT_VERSION_CHECK(6, 5, 5) && QT_VERSION < QT_VERSION_CHECK(6, 6, 0)) || QT_VERSION >= QT_VERSION_CHECK(6, 6, 3)
+// QOperatingSystemVersion and its enum OSType (the generated QOperatingSystemVersionBase is QOperatingSystemVersion in Java)
+static const RegistryAPI::StaticTypeEntry static_meta_info_impl_QOperatingSystemVersion_OSType{
+    &typeid(QOperatingSystemVersion::OSType), "QOperatingSystemVersion::OSType", "io/qt/core/QOperatingSystemVersion$OSType", RegistryAPI::StaticTypeKind::EnumType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QOperatingSystemVersion::OSType), alignof(QOperatingSystemVersion::OSType),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::metaTypeOf<QOperatingSystemVersion::OSType>,
+    RegistryAPI::Private::hashFunctionOf<QOperatingSystemVersion::OSType>()
+};
+
+static const RegistryAPI::StaticTypeEntry* const static_meta_info_impl_QOperatingSystemVersion_nested[] = {
+    &static_meta_info_impl_QOperatingSystemVersion_OSType
+};
+
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QOperatingSystemVersion{
+    &typeid(QOperatingSystemVersion), "QOperatingSystemVersion", "io/qt/core/QOperatingSystemVersion", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QOperatingSystemVersion), alignof(QOperatingSystemVersion),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QOperatingSystemVersion>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QOperatingSystemVersion>,
+    RegistryAPI::Private::hashFunctionOf<QOperatingSystemVersion>(),
+    static_meta_info_impl_QOperatingSystemVersion_nested, 1
+};
+#endif
 
 class QJsonPrivate::Variant{
 public:
@@ -6072,3 +6675,129 @@ bool operator==(const QCborMap::key_value_iterator& iter1, const QCborMap::const
     return QtJambiPrivate::equals(iter1.base(), iter2.base());
 }
 #endif // QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::InputMethodQuery&>(JNIEnv *, Qt::InputMethodQuery&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::ItemSelectionMode&>(JNIEnv *, Qt::ItemSelectionMode&);
+template QTJAMBICORE_EXPORT QStringList qtjambi_cast<QStringList,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QStringList& qtjambi_cast<const QStringList&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT QStringList& qtjambi_cast<QStringList&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QObject*>>(JNIEnv *, QList<QObject*>&&);
+template QTJAMBICORE_EXPORT QList<QVariant> qtjambi_cast<QList<QVariant>,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QList<QVariant>& qtjambi_cast<const QList<QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPromise<QVariant>&>(JNIEnv *, QPromise<QVariant>&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPromise<void>&>(JNIEnv *, QPromise<void>&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QFuture<QVariant>>(JNIEnv *, QFuture<QVariant>&&);
+template QTJAMBICORE_EXPORT const QFuture<void>& qtjambi_cast<const QFuture<void>&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QFuture<void>>(JNIEnv *, QFuture<void>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QFuture<JObjectWrapper>>(JNIEnv *, QFuture<JObjectWrapper>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jcoreobject,QString>(JNIEnv *, QString&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jcoreobject,QString&>(JNIEnv *, QString&);
+template QTJAMBICORE_EXPORT QStringView qtjambi_cast<QStringView,jstring&>(JNIEnv *, QtJambiScope&, jstring&);
+template QTJAMBICORE_EXPORT jstring qtjambi_cast<jstring,QStringView&>(JNIEnv *, QStringView&);
+template QTJAMBICORE_EXPORT QAnyStringView qtjambi_cast<QAnyStringView,jstring&>(JNIEnv *, QtJambiScope&, jstring&);
+template QTJAMBICORE_EXPORT jstring qtjambi_cast<jstring,const QAnyStringView&>(JNIEnv *, const QAnyStringView&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QEvent*&>(JNIEnv *, QEvent*&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QTimerEvent*&>(JNIEnv *, QTimerEvent*&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QChildEvent*&>(JNIEnv *, QChildEvent*&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMetaMethod&>(JNIEnv *, const QMetaMethod&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<int>>(JNIEnv *, QBindable<int>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<bool>>(JNIEnv *, QBindable<bool>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<QString>>(JNIEnv *, QBindable<QString>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<QByteArray>>(JNIEnv *, QBindable<QByteArray>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QBindable<QObject*>>(JNIEnv *, QBindable<QObject*>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMargins>(JNIEnv *, QMargins&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMarginsF>(JNIEnv *, QMarginsF&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QRect>(JNIEnv *, QRect&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QRect&>(JNIEnv *, const QRect&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QRectF>(JNIEnv *, QRectF&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QRectF&>(JNIEnv *, const QRectF&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPoint>(JNIEnv *, QPoint&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QPoint&>(JNIEnv *, const QPoint&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPointF>(JNIEnv *, QPointF&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QPointF&>(JNIEnv *, const QPointF&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QSize>(JNIEnv *, QSize&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QSize&>(JNIEnv *, const QSize&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QSizeF>(JNIEnv *, QSizeF&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QSizeF&>(JNIEnv *, const QSizeF&);
+template QTJAMBICORE_EXPORT const QList<QPointF>& qtjambi_cast<const QList<QPointF>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QPointF>>(JNIEnv *, QList<QPointF>&&);
+template QTJAMBICORE_EXPORT const QList<QPoint>& qtjambi_cast<const QList<QPoint>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QSize>>(JNIEnv *, QList<QSize>&&);
+template QTJAMBICORE_EXPORT QByteArrayView qtjambi_cast<QByteArrayView,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QByteArrayView>(JNIEnv *, QByteArrayView&&);
+template QTJAMBICORE_EXPORT QList<QByteArray> qtjambi_cast<QList<QByteArray>,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QList<QModelIndex> qtjambi_cast<QList<QModelIndex>,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<QModelIndex>>(JNIEnv *, QList<QModelIndex>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QList<QModelIndex>&>(JNIEnv *, const QList<QModelIndex>&);
+template QTJAMBICORE_EXPORT QMap<qint32,QVariant> qtjambi_cast<QMap<qint32,QVariant>,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMap<qint32,QVariant>>(JNIEnv *, QMap<qint32,QVariant>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMap<qint32,QVariant>&>(JNIEnv *, const QMap<qint32,QVariant>&);
+template QTJAMBICORE_EXPORT QMap<QString,QVariant> qtjambi_cast<QMap<QString,QVariant>,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QHash<QString,QVariant>& qtjambi_cast<const QHash<QString,QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT QHash<qint32,QByteArray> qtjambi_cast<QHash<qint32,QByteArray>,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QHash<qint32,QByteArray>>(JNIEnv *, QHash<qint32,QByteArray>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMultiMap<QString,QVariant>&>(JNIEnv *, const QMultiMap<QString,QVariant>&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMultiMap<QByteArray,QByteArray>>(JNIEnv *, QMultiMap<QByteArray,QByteArray>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QAbstractItemModel*&>(JNIEnv *, QAbstractItemModel*&);
+template QTJAMBICORE_EXPORT QAbstractItemModel* qtjambi_cast<QAbstractItemModel*,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QModelIndex&>(JNIEnv *, QtJambiScope&, const QModelIndex&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QModelRoleDataSpan>(JNIEnv *, QModelRoleDataSpan&&);
+template QTJAMBICORE_EXPORT const QByteArray& qtjambi_cast<const QByteArray&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QEvent*&>(JNIEnv *, const QEvent*&);
+template QTJAMBICORE_EXPORT QEvent* qtjambi_cast<QEvent*,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QEvent::Type qtjambi_cast<QEvent::Type,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QDateTime>(JNIEnv *, QDateTime&&);
+template QTJAMBICORE_EXPORT const QDateTime& qtjambi_cast<const QDateTime&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QDateTime qtjambi_cast<QDateTime,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QIODeviceBase::OpenMode&>(JNIEnv *, QIODeviceBase::OpenMode&);
+template QTJAMBICORE_EXPORT QIODevice* qtjambi_cast<QIODevice*,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QItemSelection&>(JNIEnv *, const QItemSelection&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QItemSelectionModel*&>(JNIEnv *, QItemSelectionModel*&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QItemSelectionModel::SelectionFlags&>(JNIEnv *, QItemSelectionModel::SelectionFlags&);
+template QTJAMBICORE_EXPORT QItemSelectionModel::SelectionFlags qtjambi_cast<QItemSelectionModel::SelectionFlags,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QList<int>>(JNIEnv *, QList<int>&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QList<int>&>(JNIEnv *, const QList<int>&);
+template QTJAMBICORE_EXPORT const QList<int>& qtjambi_cast<const QList<int>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT QList<int>& qtjambi_cast<QList<int>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT const QList<qreal>& qtjambi_cast<const QList<qreal>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT const QList<quint32>& qtjambi_cast<const QList<quint32>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QLocale>(JNIEnv *, QLocale&&);
+template QTJAMBICORE_EXPORT const QLocale& qtjambi_cast<const QLocale&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMetaType>(JNIEnv *, QMetaType&&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QMimeData*&>(JNIEnv *, QMimeData*&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,const QMimeData*&>(JNIEnv *, const QMimeData*&);
+template QTJAMBICORE_EXPORT QMimeData* qtjambi_cast<QMimeData*,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::DropAction&>(JNIEnv *, Qt::DropAction&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::DropActions&>(JNIEnv *, Qt::DropActions&);
+template QTJAMBICORE_EXPORT Qt::DropActions qtjambi_cast<Qt::DropActions,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT Qt::ItemFlags qtjambi_cast<Qt::ItemFlags,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::KeyboardModifiers&>(JNIEnv *, Qt::KeyboardModifiers&);
+template QTJAMBICORE_EXPORT Qt::KeyboardModifiers qtjambi_cast<Qt::KeyboardModifiers,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::MatchFlags&>(JNIEnv *, Qt::MatchFlags&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::Orientation&>(JNIEnv *, Qt::Orientation&);
+template QTJAMBICORE_EXPORT Qt::Orientation qtjambi_cast<Qt::Orientation,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT Qt::Orientations qtjambi_cast<Qt::Orientations,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,Qt::SortOrder&>(JNIEnv *, Qt::SortOrder&);
+template QTJAMBICORE_EXPORT Qt::WindowFlags qtjambi_cast<Qt::WindowFlags,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QPoint*&>(JNIEnv *, QPoint*&);
+template QTJAMBICORE_EXPORT const QPoint& qtjambi_cast<const QPoint&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QPoint qtjambi_cast<QPoint,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QPointF& qtjambi_cast<const QPointF&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QPointF qtjambi_cast<QPointF,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QRect& qtjambi_cast<const QRect&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QRect qtjambi_cast<QRect,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QRectF& qtjambi_cast<const QRectF&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QRectF qtjambi_cast<QRectF,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,QRegularExpression>(JNIEnv *, QRegularExpression&&);
+template QTJAMBICORE_EXPORT const QSize& qtjambi_cast<const QSize&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QSize qtjambi_cast<QSize,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QSizeF qtjambi_cast<QSizeF,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QSizeF& qtjambi_cast<const QSizeF&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT QString& qtjambi_cast<QString&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QUrl& qtjambi_cast<const QUrl&,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT const QMap<QString,QVariant>& qtjambi_cast<const QMap<QString,QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT QMap<QString,QVariant>& qtjambi_cast<QMap<QString,QVariant>&,jobject&>(JNIEnv *, QtJambiScope&, jobject&);
+template QTJAMBICORE_EXPORT const char* qtjambi_cast<const char*,jstring&>(JNIEnv *, QtJambiScope&, jstring&);
+template QTJAMBICORE_EXPORT jstring qtjambi_cast<jstring,const char*&>(JNIEnv *, const char*&);
+template QTJAMBICORE_EXPORT std::chrono::milliseconds qtjambi_cast<std::chrono::milliseconds,jobject&>(JNIEnv *, jobject&);
+template QTJAMBICORE_EXPORT jobject qtjambi_cast<jobject,std::chrono::milliseconds>(JNIEnv *, std::chrono::milliseconds&&);

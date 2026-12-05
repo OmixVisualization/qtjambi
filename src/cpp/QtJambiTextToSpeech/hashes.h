@@ -30,20 +30,11 @@
 #ifndef QTJAMBITEXTTOSPEECH_HASHES_H
 #define QTJAMBITEXTTOSPEECH_HASHES_H
 
-#include <QtTextToSpeech/QtTextToSpeech>
-#include <QtJambi/Global>
+#include <QtTextToSpeech/QVoice>
 
 inline size_t qHash(const QVoice &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.age());
-    seed = hash(seed, value.gender());
-    return seed;
+    return qHashMulti(seed, value.name(), value.age(), value.gender());
 }
 
 #endif // QTJAMBITEXTTOSPEECH_HASHES_H

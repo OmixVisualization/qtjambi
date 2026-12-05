@@ -1,12 +1,12 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Arrays;
 
-import org.junit.Test;
-
 import io.qt.concurrent.QtConcurrent;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QFuture;
 import io.qt.core.QStringList;
 import io.qt.core.QtFuture;

@@ -31,18 +31,20 @@
 #define QTJAMBI_JAVAINVALIDATE_H
 
 #include "global.h"
+#include <utility>
 
 enum class QtJambiNativeID : jlong;
-
-struct InvalidateAfterUsePrivate;
 
 class QTJAMBI_EXPORT AbstractInvalidateAfterUse{
 public:
     ~AbstractInvalidateAfterUse();
 protected:
-    AbstractInvalidateAfterUse(InvalidateAfterUsePrivate& p);
+    template<typename Impl, typename... Args>
+    AbstractInvalidateAfterUse(std::in_place_type_t<Impl>, JNIEnv *env, Args&&... args) noexcept;
 private:
-    InvalidateAfterUsePrivate* p;
+    JNIEnv *m_env;
+    alignas(void*) unsigned char m_storage[2 * sizeof(void*)];
+    void (*m_cleanup)(JNIEnv*, void*)noexcept;
     void* operator new(size_t) = delete;
     void* operator new(size_t,size_t) = delete;
     void* operator new[](size_t) = delete;
@@ -51,8 +53,8 @@ private:
 
 class QTJAMBI_EXPORT InvalidateAfterUse : public AbstractInvalidateAfterUse{
 public:
-    InvalidateAfterUse(JNIEnv *env, jobject object);
-    InvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId);
+    InvalidateAfterUse(JNIEnv *env, jobject object) noexcept;
+    InvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId) noexcept;
     static void invalidate(JNIEnv *env, jobject java_object);
     static void invalidate(JNIEnv *env, QtJambiNativeID nativeId);
     static void forcedInvalidate(JNIEnv *env, jobject java_object);
@@ -65,8 +67,8 @@ public:
 
 class QTJAMBI_EXPORT ForcedInvalidateAfterUse : public AbstractInvalidateAfterUse{
 public:
-    ForcedInvalidateAfterUse(JNIEnv *env, jobject object);
-    ForcedInvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId);
+    ForcedInvalidateAfterUse(JNIEnv *env, jobject object) noexcept;
+    ForcedInvalidateAfterUse(JNIEnv *env, QtJambiNativeID nativeId) noexcept;
 private:
     Q_DISABLE_COPY_MOVE(ForcedInvalidateAfterUse)
     void* operator new(size_t) = delete;
@@ -82,7 +84,7 @@ private:
 
 class QTJAMBI_EXPORT InvalidateContainerAfterUse : public AbstractInvalidateAfterUse{
 public:
-    InvalidateContainerAfterUse(JNIEnv *env, jobject object);
+    InvalidateContainerAfterUse(JNIEnv *env, jobject object) noexcept;
 private:
     Q_DISABLE_COPY_MOVE(InvalidateContainerAfterUse)
     void* operator new(size_t) = delete;
@@ -92,7 +94,7 @@ private:
 
 class QTJAMBI_EXPORT ForcedInvalidateContainerAfterUse : public AbstractInvalidateAfterUse{
 public:
-    ForcedInvalidateContainerAfterUse(JNIEnv *env, jobject object);
+    ForcedInvalidateContainerAfterUse(JNIEnv *env, jobject object) noexcept;
 private:
     Q_DISABLE_COPY_MOVE(ForcedInvalidateContainerAfterUse)
     void* operator new(size_t) = delete;
@@ -107,7 +109,7 @@ private:
 
 class QTJAMBI_EXPORT InvalidateArrayAfterUse : public AbstractInvalidateAfterUse{
 public:
-    InvalidateArrayAfterUse(JNIEnv *env, jobjectArray object);
+    InvalidateArrayAfterUse(JNIEnv *env, jobjectArray object) noexcept;
 private:
     Q_DISABLE_COPY_MOVE(InvalidateArrayAfterUse)
     void* operator new(size_t) = delete;
@@ -117,7 +119,7 @@ private:
 
 class QTJAMBI_EXPORT ForcedInvalidateArrayAfterUse : public AbstractInvalidateAfterUse{
 public:
-    ForcedInvalidateArrayAfterUse(JNIEnv *env, jobjectArray object);
+    ForcedInvalidateArrayAfterUse(JNIEnv *env, jobjectArray object) noexcept;
 private:
     Q_DISABLE_COPY_MOVE(ForcedInvalidateArrayAfterUse)
     void* operator new(size_t) = delete;

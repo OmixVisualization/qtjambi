@@ -84,7 +84,12 @@ bool BufferedOutputStream::finish() {
 
     if (!fileEqual) {
         QDir dir(info.absolutePath());
-        if (!dir.mkpath(dir.absolutePath())) {
+        // Several generator instances may create the same directory concurrently.
+        // mkpath fails if another thread created a parent directory in the meantime, so it is retried.
+        bool dirCreated = dir.exists() || dir.mkpath(dir.absolutePath()) || dir.exists();
+        for(int attempt = 0; !dirCreated && attempt < 3; ++attempt)
+            dirCreated = dir.mkpath(dir.absolutePath()) || dir.exists();
+        if (!dirCreated) {
             ReportHandler::warning(QString("unable to create directory '%1'")
                                    .arg(dir.absolutePath()));
             return false;

@@ -57,22 +57,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "QAltimeter"
-        ModifyField{
-            name: "type"
-            read: false
-        }
-        ModifyField{
-            name: "sensorType"
-            read: false
-        }
-    }
-    
-    ObjectType{
-        name: "QAltimeterReading"
-    }
-    
-    ObjectType{
         name: "QAmbientLightReading"
 
         EnumType{
@@ -138,38 +122,6 @@ TypeSystem{
     
     ObjectType{
         name: "QGyroscopeReading"
-    }
-    
-    ObjectType{
-        name: "QDistanceSensor"
-        ModifyField{
-            name: "type"
-            read: false
-        }
-        ModifyField{
-            name: "sensorType"
-            read: false
-        }
-    }
-    
-    ObjectType{
-        name: "QDistanceReading"
-    }
-    
-    ObjectType{
-        name: "QHolsterReading"
-    }
-    
-    ObjectType{
-        name: "QHolsterSensor"
-        ModifyField{
-            name: "type"
-            read: false
-        }
-        ModifyField{
-            name: "sensorType"
-            read: false
-        }
     }
     
     ObjectType{

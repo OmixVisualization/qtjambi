@@ -65,22 +65,58 @@ void __qt_delete_QVulkanExtensions(void *ptr, bool isShell)
 }
 #endif
 
-void initialize_meta_info_vulkan(){
 #if QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)
-    using namespace RegistryAPI;
-    {
-        const std::type_info& typeId = registerObjectTypeInfo<QVulkanInfoVector<QVulkanLayer>>("QVulkanInfoVector<QVulkanLayer>", "io/qt/gui/vulkan/QVulkanInfoVector");
-        Q_UNUSED(typeId)
-        registerConstructorInfos(typeId, 0, &__qt_destruct_QVulkanLayers, {});
-        registerDeleter(typeId, &__qt_delete_QVulkanLayers);
-        registerContainerAccessFactory(typeId, NewContainerAccessFunction(&QListAccess<QVulkanLayer>::newInstance));
-    }
-    {
-        const std::type_info& typeId = registerObjectTypeInfo<QVulkanInfoVector<QVulkanExtension>>("QVulkanInfoVector<QVulkanExtension>", "io/qt/gui/vulkan/QVulkanInfoVector");
-        Q_UNUSED(typeId)
-        registerConstructorInfos(typeId, 0, &__qt_destruct_QVulkanExtensions, {});
-        registerDeleter(typeId, &__qt_delete_QVulkanExtensions);
-        registerContainerAccessFactory(typeId, NewContainerAccessFunction(&QListAccess<QVulkanExtension>::newInstance));
-    }
-#endif
+#include <QtJambi/RegistryAPI>
+
+// details of QVulkanInfoVector<QVulkanLayer>, loaded on demand
+static void load_meta_info_impl_QVulkanLayers(RegistryAPI::TypeRegistry& registry){
+    registry.setConstructorInfos(&__qt_destruct_QVulkanLayers, {});
+    registry.setDeleter(&__qt_delete_QVulkanLayers);
 }
+
+// static type entry of the hand written type QVulkanInfoVector<QVulkanLayer>, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QVulkanLayers{
+    &typeid(QVulkanInfoVector<QVulkanLayer>), "QVulkanInfoVector<QVulkanLayer>", "io/qt/gui/vulkan/QVulkanInfoVector", RegistryAPI::StaticTypeKind::ObjectType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QVulkanInfoVector<QVulkanLayer>), alignof(QVulkanInfoVector<QVulkanLayer>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QVulkanInfoVector<QVulkanLayer>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QVulkanLayers,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QListAccess<QVulkanLayer>>
+};
+
+// details of QVulkanInfoVector<QVulkanExtension>, loaded on demand
+static void load_meta_info_impl_QVulkanExtensions(RegistryAPI::TypeRegistry& registry){
+    registry.setConstructorInfos(&__qt_destruct_QVulkanExtensions, {});
+    registry.setDeleter(&__qt_delete_QVulkanExtensions);
+}
+
+// static type entry of the hand written type QVulkanInfoVector<QVulkanExtension>, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QVulkanExtensions{
+    &typeid(QVulkanInfoVector<QVulkanExtension>), "QVulkanInfoVector<QVulkanExtension>", "io/qt/gui/vulkan/QVulkanInfoVector", RegistryAPI::StaticTypeKind::ObjectType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QVulkanInfoVector<QVulkanExtension>), alignof(QVulkanInfoVector<QVulkanExtension>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QVulkanInfoVector<QVulkanExtension>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QVulkanExtensions,
+    RegistryAPI::no_qtNameAlias,
+    RegistryAPI::no_metaType,
+    RegistryAPI::no_hashFunction,
+    RegistryAPI::no_nestedEntries, 0,
+    RegistryAPI::no_polymorphyHandlers, 0,
+    RegistryAPI::no_interfaceOffsets, 0,
+    &RegistryAPI::Private::newContainerAccess<QListAccess<QVulkanExtension>>
+};
+#endif // QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)

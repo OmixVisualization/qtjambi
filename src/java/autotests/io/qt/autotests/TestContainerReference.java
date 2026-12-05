@@ -29,23 +29,21 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.*;
 
-import org.junit.*;
 
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
 
+@QtApplication(AppType.QApplication)
 public class TestContainerReference extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQueue() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QQueue<String> listRef = containerReferences.queueRef();
@@ -103,11 +101,11 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(listRef.isDisposed());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQListList() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QList<List<Float>> listRef = containerReferences.listListRef();
-    	assertTrue(listRef!=null);
+    	assertNotNull(listRef);
     	listRef.add(Arrays.asList(3f, 5.5f, 2.8f));
     	assertEquals(1, containerReferences.constListList().size());
     	assertEquals(Arrays.asList(3f, 5.5f, 2.8f), containerReferences.constListList().get(0));
@@ -115,7 +113,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(listRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQMap() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QMap<String, QPoint> mapRef = containerReferences.mapRef();
@@ -139,7 +137,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(mapRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQMultiMap() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QMultiMap<String, QPoint> mapRef = containerReferences.multiMapRef();
@@ -163,7 +161,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(mapRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQHash() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QHash<Integer, QPoint> mapRef = containerReferences.hashRef();
@@ -187,7 +185,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(mapRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQMultiHash() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QMultiHash<Integer, QPoint> mapRef = containerReferences.multiHashRef();
@@ -210,7 +208,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(mapRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQStringList() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QList<String> listRef = containerReferences.stringListRef();
@@ -265,7 +263,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(listRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQByteArrayList() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QList<QByteArray> listRef = containerReferences.byteArrayListRef();
@@ -324,7 +322,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(listRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQListMemberField() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QList<String> listRef = containerReferences.listRef();
@@ -383,7 +381,7 @@ public class TestContainerReference extends ApplicationInitializer {
         assertTrue(listRef.isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_testNativeQList() {
     	ContainerReferences containerReferences = new ContainerReferences();
     	QList<String> listRef = containerReferences.listRef();
@@ -440,9 +438,5 @@ public class TestContainerReference extends ApplicationInitializer {
     	assertEquals("nothing", listRef.value(20, "nothing"));
     	containerReferences.dispose();
         assertTrue(listRef.isDisposed());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestContainerReference.class.getName());
     }
 }

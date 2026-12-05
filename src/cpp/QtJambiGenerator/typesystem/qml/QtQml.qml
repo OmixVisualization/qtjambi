@@ -37,15 +37,22 @@ TypeSystem{
     precompiledHeader: "pch_p.h"
     description: "Classes for QML and JavaScript languages."
     LoadTypeSystem{name: "QtCore"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QQmlListProperty_QObject"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QQmlListProperty"
+    }
+
     InjectCode{
         target: CodeClass.MetaInfo
         position: Position.Position1
-        Text{content: "void initialize_meta_info_QQmlListProperty();"}
+        Text{content: "void initialize_QmlAPI();"}
     }
-    
+
     InjectCode{
         target: CodeClass.MetaInfo
-        Text{content: "initialize_meta_info_QQmlListProperty();"}
+        Text{content: "initialize_QmlAPI();"}
     }
 
     InjectCode{

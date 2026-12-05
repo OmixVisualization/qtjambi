@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.activex.QAxWidget;
 import io.qt.core.QMetaObject;
@@ -40,14 +41,15 @@ import io.qt.qml.util.QmlElement;
 
 public class TestActiveXQml extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+    	assumeNotAndroid("ActiveX");
     	ApplicationInitializer.testInitializeWithWidgets();
     	try {
     		QAxWidget.staticMetaObject.hashCode();
     	} catch (Error e) {
 			if(e.getMessage().startsWith("Cannot mix incompatible Qt library."))
-				Assume.assumeNoException(e.getMessage(), e);
+				throw new org.opentest4j.TestAbortedException(e.getMessage(), e);
 			else throw e;
 		}
     	io.qt.QtUtilities.initializePackage("io.qt.qml");
@@ -59,21 +61,9 @@ public class TestActiveXQml extends ApplicationInitializer {
 	
 	@Test
     public void testSubclassing() {
-		try {
-			QMetaObject.forType(AxWidgetSubclass.class);
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot add @QmlElement to class io.qt.autotests.TestActiveXQml.AxWidgetSubclass because it extends type with dynamic meta object.", e.getMessage());
-		}
-		try {
-			new AxWidgetSubclass();
-			Assert.fail("UnsupportedOperationException expected to be thrown");
-		}catch(UnsupportedOperationException e) {
-			Assert.assertEquals("Cannot add @QmlElement to class io.qt.autotests.TestActiveXQml.AxWidgetSubclass because it extends type with dynamic meta object.", e.getMessage());
-		}
+		UnsupportedOperationException e1 = Assertions.assertThrows(UnsupportedOperationException.class, () -> QMetaObject.forType(AxWidgetSubclass.class));
+		Assertions.assertEquals("Cannot add @QmlElement to class io.qt.autotests.TestActiveXQml.AxWidgetSubclass because it extends type with dynamic meta object.", e1.getMessage());
+		UnsupportedOperationException e = Assertions.assertThrows(UnsupportedOperationException.class, () -> new AxWidgetSubclass());
+		Assertions.assertEquals("Cannot add @QmlElement to class io.qt.autotests.TestActiveXQml.AxWidgetSubclass because it extends type with dynamic meta object.", e.getMessage());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestActiveXQml.class.getName());
-    }
 }

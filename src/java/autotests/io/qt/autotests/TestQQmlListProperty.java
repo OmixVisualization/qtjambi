@@ -28,12 +28,16 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.core.QMetaObject;
@@ -49,15 +53,11 @@ import io.qt.qml.QQmlListProperty;
 import io.qt.quick.QQuickItem;
 import io.qt.quick.QQuickTransform;
 
+@QtApplication(AppType.QGuiApplication)
 public class TestQQmlListProperty extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithGui();
-    }
-	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		QMetaObject.invokeMethod(QGuiApplication.instance(), QGuiApplication::quit, Qt.ConnectionType.QueuedConnection);
 		QGuiApplication.exec();
     	ApplicationInitializer.testDispose();
@@ -69,7 +69,7 @@ public class TestQQmlListProperty extends ApplicationInitializer {
 	private Status status;
 	private String errorString;
 	
-	@org.junit.Before
+	@BeforeEach
 	public void setUp() {
 		// this is necessary to properly load QtQuick library:
 		QtUtilities.initializePackage("io.qt.quick");
@@ -87,7 +87,7 @@ public class TestQQmlListProperty extends ApplicationInitializer {
 	    object = QQmlComponent.Status.Ready==component.status() ? component.create(QQuickItem.class) : null;
 	}
 
-	@org.junit.After
+	@AfterEach
 	public void tearDown() {
 		engine = null;
 		component = null;
@@ -96,23 +96,23 @@ public class TestQQmlListProperty extends ApplicationInitializer {
 		object = null;
 	}
 
-	@org.junit.Test
+	@Test
 	public void testTransform1() {
-		assertEquals(errorString, Status.Ready, status);
-		assertTrue("object instanceof QQuickItem", object instanceof QQuickItem);
+		assertEquals(Status.Ready, status, errorString);
+		assertInstanceOf(QQuickItem.class, object, "object instanceof QQuickItem");
 		QQmlListProperty<QQuickTransform> transformList = object.transform();
-		assertFalse("transformList==null", transformList==null);
-		assertTrue("canCount", transformList.canCount());
-		assertTrue("canAt", transformList.canAt());
-		assertTrue("canAppend", transformList.canAppend());
-		assertTrue("canClear", transformList.canClear());
-		assertEquals("count", 2, transformList.count());		
+		assertNotNull(transformList, "transformList==null");
+		assertTrue(transformList.canCount(), "canCount");
+		assertTrue(transformList.canAt(), "canAt");
+		assertTrue(transformList.canAppend(), "canAppend");
+		assertTrue(transformList.canClear(), "canClear");
+		assertEquals(2, transformList.count(), "count");		
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testTransform2() {
-		assertEquals(errorString, Status.Ready, status);
-		assertTrue("object instanceof QQuickItem", object instanceof QQuickItem);
+		assertEquals(Status.Ready, status, errorString);
+		assertInstanceOf(QQuickItem.class, object, "object instanceof QQuickItem");
 		QQmlListProperty<QQuickTransform> transformList = object.transform();
 		QQuickTransform transform = transformList.at(0);
 		QMatrix4x4 matrix = new QMatrix4x4();
@@ -122,91 +122,91 @@ public class TestQQmlListProperty extends ApplicationInitializer {
 			System.out.println(parent);
 			parent = parent.parent();
 		}
-		assertEquals("[0,0]", 0.707107,		matrix.value(0, 0), 0.001);
-		assertEquals("[0,1]", -0.707107,	matrix.value(0, 1), 0.001);
-		assertEquals("[0,2]", 0, 			matrix.value(0, 2), 0.001);
-		assertEquals("[0,3]", 25,			matrix.value(0, 3), 0.001);
-		assertEquals("[1,0]", 0.707107, 	matrix.value(1, 0), 0.001);
-		assertEquals("[1,1]", 0.707107, 	matrix.value(1, 1), 0.001);
-		assertEquals("[1,2]", 0,		 	matrix.value(1, 2), 0.001);
-		assertEquals("[1,3]", -10.3553, 	matrix.value(1, 3), 0.001);
-		assertEquals("[2,0]", 0,		 	matrix.value(2, 0), 0.001);
-		assertEquals("[2,1]", 0,		 	matrix.value(2, 1), 0.001);
-		assertEquals("[2,2]", 1,		 	matrix.value(2, 2), 0.001);
-		assertEquals("[2,3]", 0,		 	matrix.value(2, 3), 0.001);
-		assertEquals("[3,0]", 0,		 	matrix.value(3, 0), 0.001);
-		assertEquals("[3,1]", 0,		 	matrix.value(3, 1), 0.001);
-		assertEquals("[3,2]", 0,		 	matrix.value(3, 2), 0.001);
-		assertEquals("[3,3]", 1,		 	matrix.value(3, 3), 0.001);
+		assertEquals(0.707107, matrix.value(0, 0),		0.001, "[0,0]");
+		assertEquals(-0.707107, matrix.value(0, 1),	0.001, "[0,1]");
+		assertEquals(0, matrix.value(0, 2), 			0.001, "[0,2]");
+		assertEquals(25, matrix.value(0, 3),			0.001, "[0,3]");
+		assertEquals(0.707107, matrix.value(1, 0), 	0.001, "[1,0]");
+		assertEquals(0.707107, matrix.value(1, 1), 	0.001, "[1,1]");
+		assertEquals(0, matrix.value(1, 2),		 	0.001, "[1,2]");
+		assertEquals(-10.3553, matrix.value(1, 3), 	0.001, "[1,3]");
+		assertEquals(0, matrix.value(2, 0),		 	0.001, "[2,0]");
+		assertEquals(0, matrix.value(2, 1),		 	0.001, "[2,1]");
+		assertEquals(1, matrix.value(2, 2),		 	0.001, "[2,2]");
+		assertEquals(0, matrix.value(2, 3),		 	0.001, "[2,3]");
+		assertEquals(0, matrix.value(3, 0),		 	0.001, "[3,0]");
+		assertEquals(0, matrix.value(3, 1),		 	0.001, "[3,1]");
+		assertEquals(0, matrix.value(3, 2),		 	0.001, "[3,2]");
+		assertEquals(1, matrix.value(3, 3),		 	0.001, "[3,3]");
 	}
 		
-	@org.junit.Test
+	@Test
 	public void testTransform3() {
-		assertEquals(errorString, Status.Ready, status);
-		assertTrue("object instanceof QQuickItem", object instanceof QQuickItem);
+		assertEquals(Status.Ready, status, errorString);
+		assertInstanceOf(QQuickItem.class, object, "object instanceof QQuickItem");
 		QQmlListProperty<QQuickTransform> transformList = object.transform();
 		QQuickTransform transform = transformList.at(1);
 		QMatrix4x4 matrix = new QMatrix4x4();
 		transform.applyTo(matrix);
-		assertEquals("[0,0]", 3,			matrix.value(0, 0), 0.001);
-		assertEquals("[0,1]", 0,			matrix.value(0, 1), 0.001);
-		assertEquals("[0,2]", 0, 			matrix.value(0, 2), 0.001);
-		assertEquals("[0,3]", -50,			matrix.value(0, 3), 0.001);
-		assertEquals("[1,0]", 0,		 	matrix.value(1, 0), 0.001);
-		assertEquals("[1,1]", 1,		 	matrix.value(1, 1), 0.001);
-		assertEquals("[1,2]", 0,		 	matrix.value(1, 2), 0.001);
-		assertEquals("[1,3]", 0,		 	matrix.value(1, 3), 0.001);
-		assertEquals("[2,0]", 0,		 	matrix.value(2, 0), 0.001);
-		assertEquals("[2,1]", 0,		 	matrix.value(2, 1), 0.001);
-		assertEquals("[2,2]", 1,		 	matrix.value(2, 2), 0.001);
-		assertEquals("[2,3]", 0,		 	matrix.value(2, 3), 0.001);
-		assertEquals("[3,0]", 0,		 	matrix.value(3, 0), 0.001);
-		assertEquals("[3,1]", 0,		 	matrix.value(3, 1), 0.001);
-		assertEquals("[3,2]", 0,		 	matrix.value(3, 2), 0.001);
-		assertEquals("[3,3]", 1,		 	matrix.value(3, 3), 0.001);
+		assertEquals(3, matrix.value(0, 0),			0.001, "[0,0]");
+		assertEquals(0, matrix.value(0, 1),			0.001, "[0,1]");
+		assertEquals(0, matrix.value(0, 2), 			0.001, "[0,2]");
+		assertEquals(-50, matrix.value(0, 3),			0.001, "[0,3]");
+		assertEquals(0, matrix.value(1, 0),		 	0.001, "[1,0]");
+		assertEquals(1, matrix.value(1, 1),		 	0.001, "[1,1]");
+		assertEquals(0, matrix.value(1, 2),		 	0.001, "[1,2]");
+		assertEquals(0, matrix.value(1, 3),		 	0.001, "[1,3]");
+		assertEquals(0, matrix.value(2, 0),		 	0.001, "[2,0]");
+		assertEquals(0, matrix.value(2, 1),		 	0.001, "[2,1]");
+		assertEquals(1, matrix.value(2, 2),		 	0.001, "[2,2]");
+		assertEquals(0, matrix.value(2, 3),		 	0.001, "[2,3]");
+		assertEquals(0, matrix.value(3, 0),		 	0.001, "[3,0]");
+		assertEquals(0, matrix.value(3, 1),		 	0.001, "[3,1]");
+		assertEquals(0, matrix.value(3, 2),		 	0.001, "[3,2]");
+		assertEquals(1, matrix.value(3, 3),		 	0.001, "[3,3]");
 	}
 		
-	@org.junit.Test
+	@Test
 	public void testTransform4() {
-		assertEquals(errorString, Status.Ready, status);
-		assertTrue("object instanceof QQuickItem", object instanceof QQuickItem);
+		assertEquals(Status.Ready, status, errorString);
+		assertInstanceOf(QQuickItem.class, object, "object instanceof QQuickItem");
 		QQmlListProperty<QQuickTransform> transformList = object.transform();
 		component.setData(
                 "import QtQuick 2.5\n" +
                 "Rotation { origin.x: 0; origin.y: 0; angle: 180}",
                 new QUrl());
-		assertEquals(component.errorString().trim(), Status.Ready, component.status());
+		assertEquals(Status.Ready, component.status(), component.errorString().trim());
 		QObject transformObject = component.create();
-		assertTrue("object instanceof QQuickTransform", transformObject instanceof QQuickTransform);
+		assertInstanceOf(QQuickTransform.class, transformObject, "object instanceof QQuickTransform");
 		transformList.append((QQuickTransform)transformObject);
-		assertEquals("count", 3, transformList.count());
+		assertEquals(3, transformList.count(), "count");
 		QQuickTransform transform = transformList.at(2);
 		QMatrix4x4 matrix = new QMatrix4x4();
 		transform.applyTo(matrix);
-		assertEquals("[0,0]", -1,			matrix.value(0, 0), 0.001);
-		assertEquals("[0,1]", 0,			matrix.value(0, 1), 0.001);
-		assertEquals("[0,2]", 0, 			matrix.value(0, 2), 0.001);
-		assertEquals("[0,3]", 0,			matrix.value(0, 3), 0.001);
-		assertEquals("[1,0]", 0,		 	matrix.value(1, 0), 0.001);
-		assertEquals("[1,1]", -1,		 	matrix.value(1, 1), 0.001);
-		assertEquals("[1,2]", 0,		 	matrix.value(1, 2), 0.001);
-		assertEquals("[1,3]", 0,		 	matrix.value(1, 3), 0.001);
-		assertEquals("[2,0]", 0,		 	matrix.value(2, 0), 0.001);
-		assertEquals("[2,1]", 0,		 	matrix.value(2, 1), 0.001);
-		assertEquals("[2,2]", 1,		 	matrix.value(2, 2), 0.001);
-		assertEquals("[2,3]", 0,		 	matrix.value(2, 3), 0.001);
-		assertEquals("[3,0]", 0,		 	matrix.value(3, 0), 0.001);
-		assertEquals("[3,1]", 0,		 	matrix.value(3, 1), 0.001);
-		assertEquals("[3,2]", 0,		 	matrix.value(3, 2), 0.001);
-		assertEquals("[3,3]", 1,		 	matrix.value(3, 3), 0.001);
+		assertEquals(-1, matrix.value(0, 0),			0.001, "[0,0]");
+		assertEquals(0, matrix.value(0, 1),			0.001, "[0,1]");
+		assertEquals(0, matrix.value(0, 2), 			0.001, "[0,2]");
+		assertEquals(0, matrix.value(0, 3),			0.001, "[0,3]");
+		assertEquals(0, matrix.value(1, 0),		 	0.001, "[1,0]");
+		assertEquals(-1, matrix.value(1, 1),		 	0.001, "[1,1]");
+		assertEquals(0, matrix.value(1, 2),		 	0.001, "[1,2]");
+		assertEquals(0, matrix.value(1, 3),		 	0.001, "[1,3]");
+		assertEquals(0, matrix.value(2, 0),		 	0.001, "[2,0]");
+		assertEquals(0, matrix.value(2, 1),		 	0.001, "[2,1]");
+		assertEquals(1, matrix.value(2, 2),		 	0.001, "[2,2]");
+		assertEquals(0, matrix.value(2, 3),		 	0.001, "[2,3]");
+		assertEquals(0, matrix.value(3, 0),		 	0.001, "[3,0]");
+		assertEquals(0, matrix.value(3, 1),		 	0.001, "[3,1]");
+		assertEquals(0, matrix.value(3, 2),		 	0.001, "[3,2]");
+		assertEquals(1, matrix.value(3, 3),		 	0.001, "[3,3]");
 	}
 		
-	@org.junit.Test
+	@Test
 	public void testTransform5() {
-		assertEquals(errorString, Status.Ready, status);
-		assertTrue("object instanceof QQuickItem", object instanceof QQuickItem);
+		assertEquals(Status.Ready, status, errorString);
+		assertInstanceOf(QQuickItem.class, object, "object instanceof QQuickItem");
 		QQmlListProperty<QQuickTransform> transformList = object.transform();
 		transformList.clear();
-		assertEquals("count", 0, transformList.count());
+		assertEquals(0, transformList.count(), "count");
 	}
 }

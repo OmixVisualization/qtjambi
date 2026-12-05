@@ -30,6 +30,7 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
 
 QT += core gui qml quick
 
@@ -47,7 +48,5 @@ HEADERS += \
     hashes.h \
     utils_p.h
 
-greaterThan(QT_MAJOR_VERSION, 5):{
-    OBJECTIVE_SOURCES += QSGMetalTexture.mm
-}
+OBJECTIVE_SOURCES += QSGMetalTexture.mm
 

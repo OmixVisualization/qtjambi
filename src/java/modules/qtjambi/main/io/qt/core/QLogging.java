@@ -124,8 +124,14 @@ public final class QLogging {
     private static QtMessageHandler installedMessageHandler;
     
     @NativeAccess
-    private static void acceptInstalled(io.qt.core.QtMsgType msgType, io.qt.core.QMessageLogContext context, java.lang.String message){
-    	installedMessageHandler.accept(msgType, context, message);
+    private static void acceptInstalled(int msgType, long context, java.lang.String message){
+    	// the native context only lives during this call: create the wrapper here and dispose it afterwards
+    	io.qt.core.QMessageLogContext _context = io.qt.core.QMessageLogContext.create(context);
+    	try {
+    		installedMessageHandler.accept(io.qt.core.QtMsgType.resolve(msgType), _context, message);
+    	} finally {
+    		_context.dispose();
+    	}
     }
     
     @NativeAccess

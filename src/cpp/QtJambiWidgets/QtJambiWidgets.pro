@@ -30,12 +30,17 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
+
+DEFINES += QTJAMBIWIDGETS_BUILD_LIB
 
 SOURCES += \
     impl.cpp
 
 HEADERS += \
+    global.h \
     hashes.h \
+    qtjambi_cast.h \
     utils_p.h
 
 !ios:{

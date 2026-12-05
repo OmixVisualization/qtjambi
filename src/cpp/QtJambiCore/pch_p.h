@@ -34,9 +34,9 @@
 #include <QtCore/QtCore>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/RegistryAPI>
+#include "global.h"
 #include "utils_p.h"
 #include "utils.h"
 #include "hashes.h"
-#include <QtJambi/Cast>
 
 #endif // PCH_P_H

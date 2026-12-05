@@ -28,8 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.Nullable;
 import io.qt.core.*;
@@ -39,19 +39,19 @@ public class TestLockers extends ApplicationInitializer {
     @Test
     public void testSemaphore() {
     	QSemaphore semaphore = new QSemaphore(1);
-    	Assert.assertEquals(1, semaphore.available());
-    	Assert.assertTrue(semaphore.tryAcquire(1));
-    	Assert.assertEquals(0, semaphore.available());
-    	Assert.assertFalse(semaphore.tryAcquire(1));
+    	Assertions.assertEquals(1, semaphore.available());
+    	Assertions.assertTrue(semaphore.tryAcquire(1));
+    	Assertions.assertEquals(0, semaphore.available());
+    	Assertions.assertFalse(semaphore.tryAcquire(1));
     	try(QSemaphoreReleaser releaser = new QSemaphoreReleaser(semaphore, 5)){
-    		Assert.assertEquals(0, semaphore.available());
-    		Assert.assertFalse(semaphore.tryAcquire(1));
-    		Assert.assertEquals(semaphore, releaser.semaphore());
+    		Assertions.assertEquals(0, semaphore.available());
+    		Assertions.assertFalse(semaphore.tryAcquire(1));
+    		Assertions.assertEquals(semaphore, releaser.semaphore());
     	}
-    	Assert.assertEquals(5, semaphore.available());
-    	Assert.assertTrue(semaphore.tryAcquire(5));
-    	Assert.assertEquals(0, semaphore.available());
-    	Assert.assertFalse(semaphore.tryAcquire(1));
+    	Assertions.assertEquals(5, semaphore.available());
+    	Assertions.assertTrue(semaphore.tryAcquire(5));
+    	Assertions.assertEquals(0, semaphore.available());
+    	Assertions.assertFalse(semaphore.tryAcquire(1));
     }
     
     @Test
@@ -60,36 +60,36 @@ public class TestLockers extends ApplicationInitializer {
     	if(rwlock.tryLockForRead()) {
     		rwlock.unlock();
     	}else {
-    		Assert.fail("tryLockForRead expected to be true");
+    		Assertions.fail("tryLockForRead expected to be true");
     	}
     	try(QReadLocker locker = new QReadLocker(rwlock)){
-    		Assert.assertFalse(rwlock.tryLockForWrite());
+    		Assertions.assertFalse(rwlock.tryLockForWrite());
     		locker.unlock();
     		if(rwlock.tryLockForWrite()) {
         		rwlock.unlock();
         	}else {
-        		Assert.fail("tryLockForWrite expected to be true");
+        		Assertions.fail("tryLockForWrite expected to be true");
         	}
     		locker.relock();
-    		Assert.assertFalse(rwlock.tryLockForWrite());
-    		Assert.assertEquals(rwlock, locker.readWriteLock());
+    		Assertions.assertFalse(rwlock.tryLockForWrite());
+    		Assertions.assertEquals(rwlock, locker.readWriteLock());
     	}
     	try(QWriteLocker locker = new QWriteLocker(rwlock)){
-    		Assert.assertFalse(rwlock.tryLockForRead());
+    		Assertions.assertFalse(rwlock.tryLockForRead());
     		locker.unlock();
     		if(rwlock.tryLockForRead()) {
         		rwlock.unlock();
         	}else {
-        		Assert.fail("tryLockForRead expected to be true");
+        		Assertions.fail("tryLockForRead expected to be true");
         	}
     		locker.relock();
-    		Assert.assertFalse(rwlock.tryLockForRead());
-    		Assert.assertEquals(rwlock, locker.readWriteLock());
+    		Assertions.assertFalse(rwlock.tryLockForRead());
+    		Assertions.assertEquals(rwlock, locker.readWriteLock());
     	}
     	if(rwlock.tryLockForWrite()) {
     		rwlock.unlock();
     	}else {
-    		Assert.fail("tryLockForWrite expected to be true");
+    		Assertions.fail("tryLockForWrite expected to be true");
     	}
     }
     
@@ -99,26 +99,24 @@ public class TestLockers extends ApplicationInitializer {
     	if(mutex.tryLock()) {
     		mutex.unlock();
     	}else {
-    		Assert.fail("tryLock expected to be true");
+    		Assertions.fail("tryLock expected to be true");
     	}
     	try(QMutexLocker locker = new QMutexLocker(mutex)){
-    		Assert.assertFalse(mutex.tryLock());
+    		Assertions.assertFalse(mutex.tryLock());
     		locker.unlock();
     		if(mutex.tryLock()) {
     			mutex.unlock();
         	}else {
-        		Assert.fail("tryLock expected to be true");
+        		Assertions.fail("tryLock expected to be true");
         	}
     		locker.relock();
-    		Assert.assertFalse(mutex.tryLock());
+    		Assertions.assertFalse(mutex.tryLock());
     		QMutex lockersMutex = locker.mutex();
-    		try {
+    		Assertions.assertThrows(ClassCastException.class, () -> {
 				@SuppressWarnings("unused")
 				QRecursiveMutex lockersRMutex = locker.mutex();
-				Assert.fail("ClassCastException expected to be thrown");
-			} catch (ClassCastException e) {
-			}
-    		Assert.assertTrue(mutex==lockersMutex);
+    		});
+    		Assertions.assertSame(mutex,lockersMutex);
     	}
     }
     
@@ -128,30 +126,28 @@ public class TestLockers extends ApplicationInitializer {
     	if(mutex.tryLock()) {
     		mutex.unlock();
     	}else {
-    		Assert.fail("tryLock expected to be true");
+    		Assertions.fail("tryLock expected to be true");
     	}
     	QThread thread = new QThread();
     	QObject context = new QObject();
     	context.moveToThread(thread);
     	thread.start();
     	try(QMutexLocker locker = new QMutexLocker(mutex)){
-    		Assert.assertFalse(QMetaObject.invokeMethod(context, ()->mutex.tryLock(), Qt.ConnectionType.BlockingQueuedConnection));
+    		Assertions.assertFalse(QMetaObject.invokeMethod(context, ()->mutex.tryLock(), Qt.ConnectionType.BlockingQueuedConnection));
     		locker.unlock();
     		if(mutex.tryLock()) {
     			mutex.unlock();
         	}else {
-        		Assert.fail("tryLock expected to be true");
+        		Assertions.fail("tryLock expected to be true");
         	}
     		locker.relock();
-    		Assert.assertFalse(QMetaObject.invokeMethod(context, ()->mutex.tryLock(), Qt.ConnectionType.BlockingQueuedConnection));
-    		try {
+    		Assertions.assertFalse(QMetaObject.invokeMethod(context, ()->mutex.tryLock(), Qt.ConnectionType.BlockingQueuedConnection));
+    		Assertions.assertThrows(ClassCastException.class, () -> {
 				@SuppressWarnings("unused")
 	    		QMutex lockersMutex = locker.mutex();
-				Assert.fail("ClassCastException expected to be thrown");
-			} catch (ClassCastException e) {
-			}
+    		});
     		QRecursiveMutex lockersRMutex = locker.mutex();
-    		Assert.assertTrue(mutex==lockersRMutex);
+    		Assertions.assertSame(mutex,lockersRMutex);
     	}finally {
     		thread.quit();
     	}
@@ -163,19 +159,19 @@ public class TestLockers extends ApplicationInitializer {
     	String[] strg = new String[1];
     	object.objectNameChanged.connect(n->strg[0]=n, Qt.ConnectionType.DirectConnection);
     	object.setObjectName("Test1");
-    	Assert.assertEquals("Test1", strg[0]);
+    	Assertions.assertEquals("Test1", strg[0]);
     	try(QSignalBlocker blocker = new QSignalBlocker(object)){
         	object.setObjectName("Test2");
-        	Assert.assertEquals("Test1", strg[0]);
+        	Assertions.assertEquals("Test1", strg[0]);
         	blocker.unblock();
         	object.setObjectName("Test3");
-        	Assert.assertEquals("Test3", strg[0]);
+        	Assertions.assertEquals("Test3", strg[0]);
         	blocker.reblock();
         	object.setObjectName("Test4");
-        	Assert.assertEquals("Test3", strg[0]);
+        	Assertions.assertEquals("Test3", strg[0]);
     	}
     	object.setObjectName("Test5");
-    	Assert.assertEquals("Test5", strg[0]);
+    	Assertions.assertEquals("Test5", strg[0]);
     }
     
     @Test
@@ -199,10 +195,6 @@ public class TestLockers extends ApplicationInitializer {
     	loop.quit();
     	obj.dispose();
     	loop.dispose();
-    	Assert.assertFalse("QEventLoopLocker did not quit event loop", fail[0]);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestLockers.class.getName());
+    	Assertions.assertFalse(fail[0], "QEventLoopLocker did not quit event loop");
     }
 }

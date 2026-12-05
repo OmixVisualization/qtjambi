@@ -29,8 +29,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCollator;
 import io.qt.core.QCollatorSortKey;
@@ -42,15 +42,11 @@ public class TestCollator extends ApplicationInitializer {
     	QCollator collator = new QCollator();
     	QCollatorSortKey key1 = collator.sortKey("ABC");
     	QCollatorSortKey key2 = collator.sortKey("DEFG");
-    	Assert.assertTrue(key1!=null);
+    	Assertions.assertNotNull(key1);
     	int r1 = key1.compareTo(key2);
     	collator.dispose();
     	int r2 = key2.compareTo(key1);
-    	Assert.assertTrue(r1!=0);
-    	Assert.assertTrue(r2!=0);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestCollator.class.getName());
+    	Assertions.assertTrue(r1!=0);
+    	Assertions.assertTrue(r2!=0);
     }
 }

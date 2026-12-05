@@ -43,11 +43,8 @@ template<typename T>
 struct QMultiHashExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QMultiHashAccess<qint16,QByteArray>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QMultiHashAccess<QByteArray,QByteArray>;
-#endif
+extern template QTJAMBI_EXPORT QMultiHashAccess<QByteArray,QByteArray>* QMultiHashAccess<QByteArray,QByteArray>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_MULTIHASH_H

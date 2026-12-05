@@ -46,7 +46,10 @@ win32:RC_FILE = icon.rc
 
 macx:QMAKE_SONAME_PREFIX = @rpath
 macx:QMAKE_RPATHDIR = @executable_path/. @executable_path/lib @executable_path/../lib @executable_path/../../lib @executable_path/Frameworks @executable_path/../Frameworks @executable_path/../../Frameworks
-linux-clang* | linux-g++* | freebsd-clang* | freebsd-g++* | netbsd-clang* | netbsd-g++* | openbsd-clang* | openbsd-g++* | solaris-g++* | solaris-cc*:{
+# keep the build machine's Qt path out of RPATH/RUNPATH
+macx:CONFIG += no_default_rpath no_qt_rpath
+unix:!macx:!ios:!android:{
+    CONFIG += no_default_rpath no_qt_rpath
     QMAKE_RPATHDIR = $ORIGIN/.
     QMAKE_RPATHDIR += $ORIGIN/lib
     QMAKE_RPATHDIR += $ORIGIN/../lib

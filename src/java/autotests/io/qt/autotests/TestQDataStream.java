@@ -29,8 +29,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -42,13 +44,17 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.DoubleBuffer;
 
-import org.junit.Test;
+import io.qt.core.QBuffer;
 
+import org.junit.jupiter.api.Test;
+import io.qt.core.QByteArray;
 import io.qt.core.QDataStream;
 import io.qt.core.QFile;
 import io.qt.core.QIODevice;
+import io.qt.core.QMetaType;
 import io.qt.core.QPointF;
 import io.qt.core.QTemporaryFile;
+import io.qt.core.QVariant;
 import io.qt.gui.QPolygonF;
 
 public class TestQDataStream extends ApplicationInitializer {
@@ -124,13 +130,93 @@ public class TestQDataStream extends ApplicationInitializer {
     	QDataStream stream = new QDataStream(QIODevice.fromOutputStream(bas));
     	stream.writeObject(new SObject());
     	try(ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(bas.toByteArray()))){
-    		assertTrue(ois.readObject() instanceof SObject);
+    		assertInstanceOf(SObject.class, ois.readObject());
     	}
     	stream = new QDataStream(QIODevice.fromInputStream(new ByteArrayInputStream(bas.toByteArray())));
-    	assertTrue(stream.readObject(SObject.class) instanceof SObject);
+    	assertInstanceOf(SObject.class, stream.readObject(SObject.class));
     }
 
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQDataStream.class.getName());
+    public static class SValue implements Serializable, Cloneable{
+		private static final long serialVersionUID = 1L;
+		int value;
+		public int getValue() {
+			return value;
+		}
+		public void setValue(int value) {
+			this.value = value;
+		}
+		@Override
+		public SValue clone() {
+			try {
+				return (SValue)super.clone();
+			} catch (CloneNotSupportedException e) {
+				throw new AssertionError(e);
+			}
+		}
+    }
+
+    /**
+     * Variants of Java types (arrays, serializable objects) followed by further variants in one stream:
+     * reading a Java array must leave the stream readable (QDataStream status Ok).
+     */
+    private static QByteArray writeVariantSequence() {
+    	QMetaType.qRegisterMetaType(SValue.class);
+    	SValue sValue = new SValue();
+    	sValue.setValue(42);
+    	Object[] values = {"first", new int[]{1,2,3,4,5}, sValue, new long[]{6,7}, 5, "last"};
+    	QByteArray data = new QByteArray();
+    	QBuffer buffer = new QBuffer(data);
+    	assertTrue(buffer.open(QIODevice.OpenModeFlag.WriteOnly));
+    	QDataStream out = new QDataStream(buffer);
+    	for(Object value : values) {
+    		new QVariant(value).save(out);
+    		assertEquals(QDataStream.Status.Ok, out.status());
+    	}
+    	buffer.close();
+    	return data;
+    }
+
+    private static void readVariantSequence(QDataStream in) {
+    	QVariant variant = new QVariant();
+    	variant.load(in);
+    	assertEquals(QDataStream.Status.Ok, in.status());
+    	assertEquals("first", variant.value());
+    	variant.load(in);
+    	assertEquals(QDataStream.Status.Ok, in.status());
+    	assertArrayEquals(new int[]{1,2,3,4,5}, (int[])variant.value());
+    	variant.load(in);
+    	assertEquals(QDataStream.Status.Ok, in.status());
+    	assertInstanceOf(SValue.class, variant.value());
+    	assertEquals(42, ((SValue)variant.value()).getValue());
+    	variant.load(in);
+    	assertEquals(QDataStream.Status.Ok, in.status());
+    	assertArrayEquals(new long[]{6,7}, (long[])variant.value());
+    	variant.load(in);
+    	assertEquals(QDataStream.Status.Ok, in.status());
+    	assertEquals(5, variant.value());
+    	variant.load(in);
+    	assertEquals(QDataStream.Status.Ok, in.status());
+    	assertEquals("last", variant.value());
+    	assertTrue(in.atEnd());
+    }
+
+    @Test public void testVariantSequence() {
+    	QByteArray data = writeVariantSequence();
+    	QBuffer buffer = new QBuffer(data);
+    	assertTrue(buffer.open(QIODevice.OpenModeFlag.ReadOnly));
+    	readVariantSequence(new QDataStream(buffer));
+    }
+
+    /**
+     * Like testVariantSequence within a read transaction of the stream (as QtRemoteObjects reads its packets).
+     */
+    @Test public void testVariantSequenceInTransaction() {
+    	QByteArray data = writeVariantSequence();
+    	QBuffer buffer = new QBuffer(data);
+    	assertTrue(buffer.open(QIODevice.OpenModeFlag.ReadOnly));
+    	QDataStream in = new QDataStream(buffer);
+    	in.startTransaction();
+    	readVariantSequence(in);
+    	assertTrue(in.commitTransaction());
     }
 }

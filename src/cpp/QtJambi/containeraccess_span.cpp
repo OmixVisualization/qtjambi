@@ -37,6 +37,7 @@
 #include "containeraccess_export_stringlist.h"
 #include "containeraccess_export_objectlist.h"
 #include "containeraccess_export_list.h"
+#include "cast_p.h"
 
 QT_WARNING_DISABLE_GCC("-Winaccessible-base")
 QT_WARNING_DISABLE_CLANG("-Winaccessible-base")
@@ -606,7 +607,8 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSpanAccess::createMetaSequen
     QSharedPointer<class AutoSpanAccess> access = getSpanAccess(newMetaType.iface());
     metaSequenceInterface->valueMetaType = access->m_elementMetaType.iface();
     metaSequenceInterface->iteratorCapabilities = InputCapability | ForwardCapability | BiDirectionalCapability;
-    metaSequenceInterface->addRemoveCapabilities = CanAddAtBegin|CanRemoveAtBegin|CanAddAtEnd|CanRemoveAtEnd;
+    // a span has a fixed size: addValueFn and removeValueFn are not provided
+    metaSequenceInterface->addRemoveCapabilities = {};
 
     metaSequenceInterface->sizeFn = [](const void *c) -> qsizetype {
         if(!c)
@@ -675,7 +677,8 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSpanAccess::createMetaSequen
         access->m_elementMetaType.destruct(r);
         access->m_elementMetaType.construct(r, ptr);
     }, size_t(newMetaType.iface()));
-    metaSequenceInterface->setValueAtIndexFn = qtjambi_function_pointer<16,void(void *, qsizetype, const void *)>([newMetaType](void *container, qsizetype index, const void *e) {
+    // QSpan<const T> is read-only
+    metaSequenceInterface->setValueAtIndexFn = access->isConst() ? QMetaSequenceInterface::SetValueAtIndexFn(nullptr) : qtjambi_function_pointer<16,void(void *, qsizetype, const void *)>([newMetaType](void *container, qsizetype index, const void *e) {
         if(!container)
             return;
         QSharedPointer<class AutoSpanAccess> access = getSpanAccess(QMetaType(newMetaType).iface());
@@ -694,11 +697,15 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSpanAccess::createMetaSequen
         it->access->m_elementMetaType.destruct(r);
         it->access->m_elementMetaType.construct(r, it->iterator);
     };
-    metaSequenceInterface->setValueAtIteratorFn = [](const void *i, const void *r) {
-        const MetaIterator* it = static_cast<const MetaIterator*>(i);
-        it->access->m_elementMetaType.destruct(it->iterator);
-        it->access->m_elementMetaType.construct(it->iterator, r);
-    };
+    if(access->isConst()){
+        metaSequenceInterface->setValueAtIteratorFn = nullptr;
+    }else{
+        metaSequenceInterface->setValueAtIteratorFn = [](const void *i, const void *r) {
+            const MetaIterator* it = static_cast<const MetaIterator*>(i);
+            it->access->m_elementMetaType.destruct(it->iterator);
+            it->access->m_elementMetaType.construct(it->iterator, r);
+        };
+    }
     metaSequenceInterface->insertValueAtIteratorFn = nullptr;
     metaSequenceInterface->valueAtConstIteratorFn = metaSequenceInterface->valueAtIteratorFn;
     metaSequenceInterface->eraseValueAtIteratorFn = nullptr;
@@ -1137,9 +1144,8 @@ void PointerRCAutoSpanAccess::updateRC(JNIEnv * env, const ContainerInfo& contai
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -1211,40 +1217,23 @@ bool NestedPointersRCAutoSpanAccess::set(JNIEnv * env, const ContainerInfo& cont
     return false;
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QSpanAccess<bool>;
-template class QTJAMBI_EXPORT QSpanAccess<qint8>;
-template class QTJAMBI_EXPORT QSpanAccess<qint16>;
-template class QTJAMBI_EXPORT QSpanAccess<qint32>;
-template class QTJAMBI_EXPORT QSpanAccess<qint64>;
-template class QTJAMBI_EXPORT QSpanAccess<double>;
-template class QTJAMBI_EXPORT QSpanAccess<float>;
-template class QTJAMBI_EXPORT QSpanAccess<QChar>;
-template class QTJAMBI_EXPORT QSpanAccess<char16_t>;
-template class QTJAMBI_EXPORT QSpanAccess<char32_t>;
-template class QTJAMBI_EXPORT QSpanAccess<QString>;
-template class QTJAMBI_EXPORT QSpanAccess<QByteArray>;
-template class QTJAMBI_EXPORT QSpanAccess<QVariant>;
-template class QTJAMBI_EXPORT QSpanAccess<QObject*>;
-template class QTJAMBI_EXPORT QSpanAccess<const bool>;
-template class QTJAMBI_EXPORT QSpanAccess<const qint8>;
-template class QTJAMBI_EXPORT QSpanAccess<const qint16>;
-template class QTJAMBI_EXPORT QSpanAccess<const qint32>;
-template class QTJAMBI_EXPORT QSpanAccess<const qint64>;
-template class QTJAMBI_EXPORT QSpanAccess<const double>;
-template class QTJAMBI_EXPORT QSpanAccess<const float>;
-template class QTJAMBI_EXPORT QSpanAccess<const QChar>;
-template class QTJAMBI_EXPORT QSpanAccess<const char16_t>;
-template class QTJAMBI_EXPORT QSpanAccess<const char32_t>;
-template class QTJAMBI_EXPORT QSpanAccess<const QString>;
-template class QTJAMBI_EXPORT QSpanAccess<const QByteArray>;
-template class QTJAMBI_EXPORT QSpanAccess<const QVariant>;
-template class QTJAMBI_EXPORT QSpanAccess<const QObject*>;
-template class QTJAMBI_EXPORT QSpanAccess<QModelIndex>;
-template class QTJAMBI_EXPORT QSpanAccess<const QModelIndex>;
-template class QTJAMBI_EXPORT QSpanAccess<QPersistentModelIndex>;
-template class QTJAMBI_EXPORT QSpanAccess<const QPersistentModelIndex>;
-#endif
+template QTJAMBI_EXPORT QSpanAccess<bool>* QSpanAccess<bool>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<qint16>* QSpanAccess<qint16>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<qint32>* QSpanAccess<qint32>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<qint64>* QSpanAccess<qint64>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<double>* QSpanAccess<double>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<float>* QSpanAccess<float>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<QChar>* QSpanAccess<QChar>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const bool>* QSpanAccess<const bool>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const qint16>* QSpanAccess<const qint16>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const qint32>* QSpanAccess<const qint32>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const qint64>* QSpanAccess<const qint64>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const double>* QSpanAccess<const double>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const float>* QSpanAccess<const float>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const QChar>* QSpanAccess<const QChar>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const QString>* QSpanAccess<const QString>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const QByteArray>* QSpanAccess<const QByteArray>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const QVariant>* QSpanAccess<const QVariant>::newInstance();
 
 AbstractSpanAccess* createConstSpanAccess(const QMetaType& memberMetaType){
 #if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)

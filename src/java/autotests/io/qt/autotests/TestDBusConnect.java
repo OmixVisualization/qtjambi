@@ -28,19 +28,21 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.junit.AfterClass;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.core.QByteArray;
@@ -69,12 +71,14 @@ public class TestDBusConnect {
 	private static QThread pongThread;
 	private static QDBusInterface iface;
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		System.out.println("TestDBusConnect::testInitialize()...");
-		sb = QDBusConnection.sessionBus();
-		Assume.assumeTrue("QDBus session bus is not connected: "+sb.lastError().message(), sb.isConnected());
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		UnitTestInitializer.assumeNotAndroid("QtDBus");
+		// The application has to exist before the session bus is requested: up to Qt 6.8, a default bus connection
+		// created in the main thread without QCoreApplication never delivers incoming messages (see QtDBusPong).
 		ApplicationInitializer.testInitialize();
+		sb = QDBusConnection.sessionBus();
+		Assumptions.assumeTrue(sb.isConnected(), "QDBus session bus is not connected: "+sb.lastError().message());
 		QtDBusPong.registerTypes();
 		pongThread = QThread.create(() -> {
 			QEventLoop loop = new QEventLoop();
@@ -104,14 +108,14 @@ public class TestDBusConnect {
 		while(!testFile.exists() && pongThread.isAlive()){
 			pongThread.join(2000);
 			if(System.currentTimeMillis()-t1>25000) {
-				Assume.assumeFalse("Deploying QtDBusPong failed", true);
+				Assumptions.assumeFalse(true, "Deploying QtDBusPong failed");
 				break;
 			}
 		}
 		if (exception != null) {
 			Throwable _exception = exception;
 			exception = null;
-			throw new org.junit.AssumptionViolatedException("Deploying QtDBusPong failed", _exception);
+			throw new org.opentest4j.TestAbortedException("Deploying QtDBusPong failed", _exception);
 		}
 		System.out.println("TestDBusConnect: Get bus interface...");
 		iface = new QDBusInterface(QtDBusPong.PONG_SERVICE, "/", QtDBusPong.PONG_INTERFACE_NAME, sb);
@@ -123,9 +127,10 @@ public class TestDBusConnect {
 		}
 		System.out.println("TestDBusConnect::testInitialize() finished");
 	}
+
 	
-	@AfterClass
-    public static void testDispose() throws Throwable {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Throwable {
 		try {
 			if(iface!=null) {
 				iface.call("quit");
@@ -175,7 +180,7 @@ public class TestDBusConnect {
 		if(!reply.isValid())
 			fail(reply.error().message());
 		QRect rect = reply.value();
-		assertTrue(rect!=null);
+		assertNotNull(rect);
 		assertEquals(4, rect.left());
 		assertEquals(5, rect.top());
 		assertEquals(6, rect.width());
@@ -189,7 +194,7 @@ public class TestDBusConnect {
 		if(!reply.isValid())
 			fail(reply.error().message());
 		QByteArray array = reply.value();
-		assertTrue(array!=null);
+		assertNotNull(array);
 		QDataStream stream = new QDataStream(array);
 		assertEquals(4, stream.readDouble(), 0.001);
 		assertEquals(5, stream.readDouble(), 0.001);
@@ -204,7 +209,7 @@ public class TestDBusConnect {
 			QDBusReply<String> reply = new QDBusReply<>(msg, String.class);
 			if(!reply.isValid())
 				fail(reply.error().message());
-			assertTrue("Pong#X expected: "+reply.value(), reply.value().startsWith("Pong#"));
+			assertTrue(reply.value().startsWith("Pong#"), "Pong#X expected: "+reply.value());
 		}
 	}
 	@Test
@@ -215,7 +220,7 @@ public class TestDBusConnect {
 		if(reply.isError())
 			fail(reply.error().message());
 		QRect rect = reply.argumentAt0();
-		assertTrue(rect!=null);
+		assertNotNull(rect);
 		assertEquals(4, rect.left());
 		assertEquals(5, rect.top());
 		assertEquals(6, rect.width());
@@ -229,7 +234,7 @@ public class TestDBusConnect {
 		if(reply.isError())
 			fail(reply.error().message());
 		QByteArray array = reply.argumentAt0();
-		assertTrue(array!=null);
+		assertNotNull(array);
 		QDataStream stream = new QDataStream(array);
 		assertEquals(4, stream.readDouble(), 0.001);
 		assertEquals(5, stream.readDouble(), 0.001);
@@ -247,7 +252,7 @@ public class TestDBusConnect {
 			fail(reply.error().message());
 		int[] array = reply.argumentAt0();
 		System.out.println("result of getIntArray...");
-		assertTrue(array!=null);
+		assertNotNull(array);
 		assertEquals(5, array.length);
 		assertEquals(1, array[0]);
 		assertEquals(2, array[1]);
@@ -265,7 +270,7 @@ public class TestDBusConnect {
 		if(!reply.isValid())
 			fail(reply.error().message());
 		int[] array = reply.value();
-		assertTrue(array!=null);
+		assertNotNull(array);
 		assertEquals(5, array.length);
 		assertEquals(1, array[0]);
 		assertEquals(2, array[1]);
@@ -281,7 +286,7 @@ public class TestDBusConnect {
 		if(!reply.isValid())
 			fail(reply.error().message());
 		QtDBusPong.NonQtType value = reply.value();
-		assertTrue(value!=null);
+		assertNotNull(value);
 		assertEquals(5, value.i);
 		assertEquals(2.5, value.d, 0.00001);
 		assertEquals("TEST", value.s);
@@ -295,7 +300,7 @@ public class TestDBusConnect {
 		if(reply.isError())
 			fail(reply.error().message());
 		QtDBusPong.NonQtType value = reply.value();
-		assertTrue(value!=null);
+		assertNotNull(value);
 		assertEquals(5, value.i);
 		assertEquals(2.5, value.d, 0.00001);
 		assertEquals("TEST", value.s);
@@ -308,7 +313,7 @@ public class TestDBusConnect {
 		if(!reply.isValid())
 			fail(reply.error().message());
 		QColor value = reply.value();
-		assertTrue(value!=null);
+		assertNotNull(value);
 		assertEquals(new QColor(Qt.GlobalColor.magenta), value);
 	}
 	
@@ -320,7 +325,7 @@ public class TestDBusConnect {
 		if(reply.isError())
 			fail(reply.error().message());
 		QColor value = reply.value();
-		assertTrue(value!=null);
+		assertNotNull(value);
 		assertEquals(new QColor(Qt.GlobalColor.magenta), value);
 	}
 	
@@ -333,9 +338,5 @@ public class TestDBusConnect {
 		if(!reply.isValid())
 			fail(reply.error().message());
 		System.out.println(reply.value());
-	}
-
-	public static void main(String args[]) {
-		org.junit.runner.JUnitCore.main(TestDBusConnect.class.getName());
 	}
 }

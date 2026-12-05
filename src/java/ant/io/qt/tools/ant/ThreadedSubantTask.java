@@ -78,7 +78,7 @@ public class ThreadedSubantTask extends Task {
         final String[] filenames = buildpath.list();
         final int count = filenames.length;
         if (count < 1) {
-            log("No sub-builds to iterate on", Project.MSG_WARN);
+            AntUtil.log(this, "No sub-builds to iterate on", Project.MSG_WARN);
             return;
         }
 		ExecutorService executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());

@@ -153,13 +153,11 @@ template<typename T>
 struct QModelListExport{};
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QModelIndex>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QModelIndex>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QModelIndex>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QPersistentModelIndex>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QPersistentModelIndex>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QPersistentModelIndex>;
-#endif
+extern template QTJAMBI_EXPORT QListAccess<QModelIndex>* QListAccess<QModelIndex>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<QPersistentModelIndex>* QListAccess<QPersistentModelIndex>::newInstance();
+
+extern template QTJAMBI_EXPORT QModelIndex qtjambi_cast<QModelIndex,jobject&>(JNIEnv *, jobject&);
+extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,QModelIndex>(JNIEnv *, QModelIndex&&);
+extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,const QModelIndex&>(JNIEnv *, const QModelIndex&);
 
 #endif // QTJAMBI_CAST_MODEL_H

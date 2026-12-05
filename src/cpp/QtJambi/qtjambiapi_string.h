@@ -32,6 +32,8 @@
 
 #include "global.h"
 
+class QtJambiScope;
+
 namespace QtJambiAPI {
 QTJAMBI_EXPORT jcharArray toJCharArray(JNIEnv *__jni_env, const jchar* in, jsize length);
 QTJAMBI_EXPORT jbyteArray toJByteArray(JNIEnv *__jni_env, const jbyte* in, jsize length);

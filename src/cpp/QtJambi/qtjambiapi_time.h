@@ -31,6 +31,7 @@
 #define QTJAMBIAPI_TIME_H
 
 #include "global.h"
+#include <chrono>
 
 namespace QtJambiAPI {
 QTJAMBI_EXPORT jobject convertDuration(JNIEnv *env, std::chrono::nanoseconds t);

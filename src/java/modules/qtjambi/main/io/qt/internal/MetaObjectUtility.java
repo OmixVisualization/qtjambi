@@ -1982,13 +1982,16 @@ cloop:          	for(Constructor<?> constructor : declaredConstructors){
                         }
                         metaObjectData.intData.add(metaObjectData.addStringDataAndReturnIndex(enumClass.getSimpleName()));	intdataDescriptions.add("enum[%1%s].name", i);
                         metaObjectData.intData.add(metaObjectData.addStringDataAndReturnIndex(alias));	intdataDescriptions.add("enum[%1%s].alias", i);
-                                                                                                                                               
-                                                                                                                            
-                        metaObjectData.intData.add(QFlags.class.isAssignableFrom(enumClass) ? 0x1 : 0x0);	intdataDescriptions.add("enum[%1%s].flags", i);
-                        
                         // Get the enum class
                         Class<?> contentEnumClass = Enum.class.isAssignableFrom(enumClass) ? enumClass : getEnumForQFlags(enumClass);
-                        
+
+                        int enumFlags = QFlags.class.isAssignableFrom(enumClass) ? 0x1 /*EnumIsFlag*/ : 0x0;
+                        if(contentEnumClass!=null && contentEnumClass.isEnum())
+                        	enumFlags |= 0x2; // EnumIsScoped: Java enum constants are always qualified by their type
+                        if(revision>=13 && is64BitEnum(contentEnumClass))
+                        	enumFlags |= 0x40; // EnumIs64Bit
+                        metaObjectData.intData.add(enumFlags);	intdataDescriptions.add("enum[%1%s].flags", i);
+
                         if(contentEnumClass==null) {
                         	metaObjectData.intData.add(0);	intdataDescriptions.add("enum[%1%s].count", i);
                         }else {
@@ -2027,6 +2030,15 @@ cloop:          	for(Constructor<?> constructor : declaredConstructors){
 		                                metaObjectData.intData.add(enumConstant.ordinal());
 		                            }
 		                            intdataDescriptions.add("enum[%1%s].data: value", i);
+		                        }
+		                        // Since revision 13, 64-bit enums append the upper 32 bits
+		                        //  of all values after the key/value pairs.
+		                        if(revision>=13 && is64BitEnum(contentEnumClass)) {
+		                        	for(Enum<?> enumConstant : enumConstants){
+		                        		long value = ((QtLongEnumerator)enumConstant).value();
+		                        		metaObjectData.intData.add((int)(value >>> 32));
+		                        		intdataDescriptions.add("enum[%1%s].data: value (high)", i);
+		                        	}
 		                        }
                         	}
                         }
@@ -2572,21 +2584,25 @@ cloop:          	for(Constructor<?> constructor : declaredConstructors){
 
         int major = QtJambi_LibraryUtilities.qtMajorVersion;
         int minor = QtJambi_LibraryUtilities.qtMinorVersion;
-        if(major == 5)
-            r = 7;  // 5.0.x (Qt5 requires a minimum of this revision)
-        else if(major == 6) {
+        if(major == 6) {
         	if(minor<2)
         		r = 9;  // 6.0.x (Qt6 requires a minimum of this revision)
         	else if(minor<5)
         		r = 10;
         	else if(minor<6)
         		r = 11;
-        	else
+        	else if(minor<9)
         		r = 12;
+        	else
+        		r = 13; // 6.9: 64-bit enums, method revision placed before parameter data
         }else  // All future versions
-            r = 12;
+            r = 13;
         revision = r;
         return r;
+    }
+
+    private static boolean is64BitEnum(Class<?> enumClass) {
+    	return enumClass!=null && QtLongEnumerator.class.isAssignableFrom(enumClass);
     }
 
     private static boolean isBuiltinType(String type)

@@ -202,31 +202,37 @@ public:
         m_container(m_access->createContainer(container))
     {
     }
-    ContainerClonePrivate(ContainerClonePrivate&& other)
-        : m_access(other.m_access),
-        m_container(other.m_container)
+    ContainerClonePrivate(ContainerClonePrivate&& other) noexcept
+        : m_access(std::exchange(other.m_access, nullptr)),
+        m_container(std::exchange(other.m_container, nullptr))
     {
-        other.m_access = nullptr;
-        other.m_container = nullptr;
     }
-    ContainerClonePrivate& operator=(ContainerClonePrivate&& other){
-        m_access = other.m_access;
-        m_container = other.m_container;
-        other.m_access = nullptr;
-        other.m_container = nullptr;
+    ContainerClonePrivate& operator=(ContainerClonePrivate&& other) noexcept {
+        if(this!=&other){
+            release();
+            m_access = std::exchange(other.m_access, nullptr);
+            m_container = std::exchange(other.m_container, nullptr);
+        }
         return *this;
     }
     ContainerClonePrivate(const ContainerClonePrivate&) = delete;
     ContainerClonePrivate& operator=(const ContainerClonePrivate&) = delete;
     ~ContainerClonePrivate(){
+        release();
+    }
+private:
+    void release() noexcept {
         if(m_access){
             if(m_container)
                 m_access->deleteContainer(m_container);
             m_access->dispose();
+            m_access = nullptr;
+            m_container = nullptr;
         }
     }
-    Access* containerAccess() const {return m_access;}
-    void* pointer() const {return m_container;}
+public:
+    Access* containerAccess() const noexcept {return m_access;}
+    void* pointer() const noexcept {return m_container;}
 };
 
 template<typename Access>
@@ -247,7 +253,7 @@ public:
     }
     ContainerClone() = delete;
     ContainerClone(const ContainerClone& cl) : d(cl.d){}
-    ContainerClone(ContainerClone&& cl) : d(std::move(cl.d)){}
+    ContainerClone(ContainerClone&& cl) noexcept : d(std::move(cl.d)){}
     template<typename _Access = Access, std::enable_if_t<QtJambiPrivate::supports_isSharedWith_v<_Access,const void*,const void*>,bool> = true>
     bool isSharedWith(const ContainerClone& clone) const{
         return d && d->containerAccess()->isSharedWith(d->pointer(), clone.d->pointer());

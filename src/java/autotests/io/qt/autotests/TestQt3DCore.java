@@ -30,9 +30,9 @@ package io.qt.autotests;
 
 import java.util.List;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QMissingVirtualOverridingException;
 import io.qt.QtPrivateOverride;
@@ -61,7 +61,7 @@ public class TestQt3DCore extends ApplicationInitializer {
 	 */
 //    @Test
     public void test_3D_text() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         Qt3DWindow view = new Qt3DWindow();
         view.defaultFrameGraph().setClearColor(new QColor(210, 210, 220));
 
@@ -150,30 +150,18 @@ public class TestQt3DCore extends ApplicationInitializer {
     
     @Test
     public void testCameraController_incomplete() {
-    	try {
-    		new IncompleteCameraController();
-			Assert.assertFalse("Expected to throw QMissingVirtualOverridingException", true); 
-		} catch (QMissingVirtualOverridingException e) {
-			Assert.assertEquals("Class io.qt.autotests.TestQt3D.IncompleteCameraController does not implement private pure virtual function 'void moveCamera(io.qt.qt3d.extras.QAbstractCameraController.InputState, float)' from Qt declared in Qt3DExtras::QAbstractCameraController.", e.getMessage());
-		}
+    	QMissingVirtualOverridingException e = Assertions.assertThrows(QMissingVirtualOverridingException.class, () -> new IncompleteCameraController(), "Expected to throw QMissingVirtualOverridingException");
+    	Assertions.assertEquals("Class io.qt.autotests.TestQt3DCore.IncompleteCameraController does not implement private pure virtual function 'void moveCamera(io.qt.qt3d.extras.QAbstractCameraController.InputState, float)' from Qt declared in Qt3DExtras::QAbstractCameraController.", e.getMessage());
     }
     
     @Test
     public void testCameraController_no_private_overload() {
-    	try {
-			new HalfCameraController();
-			Assert.assertFalse("Expected to throw QMissingVirtualOverridingException", true); 
-		} catch (QMissingVirtualOverridingException e) {
-			Assert.assertEquals("Method 'void moveCamera(io.qt.qt3d.extras.QAbstractCameraController.InputState, float)' in class io.qt.autotests.TestQt3D.HalfCameraController misses @QtPrivateOverride annotation.", e.getMessage());
-		}
+    	QMissingVirtualOverridingException e = Assertions.assertThrows(QMissingVirtualOverridingException.class, () -> new HalfCameraController(), "Expected to throw QMissingVirtualOverridingException");
+    	Assertions.assertEquals("Method 'void moveCamera(io.qt.qt3d.extras.QAbstractCameraController.InputState, float)' in class io.qt.autotests.TestQt3DCore.HalfCameraController misses @QtPrivateOverride annotation.", e.getMessage());
     }
     
     @Test
     public void testCameraController() {
 		new CameraController();
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQt3DCore.class.getName());
     }
 }

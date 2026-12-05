@@ -30,6 +30,8 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
+LIBS += $$libraryName(QtJambiWidgets)
 
 QT += help gui widgets core
 

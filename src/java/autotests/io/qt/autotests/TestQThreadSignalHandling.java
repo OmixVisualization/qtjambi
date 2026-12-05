@@ -29,14 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.core.QCoreApplication;
@@ -47,15 +48,15 @@ import io.qt.core.QThread;
 
 public class TestQThreadSignalHandling extends ApplicationInitializer{
 	
-    @BeforeClass
-	public static void testInitialize() throws Exception {
+    @BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithWidgets();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
         PingPong.ID_PING = null;   // clean up static reference to QObject
@@ -153,8 +154,8 @@ public class TestQThreadSignalHandling extends ApplicationInitializer{
             ping.waitUntilObjectCreated();
             pong.waitUntilObjectCreated();
 
-            assertNotNull("ping.object != null", ping.object);
-            assertNotNull("pong.object != null", pong.object);
+            assertNotNull(ping.object, "ping.object != null");
+            assertNotNull(pong.object, "pong.object != null");
 
             ping.setOtherObject(pong.object);
             pong.setOtherObject(ping.object);
@@ -179,14 +180,14 @@ public class TestQThreadSignalHandling extends ApplicationInitializer{
             }
             pongThread.join(1500);
 
-            assertFalse("ping.isAlive()", pingThread.isAlive());
-            assertFalse("pong.isAlive()", pongThread.isAlive());
+            assertFalse(pingThread.isAlive(), "ping.isAlive()");
+            assertFalse(pongThread.isAlive(), "pong.isAlive()");
 
-            assertEquals("ping.object.numPings", 10, ping.object.numPings);
-            assertEquals("pong.object.numPings", 10, pong.object.numPings);
+            assertEquals(10, ping.object.numPings, "ping.object.numPings");
+            assertEquals(10, pong.object.numPings, "pong.object.numPings");
 
-            assertTrue("ping.object.affinityOk", ping.object.affinityOk);
-            assertTrue("ping.object.affinityOk", ping.object.affinityOk);
+            assertTrue(ping.object.affinityOk, "ping.object.affinityOk");
+            assertTrue(ping.object.affinityOk, "ping.object.affinityOk");
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -294,8 +295,8 @@ public class TestQThreadSignalHandling extends ApplicationInitializer{
         ping.startupReady(15000);  // wait for object to be initalized
         pong.startupReady(15000);
 
-        assertNotNull("ping.object", ping.object);
-        assertNotNull("pong.object", pong.object);
+        assertNotNull(ping.object, "ping.object");
+        assertNotNull(pong.object, "pong.object");
 
         ping.object.other = pong.object;
         pong.object.other = ping.object;
@@ -330,17 +331,13 @@ public class TestQThreadSignalHandling extends ApplicationInitializer{
         }
         pongThread.join(1500);
 
-        assertFalse("pingThread.isAlive()", pingThread.isAlive());
-        assertFalse("pongThread.isAlive()", pongThread.isAlive());
+        assertFalse(pingThread.isAlive(), "pingThread.isAlive()");
+        assertFalse(pongThread.isAlive(), "pongThread.isAlive()");
 
-        assertEquals("ping.object.numPings", 10, ping.object.numPings);
-        assertEquals("pong.object.numPings", 10, pong.object.numPings);
+        assertEquals(10, ping.object.numPings, "ping.object.numPings");
+        assertEquals(10, pong.object.numPings, "pong.object.numPings");
 
-        assertTrue("ping.object.affinityOk", ping.object.affinityOk);
-        assertTrue("ping.object.affinityOk", ping.object.affinityOk);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQThreadSignalHandling.class.getName());
+        assertTrue(ping.object.affinityOk, "ping.object.affinityOk");
+        assertTrue(ping.object.affinityOk, "ping.object.affinityOk");
     }
 }

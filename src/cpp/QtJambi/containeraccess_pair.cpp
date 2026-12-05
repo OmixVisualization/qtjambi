@@ -1236,10 +1236,7 @@ std::unique_ptr<AbstractHashAccess::KeyValueIterator> AutoPairAccess::keyValueIt
     return std::unique_ptr<AbstractHashAccess::KeyValueIterator>(new KeyValueIterator(this, container));
 }
 
-#if defined(Q_CC_MSVC) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QPairAccess<qint32,qint32>;
-template class QTJAMBI_EXPORT QPairAccess<QVariant,QVariant>;
-#endif
+template QTJAMBI_EXPORT QPairAccess<qint32,qint32>* QPairAccess<qint32,qint32>::newInstance();
 
 AbstractPairAccess* createPairAccess(const QMetaType& memberMetaType1, const QMetaType& memberMetaType2){
     switch(memberMetaType1.id()){

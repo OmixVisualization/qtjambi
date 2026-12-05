@@ -1,15 +1,15 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtObjectInterface;
 import io.qt.autotests.generated.FunctionalTest;
@@ -38,13 +38,9 @@ import io.qt.widgets.QDialog;
 import io.qt.widgets.QGraphicsItem;
 import io.qt.widgets.QGraphicsWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestQtjambiCast extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-
 	@Test
 	public void test() {
 		class TestObject extends QObject implements QEasingCurve.EasingFunction, QRunnable{
@@ -148,8 +144,8 @@ public class TestQtjambiCast extends ApplicationInitializer {
 		assertEquals(types.size(), list.size());
 		
 		for (int i = 0; i < list.size() && i < types.size(); i++) {
-			assertTrue(list.get(i)!=null);
-			assertTrue("unequals classes at "+i+": "+list.get(i).getClass()+" != "+types.get(i), types.get(i).isInstance(list.get(i)));
+			assertNotNull(list.get(i));
+			assertTrue(types.get(i).isInstance(list.get(i)), "unequals classes at "+i+": "+list.get(i).getClass()+" != "+types.get(i));
 			if(list.get(i) instanceof QtObjectInterface)
 				instances.add(new WeakReference<>((QtObjectInterface)list.get(i)));
 		}
@@ -175,6 +171,6 @@ public class TestQtjambiCast extends ApplicationInitializer {
 		assertEquals("U16 \u0554", list.get(--c));
 		assertEquals("U8 \u00f6", list.get(--c));
 		
-		assertEquals("start_qtjambi_cast_test has "+internalTests.count(false)+" fails", -1, internalTests.indexOf(false));
+		assertEquals(-1, internalTests.indexOf(false), "start_qtjambi_cast_test has "+internalTests.count(false)+" fails");
 	}	
 }

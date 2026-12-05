@@ -3274,27 +3274,7 @@ JObjectArrayPointer<void*> %out(%env, jobjectArray(%in),
     }
     
     RequiredLibrary{
-        name: "libGLESv2"
-        mode: RequiredLibrary.ProvideOnly
-        platforms: ["windows"]
-        until: 6.4
-    }
-    
-    RequiredLibrary{
-        name: "libEGL"
-        mode: RequiredLibrary.ProvideOnly
-        platforms: ["windows"]
-        until: 6.4
-    }
-    
-    RequiredLibrary{
         name: "opengl32sw"
-        mode: RequiredLibrary.ProvideOnly
-        platforms: ["windows"]
-    }
-    
-    RequiredLibrary{
-        name: "d3dcompiler_47"
         mode: RequiredLibrary.ProvideOnly
         platforms: ["windows"]
     }

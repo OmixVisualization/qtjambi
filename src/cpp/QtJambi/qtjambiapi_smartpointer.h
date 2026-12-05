@@ -31,6 +31,7 @@
 #define QTJAMBIAPI_SMARTPOINTER_H
 
 #include "global.h"
+#include <QtCore/QSharedPointer>
 
 namespace QtJambiAPI {
 QTJAMBI_EXPORT QSharedPointer<QObject> convertJavaObjectToQSharedPointer(JNIEnv *env, jobject java_object);

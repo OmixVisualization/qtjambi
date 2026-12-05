@@ -31,6 +31,24 @@
 <project default="build">
     <dirname property="modules.dir" file="${ant.file}"/>
     <target name="build">
+        <!-- The module javadocs link to the common javadoc (javadocs/all, its element-list): create it once ahead of the
+             module builds when missing. Checked in -module.javadoc only, the modules running in parallel would each
+             start -javadocs.all, which deletes javadocs/all first, and link against an incomplete element-list. -->
+        <if>
+            <and>
+                <or>
+                    <istrue value="${qtjambi-javadoc}"/>
+                    <istrue value="${qtjambi-maven-stage}"/>
+                </or>
+                <not>
+                    <available file="${qtjambi.javadocsDir}/all/element-list"/>
+                </not>
+            </and>
+            <then>
+                <echo>Common javadoc ${qtjambi.javadocsDir}/all missing: creating it ahead of the module javadocs.</echo>
+                <antcall inheritrefs="true" target="-javadocs.all"/>
+            </then>
+        </if>
         <if>
             <and>
                 <isset property="qtjambi.build.module"/>
@@ -41,8 +59,7 @@
             <then>
 				<if>
 					<or>
-						<istrue value="${qtjambi-deploy-bundle}"/>
-						<istrue value="${qtjambi-deploy}"/>
+						<istrue value="${qtjambi-maven-stage}"/>
 						<istrue value="${qtjambi-javadoc}"/>
 						<istrue value="${qtjambi-native-bundle}"/>
 						<istrue value="${qtjambi-build}"/>
@@ -63,8 +80,7 @@
                 <select-modules property="selected.modules" sourcedir="${modules.dir}" generatordir="${qtjambi.generator.outputdir}/java"/>
 				<if>
 					<or>
-						<istrue value="${qtjambi-deploy-bundle}"/>
-						<istrue value="${qtjambi-deploy}"/>
+						<istrue value="${qtjambi-maven-stage}"/>
 						<istrue value="${qtjambi-javadoc}"/>
 						<istrue value="${qtjambi-native-bundle}"/>
 						<istrue value="${qtjambi-build}"/>
@@ -84,44 +100,14 @@
         </if>
         
         <if>
-            <istrue value="${qtjambi-deploy}"/>
+            <istrue value="${qtjambi-maven-stage}"/>
             <then>
-                <create-pom outputDirectory="${deploymentdir}" module="parent"/>
-            </then>
-        </if>
-        <if>
-            <istrue value="${qtjambi-deploy-bundle}"/>
-            <then>
-                <mkdir dir="${deploymentdir}/bundles"/>
-                <condition property="snap" value="-SNAPSHOT" else="">
-                    <istrue value="${qtjambi-deploy-snapshot}"/>
-                </condition>
-                <if>
-                    <not>
-                        <available file="${deploymentdir}/qtjambi-parent-${qtjambi.jar.version}${snap}.pom"/>
-                    </not>
-                    <then>
-                        <create-pom outputDirectory="${deploymentdir}" module="parent"/>
-                    </then>
-                </if>
-                <gpg bundle="${deploymentdir}/bundles/qtjambi-parent-${qtjambi.jar.version}${snap}-bundle.zip">
-                    <fileset dir="${deploymentdir}/" includes="qtjambi-parent-${qtjambi.jar.version}${snap}.pom" followsymlinks="false"/>
-                </gpg>
-                <if>
-					<available file="${deploymentdir}/bundles/qtjambi-parent-${qtjambi.jar.version}${snap}-bundle.zip"/>
-					<then>
-						<echo>Leaving qtjambi-parent-${qtjambi.jar.version}${snap}-bundle.zip unchanged.</echo>
-					</then>
-					<else>
-						<zip destfile="${deploymentdir}/bundles/qtjambi-parent-${qtjambi.jar.version}${snap}-bundle.zip">
-							<zipfileset dir="${deploymentdir}/" includes="qtjambi-parent-${qtjambi.jar.version}${snap}*" excludes="*-javadocs.zip" followsymlinks="false" prefix="io/qtjambi/qtjambi-parent/${qtjambi.jar.version}${snap}"/>
-						</zip>
-					</else>
-                </if>
+                <!-- the parent POM (maven.parent) lists the Java artifacts staged by the modules above -->
+                <maven-stage module="parent"/>
             </then>
         </if>
     </target>
-    <target name="build-impl">
+    <target name="-module.build">
         <pathconvert pathsep=","
             property="multiroot.basedirs">
             <path refid="sourcedirs"/>
@@ -138,39 +124,43 @@
             </then>
         </if>
         <if>
+            <istrue value="${qtjambi-ide}"/>
+            <then>
+                <!-- IDE project (targets "idea" and "eclipse"): same sources, excludes and dependencies as -module.compile -->
+                <ide-module dir="${qtjambi.ide.dir}" module="${module}"
+                             sourcedirs="${multiroot.basedirs}"
+                             dependencies="${qtjambi.required.modules}"
+                             excludes="${module.excludes}"
+                             modular="${java.module.based}"/>
+            </then>
+        </if>
+        <if>
             <istrue value="${qtjambi-build}"/>
             <then>
-                <antcall inheritrefs="true" target="compile-impl"/>
+                <antcall inheritrefs="true" target="-module.compile"/>
             </then>
         </if>
         <if>
             <istrue value="${qtjambi-javadoc}"/>
             <then>
-                <antcall inheritrefs="true" target="qtjambi-javadoc"/>
+                <antcall inheritrefs="true" target="-module.javadoc"/>
             </then>
         </if>
         <if>
-            <istrue value="${qtjambi-deploy-bundle}"/>
+            <istrue value="${qtjambi-maven-stage}"/>
             <then>
-                <antcall inheritrefs="true" target="deploy-impl-bundle"/>
-            </then>
-        </if>
-        <if>
-            <istrue value="${qtjambi-deploy}"/>
-            <then>
-                <create-pom outputDirectory="${deploymentdir}" description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="${module}"/>
-				<antcall inheritrefs="true" target="deploy-snapshot-impl"/>
+                <antcall inheritrefs="true" target="-module.maven.stage"/>
             </then>
         </if>
         <if>
             <istrue value="${qtjambi-native-bundle}"/>
             <then>
-                <antcall inheritrefs="true" target="qtjambi-native-bundle-impl"/>
+                <antcall inheritrefs="true" target="-module.bundle.native"/>
             </then>
         </if>
     </target>
     
-    <target name="jar_init">
+    <target name="-check.module">
         <fail message="'module' is not set!">
             <condition>
                 <not>
@@ -180,7 +170,7 @@
         </fail>
     </target>
     
-    <target name="compile-impl" depends="jar_init">
+    <target name="-module.compile" depends="-check.module">
 		<trycatch>
 			<try>
 				<dependencies-to-classpath property="qtjambi.dependencies" jarversion="${qtjambi.jar.version}" dependencies="${qtjambi.required.modules}" module="${module}"/>
@@ -383,7 +373,7 @@
 			</catch>
         </trycatch>
     </target>
-    <target name="qtjambi-javadoc">
+    <target name="-module.javadoc">
         <property name="moduledash" value="${module}"/>
         <stringreplace property="moduledash" target="." replacement="-"/>
         <mkdir dir="${qtjambi.javadocsDir}/${moduledash}"/>
@@ -392,7 +382,7 @@
 				<available file="${qtjambi.javadocsDir}/all/element-list"/>
 			</not>
 			<then>
-				<antcall target="javadocs-all"/>
+				<antcall target="-javadocs.all"/>
 			</then>
 		</if>
 		<copy file="${qtjambi.javadocsDir}/all/element-list" tofile="${qtjambi.javadocsDir}/package-list"/>
@@ -486,7 +476,7 @@
         </jar>
     </target>
 
-	<target name="javadocs-all" unless="${skip-java-build}">
+	<target name="-javadocs.all" unless="${skip-java-build}">
 		<delete dir="${qtjambi.javadocsDir}/all" failonerror="no"/>
 		<mkdir dir="${qtjambi.javadocsDir}"/>
 		<tstamp>
@@ -590,7 +580,7 @@
 		</ant-->
 	</target>
     	
-    <target name="qtjambi-native-bundle-impl">
+    <target name="-module.bundle.native">
         <property name="moduledash" value="${module}"/>
         <stringreplace property="moduledash" target="." replacement="-"/>
 		<condition property="qtjambi-native-bundle-path" value="${platformBuildDir}/debug" else="${platformBuildDir}/release">
@@ -624,123 +614,21 @@
 									</not>
 									<then>
 										<mkdir dir="${resourcesdir}/android"/>
-										<get src="${android.repository}/platform-${android.platform.version}_r01.zip" dest="${resourcesdir}/android/platform-${android.platform.version}.zip" verbose="true"/>
-										<unzip src="${resourcesdir}/android/platform-${android.platform.version}.zip" dest="${resourcesdir}/android"/>
+										<download src="${android.repository}/platform-${android.platform.version}_r01.zip" dest="${resourcesdir}/android/platform-${android.platform.version}.zip"/>
+										<extract src="${resourcesdir}/android/platform-${android.platform.version}.zip" dest="${resourcesdir}/android"/>
 										<delete file="${resourcesdir}/android/platform-${android.platform.version}.zip"/>
 									</then>
 								</if>
 								<property name="qtjambi.android.platform.dir" location="${resourcesdir}/android/android-${android.platform.version}"/>
 							</then>
 						</if>
-						<if>
-							<available file="${qtjambi.qtdir}/src/android/java/src/org/kde/necessitas/ministro/IMinistro.aidl"/>
-							<then>
-								<mkdir dir="${java.outsrcdir}/ministro/"/>
-								<if>
-									<not>
-										<available file="${qtjambi.android.buildtools}" type="dir"/>
-									</not>
-									<then>
-										<!--download android build-tools for using aidl-->
-										<if>
-											<os family="windows"/>
-											<then>
-												<if>
-													<not>
-														<available file="${resourcesdir}/android/windows/build-tools" type="dir"/>
-													</not>
-													<then>
-														<mkdir dir="${resourcesdir}/android"/>
-														<get src="${android.repository}/build-tools_${android.build-tools.version}-windows.zip" dest="${resourcesdir}/android/build-tools.zip" verbose="true"/>
-														<mkdir dir="${resourcesdir}/android/windows/build-tools"/>
-														<unzip src="${resourcesdir}/android/build-tools.zip" dest="${resourcesdir}/android/windows/build-tools"/>
-														<delete file="${resourcesdir}/android/build-tools.zip"/>
-													</then>
-												</if>
-												<path id="build-tools">
-													<dirset dir="${resourcesdir}/android/windows/build-tools">
-														<include name="*"/>
-													</dirset>
-												</path>
-												<pathconvert pathsep=","
-													property="qtjambi.android.buildtools">
-													<path refid="build-tools"/>
-												</pathconvert>
-											</then>
-										</if>
-										<if>
-											<and>
-												<os family="unix"/>
-											</and>
-											<then>
-												<if>
-													<os family="mac"/>
-													<then>
-														<if>
-															<not>
-																<available file="${resourcesdir}/android/mac/build-tools" type="dir"/>
-															</not>
-															<then>
-																<mkdir dir="${resourcesdir}/android"/>
-																<get src="${android.repository}/build-tools_${android.build-tools.version}-macosx.zip" dest="${resourcesdir}/android/build-tools.zip" verbose="true"/>
-																<mkdir dir="${resourcesdir}/android/mac/build-tools"/>
-																<unzip src="${resourcesdir}/android/build-tools.zip" dest="${resourcesdir}/android/mac/build-tools"/>
-																<delete file="${resourcesdir}/android/build-tools.zip"/>
-															</then>
-														</if>
-														<path id="build-tools">
-															<dirset dir="${resourcesdir}/android/mac/build-tools">
-																<include name="*"/>
-															</dirset>
-														</path>
-														<pathconvert pathsep=","
-															property="qtjambi.android.buildtools">
-															<path refid="build-tools"/>
-														</pathconvert>
-													</then>
-													<else>
-														<if>
-															<not>
-																<available file="${resourcesdir}/android/linux/build-tools" type="dir"/>
-															</not>
-															<then>
-																<mkdir dir="${resourcesdir}/android"/>
-																<get src="${android.repository}/build-tools_${android.build-tools.version}-linux.zip" dest="${resourcesdir}/android/build-tools.zip" verbose="true"/>
-																<mkdir dir="${resourcesdir}/android/linux/build-tools"/>
-																<unzip src="${resourcesdir}/android/build-tools.zip" dest="${resourcesdir}/android/linux/build-tools"/>
-																<delete file="${resourcesdir}/android/build-tools.zip"/>
-															</then>
-														</if>
-														<path id="build-tools">
-															<dirset dir="${resourcesdir}/android/linux/build-tools">
-																<include name="*"/>
-															</dirset>
-														</path>
-														<pathconvert pathsep=","
-															property="qtjambi.android.buildtools">
-															<path refid="build-tools"/>
-														</pathconvert>
-													</else>
-												</if>
-											</then>
-										</if>
-									</then>
-								</if>
-								<aidl path="${java.outsrcdir}/ministro/"/>
-							</then>
-						</if>
-						<condition property="androidbindings-srcdirs" 
-								   value="${qtjambi.qtdir}/src/android/java/src${psep}${java.outsrcdir}/ministro" 
-								   else="${qtjambi.qtdir}/src/android/java/src">
-							<available file="${qtjambi.qtdir}/src/android/java/src/org/kde/necessitas/ministro/IMinistro.aidl"/>
-						</condition>
 						<mkdir dir="${java.outdir}/androidbindings"/>
 						<javac source="${source.java.version}" target="${minimum.java.version}" debug="true" deprecation="true"
 								executable="${tools.javac}" fork="true" 
 								memorymaximumsize="1024m" verbose="false"
 								includeantruntime="false"
 								excludes=""
-								srcdir="${androidbindings-srcdirs}"
+								srcdir="${qtjambi.qtdir}/src/android/java/src"
 								destdir="${java.outdir}/androidbindings">
 							<compilerarg value="-Xlint:deprecation" />
 							<compilerarg value="-Xlint:unchecked" />
@@ -791,7 +679,11 @@
 				<delete dir="${qtjambi-native-bundle-module-path}" failonerror="false"/>
 				<if>
 					<and>
-						<istrue value="${qtjambi.force.debug.info}"/>
+						<or>
+							<istrue value="${qtjambi.force.debug.info}"/>
+							<!-- Android: the debug info split off the stripped release libraries (android.strip) -->
+							<istrue value="${qtjambi.android.debuginfo}"/>
+						</or>
 						<isfalse value="${platformjar.debug}"/>
 					</and>
 					<then>
@@ -852,166 +744,28 @@
 		<delete dir="${qtjambi-native-bundle-module-path}" failonerror="false"/>
     </target>
     
-    <target name="deploy-impl-bundle">
-        <mkdir dir="${deploymentdir}/bundles"/>
+    <!-- maven.upload: puts the selected artifacts of this module with their POM files into ${maven.staging.dir}
+         (see MavenStageTask); maven-upload signs, uploads and deletes them -->
+    <target name="-module.maven.stage">
         <property name="moduledash" value="${module}"/>
         <stringreplace property="moduledash" target="." replacement="-"/>
-        <condition property="snap" value="-SNAPSHOT" else="">
-            <istrue value="${qtjambi-deploy-snapshot}"/>
-        </condition>
+        <!-- javadoc only for a Java artifact staged now (selected in maven.properties) -->
+        <maven-stage module="${module}" selectedproperty="maven.stage.java.selected"/>
         <if>
             <and>
-                <available file="${deploymentdir}/${moduledash}-${qtjambi.jar.version}.jar"/>
-                <available file="${deploymentdir}/sources/${moduledash}-${qtjambi.jar.version}-sources.jar"/>
+                <istrue value="${maven.stage.java.selected}"/>
+                <not>
+                    <available file="${deploymentdir}/javadocs/${moduledash}-${qtjambi.jar.version}-javadoc.jar"/>
+                </not>
             </and>
             <then>
-                <if>
-                    <not>
-                        <available file="${deploymentdir}/javadocs/${moduledash}-${qtjambi.jar.version}-javadoc.jar"/>
-                    </not>
-                    <then>
-                        <antcall target="qtjambi-javadoc"/>
-                    </then>
-                </if>
-                <if>
-                    <not>
-                        <available file="${deploymentdir}/${moduledash}-${qtjambi.jar.version}${snap}.pom"/>
-                    </not>
-                    <then>
-                        <create-pom outputDirectory="${deploymentdir}" description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="${module}"/>
-                    </then>
-                </if>
-                <if>
-                    <and>
-                        <istrue value="${qtjambi-deploy-snapshot}"/>
-                        <not>
-                            <available file="${deploymentdir}/${moduledash}-${qtjambi.jar.version}${snap}.jar"/>
-                        </not>
-                    </and>
-                    <then>
-                        <copy file="${deploymentdir}/${moduledash}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/${moduledash}-${qtjambi.jar.version}${snap}.jar"/>
-                        <copy file="${deploymentdir}/sources/${moduledash}-${qtjambi.jar.version}-sources.jar" tofile="${deploymentdir}/sources/${moduledash}-${qtjambi.jar.version}${snap}-sources.jar"/>
-                        <copy file="${deploymentdir}/javadocs/${moduledash}-${qtjambi.jar.version}-javadoc.jar" tofile="${deploymentdir}/javadocs/${moduledash}-${qtjambi.jar.version}${snap}-javadoc.jar"/>
-                    </then>
-                </if>
-                <gpg bundle="${deploymentdir}/bundles/${moduledash}-${qtjambi.jar.version}${snap}-bundle.zip">
-                    <fileset dir="${deploymentdir}/" includes="${moduledash}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false"/>
-                    <fileset dir="${deploymentdir}/" includes="${moduledash}-${qtjambi.jar.version}${snap}*.pom" followsymlinks="false"/>
-                    <fileset dir="${deploymentdir}/sources/" includes="${moduledash}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false"/>
-                    <fileset dir="${deploymentdir}/javadocs/" includes="${moduledash}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false"/>
-                </gpg>
-				<if>
-					<available file="${deploymentdir}/bundles/${moduledash}-${qtjambi.jar.version}${snap}-bundle.zip"/>
-					<then>
-						<echo>Leaving ${moduledash}-${qtjambi.jar.version}${snap}-bundle.zip unchanged.</echo>
-					</then>
-					<else>
-						<zip destfile="${deploymentdir}/bundles/${moduledash}-${qtjambi.jar.version}${snap}-bundle.zip">
-							<zipfileset dir="${deploymentdir}/" includes="${moduledash}-${qtjambi.jar.version}${snap}*" excludes="*-javadocs.zip" followsymlinks="false" prefix="io/qtjambi/${moduledash}/${qtjambi.jar.version}${snap}"/>
-							<zipfileset dir="${deploymentdir}/sources/" includes="${moduledash}-${qtjambi.jar.version}${snap}*" excludes="*-javadocs.zip" followsymlinks="false" prefix="io/qtjambi/${moduledash}/${qtjambi.jar.version}${snap}"/>
-							<zipfileset dir="${deploymentdir}/javadocs/" includes="${moduledash}-${qtjambi.jar.version}${snap}*" excludes="*-javadocs.zip" followsymlinks="false" prefix="io/qtjambi/${moduledash}/${qtjambi.jar.version}${snap}"/>
-						</zip>
-					</else>
-				</if>
+                <antcall target="-module.javadoc"/>
             </then>
         </if>
-        <foreach-native dir="${deploymentdir}/native" module="${moduledash}" version="${qtjambi.jar.version}" target="deploy-impl-bundle-native"/>
-    </target>
-    
-    <target name="deploy-impl-bundle-native">
-		<if>
-			<not>
-				<available file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}.pom"/>
-			</not>
-			<then>
-				<create-pom outputDirectory="${deploymentdir}" description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="${module}"/>
-			</then>
-		</if>
-		<if>
-			<istrue value="${qtjambi-deploy-snapshot}"/>
-			<then>
-				<if>
-					<not>
-						<available file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-					</not>
-					<then>
-						<copy file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-					</then>
-				</if>
-				<if>
-					<not>
-						<available file="${deploymentdir}/debuginfo/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-					</not>
-					<then>
-						<copy file="${deploymentdir}/debuginfo/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-					</then>
-				</if>
-			</then>
-		</if>
-		<gpg bundle="${deploymentdir}/bundles/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip">
-			<fileset dir="${deploymentdir}/native/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false"/>
-			<fileset dir="${deploymentdir}/native/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*.pom" followsymlinks="false"/>
-		</gpg>
-		<if>
-			<available file="${deploymentdir}/bundles/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip"/>
-			<then>
-				<echo>Leaving ${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip unchanged.</echo>
-			</then>
-			<else>
-				<zip destfile="${deploymentdir}/bundles/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip">
-					<zipfileset dir="${deploymentdir}/native/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-native-${native-spec}/${qtjambi.jar.version}${snap}"/>
-					<zipfileset dir="${deploymentdir}/sources/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-native-${native-spec}/${qtjambi.jar.version}${snap}" erroronmissingdir="false"/>
-					<zipfileset dir="${deploymentdir}/javadocs/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-native-${native-spec}/${qtjambi.jar.version}${snap}" erroronmissingdir="false"/>
-				</zip>
-			</else>
-		</if>
-		<if>
-			<and>
-				<available file="${deploymentdir}/debuginfo/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-			</and>
-			<then>
-				<gpg bundle="${deploymentdir}/bundles/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip">
-					<fileset dir="${deploymentdir}/debuginfo/" includes="${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false" erroronmissingdir="false"/>
-					<fileset dir="${deploymentdir}/debuginfo/" includes="${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}*.pom" followsymlinks="false" erroronmissingdir="false"/>
-				</gpg>
-				<if>
-					<available file="${deploymentdir}/bundles/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip"/>
-					<then>
-						<echo>Leaving ${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip unchanged.</echo>
-					</then>
-					<else>
-						<zip destfile="${deploymentdir}/bundles/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip">
-							<zipfileset dir="${deploymentdir}/debuginfo/" includes="${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-debuginfo-${native-spec}/${qtjambi.jar.version}${snap}"/>
-							<zipfileset dir="${deploymentdir}/sources/" includes="${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-debuginfo-${native-spec}/${qtjambi.jar.version}${snap}" erroronmissingdir="false"/>
-							<zipfileset dir="${deploymentdir}/javadocs/" includes="${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-debuginfo-${native-spec}/${qtjambi.jar.version}${snap}" erroronmissingdir="false"/>
-						</zip>
-					</else>
-				</if>
-			</then>
-		</if>
-    </target>
-    
-    <target name="deploy-snapshot-impl">
-        <if>
-            <istrue value="${qtjambi-deploy-snapshot}"/>
-            <then>
-                <property name="moduledash" value="${module}"/>
-                <stringreplace property="moduledash" target="." replacement="-"/>
-                <copy file="${deploymentdir}/${moduledash}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/${moduledash}-${qtjambi.jar.version}-SNAPSHOT.jar"/>
-                <copy file="${deploymentdir}/sources/${moduledash}-${qtjambi.jar.version}-sources.jar" tofile="${deploymentdir}/sources/${moduledash}-${qtjambi.jar.version}-SNAPSHOT-sources.jar"/>
-                <copy file="${deploymentdir}/javadocs/${moduledash}-${qtjambi.jar.version}-javadoc.jar" tofile="${deploymentdir}/javadocs/${moduledash}-${qtjambi.jar.version}-SNAPSHOT-javadoc.jar"/>
-                <foreach-native dir="${deploymentdir}/native" module="${moduledash}" version="${qtjambi.jar.version}" target="qtjambi-deploy-snapshot-native"/>
-            </then>
-        </if>
-    </target>
-    
-    <target name="qtjambi-deploy-snapshot-native">
-        <copy file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}-SNAPSHOT.jar"/>
-		<if>
-			<available file="${deploymentdir}/debuginfo/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}.jar"/>
-            <then>
-				<copy file="${deploymentdir}/debuginfo/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/debuginfo/${moduledash}-debuginfo-${native-spec}-${qtjambi.jar.version}-SNAPSHOT.jar"/>
-            </then>
-        </if>
+        <!-- dependencies from the generator output (build.properties), optional ones: requires static in module-info.java;
+             externaldependencies: other Maven artifacts (qtjambi.maven.dependencies of the module's build.properties) -->
+        <maven-stage description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="${module}"
+                     moduleinfo="${qtjambi.generator.outputdir}/java/${module}/module-info.java"
+                     externaldependencies="${qtjambi.maven.dependencies}"/>
     </target>
 </project>

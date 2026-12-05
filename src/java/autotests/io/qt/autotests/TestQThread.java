@@ -29,18 +29,19 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.SignalReceiver;
@@ -56,10 +57,6 @@ import io.qt.core.Qt;
 
 public class TestQThread extends ApplicationInitializer{
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-    }
 	
 	private QThread qthread1;
 	private QThread qthread2;
@@ -71,7 +68,7 @@ public class TestQThread extends ApplicationInitializer{
 	private Runnable stacked;
 	private String threadName = "myThread";
 
-	@org.junit.Before
+	@BeforeEach
 	public void setUp() {
 		if(QCoreApplication.instance()==null){
 			QCoreApplication.initialize(new String[]{"TestQThread"});
@@ -89,7 +86,7 @@ public class TestQThread extends ApplicationInitializer{
 		instances.add(new WeakReference<>(qthread5));
 	}
 
-	@org.junit.After
+	@AfterEach
 	public void tearDown() {
 		qthread1 = null;
 		qthread2 = null;
@@ -98,42 +95,42 @@ public class TestQThread extends ApplicationInitializer{
 		qthread5 = null;
 	}
 
-	@org.junit.Test
+	@Test
 	public void testGroupConstructor() {
-		assertEquals("qthread2.getThreadGroup()", qthread2.getThreadGroup(), threads);
+		assertEquals(qthread2.getThreadGroup(), threads, "qthread2.getThreadGroup()");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testNameConstructor() {
-		assertEquals("qthread3.getName()", threadName, qthread3.getName());
+		assertEquals(threadName, qthread3.getName(), "qthread3.getName()");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testNameGroupConstructor() {
-		assertEquals("qthread4.getThreadGroup()", threads, qthread4.getThreadGroup());
-		assertEquals("qthread4.getName()", threadName, qthread4.getName());
+		assertEquals(threads, qthread4.getThreadGroup(), "qthread4.getThreadGroup()");
+		assertEquals(threadName, qthread4.getName(), "qthread4.getName()");
 	}
 
 	/*
-	 * @org.junit.Test public void testNameGroupStackSize() { }
+	 * @Test public void testNameGroupStackSize() { }
 	 */
 
-	@org.junit.Test
+	@Test
 	public void testRun() {
 		Object _qthread1 = qthread1;
 		if(_qthread1 instanceof Thread) { // only compiles if QThreads are java Threads
 			((Thread)_qthread1).run();
-			assertFalse("qthread1.isAlive()", qthread1.isAlive());
+			assertFalse(qthread1.isAlive(), "qthread1.isAlive()");
 		}
 	}
 
-	@org.junit.Test
+	@Test
 	public void testInit() {
-		assertNotNull("qthread1.starting", qthread1.started);
-		assertNotNull("qthread1.finished", qthread1.finished);
+		assertNotNull(qthread1.started, "qthread1.starting");
+		assertNotNull(qthread1.finished, "qthread1.finished");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testSignalMoveToThread() throws InterruptedException{
 		final QObject[] parent = {null};
 		final QTimeLine[] timeLine = {null};
@@ -158,9 +155,9 @@ public class TestQThread extends ApplicationInitializer{
 		assertTrue(signalTestThread.isAlive());
 		signalTestThread.join(20000);
 		QCoreApplication.processEvents(); // hopefully reconnecting signal wrapper
-		assertNotNull("parent[0]", parent[0]);
-		assertNotNull("timeLine[0]", timeLine[0]);
-		assertTrue("threadFinished", threadFinished.get());
+		assertNotNull(parent[0], "parent[0]");
+		assertNotNull(timeLine[0], "timeLine[0]");
+		assertTrue(threadFinished.get(), "threadFinished");
 		assertEquals(currentThread, parent[0].thread());
 		assertEquals(currentThread, timeLine[0].thread());
 		assertEquals(parent[0], timeLine[0].parent());
@@ -170,11 +167,11 @@ public class TestQThread extends ApplicationInitializer{
 		while(timeLine[0].state()==QTimeLine.State.Running){
 			QCoreApplication.processEvents();
 		}
-		assertEquals("sending finished signal through threads", 1, finished.get());
+		assertEquals(1, finished.get(), "sending finished signal through threads");
 		signalTestThread.dispose();
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testEventThread() throws InterruptedException{
 		int eventype = QEvent.registerEventType();
 		final AtomicBoolean reached = new AtomicBoolean(false);
@@ -201,8 +198,8 @@ public class TestQThread extends ApplicationInitializer{
 		assertTrue(thread.isAlive());
 		QCoreApplication.postEvent(object, new QEvent(QEvent.Type.resolve(eventype)));
 		thread.join(2000);
-		assertTrue("sending event through threads", reached.get());
-		assertEquals("sending QThread finished signal after thread finish", 1, finished.get());
+		assertTrue(reached.get(), "sending event through threads");
+		assertEquals(1, finished.get(), "sending QThread finished signal after thread finish");
 		thread.dispose();
 	}
 	
@@ -218,7 +215,7 @@ public class TestQThread extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testThreadSignalsToQObject() throws Throwable{
 		TestObject finished = new TestObject();
 		TestObject started = new TestObject();
@@ -239,9 +236,9 @@ public class TestQThread extends ApplicationInitializer{
 		jthread.join(2000);
 		if(throwable[0]!=null)
 			throw throwable[0];
-		assertEquals("started counter", 0, started.get());
-		assertEquals("running counter", 1, running.get());
-		assertEquals("finished counter", 0, finished.get());
+		assertEquals(0, started.get(), "started counter");
+		assertEquals(1, running.get(), "running counter");
+		assertEquals(0, finished.get(), "finished counter");
 		long t = System.currentTimeMillis();
 		while(finished.get()==0) {
 			QCoreApplication.processEvents();
@@ -249,16 +246,16 @@ public class TestQThread extends ApplicationInitializer{
 			if(t+15000<System.currentTimeMillis())
 				break;
 		}
-		assertEquals("started counter", 0, started.get());
-		assertEquals("running counter", 1, running.get());
-		assertEquals("finished counter", 1, finished.get());
+		assertEquals(0, started.get(), "started counter");
+		assertEquals(1, running.get(), "running counter");
+		assertEquals(1, finished.get(), "finished counter");
 		instances.add(new WeakReference<>(QThread.thread(jthread)));
 		instances.add(new WeakReference<>(finished));
 		instances.add(new WeakReference<>(started));
 		instances.add(new WeakReference<>(running));
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testQThreadSignals() throws InterruptedException{
 		AtomicInteger finished = new AtomicInteger(0);
 		AtomicInteger started = new AtomicInteger(0);
@@ -273,13 +270,13 @@ public class TestQThread extends ApplicationInitializer{
 			Thread.sleep(50);
 			++i;
 		}
-		assertEquals("started counter", 1, started.get());
-		assertEquals("running counter", 1, running.get());
-		assertEquals("finished counter", 1, finished.get());
+		assertEquals(1, started.get(), "started counter");
+		assertEquals(1, running.get(), "running counter");
+		assertEquals(1, finished.get(), "finished counter");
 		instances.add(new WeakReference<>(jthread));
 	}
 	
-	@org.junit.Test
+	@Test
 //	@SuppressWarnings("deprecation")
 	public void testQThreadSignalsToQObject() throws InterruptedException{
 		TestObject finished = new TestObject();
@@ -290,27 +287,27 @@ public class TestQThread extends ApplicationInitializer{
 		jthread.finished.connect(finished::incrementAndGet);
 		jthread.start();
 		jthread.join(2000);
-		assertEquals("started counter", 0, started.get());
-		assertEquals("running counter", 1, running.get());
-		assertEquals("finished counter", 0, finished.get());
+		assertEquals(0, started.get(), "started counter");
+		assertEquals(1, running.get(), "running counter");
+		assertEquals(0, finished.get(), "finished counter");
 		int i=0;
 		while(finished.get()==0 && i<10000) {
 			Thread.sleep(50);
 			++i;
 			QCoreApplication.processEvents();
 		}
-		assertEquals("started counter", 1, started.get());
-		assertEquals("running counter", 1, running.get());
-		assertEquals("finished counter", 1, finished.get());
+		assertEquals(1, started.get(), "started counter");
+		assertEquals(1, running.get(), "running counter");
+		assertEquals(1, finished.get(), "finished counter");
 		instances.add(new WeakReference<>(jthread));
 		instances.add(new WeakReference<>(finished));
 		instances.add(new WeakReference<>(started));
 		instances.add(new WeakReference<>(running));
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testQThreadJavaInterrupt() throws InterruptedException, ClassNotFoundException{
-		Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		assumeNotAndroidWithoutHiddenApi("Installing the interruptor (Thread.blocker)");
 		AtomicBoolean continued = new AtomicBoolean();
 		AtomicBoolean interrupted = new AtomicBoolean();
 		AtomicBoolean interruptionRequested = new AtomicBoolean();
@@ -332,17 +329,24 @@ public class TestQThread extends ApplicationInitializer{
 		});
 		try {
 			thread.start();
+			// until the Java thread is attached to the QThread, at most 10 seconds (slow or busy machines)
+			long deadline = System.currentTimeMillis() + 10000;
+			while(thread.javaThread()==null && System.currentTimeMillis()<deadline)
+				Thread.sleep(20);
 			Thread.sleep(100);
 			thread.join(100);
 			assertTrue(thread.isRunning());
 			assertFalse(thread.isFinished());
-			assertTrue(thread.javaThread()!=null);
+			assertNotNull(thread.javaThread());
 			thread.javaThread().interrupt();
 //			thread.requestInterruption();
-			thread.join(2000);
+			// join returns as soon as the thread has finished; the long limit only matters on slow (emulated) systems,
+			// where 2 s ended the wait before the thread had set interruptionRequested in its finally block
+			thread.join(30000);
+			assertTrue(thread.isFinished(), "thread not finished");
 			assertTrue(interrupted.get());
 			assertFalse(continued.get());
-			assertTrue("not interruptionRequested", interruptionRequested.get());
+			assertTrue(interruptionRequested.get(), "not interruptionRequested");
 		}finally {
 			synchronized(TestQThread.class) {
 				TestQThread.class.notifyAll();
@@ -351,7 +355,7 @@ public class TestQThread extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testQThreadRequestInterruption() throws InterruptedException, ClassNotFoundException{
 		AtomicBoolean continued = new AtomicBoolean();
 		AtomicBoolean done = new AtomicBoolean();
@@ -384,7 +388,9 @@ public class TestQThread extends ApplicationInitializer{
 				jthread = thread.javaThread();
 			}while(jthread==null || jthread.getState()!=Thread.State.WAITING);
 			thread.requestInterruption();
-			thread.join(2000);
+			// long limit for slow (emulated) systems, see testQThreadJavaInterrupt
+			thread.join(30000);
+			assertTrue(thread.isFinished(), "thread not finished");
 			assertTrue(done.get());
 			assertFalse(continued.get());
 			assertTrue(interruptionRequested.get());
@@ -397,9 +403,9 @@ public class TestQThread extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testThreadJavaInterrupt() throws InterruptedException, ClassNotFoundException{
-		Assume.assumeFalse("Cannot install interruptor on Android.", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		assumeNotAndroidWithoutHiddenApi("Installing the interruptor (Thread.blocker)");
 		AtomicBoolean continued = new AtomicBoolean();
 		AtomicBoolean interrupted = new AtomicBoolean();
 		AtomicBoolean interruptionRequested = new AtomicBoolean();
@@ -428,10 +434,12 @@ public class TestQThread extends ApplicationInitializer{
 				Thread.sleep(100);
 			}
 			thread.interrupt();
-			thread.join(2000);
+			// long limit for slow (emulated) systems, see testQThreadJavaInterrupt
+			thread.join(30000);
+			assertFalse(thread.isAlive(), "thread not finished");
 			assertTrue(interrupted.get());
 			assertFalse(continued.get());
-			assertTrue("is interruptionRequested", interruptionRequested.get());
+			assertTrue(interruptionRequested.get(), "is interruptionRequested");
 		}finally {
 			synchronized(TestQThread.class) {
 				TestQThread.class.notifyAll();
@@ -440,7 +448,7 @@ public class TestQThread extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testThreadRequestInterruption() throws InterruptedException, ClassNotFoundException{
 		AtomicBoolean continued = new AtomicBoolean();
 		AtomicBoolean interrupted = new AtomicBoolean();
@@ -470,7 +478,9 @@ public class TestQThread extends ApplicationInitializer{
 				Thread.sleep(100);
 			}
 			QThread.thread(thread).requestInterruption();
-			thread.join(2000);
+			// long limit for slow (emulated) systems, see testQThreadJavaInterrupt
+			thread.join(30000);
+			assertFalse(thread.isAlive(), "thread not finished");
 			assertTrue(interrupted.get());
 			assertFalse(continued.get());
 			assertTrue(interruptionRequested.get());
@@ -482,7 +492,7 @@ public class TestQThread extends ApplicationInitializer{
 		}
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testDeleteTopLevelRunnerThread() throws Throwable {
 		WeakReference<QThread> reference;
 		WeakReference<Thread> jreference;
@@ -519,14 +529,14 @@ public class TestQThread extends ApplicationInitializer{
 			}while(!finished.get());
 			if(exception[0]!=null)
 				throw exception[0];
-			Assert.assertTrue(javaThreads[0]!=null);
-			Assert.assertEquals(javaThreads[0], javaThreads[1]);
+			Assertions.assertNotNull(javaThreads[0]);
+			Assertions.assertEquals(javaThreads[0], javaThreads[1]);
 			jreference = new WeakReference<>(javaThreads[0]);
-			Assert.assertEquals(thread, qtarray[0]);
-			Assert.assertTrue(javaOwnership[0]);
-			Assert.assertTrue(General.internalAccess.isJavaOwnership(thread));
-			Assert.assertTrue(finished.get());
-			Assert.assertFalse(thread.isAlive());
+			Assertions.assertEquals(thread, qtarray[0]);
+			Assertions.assertTrue(javaOwnership[0]);
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread));
+			Assertions.assertTrue(finished.get());
+			Assertions.assertFalse(thread.isAlive());
 			if(javaThreads[0].getState()!=Thread.State.TERMINATED) {
 				javaThreads[0].interrupt();
 				int i = 0;
@@ -564,15 +574,15 @@ public class TestQThread extends ApplicationInitializer{
 		loop.dispose();
 		QThread remaining = reference.get();
 		if(remaining!=null && !remaining.isDisposed()) {
-			Assert.assertEquals("QThread reference is not null and existing with parent", null, remaining.parent());
-			Assert.assertTrue("QThread reference is not null and existing with cpp ownership", General.internalAccess.isJavaOwnership(remaining));
-			Assert.fail("QThread reference is not null and existing");
+			Assertions.assertNull(remaining.parent(), "QThread reference is not null and existing with parent");
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(remaining), "QThread reference is not null and existing with cpp ownership");
+			Assertions.fail("QThread reference is not null and existing");
 		}
-		Assert.assertTrue("QThread reference is not null but disposed", null==remaining);
-		Assert.assertTrue("Thread reference is not", null==jreference.get());
+		Assertions.assertNull(remaining, "QThread reference is not null but disposed");
+		Assertions.assertNull(jreference.get(), "Thread reference is not");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testDeleteChildRunnerThread() throws Throwable {
 		QObject parent = new QObject();
 		WeakReference<QThread> reference;
@@ -603,15 +613,15 @@ public class TestQThread extends ApplicationInitializer{
 			thread.join(2000);
 			if(exception[0]!=null)
 				throw exception[0];
-			Assert.assertTrue(javaThreads[0]!=null);
-			Assert.assertTrue("not a daemon", javaThreads[0].isDaemon());
-			Assert.assertEquals(javaThreads[0], javaThreads[1]);
+			Assertions.assertNotNull(javaThreads[0]);
+			Assertions.assertTrue(javaThreads[0].isDaemon(), "not a daemon");
+			Assertions.assertEquals(javaThreads[0], javaThreads[1]);
 			jreference = new WeakReference<>(javaThreads[0]);
-			Assert.assertEquals(thread, qtarray[0]);
-			Assert.assertTrue(cppOwnership[0]);
-			Assert.assertTrue(General.internalAccess.isCppOwnership(thread));
-			Assert.assertTrue(finished.get());
-			Assert.assertFalse(thread.isAlive());
+			Assertions.assertEquals(thread, qtarray[0]);
+			Assertions.assertTrue(cppOwnership[0]);
+			Assertions.assertTrue(General.internalAccess.isCppOwnership(thread));
+			Assertions.assertTrue(finished.get());
+			Assertions.assertFalse(thread.isAlive());
 			if(javaThreads[0].getState()!=Thread.State.TERMINATED) {
 				javaThreads[0].interrupt();
 				int i = 0;
@@ -628,8 +638,8 @@ public class TestQThread extends ApplicationInitializer{
 			thread = null;
 		}
 		ApplicationInitializer.runGC();
-		Assert.assertTrue(reference.get()!=null);
-		Assert.assertEquals(parent, reference.get().parent());
+		Assertions.assertNotNull(reference.get());
+		Assertions.assertEquals(parent, reference.get().parent());
 		parent = null;
 		QEventLoop loop = new QEventLoop();
 		{
@@ -648,12 +658,12 @@ public class TestQThread extends ApplicationInitializer{
 		}
 		loop.dispose();
 		QThread remaining = reference.get();
-		Assert.assertTrue("QThread reference is not null and existing", remaining==null || remaining.isDisposed());
-		Assert.assertTrue("QThread reference is not null but disposed", null==remaining);
-		Assert.assertTrue("Thread reference is not", null==jreference.get());
+		Assertions.assertTrue(remaining==null || remaining.isDisposed(), "QThread reference is not null and existing");
+		Assertions.assertNull(remaining, "QThread reference is not null but disposed");
+		Assertions.assertNull(jreference.get(), "Thread reference is not");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testDeleteTopLevelEventThread() throws Throwable {
 		WeakReference<QThread> reference;
 		WeakReference<Thread> jreference;
@@ -699,15 +709,15 @@ public class TestQThread extends ApplicationInitializer{
 				runGC();
 				++i;
 			}
-			Assert.assertTrue(javaThreads[0]!=null);
-			Assert.assertEquals(javaThreads[0], javaThreads[1]);
+			Assertions.assertNotNull(javaThreads[0]);
+			Assertions.assertEquals(javaThreads[0], javaThreads[1]);
 			jreference = new WeakReference<>(javaThreads[0]);
-			Assert.assertEquals(thread, qtarray[0]);
-			Assert.assertTrue(javaOwnership[0]);
-			Assert.assertEquals(null, thread.parent());
-			Assert.assertTrue(General.internalAccess.isJavaOwnership(thread));
-			Assert.assertTrue(finished.get());
-			Assert.assertFalse(thread.isAlive());
+			Assertions.assertEquals(thread, qtarray[0]);
+			Assertions.assertTrue(javaOwnership[0]);
+			Assertions.assertNull(thread.parent());
+			Assertions.assertTrue(General.internalAccess.isJavaOwnership(thread));
+			Assertions.assertTrue(finished.get());
+			Assertions.assertFalse(thread.isAlive());
 			if(javaThreads[0].getState()!=Thread.State.TERMINATED)
 				javaThreads[0].interrupt();
 			javaThreads[0] = null;
@@ -733,14 +743,12 @@ public class TestQThread extends ApplicationInitializer{
 		}
 		loop.dispose();
 		QThread remaining = reference.get();
-		if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
-			Assert.assertTrue("QThread reference is not null and existing", remaining==null || remaining.isDisposed());
-			Assert.assertTrue("QThread reference is not null but disposed", null==remaining);
-			Assert.assertTrue("Thread reference is not", null==jreference.get());
-		}
+		Assertions.assertTrue(remaining==null || remaining.isDisposed(), "QThread reference is not null and existing");
+		Assertions.assertNull(remaining, "QThread reference is not null but disposed");
+		Assertions.assertNull(jreference.get(), "Thread reference is not");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testDeleteChildEventThread() throws Throwable {
 		WeakReference<QThread> reference;
 		WeakReference<Thread> jreference;
@@ -782,12 +790,12 @@ public class TestQThread extends ApplicationInitializer{
 					thread = null;
 					throw exception[0];
 				}
-				Assert.assertTrue(javaThreads[0]!=null);
-				Assert.assertEquals(javaThreads[0], javaThreads[1]);
+				Assertions.assertNotNull(javaThreads[0]);
+				Assertions.assertEquals(javaThreads[0], javaThreads[1]);
 				jreference = new WeakReference<>(javaThreads[0]);
-				Assert.assertEquals(thread, qtarray[0]);
-				Assert.assertTrue(cppOwnership[0]);
-				Assert.assertTrue(General.internalAccess.isCppOwnership(thread));
+				Assertions.assertEquals(thread, qtarray[0]);
+				Assertions.assertTrue(cppOwnership[0]);
+				Assertions.assertTrue(General.internalAccess.isCppOwnership(thread));
 				javaThreads[0] = null;
 				javaThreads[1] = null;
 				qtarray[0] = null;
@@ -795,8 +803,8 @@ public class TestQThread extends ApplicationInitializer{
 				obj = null;
 			}
 			ApplicationInitializer.runGC();
-			Assert.assertTrue(reference.get()!=null);
-			Assert.assertEquals(parent, reference.get().parent());
+			Assertions.assertNotNull(reference.get());
+			Assertions.assertEquals(parent, reference.get().parent());
 			parent = null;
 		}
 		QEventLoop loop = new QEventLoop();
@@ -829,12 +837,12 @@ public class TestQThread extends ApplicationInitializer{
 			}while(i<20 && javaThread!=null && javaThread.getState()!=Thread.State.TERMINATED);
 		}
 		QThread remaining = reference.get();
-		Assert.assertTrue("QThread reference is not null and existing", remaining==null || remaining.isDisposed());
-		Assert.assertTrue("QThread reference is not null but disposed", null==remaining);
-		Assert.assertTrue("Thread reference is not null", null==jreference.get());
+		Assertions.assertTrue(remaining==null || remaining.isDisposed(), "QThread reference is not null and existing");
+		Assertions.assertNull(remaining, "QThread reference is not null but disposed");
+		Assertions.assertNull(jreference.get(), "Thread reference is not null");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void testDeleteAdoptedThread() throws Throwable {
 		SignalReceiver finished = new SignalReceiver();
 		AtomicBoolean threadCleaned = new AtomicBoolean();
@@ -866,15 +874,15 @@ public class TestQThread extends ApplicationInitializer{
 			thread.join(2000);
 			if(exception[0]!=null)
 				throw exception[0];
-			Assert.assertEquals(thread, javaThreads[0]);
-			Assert.assertEquals(javaThreads[0], javaThreads[1]);
-			Assert.assertTrue(splitOwnership[0]);
-			Assert.assertFalse("QThread is null", qtarray[0]==null);
+			Assertions.assertEquals(thread, javaThreads[0]);
+			Assertions.assertEquals(javaThreads[0], javaThreads[1]);
+			Assertions.assertTrue(splitOwnership[0]);
+			Assertions.assertNotNull(qtarray[0], "QThread is null");
 			for (int i = 0; i < 120 && !finished.received(); i++) {
 				Thread.yield();
 				Thread.sleep(100);
 			}
-			Assert.assertTrue("Thread termintated without emitting QThread::finished", finished.received());
+			Assertions.assertTrue(finished.received(), "Thread termintated without emitting QThread::finished");
 //			Assert.assertTrue("QThread is disposed", qtarray[0].isDisposed());
 			javaThreads[0] = null;
 			javaThreads[1] = null;
@@ -901,9 +909,10 @@ public class TestQThread extends ApplicationInitializer{
 			timer.dispose();
 		}
 		loop.dispose();
+		// Android: ART does not collect the Java thread object of the adopted thread within the test
 		if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
-			Assert.assertTrue("Thread has not been deleted", threadCleaned.get());
+			Assertions.assertTrue(threadCleaned.get(), "Thread has not been deleted");
 		}
-		Assert.assertTrue("QThread has not been deleted", qthreadCleaned.get());
+		Assertions.assertTrue(qthreadCleaned.get(), "QThread has not been deleted");
 	}
 }

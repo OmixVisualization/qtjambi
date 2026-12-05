@@ -35,7 +35,8 @@ TypeSystem{
     LoadTypeSystem{name: "QtGui";               generate: true; unless: "QTJAMBI_NO_GUI"}
     LoadTypeSystem{name: "QtGuiQpa";            generate: true; unless: "QTJAMBI_NO_GUI";              since: 7}
     LoadTypeSystem{name: "QtGuiRhi";            generate: true; unless: "QTJAMBI_NO_GUI";              since: 6.6}
-    LoadTypeSystem{name: "QtGuiVulkan";         generate: true; unless: "QTJAMBI_NO_VULKAN";              since: 6.6}
+    LoadTypeSystem{name: "QtShaderTools";       generate: true; unless: "QTJAMBI_NO_SHADERTOOLS";      since: 6.6}
+    LoadTypeSystem{name: "QtGuiVulkan";         generate: true; unless: "QTJAMBI_NO_VULKAN";           since: 6.6}
     LoadTypeSystem{name: "QtOpenGL";            generate: true; unless: "QTJAMBI_NO_OPENGL";}
     LoadTypeSystem{name: "QtConcurrent";        generate: true; unless: "QTJAMBI_NO_CONCURRENT"}
     LoadTypeSystem{name: "QtWidgets";           generate: true; unless: "QTJAMBI_NO_WIDGETS"}
@@ -82,7 +83,6 @@ TypeSystem{
     LoadTypeSystem{name: "QtLocation";          generate: true; unless: "QTJAMBI_NO_LOCATION";}
     LoadTypeSystem{name: "QtPositioning";       generate: true; unless: "QTJAMBI_NO_POSITIONING";}
     LoadTypeSystem{name: "QtNfc";               generate: true; unless: "QTJAMBI_NO_NFC";}
-    LoadTypeSystem{name: "QtPurchasing";        generate: true; unless: "QTJAMBI_NO_PURCHASING";}
     LoadTypeSystem{name: "QtTextToSpeech";      generate: true; unless: "QTJAMBI_NO_TEXTTOSPEECH";}
     LoadTypeSystem{name: "QtSensors";           generate: true; unless: "QTJAMBI_NO_SENSORS";}
     LoadTypeSystem{name: "QtUiTools";           generate: true; unless: "QTJAMBI_NO_UITOOLS"}

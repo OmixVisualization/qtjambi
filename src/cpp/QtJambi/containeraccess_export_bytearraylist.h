@@ -38,12 +38,9 @@ template<typename T>
 struct QByteArrayListExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<QByteArray>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSpanAccess<const QByteArray>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QListAccess<QByteArray>;
-#endif
+extern template QTJAMBI_EXPORT QSpanAccess<const QByteArray>* QSpanAccess<const QByteArray>::newInstance();
+extern template QTJAMBI_EXPORT QListAccess<QByteArray>* QListAccess<QByteArray>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_BYTEARRAYLIST_H

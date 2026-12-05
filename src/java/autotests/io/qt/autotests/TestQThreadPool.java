@@ -29,17 +29,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.*;
 
 public class TestQThreadPool extends ApplicationInitializer {
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-    }
-	
-	@org.junit.Test
+	@Test
 	public void test(){
 		QThreadPool pool = new QThreadPool();
 		pool.setMaxThreadCount(100);

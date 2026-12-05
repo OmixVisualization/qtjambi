@@ -27,15 +27,20 @@
 **
 ****************************************************************************/
 package io.qt.autotests;
-
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.*;
 import java.nio.IntBuffer;
 import java.util.*;
 import java.util.function.Consumer;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -44,14 +49,10 @@ import io.qt.internal.*;
 import io.qt.widgets.*;
 import io.qt.gui.*;
 
+@QtApplication(AppType.QApplication)
 public class TestIterators extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test_QTreeWidgetItemIterator() {
 		QTreeWidget widget = new QTreeWidget();
     	try {
@@ -62,7 +63,7 @@ public class TestIterators extends ApplicationInitializer {
 	    	widget.addTopLevelItem(new QTreeWidgetItem(Arrays.asList("E")));
 	    	List<String> texts = new ArrayList<>();
 	    	for(QTreeWidgetItem item : widget) {
-	    		Assert.assertTrue(item!=null);
+	    		Assertions.assertNotNull(item);
 	    		texts.add(item.text(0));
 	    	}
 	    	assertEquals(Arrays.asList("A", "B", "C", "D", "E"), texts);
@@ -86,53 +87,39 @@ public class TestIterators extends ApplicationInitializer {
 	    	widget.addTopLevelItem(new QTreeWidgetItem(Arrays.asList("E")));
 	    	QTreeWidgetItemIterator iterator = widget.iterator();
 	    	widget.dispose();
-	    	try {
-				iterator.hasNext();
-				Assert.assertFalse("QNoNativeResourcesException expected to be thrown.", true);
-			} catch (QNoNativeResourcesException e) {
-			}
+	    	Assertions.assertThrows(QNoNativeResourcesException.class, () -> iterator.hasNext());
     	}finally {
     		widget.dispose();
     	}
-    	try {
+    	assertThrows(IllegalArgumentException.class, () -> {
     		QTreeWidgetItem item = new QTreeWidgetItem();
     		new QTreeWidgetItemIterator(item);
-    		fail("IllegalArgumentException expected to be thrown because QTreeWidgetItem has no widget");
-    	}catch(IllegalArgumentException e) {
-    	}
-    	try {
-    		new QTreeWidgetItemIterator((QTreeWidgetItem)null);
-    		fail("NullPointerException expected to be thrown because QTreeWidgetItem is null");
-    	}catch(NullPointerException e) {
-    	}
-    	try {
-    		new QTreeWidgetItemIterator((QTreeWidget)null);
-    		fail("NullPointerException expected to be thrown because QTreeWidget is null");
-    	}catch(NullPointerException e) {
-    	}
+    	});
+    	assertThrows(NullPointerException.class, () -> new QTreeWidgetItemIterator((QTreeWidgetItem)null));
+    	assertThrows(NullPointerException.class, () -> new QTreeWidgetItemIterator((QTreeWidget)null));
 	}
 	
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QDirIterator() {
     	String uniqueDirectory = "QtJambi_QDirTest_"+TestUtility.processName();
     	QDir userDir = new QDir(System.getProperty("user.dir", ""));
     	try {
     		if(!userDir.mkdir(uniqueDirectory) && !userDir.exists(uniqueDirectory)) {
     			userDir = QDir.temp();
-    	    	Assert.assertTrue(userDir.mkdir(uniqueDirectory));
+    	    	Assertions.assertTrue(userDir.mkdir(uniqueDirectory));
     		}
-	    	Assert.assertTrue(userDir.cd(uniqueDirectory));
-	    	Assert.assertTrue(userDir.mkdir("A"));
-	    	Assert.assertTrue(userDir.mkdir("B"));
-	    	Assert.assertTrue(userDir.mkdir("C"));
-	    	Assert.assertTrue(userDir.mkdir("D"));
-	    	Assert.assertTrue(userDir.mkdir("E"));
+	    	Assertions.assertTrue(userDir.cd(uniqueDirectory));
+	    	Assertions.assertTrue(userDir.mkdir("A"));
+	    	Assertions.assertTrue(userDir.mkdir("B"));
+	    	Assertions.assertTrue(userDir.mkdir("C"));
+	    	Assertions.assertTrue(userDir.mkdir("D"));
+	    	Assertions.assertTrue(userDir.mkdir("E"));
 	    	Set<String> subDirs = new HashSet<>();
 	    	for(String subdir : new QDirIterator(userDir)) {
     			int idx = subdir.lastIndexOf('/');
     			subDirs.add(subdir.substring(idx+1));
 	    	}
-	    	Assert.assertEquals(new HashSet<>(Arrays.asList(".", "..", "A", "B", "C", "D", "E")), subDirs);
+	    	Assertions.assertEquals(new HashSet<>(Arrays.asList(".", "..", "A", "B", "C", "D", "E")), subDirs);
 	    	new QList<>(new QDirIterator(userDir));
     	}finally {
     		userDir.assign(System.getProperty("user.dir", ""));
@@ -148,7 +135,7 @@ public class TestIterators extends ApplicationInitializer {
 		}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QRegularExpressionMatchIterator() {
     	QRegularExpression expression = new QRegularExpression("^(aa)");
     	List<QRegularExpressionMatch> matches = new ArrayList<>();
@@ -158,13 +145,13 @@ public class TestIterators extends ApplicationInitializer {
     	new QList<>(expression.globalMatch("aa aa aa bb cc aa", 0, QRegularExpression.MatchType.PartialPreferCompleteMatch));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QList_template() {
     	QList<String> container = QList.of("A", "B");
-    	assertTrue(container.begin() instanceof QList.Iterator);
-    	assertTrue(container.constBegin() instanceof QList.ConstIterator);
-    	assertTrue(container.reverseBegin() instanceof QList.ReverseIterator);
-    	assertTrue(container.constReverseBegin() instanceof QList.ConstReverseIterator);
+    	assertInstanceOf(QList.Iterator.class, container.begin());
+    	assertInstanceOf(QList.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QList.ReverseIterator.class, container.reverseBegin());
+    	assertInstanceOf(QList.ConstReverseIterator.class, container.constReverseBegin());
     	assertEquals(QMetaType.fromType(String.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().elementMetaType());
@@ -215,8 +202,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals("Y", riter1.get());
 		container.insert(0, "C");
 		assertEquals(QList.of("C", "X", "Y"), container);
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QList.of("A", "B");
 		assertEquals("A", new QList.ConstIterator<>(container.cbegin()).get());
@@ -284,11 +271,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals("A", iter.previous());
-				try {
-					iter.set("X");
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set("X"));
 			};
 			iteratorTest.accept(container.crbegin());
 			iteratorTest.accept(new QList.ConstReverseIterator<>(container.rbegin()));
@@ -319,11 +302,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals("X", iter.previous());
-				try {
-					iter.set("B");
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set("B"));
 			};
 			iteratorTest.accept(container.cbegin());
 			iteratorTest.accept(new QList.ConstIterator<>(container.begin()));
@@ -345,10 +324,10 @@ public class TestIterators extends ApplicationInitializer {
 		}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QSet_template() {
     	QSet<String> container = QSet.of("A", "B");
-    	assertTrue(container.constBegin() instanceof QSet.ConstIterator);
+    	assertInstanceOf(QSet.ConstIterator.class, container.constBegin());
     	assertEquals(QMetaType.fromType(String.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().elementMetaType());
     	QSet<String> clone = container.clone();
@@ -369,17 +348,17 @@ public class TestIterators extends ApplicationInitializer {
 		container = QSet.of("A", "B");
 		iter1 = container.constBegin();
 		container.insert("C");
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		assertEquals(container.cbegin(), new QSet.ConstIterator<>(container.cbegin()));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QMap_template() {
     	QMap<String,Object> container = QMap.of("A", QVariant.fromValue(new QPoint(1,2)),"B", QVariant.fromValue(new QPoint(3,4)));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QMap.Iterator);
-    	assertTrue(container.constBegin() instanceof QMap.ConstIterator);
+    	assertInstanceOf(QMap.Iterator.class, container.begin());
+    	assertInstanceOf(QMap.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -435,8 +414,8 @@ public class TestIterators extends ApplicationInitializer {
 		iter1 = container.constBegin();
 		assertEquals(new QPoint(5,5), iter1.value());
 		container.insert("0", new QPoint());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QMap.of("Z", QVariant.fromValue(new QPoint(1,2)), "Y", QVariant.fromValue(new QPoint(1,2)));
 		{
@@ -518,13 +497,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QHash_template() {
     	QHash<String,Object> container = QHash.of("A", QVariant.fromValue(new QPoint(1,2)),"B", QVariant.fromValue(new QPoint(1,2)));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QHash.Iterator);
-    	assertTrue(container.constBegin() instanceof QHash.ConstIterator);
+    	assertInstanceOf(QHash.Iterator.class, container.begin());
+    	assertInstanceOf(QHash.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -580,8 +559,8 @@ public class TestIterators extends ApplicationInitializer {
 		for (int i = 0; i < 128; i++) {
 			container.insert(""+i, new QPoint());
 		}
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QHash.of("Z", QVariant.fromValue(new QPoint(1,2)), "Y", QVariant.fromValue(new QPoint(1,2)));
 		{
@@ -664,13 +643,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QMultiMap_template() {
     	QMultiMap<String,Object> container = QMultiMap.of("A", QVariant.fromValue(new QPoint(1,2)),"B", QVariant.fromValue(new QPoint(3,4)));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QMultiMap.Iterator);
-    	assertTrue(container.constBegin() instanceof QMultiMap.ConstIterator);
+    	assertInstanceOf(QMultiMap.Iterator.class, container.begin());
+    	assertInstanceOf(QMultiMap.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -724,8 +703,8 @@ public class TestIterators extends ApplicationInitializer {
 		iter1 = container.constBegin();
 		assertEquals(new QPoint(5,5), iter1.value());
 		container.insert("0", new QPoint());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QMultiMap.of("Z", QVariant.fromValue(new QPoint(1,2)), "Y", QVariant.fromValue(new QPoint(1,2)));
 		{
@@ -808,13 +787,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QMultiHash_template() {
     	QMultiHash<String,Object> container = QMultiHash.of("A", QVariant.fromValue(new QPoint(1,2)),"B", QVariant.fromValue(new QPoint(1,2)));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QMultiHash.Iterator);
-    	assertTrue(container.constBegin() instanceof QMultiHash.ConstIterator);
+    	assertInstanceOf(QMultiHash.Iterator.class, container.begin());
+    	assertInstanceOf(QMultiHash.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QVariant.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -870,8 +849,8 @@ public class TestIterators extends ApplicationInitializer {
 		for (int i = 0; i < 128; i++) {
 			container.insert(""+i, new QPoint());
 		}
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QMultiHash.of("Z", QVariant.fromValue(new QPoint(1,2)), "Y", QVariant.fromValue(new QPoint(1,2)));
 		{
@@ -954,10 +933,10 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QSet_auto() {
     	QSet<QPoint> container = QSet.of(new QPoint(1,2),new QPoint(3,4));
-    	assertTrue(container.constBegin() instanceof QSet.ConstIterator);
+    	assertInstanceOf(QSet.ConstIterator.class, container.constBegin());
     	assertEquals(QMetaType.fromType(QPoint.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.constBegin().elementMetaType());
     	QSet<QPoint> clone = container.clone();
@@ -977,19 +956,19 @@ public class TestIterators extends ApplicationInitializer {
 		container = QSet.of(new QPoint(1,2),new QPoint(3,4));
 		iter1 = container.constBegin();
 		container.insert(new QPoint(8,9));
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 
 		container = QSet.of(new QPoint(1,2),new QPoint(3,4));
 		assertEquals(container.cbegin(), new QSet.ConstIterator<>(container.cbegin()));
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QList_auto() {
     	QList<QVector2D> container = QList.of(new QVector2D(1,2),new QVector2D(3,4));
-    	assertTrue(container.begin() instanceof QList.Iterator);
-    	assertTrue(container.constBegin() instanceof QList.ConstIterator);
-    	assertTrue(container.reverseBegin() instanceof QList.ReverseIterator);
-    	assertTrue(container.constReverseBegin() instanceof QList.ConstReverseIterator);
+    	assertInstanceOf(QList.Iterator.class, container.begin());
+    	assertInstanceOf(QList.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QList.ReverseIterator.class, container.reverseBegin());
+    	assertInstanceOf(QList.ConstReverseIterator.class, container.constReverseBegin());
     	assertEquals(QMetaType.fromType(QVector2D.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(QVector2D.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(QVector2D.class), container.constBegin().elementMetaType());
@@ -1046,8 +1025,8 @@ public class TestIterators extends ApplicationInitializer {
 		riter1.set(new QVector2D(6,6));
 		assertEquals(new QVector2D(6,6), riter1.get());
 		container.insert(0, new QVector2D());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		QList<QVector2D> container2 = new QList<>(container.constBegin(), container.constEnd());
 		assertEquals(container, container2);
 		
@@ -1117,11 +1096,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals(new QVector2D(1,2), iter.previous());
-				try {
-					iter.set(new QVector2D(99,99));
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set(new QVector2D(99,99)));
 			};
 			iteratorTest.accept(container.crbegin());
 			iteratorTest.accept(new QList.ConstReverseIterator<>(container.rbegin()));
@@ -1152,11 +1127,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals(new QVector2D(99,99), iter.previous());
-				try {
-					iter.set(new QVector2D(3,4));
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set(new QVector2D(3,4)));
 			};
 			iteratorTest.accept(container.cbegin());
 			iteratorTest.accept(new QList.ConstIterator<>(container.begin()));
@@ -1178,14 +1149,14 @@ public class TestIterators extends ApplicationInitializer {
 		}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QSpan_template() {
     	QList<String> list = QList.of("A", "B");
     	QSpan<String> container = new QSpan<>(list);
-    	assertTrue(container.begin() instanceof QSpan.Iterator);
-    	assertTrue(container.constBegin() instanceof QSpan.ConstIterator);
-    	assertTrue(container.reverseBegin() instanceof QSpan.ReverseIterator);
-    	assertTrue(container.constReverseBegin() instanceof QSpan.ConstReverseIterator);
+    	assertInstanceOf(QSpan.Iterator.class, container.begin());
+    	assertInstanceOf(QSpan.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QSpan.ReverseIterator.class, container.reverseBegin());
+    	assertInstanceOf(QSpan.ConstReverseIterator.class, container.constReverseBegin());
     	assertEquals(QMetaType.fromType(String.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().elementMetaType());
@@ -1242,8 +1213,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(QList.of("X", "Y"), new QList<>(container));
 		container.set(0, "C");
 		assertEquals(QList.of("C", "Y"), new QList<>(container));
-		assertTrue("mutable iterator invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertTrue(miter1.isValid(), "mutable iterator invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		assertEquals("C", new QSpan.ConstIterator<>(container.cbegin()).get());
 		assertEquals("Y", new QSpan.ConstReverseIterator<>(container.crbegin()).get());
@@ -1302,11 +1273,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals("C", iter.previous());
-				try {
-					iter.set("X");
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set("X"));
 			};
 			iteratorTest.accept(container.crbegin());
 			iteratorTest.accept(new QSpan.ConstReverseIterator<>(container.rbegin()));
@@ -1337,11 +1304,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals("X", iter.previous());
-				try {
-					iter.set("Y");
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set("Y"));
 			};
 			iteratorTest.accept(container.cbegin());
 			iteratorTest.accept(new QSpan.ConstIterator<>(container.begin()));
@@ -1371,14 +1334,14 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(crbegin, rbegin);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QSpan_auto() {
     	QList<QVector2D> list = QList.of(new QVector2D(1,2),new QVector2D(3,4));
     	QSpan<QVector2D> container = new QSpan<>(list);
-    	assertTrue(container.begin() instanceof QSpan.Iterator);
-    	assertTrue(container.constBegin() instanceof QSpan.ConstIterator);
-    	assertTrue(container.reverseBegin() instanceof QSpan.ReverseIterator);
-    	assertTrue(container.constReverseBegin() instanceof QSpan.ConstReverseIterator);
+    	assertInstanceOf(QSpan.Iterator.class, container.begin());
+    	assertInstanceOf(QSpan.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QSpan.ReverseIterator.class, container.reverseBegin());
+    	assertInstanceOf(QSpan.ConstReverseIterator.class, container.constReverseBegin());
     	assertEquals(QMetaType.fromType(QVector2D.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(QVector2D.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(QVector2D.class), container.constBegin().elementMetaType());
@@ -1428,8 +1391,8 @@ public class TestIterators extends ApplicationInitializer {
 		riter1.set(new QVector2D(6,6));
 		assertEquals(new QVector2D(6,6), riter1.get());
 		container.set(0, new QVector2D());
-		assertTrue("mutable iterator invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertTrue(miter1.isValid(), "mutable iterator invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container.set(0, new QVector2D(1,1));
 		assertEquals(new QVector2D(1,1), new QSpan.ConstIterator<>(container.cbegin()).get());
@@ -1497,11 +1460,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals(new QVector2D(1,1), iter.previous());
-				try {
-					iter.set(new QVector2D(99,99));
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set(new QVector2D(99,99)));
 			};
 			iteratorTest.accept(container.crbegin());
 			iteratorTest.accept(new QSpan.ConstReverseIterator<>(container.rbegin()));
@@ -1532,11 +1491,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals(new QVector2D(99,99), iter.previous());
-				try {
-					iter.set(new QVector2D(6,6));
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set(new QVector2D(6,6)));
 			};
 			iteratorTest.accept(container.cbegin());
 			iteratorTest.accept(new QSpan.ConstIterator<>(container.begin()));
@@ -1558,12 +1513,12 @@ public class TestIterators extends ApplicationInitializer {
 		}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QConstSpan_template() {
     	QList<String> list = QList.of("A", "B");
     	QConstSpan<String> container = QConstSpan.ofList(list);
-    	assertTrue(container.constBegin() instanceof QConstSpan.ConstIterator);
-    	assertTrue(container.constReverseBegin() instanceof QConstSpan.ConstReverseIterator);
+    	assertInstanceOf(QConstSpan.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QConstSpan.ConstReverseIterator.class, container.constReverseBegin());
     	assertEquals(QMetaType.fromType(String.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().elementMetaType());
     	assertEquals(list, new QList<>(container.constBegin(), container.constEnd()));
@@ -1612,11 +1567,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals("A", iter.previous());
-				try {
-					iter.set("X");
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set("X"));
 			};
 			iteratorTest.accept(container.crbegin());
 		}
@@ -1631,24 +1582,20 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals("B", iter.previous());
-				try {
-					iter.set("X");
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set("X"));
 			};
 			iteratorTest.accept(container.cbegin());
 		}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QConstSpan_auto() {
     	QList<QVector2D> list = QList.of(new QVector2D(1,2),new QVector2D(3,4));
     	QConstSpan<QVector2D> container = QConstSpan.ofList(list);
     	assertEquals(QMetaType.fromType(QVector2D.class), container.elementMetaType());
 		assertEquals(QMetaType.fromType(QVector2D.class), container.constBegin().elementMetaType());
-    	assertTrue(container.constBegin() instanceof QConstSpan.ConstIterator);
-    	assertTrue(container.constReverseBegin() instanceof QConstSpan.ConstReverseIterator);
+    	assertInstanceOf(QConstSpan.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QConstSpan.ConstReverseIterator.class, container.constReverseBegin());
     	assertEquals(list, new QList<>(container.constBegin(), container.constEnd()));
 		QConstSpan<QVector2D> clone = container.clone();
 //    	assertTrue(container.isSharedWith(clone));
@@ -1695,11 +1642,7 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals(new QVector2D(1,2), iter.previous());
-				try {
-					iter.set(new QVector2D(99,99));
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set(new QVector2D(99,99)));
 			};
 			iteratorTest.accept(container.crbegin());
 		}
@@ -1714,23 +1657,19 @@ public class TestIterators extends ApplicationInitializer {
 				assertFalse(iter.hasNext());
 				assertTrue(iter.hasPrevious());
 				assertEquals(new QVector2D(3,4), iter.previous());
-				try {
-					iter.set(new QVector2D(99,99));
-					fail("UnsupportedOperationException expected to be thrown");
-				} catch (UnsupportedOperationException e) {
-				}
+				assertThrows(UnsupportedOperationException.class, () -> iter.set(new QVector2D(99,99)));
 			};
 			iteratorTest.accept(container.cbegin());
 		}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QMap_auto() {
     	QMap<String,QPoint> container = QMap.of("A", new QPoint(1,2),"B", new QPoint(3,4));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QMap.Iterator);
-    	assertTrue(container.constBegin() instanceof QMap.ConstIterator);
+    	assertInstanceOf(QMap.Iterator.class, container.begin());
+    	assertInstanceOf(QMap.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -1785,8 +1724,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(5,5), iter1.value());
 		assertEquals(new QPoint(5,5), new QMap.ConstIterator<>(iter1).value());
 		container.insert("0", new QPoint());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		QList<QPoint> lv = QList.ofValues(container.constBegin(), container.constEnd());
 		QList<String> lk = QList.ofKeys(container.constBegin(), container.constEnd());
 		QList<QPair<String, QPoint>> lkv = QList.ofKeyValuePairs(container.constBegin(), container.constEnd());
@@ -1878,13 +1817,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QHash_auto() {
     	QHash<String,QPoint> container = QHash.of("A", new QPoint(1,2),"B", new QPoint(1,2));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QHash.Iterator);
-    	assertTrue(container.constBegin() instanceof QHash.ConstIterator);
+    	assertInstanceOf(QHash.Iterator.class, container.begin());
+    	assertInstanceOf(QHash.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -2000,8 +1939,8 @@ public class TestIterators extends ApplicationInitializer {
 		for (int i = 0; i < 128; i++) {
 			container.insert(""+i, new QPoint());
 		}
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QHash.of("Z", new QPoint(1,2), "Y", new QPoint(1,2));
 		QHash.Iterator<String,QPoint> begin = container.begin();
@@ -2025,13 +1964,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QMultiMap_auto() {
     	QMultiMap<String,QPoint> container = QMultiMap.of("A", new QPoint(1,2), "B", new QPoint(3,4));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QMultiMap.Iterator);
-    	assertTrue(container.constBegin() instanceof QMultiMap.ConstIterator);
+    	assertInstanceOf(QMultiMap.Iterator.class, container.begin());
+    	assertInstanceOf(QMultiMap.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -2085,8 +2024,8 @@ public class TestIterators extends ApplicationInitializer {
 		iter1 = container.constBegin();
 		assertEquals(new QPoint(5,5), iter1.value());
 		container.insert("0", new QPoint());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QMultiMap.of("Z", new QPoint(1,2), "Y", new QPoint(1,2));
 		{
@@ -2169,13 +2108,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QMultiHash_auto() {
     	QMultiHash<String,QPoint> container = QMultiHash.of("A", new QPoint(1,2), "B", new QPoint(1,2));
 		assertEquals(QMetaType.fromType(String.class), container.keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.valueMetaType());
-    	assertTrue(container.begin() instanceof QMultiHash.Iterator);
-    	assertTrue(container.constBegin() instanceof QMultiHash.ConstIterator);
+    	assertInstanceOf(QMultiHash.Iterator.class, container.begin());
+    	assertInstanceOf(QMultiHash.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QPoint.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -2231,8 +2170,8 @@ public class TestIterators extends ApplicationInitializer {
 		for (int i = 0; i < 128; i++) {
 			container.insert(""+i, new QPoint());
 		}
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QMultiHash.of("Z", new QPoint(1,2), "Y", new QPoint(1,2));
 		{
@@ -2315,13 +2254,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QPoint(99,99), container.constBegin().value());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QString() {
     	QString container = new QString("AB");
-    	assertTrue(container.begin() instanceof QString.Iterator);
-    	assertTrue(container.constBegin() instanceof QString.ConstIterator);
-    	assertTrue(container.reverseBegin() instanceof QString.ReverseIterator);
-    	assertTrue(container.constReverseBegin() instanceof QString.ConstReverseIterator);
+    	assertInstanceOf(QString.Iterator.class, container.begin());
+    	assertInstanceOf(QString.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QString.ReverseIterator.class, container.reverseBegin());
+    	assertInstanceOf(QString.ConstReverseIterator.class, container.constReverseBegin());
 		assertEquals(new QMetaType(QMetaType.Type.QChar), container.begin().elementMetaType());
 		assertEquals(new QMetaType(QMetaType.Type.QChar), container.cbegin().elementMetaType());
     	assertEquals(QList.of('A', 'B'), new QList<>(container.cbegin(), container.cend()));
@@ -2374,8 +2313,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals('B', container.constReverseBegin().getAsChar());
 		assertEquals('B', container.reverseBegin().getAsChar());
 		container.insert(0, "C");
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = new QString("ABCDE");
 		QString.Iterator erasedIter = container.erase(container.cbegin());
@@ -2406,13 +2345,13 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(crbegin, rbegin);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QByteArray() {
     	QByteArray container = new QByteArray("AB");
-    	assertTrue(container.begin() instanceof QByteArray.Iterator);
-    	assertTrue(container.constBegin() instanceof QByteArray.ConstIterator);
-    	assertTrue(container.reverseBegin() instanceof QByteArray.ReverseIterator);
-    	assertTrue(container.constReverseBegin() instanceof QByteArray.ConstReverseIterator);
+    	assertInstanceOf(QByteArray.Iterator.class, container.begin());
+    	assertInstanceOf(QByteArray.ConstIterator.class, container.constBegin());
+    	assertInstanceOf(QByteArray.ReverseIterator.class, container.reverseBegin());
+    	assertInstanceOf(QByteArray.ConstReverseIterator.class, container.constReverseBegin());
 		assertEquals(new QMetaType(QMetaType.Type.Char), container.begin().elementMetaType());
 		assertEquals(new QMetaType(QMetaType.Type.Char), container.constBegin().elementMetaType());
     	assertEquals(QList.of((byte)'A', (byte)'B'), new QList<>(container.constBegin(), container.constEnd()));
@@ -2466,8 +2405,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals((byte)'B', container.constReverseBegin().getAsByte());
 		assertEquals((byte)'B', container.reverseBegin().getAsByte());
 		container.insert(0, "C");
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = new QByteArray("ABCDE");
 		QByteArray.Iterator erasedIter = container.erase(container.constBegin());
@@ -2498,12 +2437,12 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(crbegin, rbegin);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QByteArrayView() {
     	QByteArray byteArray = new QByteArray("AB");
     	QByteArrayView container = new QByteArrayView(byteArray);
-    	assertTrue(container.cbegin() instanceof QByteArrayView.ConstIterator);
-    	assertTrue(container.crbegin() instanceof QByteArrayView.ConstReverseIterator);
+    	assertInstanceOf(QByteArrayView.ConstIterator.class, container.cbegin());
+    	assertInstanceOf(QByteArrayView.ConstReverseIterator.class, container.crbegin());
 		assertEquals(new QMetaType(QMetaType.Type.Char), container.begin().elementMetaType());
     	assertEquals(QList.of((byte)'A', (byte)'B'), new QList<>(container.cbegin(), container.cend()));
     	assertEquals(QList.of((byte)'B', (byte)'A'), new QList<>(container.crbegin(), container.crend()));
@@ -2534,11 +2473,11 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals((byte)'B', new QByteArrayView.ConstReverseIterator(container.crbegin()).getAsByte());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QVersionNumber() {
     	QVersionNumber container = new QVersionNumber(1,2,3,4);
-    	assertTrue(container.cbegin() instanceof QVersionNumber.ConstIterator);
-    	assertTrue(container.crbegin() instanceof QVersionNumber.ConstReverseIterator);
+    	assertInstanceOf(QVersionNumber.ConstIterator.class, container.cbegin());
+    	assertInstanceOf(QVersionNumber.ConstReverseIterator.class, container.crbegin());
 		assertEquals(new QMetaType(QMetaType.Type.Int), container.begin().elementMetaType());
     	assertEquals(QList.of(1,2,3,4), new QList<>(container.cbegin(), container.cend()));
     	assertEquals(QList.of(4,3,2,1), new QList<>(container.crbegin(), container.crend()));
@@ -2567,11 +2506,11 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(4, container.crbegin().getAsInt());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QRegion() {
     	QRegion container = new QRegion();
-    	assertTrue(container.begin() instanceof QRegion.ConstIterator);
-    	assertTrue(container.constReverseBegin() instanceof QRegion.ConstReverseIterator);
+    	assertInstanceOf(QRegion.ConstIterator.class, container.begin());
+    	assertInstanceOf(QRegion.ConstReverseIterator.class, container.constReverseBegin());
 		assertEquals(QMetaType.fromType(QRect.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(QRect.class), container.constReverseBegin().elementMetaType());
     	container.setRects(new QRect(1,2,3,4), new QRect(5,6,7,8));
@@ -2589,14 +2528,14 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(test, container.rects().toList());
 		clone.dispose();
 		container.setRects();
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QCborMap() {
     	QCborMap container = QCborMap.fromVariantMap(QMap.of("A", 1, "B", 2));
-    	assertTrue(container.begin() instanceof QCborMap.Iterator);
-    	assertTrue(container.constBegin() instanceof QCborMap.ConstIterator);
+    	assertInstanceOf(QCborMap.Iterator.class, container.begin());
+    	assertInstanceOf(QCborMap.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.constBegin().keyMetaType());
@@ -2652,8 +2591,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(QList.of(new QPair<>(new QCborValue("A"), new QCborValue(1)), new QPair<>(new QCborValue("B"), new QCborValue(2))), lkv);
 		
 		container.swap(new QCborMap());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = QCborMap.fromVariantMap(QMap.of("A", 1, "B", 2));
 		QCborMap.Iterator erasedIter = container.erase(container.begin());
@@ -2678,11 +2617,11 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(cbegin, begin);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QCborArray() {
     	QCborArray container = new QCborArray("X", "Y", "Z");
-    	assertTrue(container.begin() instanceof QCborArray.Iterator);
-    	assertTrue(container.constBegin() instanceof QCborArray.ConstIterator);
+    	assertInstanceOf(QCborArray.Iterator.class, container.begin());
+    	assertInstanceOf(QCborArray.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(QCborValue.class), container.constBegin().elementMetaType());
     	assertEquals(QList.of(new QCborValue("X"), new QCborValue("Y"), new QCborValue("Z")), new QList<>(container.constBegin(), container.constEnd()));
@@ -2724,8 +2663,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(new QCborValue("X"), container.extract(container.begin()));
 		assertEquals(new QCborArray("Y", "Z"), container);
 		container.assign(new QCborArray());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertTrue("const iterator invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertTrue(iter1.isValid(), "const iterator invalid after concurrent mutation");
 		
 		container = new QCborArray("X", "Y", "Z");
 		QCborArray.Iterator erasedIter = container.erase(container.begin());
@@ -2745,11 +2684,11 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(cbegin, begin);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QJsonArray() {
     	QJsonArray container = new QJsonArray("X", "Y", "Z");
-    	assertTrue(container.begin() instanceof QJsonArray.Iterator);
-    	assertTrue(container.constBegin() instanceof QJsonArray.ConstIterator);
+    	assertInstanceOf(QJsonArray.Iterator.class, container.begin());
+    	assertInstanceOf(QJsonArray.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(QJsonValue.class), container.begin().elementMetaType());
 		assertEquals(QMetaType.fromType(QJsonValue.class), container.constBegin().elementMetaType());
     	assertEquals(QList.of(new QJsonValue("X"), new QJsonValue("Y"), new QJsonValue("Z")), new QList<>(container.constBegin(), container.constEnd()));
@@ -2793,8 +2732,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals("D", iter1.get().toVariant());
 		container.insert(0, "C");
 		container.assign(new QJsonArray());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertFalse("const iterator not invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertFalse(iter1.isValid(), "const iterator not invalid after concurrent mutation");
 		
 		container = new QJsonArray("X", "Y", "Z");
 		QJsonArray.Iterator erasedIter = container.erase(container.begin());
@@ -2809,11 +2748,11 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(cbegin, begin);
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_QJsonObject() {
     	QJsonObject container = new QJsonObject();
-    	assertTrue(container.begin() instanceof QJsonObject.Iterator);
-    	assertTrue(container.constBegin() instanceof QJsonObject.ConstIterator);
+    	assertInstanceOf(QJsonObject.Iterator.class, container.begin());
+    	assertInstanceOf(QJsonObject.ConstIterator.class, container.constBegin());
 		assertEquals(QMetaType.fromType(String.class), container.begin().keyMetaType());
 		assertEquals(QMetaType.fromType(QJsonValue.class), container.begin().valueMetaType());
 		assertEquals(QMetaType.fromType(String.class), container.constBegin().keyMetaType());
@@ -2876,8 +2815,8 @@ public class TestIterators extends ApplicationInitializer {
 		assertEquals(QList.of(new QPair<>("A", new QJsonValue(5)), new QPair<>("B", new QJsonValue(2)), new QPair<>("C", new QJsonValue(3))), lkv);
 
 		container.swap(new QJsonObject());
-		assertFalse("mutable iterator not invalid after concurrent mutation", miter1.isValid());
-		assertFalse("const iterator not invalid after concurrent mutation", iter1.isValid());
+		assertFalse(miter1.isValid(), "mutable iterator not invalid after concurrent mutation");
+		assertFalse(iter1.isValid(), "const iterator not invalid after concurrent mutation");
 		
 		container = new QJsonObject();
     	container.insert("A", 1);
@@ -2899,9 +2838,5 @@ public class TestIterators extends ApplicationInitializer {
 		QJsonObject.ConstIterator cbegin = container.cbegin();
 		assertEquals(begin, cbegin);
 		assertEquals(cbegin, begin);
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestIterators.class.getName());
     }
 }

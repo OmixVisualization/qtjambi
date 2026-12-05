@@ -30,16 +30,20 @@
 ****************************************************************************/
 
 #include <QtJambi/QtJambiAPI>
-#include <QtJambi/RegistryAPI>
 
-#include <QtJambi/Cast>
-#include <QtSql/QSqlRelationalDelegate>
+#include <QtJambiCore/Cast>
+#include "hashes.h"
 
-void initialize_meta_info_QSqlRelationalDelegate(){
-#if QT_CONFIG(sqlmodel)
-#ifdef QT_WIDGETS_LIB
-    RegistryAPI::registerQObjectTypeInfo<QSqlRelationalDelegate>("QSqlRelationalDelegate", "io/qt/sql/QSqlRelationalDelegate");
-#else
-#endif //QT_WIDGETS_LIB
-#endif //QT_CONFIG(sqlmodel)
+size_t qHash(const QSqlRecord &value, size_t seed)
+{
+    QtPrivate::QHashCombineCommutative hash
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        {seed}
+#endif
+        ;
+    seed = hash(seed, value.count());
+    for(int i=0; i<value.count(); ++i){
+        seed = hash(seed, value.field(i));
+    }
+    return seed;
 }

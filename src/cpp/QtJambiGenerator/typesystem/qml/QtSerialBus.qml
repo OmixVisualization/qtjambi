@@ -67,20 +67,6 @@ TypeSystem{
     
     ObjectType{
         name: "QModbusClient"
-        ModifyFunction{
-            signature: "processPrivateResponse(const QModbusResponse &, QModbusDataUnit *)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "processResponse(const QModbusResponse &, QModbusDataUnit *)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -616,20 +602,6 @@ TypeSystem{
 
         EnumType{
             name: "Option"
-        }
-        ModifyFunction{
-            signature: "data(QModbusDataUnit *) const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "readData(QModbusDataUnit *) const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
         }
         ModifyFunction{
             signature: "data(QModbusDataUnit::RegisterType,quint16,quint16*)const"

@@ -28,7 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.core.*;
 import io.qt.widgets.*;
@@ -39,49 +44,41 @@ public class TestDanglingPointers2 extends ApplicationInitializer{
 //		System.setProperty("io.qt.enable-dangling-pointer-check", "true");
 	}
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Use -Dio.qt.enable-dangling-pointer-check=true or env ENABLE_DANGLING_POINTER_CHECK=true", Boolean.getBoolean("io.qt.enable-dangling-pointer-check") || "true".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")) || "1".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("io.qt.enable-dangling-pointer-check") || "true".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")) || "1".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")), "Use -Dio.qt.enable-dangling-pointer-check=true or env ENABLE_DANGLING_POINTER_CHECK=true");
 //		Assume.assumeTrue("Can only run successfully on x86_64", "x86_64".equals(QSysInfo.currentCpuArchitecture()));
 		ApplicationInitializer.testInitializeWithWidgets();
 		QtUtilities.setDanglingPointerCheckEnabled(true);
     }
 	
-	@AfterClass
-	public static void testDispose() throws Exception {
+	@AfterAll
+	public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		QtUtilities.setDanglingPointerCheckEnabled(Boolean.getBoolean("io.qt.enable-dangling-pointer-check"));
 		ApplicationInitializer.testDispose();
     }
 	
-    @Test
+    @org.junit.jupiter.api.Test
     public void testGraphicsItem() throws InterruptedException {
 //		Assume.assumeTrue("Can only run successfully on Windows MSVC.", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && QLibraryInfo.build().contains("MSVC"));
 		QGraphicsScene scene = new QGraphicsScene();
 		QGraphicsItem item0 = scene.addText("2");
 		QGraphicsItem item1 = scene.addEllipse(0,0,0,0);
-		Assert.assertFalse(item1 instanceof QObject);
+		Assertions.assertFalse(item1 instanceof QObject);
 		QList<QGraphicsItem> items = scene.items();
-		Assert.assertEquals(2, items.size());
+		Assertions.assertEquals(2, items.size());
 		scene.dispose();
 		System.gc();
 		Thread.yield();
 		Thread.sleep(1000);
-		Assert.assertTrue(item0.isDisposed());
-		Assert.assertTrue(item1.isDisposed());
-		Assert.assertFalse(items.isDisposed());
-    	try {
-    		items.at(0);
-    		Assert.fail("QDanglingPointerException expected to be thrown");
-		} catch (QDanglingPointerException e) {
-		}
+		Assertions.assertTrue(item0.isDisposed());
+		Assertions.assertTrue(item1.isDisposed());
+		Assertions.assertFalse(items.isDisposed());
+    	Assertions.assertThrows(QDanglingPointerException.class, () -> items.at(0));
 //    	try {
 //    		items.at(1);
 //    		Assert.fail("QDanglingPointerException expected to be thrown");
 //		} catch (QDanglingPointerException e) {
 //		}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDanglingPointers2.class.getName());
     }
 }

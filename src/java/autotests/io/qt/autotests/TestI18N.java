@@ -30,12 +30,13 @@
 package io.qt.autotests;
 
 import static io.qt.core.QObject.tr;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QObject;
 import io.qt.core.QResource;
@@ -44,9 +45,9 @@ import io.qt.widgets.QApplication;
 
 public class TestI18N extends ApplicationInitializer {
 
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-    	Assert.assertTrue("Prerequisite 1 of 1: -encoding UTF-8 is required.  This test class can only be expected to work as intended when javac used -encoding UTF-8 for compling the source code.", "Hello \u00e8".compareTo("Hello è") == 0);
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assertions.assertEquals("Hello \u00e8".compareTo("Hello è"), 0, "Prerequisite 1 of 1: -encoding UTF-8 is required.  This test class can only be expected to work as intended when javac used -encoding UTF-8 for compling the source code.");
         ApplicationInitializer.testInitialize();
     }
 
@@ -54,7 +55,7 @@ public class TestI18N extends ApplicationInitializer {
     public void testCompilerUsedUtf8WhenCompling() {
         // If this test fails you did not tell the compiler that the source code is UTF-8
         // during the compiling process to fix recompile the project with UTF-8 set.
-        assertEquals("Compiler used -encoding UTF-8 check", "Hello è", "Hello \u00e8");
+        assertEquals("Hello è", "Hello \u00e8", "Compiler used -encoding UTF-8 check");
     }
 
     @Test
@@ -216,9 +217,5 @@ public class TestI18N extends ApplicationInitializer {
                     +"a" + "" +
                     "b"), "cab");
 
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestI18N.class.getName());
     }
 }

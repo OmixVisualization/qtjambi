@@ -168,39 +168,39 @@ PointerArrayInfo<jdoubleArray,true> findOrCreateArray(JNIEnv *env, const jdouble
 
 }//namespace QtJambiPrivate
 
-template class QTJAMBI_EXPORT PointerArray<false,jbyteArray,false,jbyte,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jshortArray,false,jshort,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jintArray,false,jint,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jlongArray,false,jlong,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jcharArray,false,jchar,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jfloatArray,false,jfloat,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jdoubleArray,false,jdouble,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jbooleanArray,false,jboolean,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jbyteArray,true,jbyte,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jshortArray,true,jshort,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jintArray,true,jint,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jlongArray,true,jlong,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jcharArray,true,jchar,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jfloatArray,true,jfloat,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jdoubleArray,true,jdouble,true>;
-template class QTJAMBI_EXPORT PointerArray<false,jbooleanArray,true,jboolean,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jbyteArray,false,jbyte,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jshortArray,false,jshort,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jintArray,false,jint,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jlongArray,false,jlong,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jcharArray,false,jchar,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jfloatArray,false,jfloat,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jdoubleArray,false,jdouble,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jbooleanArray,false,jboolean,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jbyteArray,true,jbyte,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jshortArray,true,jshort,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jintArray,true,jint,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jlongArray,true,jlong,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jcharArray,true,jchar,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jfloatArray,true,jfloat,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jdoubleArray,true,jdouble,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<false,jbooleanArray,true,jboolean,true>;
 
-template class QTJAMBI_EXPORT PointerArray<true,jbyteArray,false,jbyte,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jshortArray,false,jshort,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jintArray,false,jint,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jlongArray,false,jlong,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jcharArray,false,jchar,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jfloatArray,false,jfloat,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jdoubleArray,false,jdouble,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jbooleanArray,false,jboolean,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jbyteArray,true,jbyte,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jshortArray,true,jshort,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jintArray,true,jint,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jlongArray,true,jlong,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jcharArray,true,jchar,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jfloatArray,true,jfloat,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jdoubleArray,true,jdouble,true>;
-template class QTJAMBI_EXPORT PointerArray<true,jbooleanArray,true,jboolean,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jbyteArray,false,jbyte,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jshortArray,false,jshort,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jintArray,false,jint,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jlongArray,false,jlong,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jcharArray,false,jchar,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jfloatArray,false,jfloat,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jdoubleArray,false,jdouble,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jbooleanArray,false,jboolean,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jbyteArray,true,jbyte,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jshortArray,true,jshort,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jintArray,true,jint,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jlongArray,true,jlong,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jcharArray,true,jchar,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jfloatArray,true,jfloat,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jdoubleArray,true,jdouble,true>;
+template class QTJAMBI_TEMPLATE_DEFINITION_EXPORT PointerArray<true,jbooleanArray,true,jboolean,true>;
 
 bool isValidPrimitiveArray(JNIEnv *env, jobject object, jclass contentType){
     if(!object)

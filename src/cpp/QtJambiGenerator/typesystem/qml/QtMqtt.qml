@@ -35,6 +35,11 @@ TypeSystem{
     qtLibrary: "QtMqtt"
     module: "qtjambi.mqtt"
     description: "MQTT is a machine-to-machine (M2M) protocol utilizing the publish-and-subscribe paradigm. Its purpose is to provide a channel with minimal communication overhead."
+    // only QWebSocket in one class
+    RequiredPackage{
+        name: "io.qt.websockets"
+        mode: RequiredPackage.Static
+    }
     NamespaceType{
         name: "QMqtt"
         EnumType{

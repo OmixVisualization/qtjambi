@@ -582,10 +582,6 @@ if(%in){
                 }
             }
             ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
                 index: 4
                 NoNullPointer{
                 }
@@ -596,10 +592,6 @@ if(%in){
         }
         ModifyFunction{
             signature: "parseSatelliteInfoFromNmea(QByteArrayView, QList<QGeoSatelliteInfo> &, QGeoSatelliteInfo::SatelliteSystem &)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
             ModifyArgument{
                 index: 3
                 NoNullPointer{
@@ -622,10 +614,6 @@ if(%in){
                         noOffset: true
                     }
                 }
-            }
-            ModifyArgument{
-                index: 3
-                invalidateAfterUse: true
             }
         }
         ModifyFunction{

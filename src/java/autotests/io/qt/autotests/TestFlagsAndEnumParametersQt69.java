@@ -29,12 +29,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.qt.QLongFlags;
+
+import org.junit.jupiter.api.Test;
 import io.qt.QtLongFlagEnumerator;
 
 public class TestFlagsAndEnumParametersQt69 extends ApplicationInitializer{

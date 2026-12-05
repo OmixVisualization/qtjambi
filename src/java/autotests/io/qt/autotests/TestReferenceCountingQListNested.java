@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.*;
 import io.qt.autotests.generated.*;
@@ -17,7 +17,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	
 	public static final int COUNT = 10;
 	
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QList_QPair_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -39,7 +39,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -53,10 +53,10 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT*2+1, counter.get());
+        Assertions.assertEquals(COUNT*2+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QList_QList_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -75,7 +75,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -89,10 +89,10 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_derived_QList_QList_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	QList<QList<QObject>> clone;
@@ -102,7 +102,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	    		QObject object = new QObject();
 	    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
 	    		container.add(QList.of(object));
-	    		Assert.assertTrue(General.internalAccess.isJavaOwnership(object));
+	    		Assertions.assertTrue(General.internalAccess.isJavaOwnership(object));
 	    		object = null;
 	    	}
 	        for (int i = 0; i < 20 && counter.get()==0; i++) {
@@ -113,7 +113,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        clone = container.clone();
 	        container.dispose();
@@ -128,7 +128,9 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
+        // use clone here: otherwise it may be collected early (Android ART collects unused locals)
+        Assertions.assertFalse(clone.isDisposed());
         clone = null;
         for (int i = 0; i < 50 && counter.get()<COUNT+2; i++) {
             ApplicationInitializer.runGC();
@@ -139,61 +141,17 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+2, counter.get());
+        Assertions.assertEquals(COUNT+2, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_derived_prefilled_QList_QList_QObject() throws InterruptedException {
-    	QObject nativeObject = null;
+    	QObject[] nativeObjectHolder = {null};
     	try {
 	    	AtomicInteger counter = new AtomicInteger();
-	    	QList<QList<QObject>> clone;
-	    	{
-	    		QList<QObject> first;
-	    		{
-		    		QObject object = new QObject();
-		    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
-		    		first = QList.of(object);
-		    		Assert.assertTrue(General.internalAccess.isJavaOwnership(object));
-		    		object = null;
-		    	}
-		    	QList<QList<QObject>> container = ContainerTest.asListOfLists(null, first);
-		    	Assert.assertEquals(1, container.size());
-		    	nativeObject = container.first().first();
-		    	General.internalAccess.registerCleaner(nativeObject, counter::incrementAndGet);
-		    	Assert.assertTrue(General.internalAccess.isSplitOwnership(nativeObject));
-		    	for(int i=0; i<COUNT; ++i) {
-		    		QObject object = new QObject();
-		    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
-		    		container.add(QList.of(object));
-		    		Assert.assertTrue(General.internalAccess.isJavaOwnership(object));
-		    		object = null;
-		    	}
-		        for (int i = 0; i < 20 && counter.get()==0; i++) {
-		            ApplicationInitializer.runGC();
-		            synchronized(ApplicationInitializer.class) {
-		            	Thread.sleep(25);
-		            }
-		            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-		            QCoreApplication.processEvents();
-				}
-		        Assert.assertEquals(0, counter.get());
-		        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
-		        clone = container.clone();
-		        container.dispose();
-		        General.internalAccess.registerCleaner(clone, counter::incrementAndGet);
-		        container = null;
-		    }
-	    	for (int i = 0; i < 50 && counter.get()<1; i++) {
-	            ApplicationInitializer.runGC();
-	            synchronized(ApplicationInitializer.class) {
-	            	Thread.sleep(25);
-	            }
-	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-	            QCoreApplication.processEvents();
-			}
-	        Assert.assertEquals(1, counter.get());
-	        clone = null;
+	    	// The clone lives only in this helper: on Android (ART) a reference left in a register of this frame
+	    	// would keep it reachable (d8 removes "clone = null" as dead store).
+	    	test_derived_prefilled_QList_QList_QObjectClonePhase(counter, nativeObjectHolder);
 	        for (int i = 0; i < 50 && counter.get()<COUNT+3; i++) {
 	            ApplicationInitializer.runGC();
 	            Thread.yield();
@@ -203,14 +161,65 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(COUNT+3, counter.get());
+	        Assertions.assertEquals(COUNT+3, counter.get());
     	}finally {
-    		if(nativeObject!=null)
-    			nativeObject.dispose();
+    		if(nativeObjectHolder[0]!=null)
+    			nativeObjectHolder[0].dispose();
     	}
     }
     
-    @Test
+    private void test_derived_prefilled_QList_QList_QObjectClonePhase(AtomicInteger counter, QObject[] nativeObjectHolder) throws InterruptedException {
+    	QList<QList<QObject>> clone;
+    	{
+    		QList<QObject> first;
+    		{
+	    		QObject object = new QObject();
+	    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
+	    		first = QList.of(object);
+	    		Assertions.assertTrue(General.internalAccess.isJavaOwnership(object));
+	    		object = null;
+	    	}
+	    	QList<QList<QObject>> container = ContainerTest.asListOfLists(null, first);
+	    	Assertions.assertEquals(1, container.size());
+	    	nativeObjectHolder[0] = container.first().first();
+	    	General.internalAccess.registerCleaner(nativeObjectHolder[0], counter::incrementAndGet);
+	    	Assertions.assertTrue(General.internalAccess.isSplitOwnership(nativeObjectHolder[0]));
+	    	for(int i=0; i<COUNT; ++i) {
+	    		QObject object = new QObject();
+	    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
+	    		container.add(QList.of(object));
+	    		Assertions.assertTrue(General.internalAccess.isJavaOwnership(object));
+	    		object = null;
+	    	}
+	        for (int i = 0; i < 20 && counter.get()==0; i++) {
+	            ApplicationInitializer.runGC();
+	            synchronized(ApplicationInitializer.class) {
+	            	Thread.sleep(25);
+	            }
+	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+	            QCoreApplication.processEvents();
+			}
+	        Assertions.assertEquals(0, counter.get());
+	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
+	        clone = container.clone();
+	        container.dispose();
+	        General.internalAccess.registerCleaner(clone, counter::incrementAndGet);
+	        container = null;
+	    }
+    	for (int i = 0; i < 50 && counter.get()<1; i++) {
+            ApplicationInitializer.runGC();
+            synchronized(ApplicationInitializer.class) {
+            	Thread.sleep(25);
+            }
+            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+            QCoreApplication.processEvents();
+		}
+        Assertions.assertEquals(1, counter.get());
+        // use clone here: otherwise it may be collected early (Android ART collects unused locals)
+        Assertions.assertFalse(clone.isDisposed());
+    }
+    
+    @org.junit.jupiter.api.Test
     public void test_derived_QList_QHash_QObject_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	QList<QHash<QObject,QObject>> clone;
@@ -230,7 +239,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        clone = container.clone();
 	        container.dispose();
@@ -245,7 +254,9 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
+        // use clone here: otherwise it may be collected early (Android ART collects unused locals)
+        Assertions.assertFalse(clone.isDisposed());
         clone = null;
         for (int i = 0; i < 50 && counter.get()<COUNT+2; i++) {
             ApplicationInitializer.runGC();
@@ -256,60 +267,17 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+2, counter.get());
+        Assertions.assertEquals(COUNT+2, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_derived_prefilled_QList_QHash_QObject_QObject() throws InterruptedException {
-    	QObject nativeObject = null;
+    	QObject[] nativeObjectHolder = {null};
     	try {
 	    	AtomicInteger counter = new AtomicInteger();
-	    	QList<QHash<QObject,QObject>> clone;
-	    	{
-	    		QHash<QObject,QObject> first;
-	    		{
-		    		QObject object = new QObject();
-		    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
-		    		Assert.assertTrue(General.internalAccess.isJavaOwnership(object));
-		    		first = QHash.of(object,object);
-		    	}
-	    		QList<QHash<QObject,QObject>> container = ContainerTest.asListOfHashs(null, first);
-		    	Assert.assertEquals(1, container.size());
-		    	nativeObject = container.first().get(null);
-		    	General.internalAccess.registerCleaner(nativeObject, counter::incrementAndGet);
-		    	Assert.assertTrue(General.internalAccess.isSplitOwnership(nativeObject));
-		    	for(int i=0; i<COUNT; ++i) {
-		    		QObject object = new QObject();
-		    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
-		    		container.add(QHash.of(object,object));
-		    		Assert.assertTrue(General.internalAccess.isJavaOwnership(object));
-		    		object = null;
-		    	}
-		        for (int i = 0; i < 20 && counter.get()==0; i++) {
-		            ApplicationInitializer.runGC();
-		            synchronized(ApplicationInitializer.class) {
-		            	Thread.sleep(25);
-		            }
-		            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-		            QCoreApplication.processEvents();
-				}
-		        Assert.assertEquals(0, counter.get());
-		        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
-		        clone = container.clone();
-		        container.dispose();
-		        General.internalAccess.registerCleaner(clone, counter::incrementAndGet);
-		        container = null;
-		    }
-	    	for (int i = 0; i < 50 && counter.get()<1; i++) {
-	            ApplicationInitializer.runGC();
-	            synchronized(ApplicationInitializer.class) {
-	            	Thread.sleep(25);
-	            }
-	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-	            QCoreApplication.processEvents();
-			}
-	        Assert.assertEquals(1, counter.get());
-	        clone = null;
+	    	// The clone lives only in this helper: on Android (ART) a reference left in a register of this frame
+	    	// would keep it reachable (d8 removes "clone = null" as dead store).
+	    	test_derived_prefilled_QList_QHash_QObject_QObjectClonePhase(counter, nativeObjectHolder);
 	        for (int i = 0; i < 50 && counter.get()<COUNT+3; i++) {
 	            ApplicationInitializer.runGC();
 	            Thread.yield();
@@ -319,14 +287,64 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(COUNT+3, counter.get());
+	        Assertions.assertEquals(COUNT+3, counter.get());
     	}finally {
-    		if(nativeObject!=null)
-    			nativeObject.dispose();
+    		if(nativeObjectHolder[0]!=null)
+    			nativeObjectHolder[0].dispose();
     	}
     }
     
-    @Test
+    private void test_derived_prefilled_QList_QHash_QObject_QObjectClonePhase(AtomicInteger counter, QObject[] nativeObjectHolder) throws InterruptedException {
+    	QList<QHash<QObject,QObject>> clone;
+    	{
+    		QHash<QObject,QObject> first;
+    		{
+	    		QObject object = new QObject();
+	    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
+	    		Assertions.assertTrue(General.internalAccess.isJavaOwnership(object));
+	    		first = QHash.of(object,object);
+	    	}
+    		QList<QHash<QObject,QObject>> container = ContainerTest.asListOfHashs(null, first);
+	    	Assertions.assertEquals(1, container.size());
+	    	nativeObjectHolder[0] = container.first().get(null);
+	    	General.internalAccess.registerCleaner(nativeObjectHolder[0], counter::incrementAndGet);
+	    	Assertions.assertTrue(General.internalAccess.isSplitOwnership(nativeObjectHolder[0]));
+	    	for(int i=0; i<COUNT; ++i) {
+	    		QObject object = new QObject();
+	    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
+	    		container.add(QHash.of(object,object));
+	    		Assertions.assertTrue(General.internalAccess.isJavaOwnership(object));
+	    		object = null;
+	    	}
+	        for (int i = 0; i < 20 && counter.get()==0; i++) {
+	            ApplicationInitializer.runGC();
+	            synchronized(ApplicationInitializer.class) {
+	            	Thread.sleep(25);
+	            }
+	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+	            QCoreApplication.processEvents();
+			}
+	        Assertions.assertEquals(0, counter.get());
+	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
+	        clone = container.clone();
+	        container.dispose();
+	        General.internalAccess.registerCleaner(clone, counter::incrementAndGet);
+	        container = null;
+	    }
+    	for (int i = 0; i < 50 && counter.get()<1; i++) {
+            ApplicationInitializer.runGC();
+            synchronized(ApplicationInitializer.class) {
+            	Thread.sleep(25);
+            }
+            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
+            QCoreApplication.processEvents();
+		}
+        Assertions.assertEquals(1, counter.get());
+        // use clone here: otherwise it may be collected early (Android ART collects unused locals)
+        Assertions.assertFalse(clone.isDisposed());
+    }
+    
+    @org.junit.jupiter.api.Test
     public void test_java_QList_QList_QRunnable() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -345,7 +363,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -359,10 +377,10 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_cpp_QList_QList_QObject() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -381,7 +399,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -395,10 +413,10 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_cpp_QList_QList_QRunnable() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -418,7 +436,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -431,18 +449,18 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
 
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QList_QList_QEasingCurve_EasingFunction() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	TreeMap<Integer,Double> calls = new TreeMap<>();
     	{
 	    	QList<QList<QEasingCurve.EasingFunction>> container = new QList<>(QMetaType.fromType(QList.class, QMetaType.fromType(QEasingCurve.EasingFunction.class)));
-	    	Assert.assertTrue(container!=null);
+	    	Assertions.assertNotNull(container);
 	    	for(int i=0; i<COUNT; ++i) {
 	    		int _i = i;
 	    		QEasingCurve.EasingFunction object = progress -> {
@@ -457,9 +475,9 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	    	for(QList<QEasingCurve.EasingFunction> list : container) {
 		    	testEasingFunctions(list);
 	    	}
-	        Assert.assertEquals(COUNT, calls.size());
+	        Assertions.assertEquals(COUNT, calls.size());
 	        for (int i = 0; i < calls.size(); i++) {
-	        	Assert.assertEquals(0, calls.get(i).intValue());
+	        	Assertions.assertEquals(0, calls.get(i).intValue());
 			}
 	        for (int i = 0; i < 20 && counter.get()==0; i++) {
 	            ApplicationInitializer.runGC();
@@ -470,7 +488,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -484,14 +502,14 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
     public static class CustomRunnable extends QtObject implements QRunnable{
     	@Override public void run() {}
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QList_QList_CustomPointerType() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	{
@@ -511,7 +529,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -524,16 +542,16 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QList_QSet_QEasingCurve_EasingFunction() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	TreeMap<Integer,Double> calls = new TreeMap<>();
     	{
 	    	QList<QSet<QEasingCurve.EasingFunction>> container = new QList<>(QMetaType.fromType(QSet.class, QMetaType.fromType(QEasingCurve.EasingFunction.class)));
-	    	Assert.assertTrue(container!=null);
+	    	Assertions.assertNotNull(container);
 	    	for(int i=0; i<COUNT; ++i) {
 	    		int _i = i;
 	    		QEasingCurve.EasingFunction object = progress -> {
@@ -548,9 +566,9 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	    	for(QSet<QEasingCurve.EasingFunction> list : container) {
 		    	testEasingFunctions(list);
 	    	}
-	        Assert.assertEquals(COUNT, calls.size());
+	        Assertions.assertEquals(COUNT, calls.size());
 	        for (int i = 0; i < calls.size(); i++) {
-	        	Assert.assertEquals(0, calls.get(i).intValue());
+	        	Assertions.assertEquals(0, calls.get(i).intValue());
 			}
 	        for (int i = 0; i < 20 && counter.get()==0; i++) {
 	            ApplicationInitializer.runGC();
@@ -561,7 +579,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.isDisposed();
 	        container = null;
@@ -575,10 +593,10 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQList_QList_mid() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	QList<QList<QWidgetItem>> list = new QList<>(QMetaType.fromType(QList.class, QMetaType.fromType(QWidgetItem.class)));
@@ -596,7 +614,9 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
+        // use list here: otherwise it may be collected early (Android ART collects unused locals)
+        Assertions.assertFalse(list.isDisposed());
     	list = null;
         for (int i = 0; i < 50 && counter.get()<COUNT-1; i++) {
             ApplicationInitializer.runGC();
@@ -606,7 +626,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT-1, counter.get());
+        Assertions.assertEquals(COUNT-1, counter.get());
         QList<QWidgetItem> first = mid.takeFirst();
         mid = null;
         for (int i = 0; i < 20 && counter.get()==0; i++) {
@@ -617,7 +637,7 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT-1, counter.get());
+        Assertions.assertEquals(COUNT-1, counter.get());
         @SuppressWarnings("unused")
 		QWidgetItem firstItem = first.takeFirst();
         firstItem = null;
@@ -629,60 +649,60 @@ public class TestReferenceCountingQListNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QList_QList_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QList<QList<QTextCursor>> list = QList.of(QList.of(new QTextCursor(owner)));
-		Assert.assertEquals(1, list.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(list));
+		Assertions.assertEquals(1, list.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(list));
 		list = null;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QList_QPair_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QList<QPair<QTextCursor,QTextCursor>> list = QList.of(new QPair<>(new QTextCursor(owner), new QTextCursor(owner)));
-		Assert.assertEquals(1, list.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(list));
+		Assertions.assertEquals(1, list.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(list));
 		list = null;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QList_QMap_key_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QList<QMap<QTextCursor,String>> list = QList.of(QMap.of(new QTextCursor(owner), "QTextCursor"));
-		Assert.assertEquals(1, list.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(list));
+		Assertions.assertEquals(1, list.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(list));
 		list = null;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QList_QMultiHash_key_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QList<QMultiHash<QTextCursor,String>> list = QList.of(QMultiHash.of(new QTextCursor(owner), "QTextCursor"));
-		Assert.assertEquals(1, list.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(list));
+		Assertions.assertEquals(1, list.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(list));
 		list = null;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QList_QHash_key_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QList<QHash<QTextCursor,String>> list = QList.of(QHash.of(new QTextCursor(owner), "QTextCursor"));
-		Assert.assertEquals(1, list.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(list));
+		Assertions.assertEquals(1, list.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(list));
 		list = null;
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QList_QMultiMap_key_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QList<QMultiMap<QTextCursor,String>> list = QList.of(QMultiMap.of(new QTextCursor(owner), "QTextCursor"));
-		Assert.assertEquals(1, list.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(list));
+		Assertions.assertEquals(1, list.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(list));
 		list = null;
     }
 }

@@ -35,32 +35,68 @@ TypeSystem{
     qtLibrary: "QtSql"
     module: "qtjambi.sql"
     description: "Classes for database integration using SQL."
-    RequiredPackage{
-        name: "io.qt.gui"
-    }
-    
-    RequiredPackage{
-        name: "io.qt.widgets"
-    }
-    
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Position2
-        Text{content: "void initialize_meta_info_QSqlRelationalDelegate();"}
-    }
-    
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Beginning
-        Text{content: "initialize_meta_info_QSqlRelationalDelegate();"}
-    }
-    
-    Rejection{
-        className: "QSqlRelationalDelegate"
-    }
-    
+
     Rejection{
         className: "QSqlDriverCreator"
+    }
+
+    // QSqlRelationalDelegate is part of package io.qt.sql
+    // but its native bindings are located in library QtJambiSqlWidgets depending on QtWidgets.
+    NativeLibrary{
+        targetName: "QtJambiSqlWidgets"
+        unless: "QTJAMBI_NO_WIDGETS"
+        RequiredPackage{
+            name: "io.qt.widgets"
+        }
+
+        ObjectType{
+            name: "QSqlRelationalDelegate"
+            ModifyFunction{
+                signature: "createEditor(QWidget *,QStyleOptionViewItem,QModelIndex)const"
+                threadAffinity: true
+                ModifyArgument{
+                    index: 1
+                    threadAffinity: true
+                }
+                ModifyArgument{
+                    index: 0
+                    DefineOwnership{
+                        codeClass: CodeClass.Shell
+                        ownership: Ownership.Cpp
+                    }
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Java
+                    }
+                }
+            }
+            ModifyFunction{
+                signature: "setEditorData(QWidget*,QModelIndex)const"
+                threadAffinity: true
+                ModifyArgument{
+                    index: 1
+                    threadAffinity: true
+                    ReferenceCount{
+                        action: ReferenceCount.Ignore
+                    }
+                }
+            }
+            ModifyFunction{
+                signature: "setModelData(QWidget*,QAbstractItemModel*,QModelIndex)const"
+                threadAffinity: true
+                ModifyArgument{
+                    index: 2
+                    threadAffinity: true
+                }
+                ModifyArgument{
+                    index: 1
+                    threadAffinity: true
+                    ReferenceCount{
+                        action: ReferenceCount.Ignore
+                    }
+                }
+            }
+        }
     }
     
     Rejection{
@@ -107,15 +143,12 @@ TypeSystem{
                 }
             }
         }
-        InjectCode{
-            target: CodeClass.MetaInfo
-            position: Position.Position1
-            Text{content: "registerInterfaceID(typeId, QSqlDriverFactoryInterface_iid);"}
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambiSql/hashes.h"
+                location: Include.Global
+            }
         }
-    }
-    
-    InterfaceType{
-        name: "QSqlDriverFactoryInterface"
     }
 
     ObjectType{
@@ -519,27 +552,6 @@ public static java.lang.@NonNull String defaultConnection() {
             signature: "setQuery(QSqlQuery)"
             remove: RemoveFlag.All
             until: [6,4]
-        }
-        ModifyFunction{
-            signature: "beforeInsert(QSqlRecord&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "beforeUpdate(int,QSqlRecord&)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
-            signature: "primeInsert(int,QSqlRecord&)"
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
         }
     }
     

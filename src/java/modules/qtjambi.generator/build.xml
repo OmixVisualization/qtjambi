@@ -32,15 +32,15 @@
     <target name="build">
         <dirname property="antfile.dir" file="${ant.file}"/>
         <basename property="module" file="${antfile.dir}"/>
-        <antcall inheritrefs="true" target="build.impl"/>
+        <antcall inheritrefs="true" target="-build"/>
     </target>
-    <target name="build.impl">
+    <target name="-build">
         <mkdir dir="${qtjambi.generator.outputdir}/java/${module}"/>
         <path id="sourcedirs">
             <pathelement location="${qtjambi.generator.outputdir}/java/${module}"/>
             <pathelement location="${antfile.dir}"/>
         </path>
-        <ant antfile="${basedir}/../modules.xml" inheritrefs="true" target="build-impl">
+        <ant antfile="${basedir}/../modules.xml" inheritrefs="true" target="-module.build">
             <property name="jar.excludes" value=""/>
             <property name="module.excludes" value=""/>
             <property name="application.mainclass" value="io.qt.qtjambi.generator.Main"/>

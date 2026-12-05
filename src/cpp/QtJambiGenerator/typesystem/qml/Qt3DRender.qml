@@ -35,6 +35,11 @@ TypeSystem{
     qtLibrary: "Qt3DRender"
     module: "qtjambi.qt3drender"
     description: "The Qt 3D Render module contains classes that enable 2D and 3D rendering"
+    // only QOpenGLTexture in one class
+    RequiredPackage{
+        name: "io.qt.opengl"
+        mode: RequiredPackage.Static
+    }
     RequiredLibrary{
         name: "QtConcurrent"
     }
@@ -234,10 +239,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DRender::QFrameGraphNodeCreatedChangeBase"
-    }
-    
-    ObjectType{
         name: "Qt3DRender::QLineWidth"
     }
     
@@ -289,45 +290,6 @@ TypeSystem{
         }
     }
     
-    InterfaceType{
-        name: "Qt3DRender::QAbstractMeshFunctor"
-        ModifyFunction{
-            signature: "operator==(const Qt3DRender::QAbstractMeshFunctor &) const"
-            rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            InjectCode{
-                target: CodeClass.JavaInterface
-                ArgumentMap{
-                    index: 1
-                    metaName: "%1"
-                }
-                Text{content: "return this==%1;"}
-            }
-        }
-        ModifyFunction{
-            signature: "operator()()"
-            Delegate{name: "get"}
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
-                }
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
-                }
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QAbstractMesh"
-    }
-    
     NamespaceType{
         name: "Qt3DRender::Render"
         generate: false
@@ -351,89 +313,12 @@ TypeSystem{
         }
     }
     
-    InterfaceType{
-        name: "Qt3DRender::QTextureDataFunctor"
-        ModifyFunction{
-            signature: "operator==(const Qt3DRender::QTextureDataFunctor &) const"
-            rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            InjectCode{
-                target: CodeClass.JavaInterface
-                ArgumentMap{
-                    index: 1
-                    metaName: "%1"
-                }
-                Text{content: "return this==%1;"}
-            }
-        }
-        ModifyFunction{
-            signature: "operator()()"
-            Delegate{name: "get"}
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
-                }
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
-                }
-            }
-        }
-    }
-    
-    InterfaceType{
-        name: "Qt3DRender::QBufferFunctor"
-        ModifyFunction{
-            signature: "operator==(const Qt3DRender::QBufferFunctor &) const"
-            rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            InjectCode{
-                target: CodeClass.JavaInterface
-                ArgumentMap{
-                    index: 1
-                    metaName: "%1"
-                }
-                Text{content: "return this==%1;"}
-            }
-        }
-        ModifyFunction{
-            signature: "operator()()"
-            Delegate{name: "get"}
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
-                }
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
-                }
-            }
-        }
-    }
-    
     ObjectType{
         name: "Qt3DRender::QAbstractTextureImage"
     }
     
     ObjectType{
         name: "Qt3DRender::QPaintedTextureImage"
-        ModifyFunction{
-            signature: "paint(QPainter*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
     }
     
     ObjectType{
@@ -526,10 +411,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DRender::QAnnotation"
-    }
-    
-    ObjectType{
         name: "Qt3DRender::QBlendEquation"
         EnumType{
             name: "BlendFunction"
@@ -554,10 +435,6 @@ TypeSystem{
     
     ObjectType{
         name: "Qt3DRender::QCylinderMesh"
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QDepthMask"
     }
     
     ObjectType{
@@ -621,36 +498,10 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DRender::QAbstractAttribute"
-        ModifyFunction{
-            signature: "buffer() const"
-            access: Modification.NonFinal
-        }
-    }
-    
-    ObjectType{
         name: "Qt3DRender::QFrontFace"
 
         EnumType{
             name: "WindingDirection"
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QAbstractBuffer"
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QItemModelBuffer"
-        ModifyFunction{
-            signature: "setModel(QAbstractItemModel*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    variableName: "__rcModel"
-                    action: ReferenceCount.Set
-                }
-            }
         }
     }
     
@@ -983,14 +834,6 @@ TypeSystem{
     
     
     ObjectType{
-        name: "Qt3DRender::TexImageData"
-        ModifyFunction{
-            signature: "setCompressedData(QByteArray, QOpenGLTexture::PixelFormat)"
-            remove: RemoveFlag.All
-        }
-    }
-    
-    ObjectType{
         name: "Qt3DRender::QCameraSelector"
         ModifyFunction{
             signature: "setCamera(Qt3DCore::QEntity*)"
@@ -1004,33 +847,7 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DRender::QFrameGraph"
-        ModifyFunction{
-            signature: "setActiveFrameGraph(Qt3DRender::QFrameGraphNode*)"
-            ModifyArgument{
-                index: 1
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Cpp
-                }
-            }
-        }
-    }
-    
-    ObjectType{
         name: "Qt3DRender::QFrameGraphNode"
-    }
-    
-    InterfaceType{
-        name: "Qt3DRender::QFrameGraphSelectorFunctor"
-        ModifyFunction{
-            signature: "operator()()"
-            Delegate{name: "call"}
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QFrameGraphSelector"
     }
     
     ObjectType{
@@ -1117,50 +934,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DRender::QSortMethod"
-        ModifyFunction{
-            signature: "addCriterion(Qt3DRender::QSortCriterion*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    action: ReferenceCount.Ignore
-                }
-            }
-        }
-        ModifyFunction{
-            signature: "removeCriterion(Qt3DRender::QSortCriterion*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    action: ReferenceCount.Ignore
-                }
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QStateSet"
-        ModifyFunction{
-            signature: "addRenderState(Qt3DRender::QRenderState*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    action: ReferenceCount.Ignore
-                }
-            }
-        }
-        ModifyFunction{
-            signature: "removeRenderState(Qt3DRender::QRenderState*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    action: ReferenceCount.Ignore
-                }
-            }
-        }
-    }
-    
-    ObjectType{
         name: "Qt3DRender::QTechniqueFilter"
         ModifyFunction{
             signature: "addParameter(Qt3DRender::QParameter*)"
@@ -1206,14 +979,6 @@ TypeSystem{
     
     ObjectType{
         name: "Qt3DRender::QWindow"
-    }
-    
-    ObjectType{
-        name: "Qt3DRender::QTexImageData"
-        ModifyFunction{
-            signature: "operator=(const Qt3DRender::QTexImageData &)"
-            remove: RemoveFlag.All
-        }
     }
     
     ObjectType{
@@ -1378,38 +1143,10 @@ TypeSystem{
     }
     
     InterfaceType{
-        name: "Qt3DRender::QBufferDataGenerator"
-        ModifyFunction{
-            signature: "operator==(const Qt3DRender::QBufferDataGenerator &) const"
-            rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            InjectCode{
-                target: CodeClass.JavaInterface
-                ArgumentMap{
-                    index: 1
-                    metaName: "%1"
-                }
-                Text{content: "return this==%1;"}
-            }
-        }
-        ModifyFunction{
-            signature: "operator()()"
-            Delegate{name: "get"}
-        }
-    }
-    
-    InterfaceType{
         name: "Qt3DRender::QGeometryFactory"
         ModifyFunction{
             signature: "operator==(const Qt3DRender::QGeometryFactory &) const"
             rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.JavaInterface
                 ArgumentMap{
@@ -1453,10 +1190,6 @@ TypeSystem{
         ModifyFunction{
             signature: "operator==(const Qt3DRender::QTextureGenerator &) const"
             rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.JavaInterface
                 ArgumentMap{
@@ -1484,10 +1217,6 @@ TypeSystem{
         ModifyFunction{
             signature: "operator==(const Qt3DRender::QTextureImageDataGenerator &) const"
             rename: "equals"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
             InjectCode{
                 target: CodeClass.JavaInterface
                 ArgumentMap{

@@ -35,7 +35,7 @@
 #include <QtSensors/private/qsensor_p.h>
 #include <QtCore/private/qobject_p.h>
 #endif
-#include <QtJambi/Cast>
+#include <QtJambiCore/Cast>
 
 
 namespace Java{

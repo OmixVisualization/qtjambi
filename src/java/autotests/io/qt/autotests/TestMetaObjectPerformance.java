@@ -30,9 +30,10 @@ package io.qt.autotests;
 
 import static io.qt.autotests.TestPerformance.*;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtInvokable;
 import io.qt.autotests.generated.General;
@@ -46,13 +47,11 @@ import io.qt.widgets.*;
 public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	static final int count = 25000;
-	private static boolean hasSerializableLambdas;
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.", Boolean.getBoolean("enable-performance-tests"));
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("enable-performance-tests"), "Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.");
     	ApplicationInitializer.testInitializeWithWidgets();
-    	hasSerializableLambdas = General.internalAccess.serializeLambdaExpression((QMetaObject.Slot0)ApplicationInitializer::testInitializeWithWidgets) != null;
     }
 	
 	static class Widget extends QWidget{
@@ -220,7 +219,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testNativeMetaMethodDirectInvocation() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QWidget widget = new QWidget();
 		QMetaMethod method = QMetaMethod.fromMethod(QWidget::setEnabled);
 		long t1 = System.currentTimeMillis();
@@ -234,7 +233,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testJavaMetaMethodDirectInvocation() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		Widget widget = new Widget();
 		QMetaMethod method = QMetaMethod.fromMethod(Widget::setEnabled2);
 		long t1 = System.currentTimeMillis();
@@ -248,7 +247,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testNativeObjectMethodHandleQueuedInvocation() {
-		Assume.assumeFalse("Don't run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QWidget widget = new QWidget();
 		long t1 = System.currentTimeMillis();
 		for (int i = 0; i < count; i++) {
@@ -282,7 +281,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testContextualLambda1QueuedInvocation() {
-		Assume.assumeFalse("Don't run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		// TEMPORARILY ENABLED ON ANDROID: Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android), "Don't run on Android");
 		QWidget widget = new QWidget();
 		long t1 = System.currentTimeMillis();
 		for (int i = 0; i < count; i++) {
@@ -299,7 +298,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testContextualLambda2QueuedInvocation() {
-		Assume.assumeFalse("Don't run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		// TEMPORARILY ENABLED ON ANDROID: Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android), "Don't run on Android");
 		QWidget widget = new QWidget();
 		long t1 = System.currentTimeMillis();
 		for (int i = 0; i < count; i++) {
@@ -316,7 +315,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testLambdaQueuedInvocation() {
-		Assume.assumeFalse("Don't run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QWidget widget = new QWidget();
 		long t1 = System.currentTimeMillis();
 		for (int i = 0; i < count; i++) {
@@ -365,7 +364,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testJavaObjectMethodHandleQueuedInvocation() {
-		Assume.assumeFalse("Don't run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		Widget widget = new Widget();
 		long t1 = System.currentTimeMillis();
 		for (int i = 0; i < count; i++) {
@@ -431,7 +430,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testNativeMetaMethodQueuedInvocation() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QWidget widget = new QWidget();
 		QMetaMethod method = QMetaMethod.fromMethod(QWidget::setEnabled);
 		long t1 = System.currentTimeMillis();
@@ -449,7 +448,7 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testJavaMetaMethodQueuedInvocation() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		Widget widget = new Widget();
 		QMetaMethod method = QMetaMethod.fromMethod(Widget::setEnabled2);
 		long t1 = System.currentTimeMillis();
@@ -464,8 +463,4 @@ public class TestMetaObjectPerformance extends ApplicationInitializer {
 		System.out.println("Processing queued invokation Java meta method took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		widget.dispose();
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetaObjectPerformance.class.getName());
-    }
 }

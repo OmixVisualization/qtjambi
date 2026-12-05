@@ -3,8 +3,13 @@
 .idea
 resources
 buildlogs
+TestResults
 5.*
 6.*
 7.*
+8.*
 **/*.pro.user*
 **/.qmake.stash
+cross.properties
+maven.properties
+platform.properties

@@ -96,13 +96,6 @@ TypeSystem{
             }
         }
         ModifyFunction{
-            signature: "prepareRequest(QNetworkRequest*,QByteArray,QByteArray)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "get(QUrl,const QMap<QString,QVariant>&)"
             threadAffinity: true
             ModifyArgument{

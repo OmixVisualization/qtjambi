@@ -212,8 +212,16 @@ final class EnumUtility {
 	}
 	
 	static boolean isSmallEnum(QtAbstractEnumerator enm) {
+		return isSmallEnum(enm, Integer.SIZE);
+	}
+
+	/**
+	 * Returns true if all constants fit into a bit mask of the given width:
+	 * the first constant is 0, every further one occupies one bit.
+	 */
+	static boolean isSmallEnum(QtAbstractEnumerator enm, int bits) {
 		Class<? extends QtAbstractEnumerator> cls = enm.getDeclaringClass();
-		return cls!=null && enumConstants(cls).length <= 33;
+		return cls!=null && enumConstants(cls).length <= bits + 1;
 	}
 
 	native static <E extends Enum<E> & QtEnumerator> E resolveIntEnum(int hashCode, Class<E> cl, int value, String name) throws Throwable;

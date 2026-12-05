@@ -31,51 +31,31 @@ package io.qt.autotests;
 import static io.qt.test.QTest.QCOMPARE;
 import static io.qt.test.QTest.QTEST_MAIN;
 import static io.qt.test.QTest.QTRY_VERIFY_WITH_TIMEOUT;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.Test;
-
-import io.qt.core.QLibraryInfo;
+import org.junit.jupiter.api.Test;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
-import io.qt.core.QSysInfo;
 import io.qt.core.QTimer;
 import io.qt.gui.QGuiApplication;
 import io.qt.gui.QIcon;
-import io.qt.gui.QWindow;
 import io.qt.test.QSignalSpy;
-import io.qt.widgets.QApplication;
 
 public class TestTestlib extends UnitTestInitializer {
 	
-    private static void showWidget() {
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-			QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(500, QApplication.instance(), QApplication::quit);
-	    	QApplication.exec();
-	    	window.dispose();
-    	}
-	}
-	
     @Test
     public void testMain() {
-    	assumeTrue("Can only run successfully on x86_64", "x86_64".equals(QSysInfo.currentCpuArchitecture()));
     	TestObject.initMainCalled = false;
     	TestObject.test1Called = false;
     	TestObject.test2Called = false;
     	TestObject.test3Called = false;
     	TestObject.test4Called = false;
     	TestObject.main();
-    	assertTrue("initMain not called", TestObject.initMainCalled);
-    	assertTrue("initTestCase not called", TestObject.initTestCaseCalled);
-    	assertTrue("test1 not called", TestObject.test1Called);
-    	assertTrue("test2 not called", TestObject.test2Called);
-    	assertTrue("test3 not called", TestObject.test3Called);
-    	assertTrue("test4 not called", TestObject.test4Called);
+    	assertTrue(TestObject.initMainCalled, "initMain not called");
+    	assertTrue(TestObject.initTestCaseCalled, "initTestCase not called");
+    	assertTrue(TestObject.test1Called, "test1 not called");
+    	assertTrue(TestObject.test2Called, "test2 not called");
+    	assertTrue(TestObject.test3Called, "test3 not called");
+    	assertTrue(TestObject.test4Called, "test4 not called");
     }
     
     @Test
@@ -99,7 +79,7 @@ public class TestTestlib extends UnitTestInitializer {
     		initTestCaseCalled = true;
     	}
     	public void cleanupTestCase() {
-    		TestTestlib.showWidget();
+    		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	}
     	public static void main(String... args) {
     		QTEST_MAIN(args);
@@ -127,7 +107,8 @@ public class TestTestlib extends UnitTestInitializer {
 		public static void initMain() {
 //			QLogging.qInstallLoggingMessageHandler();
 		}
-		private static final int TIMEOUT_TIMEOUT = 200;
+		// 1000 ms: a 100 ms timer may miss 200 ms on slow targets (e.g. ARM translation in an x86 Android emulator)
+		private static final int TIMEOUT_TIMEOUT = 1000;
 		private void timeout()
 		{
 		    QTimer timer = new QTimer();
@@ -145,7 +126,7 @@ public class TestTestlib extends UnitTestInitializer {
     		QGuiApplication.setWindowIcon(new QIcon(":io/qt/autotests/icon.png"));
 		}
 		public void cleanupTestCase() {
-			TestTestlib.showWidget();
+			ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	}
 		public static void main(String... args) {
     		QTEST_MAIN(args);

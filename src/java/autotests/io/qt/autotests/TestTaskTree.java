@@ -33,7 +33,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 
 import io.qt.*;
 import io.qt.core.*;
@@ -42,18 +44,14 @@ import io.qt.tasktree.*;
 import io.qt.tasktree.QtTaskTree.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestTaskTree extends ApplicationInitializer{
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
-	@org.junit.Before
+	@BeforeEach
 	public void setUp() throws Exception {
 		
 	}
 	
-	@org.junit.After
+	@AfterEach
 	public void tearDown() throws Exception {
 		
 	}
@@ -195,8 +193,8 @@ public class TestTaskTree extends ApplicationInitializer{
 		public ProgressIndicatorWidget(QWidget parent)
 	    {
 			super(parent);
-	        setPaintFunction((w, p, e) -> { m_paint.paint(p, w.rect()); });
-	        m_paint.setUpdateCallback(()->{ update(); });
+	        setPaintFunction((w, p, e) -> m_paint.paint(p, w.rect()));
+	        m_paint.setUpdateCallback(()-> update());
 	        updateGeometry();
 	    }
 
@@ -325,7 +323,7 @@ public class TestTaskTree extends ApplicationInitializer{
 
 	static class GroupWidget extends QWidget
 	{
-		private final int QWIDGETSIZE_MAX = ((1<<24)-1);
+		private static final int QWIDGETSIZE_MAX = ((1<<24)-1);
 		public GroupWidget() {
 			m_stateWidget = new StateWidget();
 		    m_executeCombo = new QComboBox();
@@ -520,7 +518,7 @@ public class TestTaskTree extends ApplicationInitializer{
 		public ExecutableItem recipe() {
 		    return new Group(
 		    	Group.onGroupSetup(()->{ m_taskWidget.setState(State.Running); }),
-		    	QtTaskTree.timeoutTask(java.time.Duration.ofSeconds(m_taskWidget.busyTime()), m_taskWidget.desiredResult()),
+		    	QtTaskTree.timeoutTask(java.time.Duration.ofMillis(m_taskWidget.busyTime()), m_taskWidget.desiredResult()),
 		        Group.onGroupDone((DoneWith result) -> { m_taskWidget.setState(resultToState(result)); })
 		    );
 		}
@@ -552,8 +550,9 @@ public class TestTaskTree extends ApplicationInitializer{
 	    return new TaskGlueItem(busyTime, result);
 	}
 	
-	@org.junit.Test
+	@org.junit.jupiter.api.Test
 	public void test() {
+		UnitTestInitializer.assumeNoArm32Translation("Showing a widget");
 		QWidget mainWidget = new QWidget();
 	    mainWidget.setWindowTitle(QApplication.tr("Task Tree Demo"));
 
@@ -569,8 +568,8 @@ public class TestTaskTree extends ApplicationInitializer{
 	    GlueItem tree = group(new GroupSetup(WorkflowPolicy.ContinueOnSuccess),
 	            group(new GroupSetup(),
 	                task(),
-	                task(2, DoneResult.Error),
-	                task(3)
+	                task(80, DoneResult.Error),
+	                task(120)
 	            ),
 	            task(),
 	            task(),
@@ -578,13 +577,13 @@ public class TestTaskTree extends ApplicationInitializer{
 	                task(),
 	                task(),
 	                group(new GroupSetup(WorkflowPolicy.StopOnError, ExecuteMode.Parallel),
-	                    task(4),
-	                    task(2),
-	                    task(1),
-	                    task(3, DoneResult.Error)
+	                    task(160),
+	                    task(80),
+	                    task(40),
+	                    task(120, DoneResult.Error)
 	                ),
-	                task(2),
-	                task(3)
+	                task(80),
+	                task(120)
 	            ),
 	            task()
 	        );
@@ -630,18 +629,24 @@ public class TestTaskTree extends ApplicationInitializer{
 	        cancelButton.setEnabled(false);
 	    };
 
-	    QMetaObject.Slot0 cancelTaskTree = ()-> { taskTreeRunner.cancel(); };
+	    QMetaObject.Slot0 cancelTaskTree = ()-> taskTreeRunner.cancel();
 
 	    QMetaObject.Slot0 startTaskTree = ()-> {
 	        resetTaskTree.invoke();
 	        cancelButton.setEnabled(true);
 
 	        Consumer<QTaskTree> onTaskTreeSetup = (QTaskTree taskTree) -> {
-	            progressBar.setMaximum((int)taskTree.progressMaximum());
-	            taskTree.progressValueChanged.connect(v->progressBar.setValue(v.intValue()));
+	        	long max = taskTree.progressMaximum();
+	            progressBar.setMaximum((int)max);
+	            taskTree.progressValueChanged.connect(v->{
+	            	progressBar.setValue(v.intValue());
+	            	if(v==max) {
+	            		QTimer.singleShot(10, QCoreApplication::quit);
+	            	}
+	            });
 	        };
 
-	        Runnable onTaskTreeDone = ()->{ cancelButton.setEnabled(false); };
+	        Runnable onTaskTreeDone = ()-> cancelButton.setEnabled(false);
 
 	        taskTreeRunner.start(new Group(tree.recipe()), onTaskTreeSetup, onTaskTreeDone);
 	    };
@@ -652,21 +657,21 @@ public class TestTaskTree extends ApplicationInitializer{
 
 	    mainWidget.show();
 	    QTimer.singleShot(50, startButton, QAbstractButton::click);
-	    QTimer.singleShot(12000, QCoreApplication.instance(), QCoreApplication::quit);
+	    QTimer.singleShot(12000, QCoreApplication::quit);
 	    QCoreApplication.exec();
 	}
 	
-	@org.junit.Test
+	@org.junit.jupiter.api.Test
 	public void testFor() {
 		List<String> list = new ArrayList<>();
 	    Group group = For.each( QList.of("C", "D", "E") )
 	    		         .apply( t->{list.add(0, t);} );
 	    QSingleTaskTreeRunner taskTreeRunner = new QSingleTaskTreeRunner();
 	    taskTreeRunner.start(group);
-	    Assert.assertEquals(Arrays.asList("E", "D", "C"), list);
+	    Assertions.assertEquals(Arrays.asList("E", "D", "C"), list);
 	}
 	
-	@org.junit.Test
+	@org.junit.jupiter.api.Test
 	public void testIfFor() {
 		List<String> list1 = new ArrayList<>();
 		List<String> list2 = new ArrayList<>();
@@ -680,7 +685,7 @@ public class TestTaskTree extends ApplicationInitializer{
 		    			 );
 	    QSingleTaskTreeRunner taskTreeRunner = new QSingleTaskTreeRunner();
 	    taskTreeRunner.start(group);
-	    Assert.assertEquals(Arrays.asList("A", "B"), list1);
-	    Assert.assertEquals(Arrays.asList("AA", "BB"), list2);
+	    Assertions.assertEquals(Arrays.asList("A", "B"), list1);
+	    Assertions.assertEquals(Arrays.asList("AA", "BB"), list2);
 	}
 }

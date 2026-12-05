@@ -910,6 +910,19 @@ void NamespaceType::setHasMetaObject(bool newHasMetaObject)
     emit hasMetaObjectChanged();
 }
 
+const QString &NamespaceType::metaObjectPpCondition() const
+{
+    return m_metaObjectPpCondition;
+}
+
+void NamespaceType::setMetaObjectPpCondition(const QString &newMetaObjectPpCondition)
+{
+    if (m_metaObjectPpCondition == newMetaObjectPpCondition)
+        return;
+    m_metaObjectPpCondition = newMetaObjectPpCondition;
+    emit metaObjectPpConditionChanged();
+}
+
 bool TypeAliasType::getAsNativePointer() const
 {
     return asNativePointer;

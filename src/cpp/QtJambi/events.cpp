@@ -33,6 +33,13 @@
 #include <QtCore/private/qcoreapplication_p.h>
 #include <QtCore/private/qthread_p.h>
 
+// Qt 6.12.1 added the caller (for the warning) to QCoreApplicationPrivate::checkReceiverThread
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 1)
+#define QTJAMBI_CHECK_RECEIVER_THREAD(receiver) QCoreApplicationPrivate::checkReceiverThread(receiver, "QCoreApplication::notify")
+#else
+#define QTJAMBI_CHECK_RECEIVER_THREAD(receiver) QCoreApplicationPrivate::checkReceiverThread(receiver)
+#endif
+
 #ifdef QTJAMBI_NO_METHOD_TRACE
 #define QTJAMBI_DEBUG_EVENT_PRINT(...)
 #define QTJAMBI_DEBUG_METHOD_PRINT_PLAIN(...)
@@ -58,7 +65,7 @@ struct UIInitialCheck{
     typedef void (*UIArgumentThreadCheck)(JNIEnv *, const char*, const std::type_info&);
     typedef void (*GeneralArgumentThreadCheck)(JNIEnv *, const char*, const std::type_info&, const void*);
     typedef void (*GeneralThreadCheck)(JNIEnv *, const std::type_info&, const void*);
-    typedef bool (*EventNotify)(QObject *receiver, QEvent *event, bool* result);
+    typedef bool (*EventNotify)(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result);
     typedef bool (*IsObjectsThread)(QObject *object);
     static WindowConstructorCheck windowConstructorCheck;
     static WidgetConstructorCheck widgetConstructorCheck;
@@ -92,8 +99,8 @@ struct UIInitialCheck{
     static void trivial(JNIEnv *, const QObject*);
     static void trivial(JNIEnv *, jobject);
     static void trivial(JNIEnv *, const char*, const QObject*);
-    static void trivial(JNIEnv *env, const char*, const std::type_info&, const QObject*);
-    static bool trivial(QObject *, QEvent *, bool*);
+    static void trivial(JNIEnv *, const char*, const std::type_info&, const QObject*);
+    static bool trivial(QThreadData *,QObject *, QEvent *, bool*);
     static bool trivial(QObject *);
     static const QObject* trivial(const void * ptr);
     template<WindowConstructorCheck replacement>
@@ -106,8 +113,9 @@ struct UIInitialCheck{
     static void initialUIConstructorCheck(JNIEnv *, const std::type_info&);
     static void initialPixmapUseCheck(JNIEnv *, const std::type_info&);
     static void initialPixmapArgumentCheck(JNIEnv *, const char*, const std::type_info&);
-    static bool initialEventNotify(QObject *receiver, QEvent *event, bool* result);
-    static bool enabledEventNotify(QObject *receiver, QEvent *event, bool* result);
+    static bool initialEventNotify(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result);
+    static bool enabledEventNotify(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result);
+    static bool shellAppEventNotify(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result);
     static void uiConstructorThreadCheck(JNIEnv *, const std::type_info&);
     static void windowConstructorThreadCheck(JNIEnv *, const std::type_info&, const QObject*);
     static void widgetConstructorThreadCheck(JNIEnv *, const std::type_info&, const QObject*);
@@ -168,7 +176,7 @@ void UIInitialCheck::trivial(JNIEnv *, jobject){}
 void UIInitialCheck::trivial(JNIEnv *, const char*, const QObject*){}
 void UIInitialCheck::trivial(JNIEnv *, const char*, const std::type_info&, const QObject*){}
 void UIInitialCheck::trivial(JNIEnv *, const char*, const std::type_info&, const void*){}
-bool UIInitialCheck::trivial(QObject *, QEvent *, bool*){return false;}
+bool UIInitialCheck::trivial(QThreadData *, QObject *, QEvent *, bool*){return false;}
 bool UIInitialCheck::trivial(QObject *){return true;}
 
 bool dontUseEventNotify(JNIEnv *env = nullptr){
@@ -176,27 +184,9 @@ bool dontUseEventNotify(JNIEnv *env = nullptr){
     return b;
 }
 
-bool UIInitialCheck::initialEventNotify(QObject *receiver, QEvent *event, bool* result){
-    if(dontUseEventNotify()){
-        UIInitialCheck::eventNotify = &UIInitialCheck::trivial;
-    }else{
-        QCoreApplication* instance = QCoreApplication::instance();
-        if(Q_LIKELY(instance)) {
-            if(QtJambiShellInterface* shellInterface = dynamic_cast<QtJambiShellInterface*>(instance)){
-                QtJambiShellImpl* shellImpl = QtJambiShellImpl::get(shellInterface);
-                if(!shellImpl->hasEmptyVTable()){
-                    UIInitialCheck::eventNotify = &UIInitialCheck::trivial;
-                }else{
-                    UIInitialCheck::eventNotify = &UIInitialCheck::enabledEventNotify;
-                    return enabledEventNotify(receiver, event, result);
-                }
-            }else{
-                UIInitialCheck::eventNotify = &UIInitialCheck::enabledEventNotify;
-                return enabledEventNotify(receiver, event, result);
-            }
-        }
-    }
-    return false;
+QThreadData* currentThreadData(){
+    QThread* current = QThread::currentThread();
+    return QThreadData::get2(current);
 }
 
 class ScopedScopeLevelCounter
@@ -210,14 +200,90 @@ public:
     { --scopeLevel; }
 };
 
-bool UIInitialCheck::enabledEventNotify(QObject *receiver, QEvent *event, bool* result){
-    QObjectPrivate *d = QObjectPrivate::get(receiver);
-    QThreadData *threadData = d->threadData;
-    ScopedScopeLevelCounter scopeLevelCounter(threadData);
-    QtJambiExceptionUnraiser __qt_unraiser;
-    QtJambiExceptionBlocker __qt_exceptionHandler;
-    *result = QCoreApplication::instance()->notify(receiver, event);
-    __qt_exceptionHandler.release(nullptr);
+void setNoExceptionInhibitionDuringEventsEnabled(bool enabled){
+    if(enabled){
+        UIInitialCheck::eventNotify = &UIInitialCheck::trivial;
+    }else{
+        QCoreApplication* instance = QCoreApplication::instance();
+        if(Q_LIKELY(instance)) {
+            bool isShell = false;
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findLinkForQObject(instance)){
+                isShell = link->isShell();
+            }
+            if(isShell)
+                UIInitialCheck::eventNotify = &UIInitialCheck::shellAppEventNotify;
+            else
+                UIInitialCheck::eventNotify = &UIInitialCheck::enabledEventNotify;
+        }else{
+            UIInitialCheck::eventNotify = &UIInitialCheck::initialEventNotify;
+        }
+    }
+}
+
+bool UIInitialCheck::initialEventNotify(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result){
+    bool b = dontUseEventNotify();
+    setNoExceptionInhibitionDuringEventsEnabled(b);
+    if(!b){
+        if(UIInitialCheck::eventNotify == &UIInitialCheck::initialEventNotify){
+            if(!threadData)
+                threadData = currentThreadData();
+            if (!threadData->requiresCoreApplication){
+                ScopedScopeLevelCounter scopeLevelCounter(threadData);
+    #ifndef QT_NO_DEBUG
+                QTJAMBI_CHECK_RECEIVER_THREAD(receiver);
+    #endif
+                QtJambiExceptionNonRaisingBlocker __qt_exceptionHandler;
+                *result = receiver->isWidgetType() ? false : QCoreApplicationPrivate::notify_helper(receiver, event);
+                __qt_exceptionHandler.release();
+                return true;
+            }
+        }
+    }
+    return UIInitialCheck::eventNotify(threadData, receiver, event, result);
+}
+
+bool UIInitialCheck::shellAppEventNotify(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result){
+    if(!threadData)
+        threadData = currentThreadData();
+    if(!threadData->requiresCoreApplication){
+        ScopedScopeLevelCounter scopeLevelCounter(threadData);
+        QtJambiExceptionNonRaisingBlocker __qt_exceptionHandler;
+#ifndef QT_NO_DEBUG
+        QTJAMBI_CHECK_RECEIVER_THREAD(receiver);
+#endif
+        *result = receiver->isWidgetType() ? false : QCoreApplicationPrivate::notify_helper(receiver, event);
+        __qt_exceptionHandler.release();
+        return true;
+    }else{
+        return false;
+    }
+}
+
+bool UIInitialCheck::enabledEventNotify(QThreadData *threadData, QObject *receiver, QEvent *event, bool* result){
+    if(!threadData)
+        threadData = currentThreadData();
+    QCoreApplication* app = QCoreApplication::instance();
+    bool selfRequired = threadData->requiresCoreApplication;
+    if (selfRequired && !app){
+        *result = false;
+    }else{
+        ScopedScopeLevelCounter scopeLevelCounter(threadData);
+        QtJambiExceptionNonRaisingBlocker __qt_exceptionHandler;
+        if (selfRequired){
+#if QT_VERSION >= QT_VERSION_CHECK(7, 0, 0)
+            if (!QThread::isMainThread())
+                *result = false;
+            else
+#endif
+            *result = app->notify(receiver, event);
+        }else{
+#ifndef QT_NO_DEBUG
+            QTJAMBI_CHECK_RECEIVER_THREAD(receiver);
+#endif
+            *result = receiver->isWidgetType() ? false : QCoreApplicationPrivate::notify_helper(receiver, event);
+        }
+        __qt_exceptionHandler.release();
+    }
     return true;
 }
 
@@ -762,30 +828,39 @@ bool eventNotifier(QObject *receiver, QEvent *event, bool* result)
         qCCritical(DebugAPI::internalCategory, "QCoreApplication::notify: Unexpected null receiver");
         return true;
     }
-    QObjectPrivate *d = QObjectPrivate::get(receiver);
-    if(!d || d->wasDeleted){
-        if(
+    QThreadData *threadData{nullptr};
+    bool wasDeleted{true};
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-            (d && !d->receiveParentEvents) ||
+    bool receiveParentEvents{false};
+#endif
+    if(QObjectPrivate *d = QObjectPrivate::get(receiver)){
+        wasDeleted = d->wasDeleted;
+        threadData = d->threadData;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        receiveParentEvents = d->receiveParentEvents;
+#endif
+    }
+    if(wasDeleted && (
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+            receiveParentEvents ||
 #endif
             (event->type()!=QEvent::ParentChange
-                && event->type()!=QEvent::ParentAboutToChange)){
-            const std::type_info* _typeId = tryGetTypeInfo(RegistryAPI::Private::PolymorphicTypeInfoSupplier<QObject>::value, receiver);
-            if(!_typeId){
-                if(enabledDanglingPointerCheck()){
-                    if(JniEnvironmentExceptionHandler env{200}){
-                        try{
-                            JavaException::raise<Java::QtJambi::QDanglingPointerException>(env, QString::asprintf("QCoreApplication::notify(): QEvent(%d) sent to QObject %p which has been already deleted", event->type(), receiver) QTJAMBI_STACKTRACEINFO );
-                        }catch(const JavaException& exn){
-                            env.handleException(exn, "QCoreApplication::sendEvent");
-                        }
-                    }else{
-                        qCCritical(DebugAPI::internalCategory, "QCoreApplication::notify(): QEvent(%d) sent to QObject %p which has been already deleted", event->type(), receiver);
+                && event->type()!=QEvent::ParentAboutToChange))){
+        const std::type_info* _typeId = tryGetTypeInfo(RegistryAPI::Private::PolymorphicTypeInfoSupplier<QObject>::value, receiver);
+        if(!_typeId){
+            if(enabledDanglingPointerCheck()){
+                if(JniEnvironmentExceptionHandler env{200}){
+                    try{
+                        JavaException::raise<Java::QtJambi::QDanglingPointerException>(env, QString::asprintf("QCoreApplication::notify(): QEvent(%d) sent to QObject %p which has been already deleted", event->type(), receiver) QTJAMBI_STACKTRACEINFO );
+                    }catch(const JavaException& exn){
+                        env.handleException(exn, "QCoreApplication::sendEvent");
                     }
-                    return true;
                 }else{
-                    qCWarning(DebugAPI::internalCategory, "QCoreApplication::notify(): QEvent(%d) sent to QObject %p which has been already deleted", event->type(), receiver);
+                    qCCritical(DebugAPI::internalCategory, "QCoreApplication::notify(): QEvent(%d) sent to QObject %p which has been already deleted", event->type(), receiver);
                 }
+                return true;
+            }else{
+                qCWarning(DebugAPI::internalCategory, "QCoreApplication::notify(): QEvent(%d) sent to QObject %p which has been already deleted", event->type(), receiver);
             }
         }
     }
@@ -828,20 +903,7 @@ bool eventNotifier(QObject *receiver, QEvent *event, bool* result)
     default:
         break;
     }
-    QThreadData *threadData = d->threadData;
-    if (!(threadData && threadData->requiresCoreApplication) && !dontUseEventNotify()){
-        ScopedScopeLevelCounter scopeLevelCounter(threadData);
-#ifndef QT_NO_DEBUG
-        QCoreApplicationPrivate::checkReceiverThread(receiver);
-#endif
-        QtJambiExceptionUnraiser __qt_unraiser;
-        QtJambiExceptionBlocker __qt_exceptionHandler;
-        *result = receiver->isWidgetType() ? false : QCoreApplicationPrivate::notify_helper(receiver, event);
-        __qt_exceptionHandler.release(nullptr);
-        return true;
-    }else{
-        return UIInitialCheck::eventNotify(receiver, event, result);
-    }
+    return UIInitialCheck::eventNotify(threadData, receiver, event, result);
 }
 
 bool simpleEventNotify(void **data)

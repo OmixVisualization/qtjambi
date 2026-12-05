@@ -4,28 +4,24 @@ import static io.qt.autotests.generated.ContainerFactory.*;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
 import io.qt.gui.*;
 
+@QtApplication(AppType.QApplication)
 public class TestReferenceCountingQHashNested extends ApplicationInitializer {
 	
 	public static final int COUNT = 10;
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QHash_value_QList_QEasingCurve_EasingFunction() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	TreeMap<Integer,Double> calls = new TreeMap<>();
     	{
 	    	QHash<String,QList<QEasingCurve.EasingFunction>> container = new QHash<>(String.class, QMetaType.fromType(QList.class, QMetaType.fromType(QEasingCurve.EasingFunction.class)));
-	    	Assert.assertTrue(container!=null);
+	    	Assertions.assertNotNull(container);
 	    	for(int i=0; i<COUNT; ++i) {
 	    		int _i = i;
 	    		QEasingCurve.EasingFunction object = progress -> {
@@ -36,7 +32,7 @@ public class TestReferenceCountingQHashNested extends ApplicationInitializer {
 //	    		General.internalAccess.setJavaOwnership(object);
 	    		container.put(""+i, list);
 	    		General.internalAccess.registerCleaner(object, counter::incrementAndGet);
-	    		Assert.assertTrue(General.internalAccess.isJavaOwnership(list));
+	    		Assertions.assertTrue(General.internalAccess.isJavaOwnership(list));
 	    		list.dispose();
 	    		object = null;
 	    		list = null;
@@ -48,9 +44,9 @@ public class TestReferenceCountingQHashNested extends ApplicationInitializer {
     			list = null;
 	    	}
 	    	values = null;
-	        Assert.assertEquals(COUNT, calls.size());
+	        Assertions.assertEquals(COUNT, calls.size());
 	        for (int i = 0; i < calls.size(); i++) {
-	        	Assert.assertEquals(0, calls.get(i).intValue());
+	        	Assertions.assertEquals(0, calls.get(i).intValue());
 			}
 	        for (int i = 0; i < 20 && counter.get()==0; i++) {
 	            ApplicationInitializer.runGC();
@@ -61,7 +57,7 @@ public class TestReferenceCountingQHashNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container.dispose();
 	        container = null;
@@ -75,16 +71,16 @@ public class TestReferenceCountingQHashNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_owner_QHash_value_QSet_QList_TextCursor() throws InterruptedException {
     	QTextDocument owner = new QTextDocument();
 		QHash<String,QSet<QList<QTextCursor>>> container = QHash.of("A", new QSet<>(QMetaType.fromType(QList.class, QMetaType.fromType(QTextCursor.class))), 
 															      "Z", QSet.of(QList.of(new QTextCursor(owner))));
-		Assert.assertEquals(2, container.size());
-		Assert.assertEquals(owner, General.internalAccess.owner(container));
+		Assertions.assertEquals(2, container.size());
+		Assertions.assertEquals(owner, General.internalAccess.owner(container));
 		container = null;
     }
 }

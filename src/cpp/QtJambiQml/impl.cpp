@@ -33,6 +33,20 @@
 #include <QtQml/private/qqmllist_p.h>
 #include <QtQml/private/qqmldata_p.h>
 #include <QtQml/private/qjsvalue_p.h>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 11, 0)
+#include <QtQml/qtqmlglobal.h>
+#if QT_CONFIG(qml_debug)
+#include <QtCore/QThread>
+#include <QtCore/QCoreApplication>
+#include <QtQml/private/qqmldebugconnector_p.h>
+#include <QtQml/private/qqmldebugserviceinterfaces_p.h>
+#include <QtQml/private/qqmldebugservicefactory_p.h>
+#include <QtCore/private/qfactoryloader_p.h>
+#include <QtCore/QCborArray>
+#include <QtCore/QCborMap>
+#define QTJAMBI_DELETE_QML_DEBUG_SERVICES
+#endif
+#endif
 
 #include <QtQml/qqmlprivate.h>
 #include <QtJambi/StringAPI>
@@ -40,6 +54,7 @@
 #include <QtJambi/Template1Cast>
 #include <QtJambi/ContainerCast>
 #include "pch_p.h"
+#include "qtjambi_cast.h"
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 #define qAsConst std::as_const
@@ -2939,8 +2954,67 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_qml_QtJambi_1LibraryUtilities_initi
     }QTJAMBI_TRY_END
 }
 
-void initialize_meta_info_QQmlListProperty(){
-    using namespace RegistryAPI;
+#ifdef QTJAMBI_DELETE_QML_DEBUG_SERVICES
+namespace{
+// Since Qt 6.11 the QML debug services abort the process (qFatal "cleaned up from wrong thread") when they
+// are deleted in another thread than the one they belong to. Qt deletes them when the qmltooling plugins are
+// unloaded at process exit, i.e. in the thread exiting the process. In a JVM this usually is not the thread
+// that created QCoreApplication and the debug services.
+// Therefore, the services are deleted when QCoreApplication is destroyed. QObject::destroyed is emitted
+// after the post routines of ~QCoreApplication, i.e. after Qt stopped the debug server thread.
+void deleteQmlDebugServices(){
+    QQmlDebugConnector* connector = QQmlDebugConnector::instance();
+    if(!connector)
+        return;
+    // the keys of all available service plugins, as QQmlDebugConnector loads them (e.g. QmlPreview)...
+    QStringList keys;
+    {
+        QFactoryLoader loader(QQmlDebugServiceFactory_iid, QStringLiteral("/qmltooling"));
+        const auto metaData = loader.metaData();
+        for (const QPluginParsedMetaData &md : metaData) {
+            const auto pluginKeys = md.value(QtPluginMetaDataKeys::MetaData).toMap()
+                                    .value(QLatin1String("Keys")).toArray();
+            for (const QCborValue &key : pluginKeys)
+                keys << key.toString();
+        }
+    }
+    // ...and the services known by QtQml
+    keys << QV4DebugService::s_key
+         << QQmlEngineDebugService::s_key
+         << QQmlInspectorService::s_key
+         << QQmlProfilerService::s_key
+         << QQuickEventReplayService::s_key
+         << QDebugMessageService::s_key
+         << QQmlEngineControlService::s_key
+         << QQmlNativeDebugService::s_key
+#if QT_CONFIG(translation)
+         << QQmlDebugTranslationService::s_key
+#endif
+        ;
+    keys.removeDuplicates();
+    QList<QQmlDebugService*> services;
+    for(const QString& key : keys){
+        QQmlDebugService* service = connector->service(key);
+        // services of other threads are left to Qt
+        if(service && service->thread()==QThread::currentThread() && !services.contains(service))
+            services << service;
+    }
+    // ~QQmlDebugService removes the service from the connector
+    qDeleteAll(services);
+}
+
+// pre routine: called for every QCoreApplication being constructed
+void connectQmlDebugServiceCleanup(){
+    if(QCoreApplication* app = QCoreApplication::instance())
+        QObject::connect(app, &QObject::destroyed, &deleteQmlDebugServices);
+}
+}
+#endif
+
+void initialize_QmlAPI(){
+#ifdef QTJAMBI_DELETE_QML_DEBUG_SERVICES
+    qAddPreRoutine(&connectQmlDebugServiceCleanup);
+#endif
     QmlAPI::setQmlReportDestruction(&QQmlPrivate::qdeclarativeelement_destructor);
     QmlAPI::setGetQmlOwnership([](QObject * obj)->QmlAPI::ObjectOwnerships{
         QmlAPI::ObjectOwnerships result;
@@ -2960,24 +3034,91 @@ void initialize_meta_info_QQmlListProperty(){
         return {};
     });
 #endif
-    const std::type_info& typeId = registerUnspecificTypeInfo<QQmlListProperty<void>>("QQmlListProperty", "io/qt/qml/QQmlListProperty");
-    registerOperators<QQmlListProperty<void>>();
-    registerConstructorInfos(typeId, 0, &__qt_destruct_QQmlListProperty, {});
-    registerDeleter(typeId, &__qt_delete_QQmlListProperty);
-    QMetaType metaType = registerMetaType<QQmlListProperty<QObject>>("QQmlListProperty<QObject>",
-                            QtJambiPrivate::QMetaTypeInterfaceFunctions<QQmlListProperty<void>>::defaultCtr,
-                            [](const QtPrivate::QMetaTypeInterface *, void *where, const void *ptr){
-                                const QQmlListProperty<void>* _ptr = reinterpret_cast<const QQmlListProperty<void>*>(ptr);
-                                new(where) QQmlListProperty<void>(*_ptr);
-                            },
-                            [](const QtPrivate::QMetaTypeInterface *, void *where, void *ptr){
-                                QQmlListProperty<void>* _ptr = reinterpret_cast<QQmlListProperty<void>*>(ptr);
-                                new(where) QQmlListProperty<void>(std::move(*_ptr));
-                            }
-                        );
-    QMetaType::registerNormalizedTypedef("QQmlListProperty", metaType);
-    registerMetaType(typeId, metaType);
 }
+
+// meta type of QQmlListProperty: registered as QQmlListProperty<QObject>, also known as QQmlListProperty.
+// Created once (without accessing the registry) for both static type entries below.
+static QMetaType qmlListPropertyMetaType(const RegistryAPI::StaticTypeEntry&){
+    static const QMetaType metaType = [](){
+        typedef QQmlListProperty<QObject> T;
+        QMetaType metaType = RegistryAPI::createMetaType("QQmlListProperty<QObject>",
+                                QtJambiPrivate::QMetaTypeInterfaceFunctions<QQmlListProperty<void>>::defaultCtr,
+                                [](const QtPrivate::QMetaTypeInterface *, void *where, const void *ptr){
+                                    const QQmlListProperty<void>* _ptr = reinterpret_cast<const QQmlListProperty<void>*>(ptr);
+                                    new(where) QQmlListProperty<void>(*_ptr);
+                                },
+                                [](const QtPrivate::QMetaTypeInterface *, void *where, void *ptr){
+                                    QQmlListProperty<void>* _ptr = reinterpret_cast<QQmlListProperty<void>*>(ptr);
+                                    new(where) QQmlListProperty<void>(std::move(*_ptr));
+                                },
+                                QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
+                                QtPrivate::QEqualityOperatorForType<T>::equals,
+                                QtPrivate::QLessThanOperatorForType<T>::lessThan,
+                                QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
+                                QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
+                                QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
+                                QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp,
+                                sizeof(T),
+                                alignof(T),
+                                QtPrivate::BuiltinMetaType<T>::value,
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+                                QMetaType::TypeFlags(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
+#else
+                                QMetaType::TypeFlags(QtPrivate::QMetaTypeForType<T>::flags()),
+#endif
+                                QtPrivate::MetaObjectForType<T>::metaObjectFunction,
+                                [](const QtPrivate::QMetaTypeInterface *){
+                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
+                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
+                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
+                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
+                                    QtPrivate::MetaTypePairHelper<T>::registerConverter();
+                                    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
+                                });
+        QMetaType::registerNormalizedTypedef("QQmlListProperty", metaType);
+        return metaType;
+    }();
+    return metaType;
+}
+
+// details of QQmlListProperty, loaded on demand
+static void load_meta_info_QQmlListProperty(RegistryAPI::TypeRegistry& registry){
+    registry.setConstructorInfos(&__qt_destruct_QQmlListProperty, {});
+    registry.setDeleter(&__qt_delete_QQmlListProperty);
+}
+
+// QQmlListProperty<QObject>: only the meta type (entered before QQmlListProperty<void>, the meta type maps to this type),
+// injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QQmlListProperty_QObject{
+    &typeid(QQmlListProperty<QObject>), RegistryAPI::no_qtName, RegistryAPI::no_javaName, RegistryAPI::StaticTypeKind::Supplement,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    0, 0,
+    RegistryAPI::no_metaObject,
+    RegistryAPI::no_typeInfoSupplier,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    RegistryAPI::no_detailLoader,
+    RegistryAPI::no_qtNameAlias,
+    &qmlListPropertyMetaType,
+    RegistryAPI::Private::hashFunctionOf<QQmlListProperty<QObject>>()
+};
+
+// static type entry of the hand written type QQmlListProperty, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QQmlListProperty{
+    &typeid(QQmlListProperty<void>), "QQmlListProperty", "io/qt/qml/QQmlListProperty", RegistryAPI::StaticTypeKind::UnspecificType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QQmlListProperty<void>), alignof(QQmlListProperty<void>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QQmlListProperty<void>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_QQmlListProperty,
+    RegistryAPI::no_qtNameAlias,
+    &qmlListPropertyMetaType,
+    RegistryAPI::Private::hashFunctionOf<QQmlListProperty<void>>()
+};
 
 size_t qHash(const QQmlListReference &value, size_t seed)
 {
@@ -2985,20 +3126,8 @@ size_t qHash(const QQmlListReference &value, size_t seed)
     if(!p){
         return seed;
     }
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, quintptr(value.object()));
-    seed = hash(seed, quintptr(p->property.data));
-    seed = hash(seed, value.canAppend());
-    seed = hash(seed, value.canAt());
-    seed = hash(seed, value.canClear());
-    seed = hash(seed, value.canCount());
-    seed = hash(seed, value.canRemoveLast());
-    seed = hash(seed, value.canReplace());
-    return seed;
+    return qHashMulti(seed, quintptr(value.object()), quintptr(p->property.data), value.canAppend(),
+                      value.canAt(), value.canClear(), value.canCount(), value.canRemoveLast(), value.canReplace());
 }
 
 QObject* getPointerOwner(const QJSValue* jsValue){

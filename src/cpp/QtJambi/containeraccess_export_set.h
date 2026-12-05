@@ -43,28 +43,11 @@ template<typename T>
 struct QSetExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<QString>;
-#endif
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<bool>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<qint8>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<qint16>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<qint32>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<qint64>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<double>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<float>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<char16_t>;
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<char32_t>;
-#ifdef QCHAR_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<QChar>;
+extern template QTJAMBI_EXPORT QSetAccess<QString>* QSetAccess<QString>::newInstance();
 #endif
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<QByteArray>;
-#endif
-#ifdef QOBJECT_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QSetAccess<QObject*>;
-#endif
+extern template QTJAMBI_EXPORT QSetAccess<QByteArray>* QSetAccess<QByteArray>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_SET_H

@@ -45,19 +45,14 @@ template<typename T>
 struct QHashExport{};
 } // namespace QtJambiPrivate
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
 #ifdef QVARIANT_H
-#ifdef QSTRING_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QHashAccess<QString,QVariant>;
-#endif
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QHashAccess<qint32,QByteArray>;
+extern template QTJAMBI_EXPORT QHashAccess<qint32,QByteArray>* QHashAccess<qint32,QByteArray>::newInstance();
 #endif
 #endif
 
 #ifdef QBYTEARRAY_H
-extern template class QTJAMBI_TEMPLATE_EXPORT QHashAccess<QByteArray,QByteArray>;
-#endif
+extern template QTJAMBI_EXPORT QHashAccess<QByteArray,QByteArray>* QHashAccess<QByteArray,QByteArray>::newInstance();
 #endif
 
 #endif // CONTAINERACCESS_EXPORT_HASH_H

@@ -29,11 +29,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.core.QDir;
@@ -48,9 +49,9 @@ public class TestFileEngineClass extends ApplicationInitializer {
 		System.setProperty("io.qt.allow-classfiles-as-resource", "true");
 	}
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		Assume.assumeFalse("Cannot test on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeNotAndroid("TestFileEngineClass");
     	ApplicationInitializer.testInitializeWithWidgets();
     }
 	
@@ -66,8 +67,8 @@ public class TestFileEngineClass extends ApplicationInitializer {
 		QDir dir = new QDir(":io/qt/autotests/generated/");
 		QStringList content = dir.entryList(QDir.Filter.NoFilter.asFlags(), QDir.SortFlag.NoSort.asFlags());
 		dir.dispose();
-		assertTrue("directory :io/qt/autotests/generated/ contains class", content.contains("General.class"));
-		assertTrue("directory :io/qt/autotests/generated/ contains image", content.contains("qjlogo.png"));
+		assertTrue(content.contains("General.class"), "directory :io/qt/autotests/generated/ contains class");
+		assertTrue(content.contains("qjlogo.png"), "directory :io/qt/autotests/generated/ contains image");
         info.dispose();
 		
         info = new QFileInfo(":io/qt/autotests/generated/General.class");
@@ -85,8 +86,4 @@ public class TestFileEngineClass extends ApplicationInitializer {
 			file.close();
 		}
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestFileEngineClass.class.getName());
-    }
 }

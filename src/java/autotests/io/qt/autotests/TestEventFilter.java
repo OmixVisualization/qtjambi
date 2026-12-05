@@ -33,9 +33,8 @@ import static io.qt.core.QCoreApplication.asSelectiveEventFilter;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.Nullable;
 import io.qt.core.QCoreApplication;
@@ -52,13 +51,9 @@ import io.qt.widgets.QApplication;
 import io.qt.widgets.QDialog;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestEventFilter extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
     @Test
     public void testEventFilter() {
     	// must not lead to crash
@@ -96,16 +91,27 @@ public class TestEventFilter extends ApplicationInitializer {
     	EventFilter filter = new EventFilter();
     	QApplication.instance().installEventFilter(filter);
     	QDialog dialog = new QDialog();
-    	QTimer.singleShot(1000, dialog::accept);
-    	dialog.exec();
-    	Assert.assertTrue(filter.events.size()>1);
-    	QApplication.instance().removeEventFilter(filter);
+    	try {
+	    	QTimer.singleShot(1000, dialog::accept);
+	    	dialog.exec();
+	    	Assertions.assertTrue(filter.events.size()>1);
+    	}finally {
+	    	QApplication.instance().removeEventFilter(filter);
+	    	// the dialog's window would deliver events to the filters of later tests
+	    	dialog.dispose();
+    	}
     	filter.events.clear();
-    	QApplication.instance().installEventFilter(asSelectiveEventFilter(filter, QEvent.Type.ChildAdded, QEvent.Type.Timer));
+    	QObject selectiveFilter = asSelectiveEventFilter(filter, QEvent.Type.ChildAdded, QEvent.Type.Timer);
+    	QApplication.instance().installEventFilter(selectiveFilter);
     	dialog = new QDialog();
-    	QTimer.singleShot(5000, dialog::accept);
-    	dialog.exec();
-    	Assert.assertTrue(filter.events.size()==2);
+    	try {
+	    	QTimer.singleShot(5000, dialog::accept);
+	    	dialog.exec();
+			Assertions.assertEquals(2, filter.events.size());
+    	}finally {
+	    	QApplication.instance().removeEventFilter(selectiveFilter);
+	    	dialog.dispose();
+    	}
     }
     
     @Test
@@ -135,8 +141,8 @@ public class TestEventFilter extends ApplicationInitializer {
 	    	QTimer.singleShot(1000, eventLoop, QEventLoop::quit);
 	    	eventLoop.exec();
 	    	try {
-	    		Assert.assertEquals(1, filteredObjects.size());
-	    		Assert.assertTrue(filteredObjects.contains(widget));
+	    		Assertions.assertEquals(1, filteredObjects.size());
+	    		Assertions.assertTrue(filteredObjects.contains(widget));
 	    	}finally {
 		    	widget.dispose();
 		    	widget1.dispose();
@@ -171,9 +177,9 @@ public class TestEventFilter extends ApplicationInitializer {
 	    	QTimer.singleShot(1000, eventLoop, QEventLoop::quit);
 	    	eventLoop.exec();
 	    	try {
-	    		Assert.assertEquals(4, filteredObjects.size());
-	    		Assert.assertTrue(filteredObjects.contains(widget1));
-	    		Assert.assertTrue(filteredObjects.contains(widget2));
+	    		Assertions.assertEquals(4, filteredObjects.size());
+	    		Assertions.assertTrue(filteredObjects.contains(widget1));
+	    		Assertions.assertTrue(filteredObjects.contains(widget2));
 	    	}finally {
 		    	widget1.dispose();
 		    	widget2.dispose();
@@ -207,9 +213,9 @@ public class TestEventFilter extends ApplicationInitializer {
 	    	QTimer.singleShot(1000, eventLoop, QEventLoop::quit);
 	    	eventLoop.exec();
 	    	try {
-	    		Assert.assertEquals(2, filteredObjects.size());
-	    		Assert.assertTrue(filteredObjects.contains(widget1));
-	    		Assert.assertTrue(filteredObjects.contains(widget2));
+	    		Assertions.assertEquals(2, filteredObjects.size());
+	    		Assertions.assertTrue(filteredObjects.contains(widget1));
+	    		Assertions.assertTrue(filteredObjects.contains(widget2));
 	    	}finally {
 		    	widget1.dispose();
 		    	widget2.dispose();
@@ -241,9 +247,9 @@ public class TestEventFilter extends ApplicationInitializer {
 	    	QTimer.singleShot(1000, eventLoop, QEventLoop::quit);
 	    	eventLoop.exec();
 	    	try {
-	    		Assert.assertEquals(2, filteredObjects.size());
-	    		Assert.assertTrue(filteredObjects.contains(widget1.windowHandle()));
-	    		Assert.assertTrue(filteredObjects.contains(widget2.windowHandle()));
+	    		Assertions.assertEquals(2, filteredObjects.size());
+	    		Assertions.assertTrue(filteredObjects.contains(widget1.windowHandle()));
+	    		Assertions.assertTrue(filteredObjects.contains(widget2.windowHandle()));
 	    	}finally {
 		    	widget1.dispose();
 		    	widget2.dispose();
@@ -251,9 +257,5 @@ public class TestEventFilter extends ApplicationInitializer {
     	}finally {
     		QGuiApplication.instance().removeEventFilter(eventFilter);
     	}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestEventFilter.class.getName());
     }
 }

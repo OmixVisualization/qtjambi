@@ -28,11 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
@@ -42,15 +43,15 @@ import io.qt.quick.widgets.QQuickWidget;
 
 public class TestQuickWidgetsThreadAffinity extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
     	ApplicationInitializer.testDispose();
@@ -64,10 +65,7 @@ public class TestQuickWidgetsThreadAffinity extends ApplicationInitializer{
 		QQuickWidget widget = new QQuickWidget();
 		QEventLoop loop = new QEventLoop();
 		QThread thread = QThread.create(()->{
-			try{
-				widget.setSource("qrc:/io/qt/autotests/qml/RectangleMethodAndSignal.qml");
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> widget.setSource("qrc:/io/qt/autotests/qml/RectangleMethodAndSignal.qml"));
 		});
 		thread.setUncaughtExceptionHandler((Thread t, Throwable e)->throwable = e);
 		thread.finished.connect(loop::quit);
@@ -76,8 +74,4 @@ public class TestQuickWidgetsThreadAffinity extends ApplicationInitializer{
 		if(throwable!=null)
 			throw throwable;
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQuickWidgetsThreadAffinity.class.getName());
-    }
 }

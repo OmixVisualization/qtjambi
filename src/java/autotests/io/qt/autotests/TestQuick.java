@@ -29,7 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.*;
@@ -39,10 +43,10 @@ import io.qt.quick.QSGGeometry.VertexData;
 
 public class TestQuick extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 	
@@ -116,7 +120,7 @@ public class TestQuick extends ApplicationInitializer {
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQuickView()
     {
 		loop = new QEventLoop();
@@ -137,8 +141,8 @@ public class TestQuick extends ApplicationInitializer {
 				for(QQmlError err : component.errors()) {
 					error += err.description() + "\n";
 				}
-				Assert.assertEquals(error, QQuickView.Status.Ready, component.status());
-				Assert.assertTrue(component.rootObject() instanceof TestItem);
+				Assertions.assertEquals(QQuickView.Status.Ready, component.status(), error);
+				Assertions.assertInstanceOf(TestItem.class, component.rootObject());
 			    component.show();
 			    QTimer.singleShot(5000, loop, QEventLoop::quit);
 			    loop.exec();
@@ -146,16 +150,16 @@ public class TestQuick extends ApplicationInitializer {
 			}finally {
 				component.dispose();
 			}
-		    Assert.assertTrue("updatePaintNode not begone", updatePaintNode_begone);
-		    Assert.assertTrue("updatePaintNode not ended", updatePaintNode_ended);
-		    Assert.assertTrue("updatePaintNode item not disposed", updatePaintNode_item_disposed);
+		    Assertions.assertTrue(updatePaintNode_begone, "updatePaintNode not begone");
+		    Assertions.assertTrue(updatePaintNode_ended, "updatePaintNode not ended");
+		    Assertions.assertTrue(updatePaintNode_item_disposed, "updatePaintNode item not disposed");
 		}finally {
 			loop = null;
 			QtQml.qmlClearTypeRegistrations();
 		}
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQuickWindow()
     {
 		loop = new QEventLoop();
@@ -190,9 +194,9 @@ public class TestQuick extends ApplicationInitializer {
 		    }finally {
 				component.dispose();
 			}
-		    Assert.assertTrue("updatePaintNode not begone", updatePaintNode_begone);
-		    Assert.assertTrue("updatePaintNode not ended", updatePaintNode_ended);
-		    Assert.assertTrue("updatePaintNode item not disposed", updatePaintNode_item_disposed);
+		    Assertions.assertTrue(updatePaintNode_begone, "updatePaintNode not begone");
+		    Assertions.assertTrue(updatePaintNode_ended, "updatePaintNode not ended");
+		    Assertions.assertTrue(updatePaintNode_item_disposed, "updatePaintNode item not disposed");
 		}finally{
 			loop = null;
 		}

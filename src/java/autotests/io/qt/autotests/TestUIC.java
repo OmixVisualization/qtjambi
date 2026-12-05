@@ -29,36 +29,28 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.MainWindow;
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestUIC extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     @Test
     public void test() {
     	MainWindow mainWindow = new MainWindow();
-    	assertTrue(mainWindow.centralWidget() instanceof QMdiArea);
+    	assertInstanceOf(QMdiArea.class, mainWindow.centralWidget());
     	QMdiArea mdi = (QMdiArea)mainWindow.centralWidget();
     	QList<QMdiSubWindow> subWindowList = mdi.subWindowList();
     	assertEquals(1, subWindowList.size());
-    	assertTrue(subWindowList.get(0).findChild("graphicsView") instanceof QGraphicsView);
-    	assertTrue(mainWindow.findChild("action") instanceof QAction);
+    	assertInstanceOf(QGraphicsView.class, subWindowList.get(0).findChild("graphicsView"));
+    	assertInstanceOf(QAction.class, mainWindow.findChild("action"));
     	assertEquals("\u00DC\u00DF\u00E9\u0223\u0414\u05D0\u2211", mainWindow.findChild(QAction.class, "action").text());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestUIC.class.getName());
     }
 }

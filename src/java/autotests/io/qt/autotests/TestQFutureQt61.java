@@ -33,11 +33,12 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QFuture;
 import io.qt.core.QFutureInterface;
@@ -54,8 +55,8 @@ public class TestQFutureQt61 extends ApplicationInitializer {
 	private static QThread thread;
 	private static QThreadPool pool;
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitialize();
 		pool = new QThreadPool();
     	context = new QObject();
@@ -65,8 +66,8 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	thread.start();
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		pool.waitForDone(-1);
 		pool.disposeLater();
 		pool = null;
@@ -220,7 +221,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     public void testSimple() {
     	QFuture<String> future1 = compute(QThreadPool.globalInstance(), null, ()->"Test");
     	future1.waitForFinished();
-    	Assert.assertEquals("Test", future1.result());
+    	Assertions.assertEquals("Test", future1.result());
     }
     
     @Test
@@ -230,32 +231,32 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Integer> future2 = future1.then((QFuture<String> future)->{return Integer.parseInt(future.result());});
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals((Integer)12345, future2.result());
+    	Assertions.assertEquals((Integer)12345, future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->"123456");
     	future2 = future1.then((String strg)->{return Integer.parseInt(strg);});
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals((Integer)123456, future2.result());
+    	Assertions.assertEquals((Integer)123456, future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->"123456");
     	future2 = future1.then(()->{return 1234;});
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals((Integer)1234, future2.result());
+    	Assertions.assertEquals((Integer)1234, future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->"123456");
     	int[] result = {0};
     	QFuture<Void> future3 = future1.then(()->{result[0] = 12341234;});
     	semaphore.release();
     	future3.waitForFinished();
-    	Assert.assertEquals(12341234, result[0]);
+    	Assertions.assertEquals(12341234, result[0]);
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->"54637");
     	future3 = future1.then((QFuture<String> future)->{result[0] = Integer.parseInt(future.result());});
     	semaphore.release();
     	future3.waitForFinished();
-    	Assert.assertEquals(54637, result[0]);
+    	Assertions.assertEquals(54637, result[0]);
     }
     
     @Test
@@ -265,32 +266,32 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<String> future2 = future1.then(context, (QFuture<Integer> future)->{return QThread.currentThread().objectName() + "-" + future.result();});
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("ContextThread-12345", future2.result());
+    	Assertions.assertEquals("ContextThread-12345", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	future2 = future1.then(context, (Integer i)->{return QThread.currentThread().objectName() + "-" + i;});
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("ContextThread-123456", future2.result());
+    	Assertions.assertEquals("ContextThread-123456", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	future2 = future1.then(context, ()->{return QThread.currentThread().objectName() + "-1234";});
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("ContextThread-1234", future2.result());
+    	Assertions.assertEquals("ContextThread-1234", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	String[] result = {null};
     	QFuture<Void> future3 = future1.then(context, ()->{result[0] = QThread.currentThread().objectName() + "-12341234";});
     	semaphore.release();
     	future3.waitForFinished();
-    	Assert.assertEquals("ContextThread-12341234", result[0]);
+    	Assertions.assertEquals("ContextThread-12341234", result[0]);
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->54637);
     	future3 = future1.then(context, (QFuture<Integer> future)->{result[0] = QThread.currentThread().objectName() + "-" + future.result();});
     	semaphore.release();
     	future3.waitForFinished();
-    	Assert.assertEquals("ContextThread-54637", result[0]);
+    	Assertions.assertEquals("ContextThread-54637", result[0]);
     }
     
     @Test
@@ -299,33 +300,33 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Integer> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->12345);
     	QFuture<String> future2 = future1.then(pool, (QFuture<Integer> future)->{return (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + future.result();});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-12345", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-12345", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	future2 = future1.then(pool, (Integer i)->{return (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + i;});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-123456", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-123456", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	future2 = future1.then(pool, ()->{return (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + "1234";});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-1234", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-1234", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	String[] result = {null};
     	QFuture<Void> future3 = future1.then(pool, ()->{result[0] = (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + "12341234";});
     	semaphore.release();
-    	future3.waitForFinished();
-    	Assert.assertEquals("PooledThread-12341234", result[0]);
+    	waitWithoutStealing(future3);
+    	Assertions.assertEquals("PooledThread-12341234", result[0]);
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->54637);
     	future3 = future1.then(pool, (QFuture<Integer> future)->{result[0] = (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + future.result();});
     	semaphore.release();
-    	future3.waitForFinished();
-    	Assert.assertEquals("PooledThread-54637", result[0]);
+    	waitWithoutStealing(future3);
+    	Assertions.assertEquals("PooledThread-54637", result[0]);
     }
     
     @Test
@@ -334,63 +335,80 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Integer> future1 = compute(pool, semaphore, ()->12345);
     	QFuture<String> future2 = future1.then(QtFuture.Launch.Async, (QFuture<Integer> future)->{return (QThreadPool.globalInstance().contains(QThread.currentThread()) ? "PooledThread-" : "") + future.result();});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-12345", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-12345", future2.result());
     	
     	future1 = compute(pool, semaphore, ()->123456);
     	future2 = future1.then(QtFuture.Launch.Async, (Integer i)->{return (QThreadPool.globalInstance().contains(QThread.currentThread()) ? "PooledThread-" : "") + i;});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-123456", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-123456", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	future2 = future1.then(QtFuture.Launch.Async, ()->{return (QThreadPool.globalInstance().contains(QThread.currentThread()) ? "PooledThread-" : "") + "1234";});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-1234", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-1234", future2.result());
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->123456);
     	String[] result = {null};
     	QFuture<Void> future3 = future1.then(QtFuture.Launch.Async, ()->{result[0] = (QThreadPool.globalInstance().contains(QThread.currentThread()) ? "PooledThread-" : "") + "12341234";});
     	semaphore.release();
-    	future3.waitForFinished();
-    	Assert.assertEquals("PooledThread-12341234", result[0]);
+    	waitWithoutStealing(future3);
+    	Assertions.assertEquals("PooledThread-12341234", result[0]);
     	
     	future1 = compute(QThreadPool.globalInstance(), semaphore, ()->54637);
     	future3 = future1.then(QtFuture.Launch.Async, (QFuture<Integer> future)->{result[0] = (QThreadPool.globalInstance().contains(QThread.currentThread()) ? "PooledThread-" : "") + future.result();});
     	semaphore.release();
-    	future3.waitForFinished();
-    	Assert.assertEquals("PooledThread-54637", result[0]);
+    	waitWithoutStealing(future3);
+    	Assertions.assertEquals("PooledThread-54637", result[0]);
     	
     	future1 = compute(pool, semaphore, ()->12345);
     	future2 = future1.then(QtFuture.Launch.Inherit, (QFuture<Integer> future)->{return (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + future.result();});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-12345", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-12345", future2.result());
     	
     	future1 = compute(pool, semaphore, ()->123456);
     	future2 = future1.then(QtFuture.Launch.Inherit, (Integer i)->{return (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + i;});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-123456", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-123456", future2.result());
     	
     	future1 = compute(pool, semaphore, ()->123456);
     	future2 = future1.then(QtFuture.Launch.Inherit, ()->{return (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + "1234";});
     	semaphore.release();
-    	future2.waitForFinished();
-    	Assert.assertEquals("PooledThread-1234", future2.result());
+    	waitWithoutStealing(future2);
+    	Assertions.assertEquals("PooledThread-1234", future2.result());
     	
     	future1 = compute(pool, semaphore, ()->123456);
     	future3 = future1.then(QtFuture.Launch.Inherit, ()->{result[0] = (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + "12341234";});
     	semaphore.release();
-    	future3.waitForFinished();
-    	Assert.assertEquals("PooledThread-12341234", result[0]);
+    	waitWithoutStealing(future3);
+    	Assertions.assertEquals("PooledThread-12341234", result[0]);
     	
     	future1 = compute(pool, semaphore, ()->54637);
     	future3 = future1.then(QtFuture.Launch.Inherit, (QFuture<Integer> future)->{result[0] = (pool.contains(QThread.currentThread()) ? "PooledThread-" : "") + future.result();});
     	semaphore.release();
-    	future3.waitForFinished();
-    	Assert.assertEquals("PooledThread-54637", result[0]);
+    	waitWithoutStealing(future3);
+    	Assertions.assertEquals("PooledThread-54637", result[0]);
+    }
+    
+    /**
+     * Waits for the future without QFuture.waitForFinished(): Qt runs a continuation that has not been started yet
+     * in the waiting thread ("work stealing"), which makes the thread checks of the continuation fail on slow systems.
+     */
+    private static void waitWithoutStealing(QFuture<?> future) {
+        long deadline = System.currentTimeMillis() + 60000;
+        while (!future.isFinished() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        Assertions.assertTrue(future.isFinished(), "future not finished");
     }
     
     @Test
@@ -401,7 +419,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Canceled", future2.result());
+    	Assertions.assertEquals("Canceled", future2.result());
     }
     
     @Test
@@ -411,7 +429,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<String> future2 = continuation(future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Error", future2.result());
+    	Assertions.assertEquals("Error", future2.result());
     }
     
     @Test
@@ -421,7 +439,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<String> future2 = continuation(future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IOException", future2.result());
+    	Assertions.assertEquals("IOException", future2.result());
     }
     
     @Test
@@ -431,7 +449,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<String> future2 = continuation(future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IndexOutOfBoundsException", future2.result());
+    	Assertions.assertEquals("IndexOutOfBoundsException", future2.result());
     }
     
     @Test
@@ -441,63 +459,63 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<String> future2 = continuation(future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("NullPointerException", future2.result());
+    	Assertions.assertEquals("NullPointerException", future2.result());
     }
     
     @Test
     public void testOnCanceledContext1() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<String> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->"Test");
     	QFuture<String> future2 = continuation(context, future1);
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Canceled-ContextThread", future2.result());
+    	Assertions.assertEquals("Canceled-ContextThread", future2.result());
     }
     
     @Test
     public void testOnFailedContext1Error() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<String> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new Error();});
     	QFuture<String> future2 = continuation(context, future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Error-ContextThread", future2.result());
+    	Assertions.assertEquals("Error-ContextThread", future2.result());
     }
     
     @Test
     public void testOnFailedContext1IOException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<String> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IOException();});
     	QFuture<String> future2 = continuation(context, future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IOException-ContextThread", future2.result());
+    	Assertions.assertEquals("IOException-ContextThread", future2.result());
     }
     
     @Test
     public void testOnFailedContext1IndexOutOfBoundsException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<String> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IndexOutOfBoundsException();});
     	QFuture<String> future2 = continuation(context, future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IndexOutOfBoundsException-ContextThread", future2.result());
+    	Assertions.assertEquals("IndexOutOfBoundsException-ContextThread", future2.result());
     }
     
     @Test
     public void testOnFailedContext1NullPointerException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<String> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new NullPointerException();});
     	QFuture<String> future2 = continuation(context, future1);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("NullPointerException-ContextThread", future2.result());
+    	Assertions.assertEquals("NullPointerException-ContextThread", future2.result());
     }
     
     @Test
@@ -509,12 +527,12 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Canceled", result.get());
+    	Assertions.assertEquals("Canceled", result.get());
     }
     
     @Test
     public void testOnCanceledContext2() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->'Q');
@@ -522,7 +540,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Canceled-ContextThread", result.get());
+    	Assertions.assertEquals("Canceled-ContextThread", result.get());
     }
     
     @Test
@@ -533,7 +551,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Error", result.get());
+    	Assertions.assertEquals("Error", result.get());
     }
     
     @Test
@@ -544,7 +562,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IOException", result.get());
+    	Assertions.assertEquals("IOException", result.get());
     }
     
     @Test
@@ -555,7 +573,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IndexOutOfBoundsException", result.get());
+    	Assertions.assertEquals("IndexOutOfBoundsException", result.get());
     }
     
     @Test
@@ -566,55 +584,55 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("NullPointerException", result.get());
+    	Assertions.assertEquals("NullPointerException", result.get());
     }
     
     @Test
     public void testOnFailedContext2Error() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new Error();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Error-ContextThread", result.get());
+    	Assertions.assertEquals("Error-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext2IOException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IOException();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IOException-ContextThread", result.get());
+    	Assertions.assertEquals("IOException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext2IndexOutOfBoundsException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IndexOutOfBoundsException();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IndexOutOfBoundsException-ContextThread", result.get());
+    	Assertions.assertEquals("IndexOutOfBoundsException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext2NullPointerException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new NullPointerException();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("NullPointerException-ContextThread", result.get());
+    	Assertions.assertEquals("NullPointerException-ContextThread", result.get());
     }
     
     @Test
@@ -626,7 +644,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Canceled", result.get());
+    	Assertions.assertEquals("Canceled", result.get());
     }
     
     @Test
@@ -637,7 +655,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Error", result.get());
+    	Assertions.assertEquals("Error", result.get());
     }
     
     @Test
@@ -648,7 +666,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IOException", result.get());
+    	Assertions.assertEquals("IOException", result.get());
     }
     
     @Test
@@ -659,7 +677,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IndexOutOfBoundsException", result.get());
+    	Assertions.assertEquals("IndexOutOfBoundsException", result.get());
     }
     
     @Test
@@ -670,12 +688,12 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = continuation(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("NullPointerException", result.get());
+    	Assertions.assertEquals("NullPointerException", result.get());
     }
     
     @Test
     public void testOnCanceledContext3() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Void> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{});
@@ -683,55 +701,55 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Canceled-ContextThread", result.get());
+    	Assertions.assertEquals("Canceled-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext3Error() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Void> future1 = compute(QThreadPool.globalInstance(), semaphore, (QFuture.Runnable)()->{throw new Error();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Error-ContextThread", result.get());
+    	Assertions.assertEquals("Error-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext3IOException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Void> future1 = compute(QThreadPool.globalInstance(), semaphore, (QFuture.Runnable)()->{throw new IOException();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IOException-ContextThread", result.get());
+    	Assertions.assertEquals("IOException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext3IndexOutOfBoundsException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Void> future1 = compute(QThreadPool.globalInstance(), semaphore, (QFuture.Runnable)()->{throw new IndexOutOfBoundsException();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("IndexOutOfBoundsException-ContextThread", result.get());
+    	Assertions.assertEquals("IndexOutOfBoundsException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext3NullPointerException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Void> future1 = compute(QThreadPool.globalInstance(), semaphore, (QFuture.Runnable)()->{throw new NullPointerException();});
     	QFuture<Void> future2 = continuation(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("NullPointerException-ContextThread", result.get());
+    	Assertions.assertEquals("NullPointerException-ContextThread", result.get());
     }
     
     @Test
@@ -742,7 +760,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed1(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-Error", result.get());
+    	Assertions.assertEquals("Direct-Error", result.get());
     }
     
     @Test
@@ -753,7 +771,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed1(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-IOException", result.get());
+    	Assertions.assertEquals("Direct-IOException", result.get());
     }
     
     @Test
@@ -764,7 +782,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed1(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-IndexOutOfBoundsException", result.get());
+    	Assertions.assertEquals("Direct-IndexOutOfBoundsException", result.get());
     }
     
     @Test
@@ -775,55 +793,55 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed1(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-NullPointerException", result.get());
+    	Assertions.assertEquals("Direct-NullPointerException", result.get());
     }
     
     @Test
     public void testOnFailedContext4Error() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new Error();});
     	QFuture<Void> future2 = onFailed1(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-Error-ContextThread", result.get());
+    	Assertions.assertEquals("Direct-Error-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext4IOException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IOException();});
     	QFuture<Void> future2 = onFailed1(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-IOException-ContextThread", result.get());
+    	Assertions.assertEquals("Direct-IOException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext4IndexOutOfBoundsException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IndexOutOfBoundsException();});
     	QFuture<Void> future2 = onFailed1(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-IndexOutOfBoundsException-ContextThread", result.get());
+    	Assertions.assertEquals("Direct-IndexOutOfBoundsException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext4NullPointerException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new NullPointerException();});
     	QFuture<Void> future2 = onFailed1(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Direct-NullPointerException-ContextThread", result.get());
+    	Assertions.assertEquals("Direct-NullPointerException-ContextThread", result.get());
     }
     
     @Test
@@ -834,7 +852,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed2(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed", result.get());
+    	Assertions.assertEquals("PlainFailed", result.get());
     }
     
     @Test
@@ -845,7 +863,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed2(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed", result.get());
+    	Assertions.assertEquals("PlainFailed", result.get());
     }
     
     @Test
@@ -856,7 +874,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed2(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed", result.get());
+    	Assertions.assertEquals("PlainFailed", result.get());
     }
     
     @Test
@@ -867,55 +885,55 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = onFailed2(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed", result.get());
+    	Assertions.assertEquals("PlainFailed", result.get());
     }
     
     @Test
     public void testOnFailedContext5Error() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new Error();});
     	QFuture<Void> future2 = onFailed2(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed-ContextThread", result.get());
+    	Assertions.assertEquals("PlainFailed-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext5IOException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IOException();});
     	QFuture<Void> future2 = onFailed2(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed-ContextThread", result.get());
+    	Assertions.assertEquals("PlainFailed-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext5IndexOutOfBoundsException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IndexOutOfBoundsException();});
     	QFuture<Void> future2 = onFailed2(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed-ContextThread", result.get());
+    	Assertions.assertEquals("PlainFailed-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext5NullPointerException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new NullPointerException();});
     	QFuture<Void> future2 = onFailed2(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("PlainFailed-ContextThread", result.get());
+    	Assertions.assertEquals("PlainFailed-ContextThread", result.get());
     }
     
     @Test
@@ -926,7 +944,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = failingOnFailed(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-Error", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-Error", result.get());
     }
     
     @Test
@@ -937,7 +955,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = failingOnFailed(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-IOException", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-IOException", result.get());
     }
     
     @Test
@@ -948,7 +966,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = failingOnFailed(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-IndexOutOfBoundsException", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-IndexOutOfBoundsException", result.get());
     }
     
     @Test
@@ -959,55 +977,55 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	QFuture<Void> future2 = failingOnFailed(future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-NullPointerException", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-NullPointerException", result.get());
     }
     
     @Test
     public void testOnFailedContext6Error() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new Error();});
     	QFuture<Void> future2 = failingOnFailed(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-Error-ContextThread", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-Error-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext6IOException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IOException();});
     	QFuture<Void> future2 = failingOnFailed(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-IOException-ContextThread", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-IOException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext6IndexOutOfBoundsException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new IndexOutOfBoundsException();});
     	QFuture<Void> future2 = failingOnFailed(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-IndexOutOfBoundsException-ContextThread", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-IndexOutOfBoundsException-ContextThread", result.get());
     }
     
     @Test
     public void testOnFailedContext6NullPointerException() {
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,0,0))>0);
     	AtomicReference<String> result = new AtomicReference<>();
     	QSemaphore semaphore = new QSemaphore();
     	QFuture<Character> future1 = compute(QThreadPool.globalInstance(), semaphore, ()->{throw new NullPointerException();});
     	QFuture<Void> future2 = failingOnFailed(context, future1, result);
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InvocationTargetException-NullPointerException-ContextThread", result.get());
+    	Assertions.assertEquals("Cascaded-InvocationTargetException-NullPointerException-ContextThread", result.get());
     }
     
     @Test
@@ -1019,7 +1037,7 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InterruptedException", result.get());
+    	Assertions.assertEquals("Cascaded-InterruptedException", result.get());
     }
     
     @Test
@@ -1031,10 +1049,6 @@ public class TestQFutureQt61 extends ApplicationInitializer {
     	future1.cancel();
     	semaphore.release();
     	future2.waitForFinished();
-    	Assert.assertEquals("Cascaded-InterruptedException-ContextThread", result.get());
-    }
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQFutureQt61.class.getName());
+    	Assertions.assertEquals("Cascaded-InterruptedException-ContextThread", result.get());
     }
 }

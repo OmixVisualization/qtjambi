@@ -242,7 +242,6 @@ public final int read(byte data[]) {"
             signature: "proxyAuthenticationRequired(QNetworkProxy,QAuthenticator*)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -449,7 +448,6 @@ public final int read(byte data[]) {"
             signature: "preSharedKeyAuthenticationRequired(QSslSocket*,QSslPreSharedKeyAuthenticator*)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -676,10 +674,6 @@ public final int read(byte data[]) {"
     }
     
     ObjectType{
-        name: "QBearerEnginePlugin"
-    }
-    
-    ObjectType{
         name: "QNetworkAccessManager"
         EnumType{
             name: "NetworkAccessibility"
@@ -886,7 +880,6 @@ public final int read(byte data[]) {"
             signature: "proxyAuthenticationRequired(QNetworkProxy,QAuthenticator*)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -896,7 +889,6 @@ public final int read(byte data[]) {"
             ppCondition: "!defined(QT_NO_SSL)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -905,7 +897,6 @@ public final int read(byte data[]) {"
             signature: "authenticationRequired(QNetworkReply*,QAuthenticator*)"
             ModifyArgument{
                 index: 2
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -964,17 +955,9 @@ public final int read(byte data[]) {"
             until: 6.6
         }
         ModifyFunction{
-            signature: "sslConfigurationImplementation(QSslConfiguration&) const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-        }
-        ModifyFunction{
             signature: "preSharedKeyAuthenticationRequired(QSslPreSharedKeyAuthenticator*)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -1946,7 +1929,6 @@ static{
             signature: "preSharedKeyAuthenticationRequired(QSslPreSharedKeyAuthenticator*)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -2127,7 +2109,6 @@ static{
             signature: "pskRequired(QSslPreSharedKeyAuthenticator*)"
             ModifyArgument{
                 index: 1
-                invalidateAfterUse: true
                 NoNullPointer{
                 }
             }
@@ -3385,11 +3366,6 @@ auto convertConsumer(JNIEnv* _env, jobject _consumer){
             name: "WellKnownHeader"
         }
         since: 6.7
-    }
-
-    ValueType{
-        name: "QHttpHeaderRange"
-        since: [6, 12]
     }
 
     ValueType{

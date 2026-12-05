@@ -32,13 +32,13 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.qt.autotests.generated.General;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QDateTime;
 import io.qt.network.QAuthenticator;
 import io.qt.network.QHostAddress;
@@ -57,10 +57,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QAuthenticator() {
         QAuthenticator org = new QAuthenticator();
         QAuthenticator clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QAuthenticator clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -68,10 +68,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QHostAddress() {
         QHostAddress org = new QHostAddress();
         QHostAddress clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QHostAddress clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -79,10 +79,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QHostInfo() {
         QHostInfo org = new QHostInfo();
         QHostInfo clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QHostInfo clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.hostName(), clone2.hostName());
     }
 
@@ -90,10 +90,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QNetworkAddressEntry() {
         QNetworkAddressEntry org = new QNetworkAddressEntry();
         QNetworkAddressEntry clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QNetworkAddressEntry clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.broadcast(), clone2.broadcast());
     }
 
@@ -101,10 +101,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QNetworkCookie() {
         QNetworkCookie org = new QNetworkCookie();
         QNetworkCookie clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QNetworkCookie clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -112,10 +112,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QNetworkInterface() {
         QNetworkInterface org = new QNetworkInterface();
         QNetworkInterface clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QNetworkInterface clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.toString(), clone2.toString());
     }
 
@@ -123,10 +123,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QNetworkProxy() {
         QNetworkProxy org = new QNetworkProxy();
         QNetworkProxy clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QNetworkProxy clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.hostName(), clone2.hostName());
     }
 
@@ -134,10 +134,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
     public void run_clone_QNetworkRequest() {
         QNetworkRequest org = new QNetworkRequest();
         QNetworkRequest clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QNetworkRequest clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -146,10 +146,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
 		for(QHostAddress address : QNetworkInterface.allAddresses()){
 			QIPv6Address org = address.toIPv6Address();
 			QIPv6Address clone = org.clone();
-			assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+			assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 			org.dispose();
 			QIPv6Address clone2 = clone.clone();
-			assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+			assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 			assertArrayEquals(clone.c(), clone2.c());
 		}
 	}
@@ -159,10 +159,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
 		QNetworkCacheMetaData org = new QNetworkCacheMetaData();
 		org.setLastModified(QDateTime.currentDateTimeUtc());
 		QNetworkCacheMetaData clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QNetworkCacheMetaData clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.lastModified(), clone2.lastModified());
 	}
 
@@ -171,10 +171,10 @@ public class TestNetworkCloneable extends ApplicationInitializer {
 		QNetworkProxyQuery org = new QNetworkProxyQuery();
 		org.setPeerHostName("test.org");
 		QNetworkProxyQuery clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QNetworkProxyQuery clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.peerHostName(), "test.org");
 		assertEquals(clone.peerHostName(), clone2.peerHostName());
 	}

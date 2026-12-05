@@ -43,6 +43,10 @@ QT_WARNING_DISABLE_DEPRECATED
 #include "containeraccess_export_map.h"
 #include "containeraccess_export_list.h"
 #include "qtjambi_cast_template2.h"
+#include <QtCore/QWaitCondition>
+#include <atomic>
+#include <list>
+#include <memory>
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 #define qAsConst std::as_const
@@ -89,49 +93,765 @@ void registerTypeAlias(const std::type_info& typeId, const char *qt_name, const 
     }
 }
 
+// converters between JObjectWrapper and the given meta type
+static void registerJObjectWrapperConverters(const std::type_info& nonPointerTypeId, const QMetaType& metaType){
+    const std::type_info* _nonPointerTypeId = &nonPointerTypeId;
+    QMetaType jObjectWrapperMetaType = QMetaType::fromType<JObjectWrapper>();
+    if(!QMetaType::hasRegisteredConverterFunction(jObjectWrapperMetaType, metaType) && QByteArrayView("QRemoteObjectPendingCall")!=metaType.name()){
+        QMetaType::registerConverterFunction([metaType,_nonPointerTypeId](const void *src, void *target) -> bool {
+            const JObjectWrapper * wrapper = reinterpret_cast<const JObjectWrapper *>(src);
+            if(JniEnvironment env{200}){
+                if(wrapper->object(env)){
+                    void * ptr(nullptr);
+                    if(QtJambiAPI::convertJavaToNative(env, wrapper->object(env), &ptr, *_nonPointerTypeId)){
+                        if((metaType.flags() & QMetaType::IsPointer)){
+                            *reinterpret_cast<void**>(target) = ptr;
+                        }else {
+                            metaType.destruct(target);
+                            metaType.construct(target, ptr);
+                        }
+                        return true;
+                    }
+                    return QtJambiAPI::convertJavaToNative(env, wrapper->object(env), target, *_nonPointerTypeId);
+                }
+            }
+            return false;
+        }, jObjectWrapperMetaType, metaType);
+    }
+    if(!QMetaType::hasRegisteredConverterFunction(metaType, jObjectWrapperMetaType)){
+        QMetaType::registerConverterFunction([_nonPointerTypeId](const void *src, void *target) -> bool {
+            if(!src){
+                new (target)JObjectWrapper();
+                return true;
+            }else if(JniEnvironment env{200}){
+                try{
+                    jobject output = QtJambiAPI::convertNativeToJavaObjectAsCopy(env, src, *_nonPointerTypeId);
+                    new (target)JObjectWrapper(env, output);
+                    return true;
+                }catch(const JavaException& exn){
+                    exn.report(env);
+                }
+            }
+            return false;
+        }, metaType, jObjectWrapperMetaType);
+    }
+}
+
+// requires registryLock() to be locked for writing
+void registerTypeAliasLocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name)
+{
+    if(qt_name){
+        QByteArray _qt_name(qt_name);
+        if(!storage->qtNameTypeHash().contains(_qt_name))
+            storage->qtNameTypeHash().insert(_qt_name, &typeId);
+    }
+    if(java_name)
+        storage->javaNameTypeHash()[java_name].append(&typeId);
+}
+
+// requires registryLock() to be locked for writing
+static void registerTypeInfoLocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, EntryTypes entryTypes, bool registerJavaToQtType)
+{
+    if(!storage->typeQtNameHash().contains(unique_id(typeId))){
+        storage->typeQtNameHash().insert(unique_id(typeId), qt_name);
+    }
+    storage->qtNameTypeHash().insert(qt_name, &typeId);
+
+    if(!storage->typeJavaNameHash().contains(unique_id(typeId))){
+        storage->typeJavaNameHash().insert(unique_id(typeId), java_name);
+    }
+    if(registerJavaToQtType)
+        storage->javaNameTypeHash()[java_name].append(&typeId);
+    if(entryTypes!=EntryTypes::Unspecific)
+        storage->entryTypesHash().insert(unique_id(typeId), entryTypes);
+    if(entryTypes==EntryTypes::FunctionPointerTypeInfo
+            || entryTypes==EntryTypes::StdFunctionTypeInfo){
+        storage->qtFunctionalJavaNameHash().insert(qt_name, java_name);
+        storage->qtFunctionalQtNameHash().insert(java_name, qt_name);
+    }
+}
+
 void registerTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, EntryTypes entryTypes, bool registerJavaToQtType)
 {
     QtJambiStorage* storage = getQtJambiStorage();
+    QWriteLocker locker(storage->registryLock());
+    QtJambiPrivate::registerTypeInfoUnlocked(storage, typeId, qt_name, java_name, entryTypes, registerJavaToQtType);
+}
+
+/*
+ * Static type tables (RegistryAPI::registerModuleTypes):
+ * - The basic type information (names, entry type, size, meta object, interface ID) is registered
+ *   immediately for all types of a module under one single lock.
+ * - The details (functions, constructors, signals, shell size, deleter...) are collected
+ *   by the entry's detail loader in a TypeRegistry and committed under one single lock
+ *   as soon as one of the detail queries asks for them.
+ * - Type aliases derived from QtJambiAPI::typeName are computed on demand when a Qt name lookup fails.
+ */
+namespace{
+typedef QtJambiStorage::StaticDetailRef StaticDetailRef;
+
+// the pending tables live in QtJambiStorage (guarded by its registryLock());
+// these only synchronize waiting threads and alias resolution:
+QMutex typeAliasMutex;
+QMutex detailMutex;
+QWaitCondition& detailCondition(){
+    static QWaitCondition condition;
+    return condition;
+}
+
+EntryTypes toEntryTypes(RegistryAPI::StaticTypeKind kind){
+    switch(kind){
+    case RegistryAPI::StaticTypeKind::ObjectType: return EntryTypes::ObjectTypeInfo;
+    case RegistryAPI::StaticTypeKind::QObjectType: return EntryTypes::QObjectTypeInfo;
+    case RegistryAPI::StaticTypeKind::ValueType: return EntryTypes::ValueTypeInfo;
+    case RegistryAPI::StaticTypeKind::InterfaceType: return EntryTypes::InterfaceTypeInfo;
+    case RegistryAPI::StaticTypeKind::InterfaceValueType: return EntryTypes::InterfaceValueTypeInfo;
+    case RegistryAPI::StaticTypeKind::IteratorType: return EntryTypes::IteratorTypeInfo;
+    case RegistryAPI::StaticTypeKind::EnumType: return EntryTypes::EnumTypeInfo;
+    case RegistryAPI::StaticTypeKind::FlagsType: return EntryTypes::FlagsTypeInfo;
+    case RegistryAPI::StaticTypeKind::FunctionPointerType: return EntryTypes::FunctionPointerTypeInfo;
+    case RegistryAPI::StaticTypeKind::StdFunctionType: return EntryTypes::StdFunctionTypeInfo;
+    case RegistryAPI::StaticTypeKind::UnspecificType: return EntryTypes::Unspecific;
+    case RegistryAPI::StaticTypeKind::PrimitiveType: return EntryTypes::PrimitiveTypeInfo;
+    default: return EntryTypes::Unspecific;
+    }
+}
+}
+
+namespace RegistryAPI{
+struct TypeRegistryPrivate{
+    explicit TypeRegistryPrivate(const StaticTypeEntry& _entry) : entry(_entry), typeId(*_entry.typeId) {}
+    // ordered by alignment to avoid padding
+    const StaticTypeEntry& entry;
+    const std::type_info& typeId;
+    DestructorFn destructor = nullptr;
+    PtrDeleterFunction deleter = nullptr;
+    PtrOwnerFunction ownerFunction = nullptr;
+    const QMetaObject* customMetaObject = nullptr;
+    ParameterInfoProviderFn parameterTypeInfoProvider = nullptr;
+    QMetaMethodRenamerFn methodRenamer = nullptr;
+    QPair<size_t,size_t> shellSize;
+    QVector<FunctionInfo> functionInfos;
+    QVector<ConstructorInfo> constructorInfos;
+    QVector<SignalMetaInfo> signalMetaInfos;
+    struct AdditionalMetaType{ const std::type_info* typeId; QMetaType metaType; qHashFn hashFunction; };
+    QVector<AdditionalMetaType> additionalMetaTypes;
+    uint returnScopes = 0;
+    bool hasFunctionInfos = false;
+    bool hasConstructorInfos = false;
+    bool hasDeleter = false;
+    bool hasOwnerFunction = false;
+    bool hasShellSize = false;
+    bool hasSignalMetaInfos = false;
+
+    void load(TypeDetailLoader loader){
+        if(loader){
+            TypeRegistry registry(*this);
+            loader(registry);
+        }
+    }
+
+    // requires registryLock() to be locked for writing: the further meta types added by the detail loader
+    void commitMetaTypes(QtJambiStorage* storage){
+        for(const AdditionalMetaType& m : std::as_const(additionalMetaTypes)){
+            size_t uid = unique_id(*m.typeId);
+            int metaTypeId = m.metaType.id();
+            if(!storage->metaTypeByTypeInfos().contains(uid))
+                storage->metaTypeByTypeInfos().insert(uid, META_TYPE_ACCESS(m.metaType).iface());
+            if(!storage->typeInfoByMetaTypes().contains(metaTypeId))
+                storage->typeInfoByMetaTypes().insert(metaTypeId, m.typeId);
+            if(m.hashFunction && !storage->hashFunctionHash().contains(uid))
+                storage->hashFunctionHash().insert(uid, m.hashFunction);
+            if(QByteArrayView(storage->typeQtNameHash().value(uid, nullptr))!=QByteArrayView(m.metaType.name()))
+                registerTypeAliasLocked(storage, *m.typeId, m.metaType.name(), nullptr);
+        }
+    }
+
+    // to be called without lock: Qt converters of the further meta types
+    void registerMetaTypeConverters(){
+        for(const AdditionalMetaType& m : std::as_const(additionalMetaTypes))
+            registerJObjectWrapperConverters(*m.typeId, m.metaType);
+    }
+
+    // requires registryLock() to be locked for writing: the entry's information entered on demand
+    void commitEntry(QtJambiStorage* storage){
+        size_t uid = unique_id(typeId);
+        if(entry.size>0 && !storage->valueSizeHash().contains(uid))
+            storage->valueSizeHash().insert(uid, {entry.size, entry.alignment});
+        switch(entry.kind){
+        case StaticTypeKind::ObjectType:
+        case StaticTypeKind::QObjectType:
+        case StaticTypeKind::ValueType:
+        case StaticTypeKind::InterfaceType:
+        case StaticTypeKind::InterfaceValueType:
+        case StaticTypeKind::UnspecificType:
+            storage->typeInfoSupplierHash().insert(uid, entry.typeInfoSupplier);
+            break;
+        case StaticTypeKind::EnumType:
+            if(entry.relatedTypeId)
+                storage->enumFlagIDHash().insert(uid, entry.relatedTypeId);
+            break;
+        case StaticTypeKind::FlagsType:
+            if(entry.relatedTypeId)
+                storage->flagEnumIDHash().insert(uid, entry.relatedTypeId);
+            break;
+        case StaticTypeKind::FunctionPointerType:
+        case StaticTypeKind::StdFunctionType:
+            if(entry.functionalResolver)
+                storage->functionalResolverHash().insert(uid, entry.functionalResolver);
+            break;
+        default: break;
+        }
+        if(entry.hashFunction && !storage->hashFunctionHash().contains(uid))
+            storage->hashFunctionHash().insert(uid, entry.hashFunction);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+        if(entry.nativeInterfaceName && entry.javaName)
+            storage->nativeInterfaceMap().insert(entry.javaName, QPair<const char*, int>{entry.nativeInterfaceName, entry.nativeInterfaceRevision});
+#endif
+    }
+
+    // requires registryLock() to be locked for writing
+    void commit(QtJambiStorage* storage, const QMetaObject* metaObject){
+        size_t uid = unique_id(typeId);
+        if(hasFunctionInfos && !storage->virtualFunctionInfos().contains(uid))
+            storage->virtualFunctionInfos().insert(uid, std::move(functionInfos));
+        if(hasConstructorInfos){
+            if(!storage->constructorInfos().contains(uid))
+                storage->constructorInfos().insert(uid, std::move(constructorInfos));
+            if(!storage->destructorHash().contains(uid))
+                storage->destructorHash().insert(uid, destructor);
+        }
+        if(returnScopes>0 && !storage->returnScopes().contains(uid))
+            storage->returnScopes().insert(uid, returnScopes);
+        if(hasDeleter)
+            storage->deleterHash().insert(uid, deleter);
+        if(hasOwnerFunction)
+            storage->ownerFunctionHash().insert(uid, ownerFunction);
+        if(hasShellSize && !storage->shellSizeHash().contains(uid))
+            storage->shellSizeHash().insert(uid, shellSize);
+        if(customMetaObject)
+            storage->customMetaObject().insert(uid, customMetaObject);
+        if(metaObject){
+            storage->originalMetaObjectHash().insert(uid, metaObject);
+            storage->typeIdsByMetaObject().insert(metaObject, &typeId);
+            if(hasSignalMetaInfos && !storage->signalMetaInfos().contains(metaObject))
+                storage->signalMetaInfos().insert(metaObject, std::move(signalMetaInfos));
+            if(parameterTypeInfoProvider && !storage->parameterTypeInfoProviders().contains(metaObject))
+                storage->parameterTypeInfoProviders().insert(metaObject, parameterTypeInfoProvider);
+            if(methodRenamer)
+                storage->metaMethodRenamerFnByMetaObject().insert(metaObject, methodRenamer);
+        }
+    }
+};
+
+void TypeRegistry::setFunctionInfos(std::initializer_list<FunctionInfo> virtualFunctions){
+    if(!d.hasFunctionInfos){
+        d.hasFunctionInfos = true;
+        d.functionInfos = virtualFunctions;
+    }
+}
+
+void TypeRegistry::setConstructorInfos(DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors){
+    if(!d.hasConstructorInfos){
+        d.hasConstructorInfos = true;
+        d.constructorInfos = constructors;
+        d.destructor = destructor;
+    }
+}
+
+void TypeRegistry::setReturnScopes(uint returnScopes){
+    d.returnScopes = returnScopes;
+}
+
+void TypeRegistry::setDeleter(PtrDeleterFunction deleter){
+    d.hasDeleter = true;
+    d.deleter = deleter;
+}
+
+void TypeRegistry::setOwnerFunction(PtrOwnerFunction ownerFunction){
+    d.hasOwnerFunction = true;
+    d.ownerFunction = ownerFunction;
+}
+
+void TypeRegistry::setSizeOfShell(size_t size, size_t alignment){
+    if(!d.hasShellSize){
+        d.hasShellSize = true;
+        d.shellSize = {size, alignment};
+    }
+}
+
+void TypeRegistry::setCustomMetaObject(const QMetaObject& superTypeMetaObject){
+    d.customMetaObject = &superTypeMetaObject;
+}
+
+void TypeRegistry::setSignalMetaInfos(std::initializer_list<SignalMetaInfo> signalMetaInfos){
+    d.hasSignalMetaInfos = true;
+    d.signalMetaInfos = signalMetaInfos;
+}
+
+void TypeRegistry::setParameterInfoProvider(ParameterInfoProviderFn parameterTypeInfoProvider){
+    d.parameterTypeInfoProvider = parameterTypeInfoProvider;
+}
+
+void TypeRegistry::setMethodRenamer(QMetaMethodRenamerFn methodRenamer){
+    d.methodRenamer = methodRenamer;
+}
+
+void TypeRegistry::addMetaType(const std::type_info& typeId, const QMetaType& metaType, qHashFn hashFunction){
+    if(metaType.isValid())
+        d.additionalMetaTypes.append({&typeId, metaType, hashFunction});
+}
+} // namespace RegistryAPI
+
+namespace{
+// what a container access factory registers: analyzed without lock, entered under the registry lock
+struct ContainerAccessFactoryInfo{
+    size_t uid = 0;
+    NewContainerAccessFunction factory = nullptr;
+    enum Kind : quint8{ None, Sequential, Associative } kind = None;
+    SequentialContainerType sequentialType = SequentialContainerType::QList;
+    AssociativeContainerType associativeType = AssociativeContainerType::QHash;
+    int metaTypeId1 = 0;
+    int metaTypeId2 = 0;
+};
+}
+
+static ContainerAccessFactoryInfo analyzeContainerAccessFactory(const std::type_info& typeId, NewContainerAccessFunction factory){
+    ContainerAccessFactoryInfo info;
+    info.uid = unique_id(typeId);
+    info.factory = factory;
+    if(AbstractContainerAccess* access = factory()){
+        if(access->isList()){
+            info.kind = ContainerAccessFactoryInfo::Sequential;
+            info.sequentialType = SequentialContainerType::QList;
+            info.metaTypeId1 = static_cast<AbstractListAccess*>(access)->elementMetaType().id();
+        }else if(access->isSet()){
+            info.kind = ContainerAccessFactoryInfo::Sequential;
+            info.sequentialType = SequentialContainerType::QSet;
+            info.metaTypeId1 = static_cast<AbstractSetAccess*>(access)->elementMetaType().id();
+        }else if(access->isHash()){
+            AbstractHashAccess* ca = static_cast<AbstractHashAccess*>(access);
+            info.kind = ContainerAccessFactoryInfo::Associative;
+            info.associativeType = AssociativeContainerType::QHash;
+            info.metaTypeId1 = ca->keyMetaType().id();
+            info.metaTypeId2 = ca->valueMetaType().id();
+        }else if(access->isMap()){
+            AbstractMapAccess* ca = static_cast<AbstractMapAccess*>(access);
+            info.kind = ContainerAccessFactoryInfo::Associative;
+            info.associativeType = AssociativeContainerType::QMap;
+            info.metaTypeId1 = ca->keyMetaType().id();
+            info.metaTypeId2 = ca->valueMetaType().id();
+        }else if(access->isMultiHash()){
+            AbstractMultiHashAccess* ca = static_cast<AbstractMultiHashAccess*>(access);
+            info.kind = ContainerAccessFactoryInfo::Associative;
+            info.associativeType = AssociativeContainerType::QMultiHash;
+            info.metaTypeId1 = ca->keyMetaType().id();
+            info.metaTypeId2 = ca->valueMetaType().id();
+        }else if(access->isMultiMap()){
+            AbstractMultiMapAccess* ca = static_cast<AbstractMultiMapAccess*>(access);
+            info.kind = ContainerAccessFactoryInfo::Associative;
+            info.associativeType = AssociativeContainerType::QMultiMap;
+            info.metaTypeId1 = ca->keyMetaType().id();
+            info.metaTypeId2 = ca->valueMetaType().id();
+        }
+        access->dispose();
+    }
+    return info;
+}
+
+// requires registryLock() to be locked for writing
+static void insertContainerAccessFactoryLocked(QtJambiStorage* storage, const ContainerAccessFactoryInfo& info){
+    if(!storage->containerAccessFactories().contains(info.uid))
+        storage->containerAccessFactories().insert(info.uid, info.factory);
+    switch(info.kind){
+    case ContainerAccessFactoryInfo::Sequential:
+        if(!storage->sequentialContainerAccessFactoryByMetaTypes().contains(info.metaTypeId1))
+            storage->sequentialContainerAccessFactoryByMetaTypes()[info.metaTypeId1][info.sequentialType] = info.factory;
+        break;
+    case ContainerAccessFactoryInfo::Associative:{
+        QPair<int,int> pair{info.metaTypeId1, info.metaTypeId2};
+        if(!storage->associativeContainerAccessFactoryByMetaTypes().contains(pair))
+            storage->associativeContainerAccessFactoryByMetaTypes()[pair][info.associativeType] = info.factory;
+        break;
+    }
+    default: break;
+    }
+}
+
+// whether the entry has information entered on demand (see TypeRegistryPrivate::commitEntry)
+static bool hasDeferredStaticInfo(const RegistryAPI::StaticTypeEntry& e){
+    using namespace RegistryAPI;
+    return e.size>0
+            || e.typeInfoSupplier
+            || e.hashFunction
+            || e.functionalResolver
+            || e.nativeInterfaceName
+            || (e.relatedTypeId && (e.kind==StaticTypeKind::EnumType || e.kind==StaticTypeKind::FlagsType));
+}
+
+// functionals: a copy of Qt's meta type interface with the entry's Qt name, created for each entry
+// since different functionals may share the same C++ type (e.g. two typedefs of the same std::function)
+static QMetaType renamedMetaType(const QMetaType& metaType, const char* qtName){
+    const QtPrivate::QMetaTypeInterface *iface = META_TYPE_ACCESS(metaType).iface();
+    QtPrivate::QMetaTypeInterface* metaTypeInterface = new QtPrivate::QMetaTypeInterface{
+        iface->revision,
+        iface->alignment,
+        iface->size,
+        iface->flags,
+        0,
+        iface->metaObjectFn,
+        qtName,
+        iface->defaultCtr,
+        iface->copyCtr,
+        iface->moveCtr,
+        iface->dtor,
+        iface->equals,
+        iface->lessThan,
+        iface->debugStream,
+        iface->dataStreamOut,
+        iface->dataStreamIn,
+        iface->legacyRegisterOp
+    };
+    return QMetaType(metaTypeInterface);
+}
+
+static void collectStaticTypeEntries(QVarLengthArray<const RegistryAPI::StaticTypeEntry*,256>& result, const RegistryAPI::StaticTypeEntry* const* entries, size_t count){
+    for(size_t i=0; i<count; ++i){
+        if(const RegistryAPI::StaticTypeEntry* e = entries[i]){
+            result.append(e);
+            if(e->nestedEntries && e->nestedCount>0)
+                collectStaticTypeEntries(result, e->nestedEntries, e->nestedCount);
+        }
+    }
+}
+
+void RegistryAPI::registerModuleTypes(const char* moduleName, const StaticTypeEntry* const* topLevelEntries, size_t topLevelCount)
+{
+    Q_UNUSED(moduleName)
+    if(!topLevelEntries || topLevelCount==0)
+        return;
+    // the entries including the nested ones (e.g. enums)
+    QVarLengthArray<const StaticTypeEntry*,256> entries;
+    collectStaticTypeEntries(entries, topLevelEntries, topLevelCount);
+    const size_t count = size_t(entries.size());
+    if(count==0)
+        return;
+    QtJambiStorage* storage = getQtJambiStorage();
+    std::unique_ptr<std::atomic<quint8>[]> states(new std::atomic<quint8>[count]());
+    QVarLengthArray<const QMetaObject*,256> metaObjects(qsizetype(count), nullptr);
+    QVarLengthArray<QMetaType,256> metaTypes;
+    // functionals: Qt's meta type, if the registered one renames it
+    QVarLengthArray<QPair<QMetaType,QMetaType>,16> nativeMetaTypes;
+    metaTypes.resize(qsizetype(count));
+    // everything requiring calls into Qt or other modules is done without lock:
+    for(size_t i=0; i<count; ++i){
+        const StaticTypeEntry* e = entries[qsizetype(i)];
+        if(e->metaObject && (e->kind==StaticTypeKind::NamespaceType || (e->kind!=StaticTypeKind::None && e->typeId)))
+            metaObjects[qsizetype(i)] = e->metaObject(nullptr);
+        if(e->kind==StaticTypeKind::None || !e->typeId)
+            continue;
+        if(e->metaType){
+            QMetaType metaType = e->metaType(*e);
+            metaType.id(); // registers the meta type in Qt
+            if(metaType.isValid()
+                    && (e->kind==StaticTypeKind::FunctionPointerType || e->kind==StaticTypeKind::StdFunctionType)
+                    && QByteArrayView(metaType.name())!=QByteArrayView(e->qtName)){
+                // the functional is registered with its own name, Qt's meta type maps to it
+                QMetaType nativeMetaType = metaType;
+                metaType = renamedMetaType(nativeMetaType, e->qtName);
+                nativeMetaTypes.append({nativeMetaType, metaType});
+            }
+            const bool isEnumOrFlags = e->kind==StaticTypeKind::EnumType || e->kind==StaticTypeKind::FlagsType;
+            if(metaType.isValid() && isEnumOrFlags && QByteArrayView(metaType.name())==QByteArrayView(e->qtName)){
+                // enum or flags without meta object (metaTypeWithoutMetaObjectOf): a meta type of that name might already be registered
+                QMetaType existing = QMetaType::fromName(e->qtName);
+                if(existing.isValid() && existing!=metaType)
+                    metaType = existing;
+            }
+            if(metaType.isValid()){
+                if(isEnumOrFlags || e->kind==StaticTypeKind::UnspecificType || e->kind==StaticTypeKind::PrimitiveType){
+                    // enums and flags are additionally known by their Qt name and alias (classes register their name themselves)
+                    if(QByteArrayView(metaType.name())!=QByteArrayView(e->qtName))
+                        QMetaType::registerNormalizedTypedef(e->qtName, metaType);
+                    if(e->qtNameAlias && QByteArrayView(metaType.name())!=QByteArrayView(e->qtNameAlias)
+                            && QByteArrayView(e->qtName)!=QByteArrayView(e->qtNameAlias))
+                        QMetaType::registerNormalizedTypedef(e->qtNameAlias, metaType);
+                }
+            }
+            metaTypes[qsizetype(i)] = metaType;
+        }
+    }
+    // polymorphy handlers and interface offsets are prepared without lock
+    QVarLengthArray<QPair<size_t,QExplicitlySharedDataPointer<const PolymorphicIdHandler>>,64> polymorphicIds;
+    QVarLengthArray<QPair<size_t,const std::type_info*>,64> polymorphicBases;
+    QVarLengthArray<const std::type_info*,64> polymorphicBaseTypes;
+    struct InterfaceOffset{ size_t uid; size_t interfaceUid; const std::type_info* interfaceTypeId; int offset; };
+    QVarLengthArray<InterfaceOffset,64> interfaceOffsets;
+    QVarLengthArray<ContainerAccessFactoryInfo,8> containerAccessFactories;
+    for(size_t i=0; i<count; ++i){
+        const StaticTypeEntry* e = entries[qsizetype(i)];
+        if(e->kind==StaticTypeKind::None || !e->typeId)
+            continue;
+        for(size_t j=0; j<e->polymorphyHandlerCount; ++j){
+            const StaticPolymorphyHandler& h = e->polymorphyHandlers[j];
+            if(h.handler && h.otherTypeId){
+                const std::type_info* baseTypeId = h.kind==StaticPolymorphyHandler::BaseConverter ? h.otherTypeId : e->typeId;
+                const std::type_info* targetTypeId = h.kind==StaticPolymorphyHandler::BaseConverter ? e->typeId : h.otherTypeId;
+                polymorphicIds.append({unique_id(*baseTypeId), QExplicitlySharedDataPointer<const PolymorphicIdHandler>(new PolymorphicIdHandler(*targetTypeId, h.handler))});
+                polymorphicBases.append({unique_id(*targetTypeId), baseTypeId});
+                if(!polymorphicBaseTypes.contains(baseTypeId))
+                    polymorphicBaseTypes.append(baseTypeId);
+            }
+        }
+        if(e->containerAccessFactory)
+            containerAccessFactories.append(analyzeContainerAccessFactory(*e->typeId, e->containerAccessFactory));
+        for(size_t j=0; j<e->interfaceOffsetCount; ++j){
+            const StaticInterfaceOffset& o = e->interfaceOffsets[j];
+            if(o.interfaceTypeId && o.offset){
+                int offset = o.offset();
+                if(offset!=0)
+                    interfaceOffsets.append({unique_id(*e->typeId), unique_id(*o.interfaceTypeId), o.interfaceTypeId, offset});
+            }
+        }
+    }
+    // type entries of polymorphic base types removed below, destroyed after unlocking
+    QVarLengthArray<QMap<QByteArray,QtJambiTypeEntryPtr>,4> removedTypeEntries;
+    bool hasAliases = false;
     {
         QWriteLocker locker(storage->registryLock());
-        if(!storage->typeQtNameHash().contains(unique_id(typeId))){
-            storage->typeQtNameHash().insert(unique_id(typeId), qt_name);
+        if(!polymorphicBaseTypes.isEmpty()){
+            // type entries of polymorphic base types might already exist (e.g. QObject from another module)
+            // and need to be recreated with the new polymorphy handlers.
+            // typeEntries() is guarded by storage->lock(): lock order registryLock() -> lock()
+            QWriteLocker typeEntryLocker(storage->lock());
+            for(const std::type_info* baseTypeId : polymorphicBaseTypes){
+                QMap<QByteArray,QtJambiTypeEntryPtr> removed = storage->typeEntries().take(unique_id(*baseTypeId));
+                if(!removed.isEmpty())
+                    removedTypeEntries.append(std::move(removed));
+            }
         }
-        storage->qtNameTypeHash().insert(qt_name, &typeId);
+        for(const auto& p : polymorphicIds)
+            storage->polymorphicIDs().insert(p.first, p.second);
+        for(const auto& p : polymorphicBases)
+            storage->polymorphicBasesHash().insert(p.first, p.second);
+        for(const ContainerAccessFactoryInfo& info : containerAccessFactories)
+            insertContainerAccessFactoryLocked(storage, info);
+        for(const InterfaceOffset& o : interfaceOffsets){
+            storage->offsetHash()[o.uid].insert(o.interfaceUid, o.offset);
+            storage->offsetHash()[o.interfaceUid].insert(o.uid, -o.offset);
+            storage->interfacesHash()[o.uid] << o.interfaceTypeId;
+        }
+        storage->pendingDetailsByUid().reserve(storage->pendingDetailsByUid().size() + qsizetype(count));
+        for(size_t i=0; i<count; ++i){
+            const StaticTypeEntry* e = entries[qsizetype(i)];
+            if(e->kind==StaticTypeKind::NamespaceType){
+                if(!storage->javaNamespaceQtNameHash().contains(e->javaName))
+                    storage->javaNamespaceQtNameHash().insert(e->javaName, e->qtName);
+                if(!storage->qtNamespaceJavaNameHash().contains(e->qtName))
+                    storage->qtNamespaceJavaNameHash().insert(e->qtName, e->javaName);
+                if(const QMetaObject* metaObject = metaObjects[qsizetype(i)]){
+                    if(!storage->namespaceMetaObjectHash().contains(e->javaName))
+                        storage->namespaceMetaObjectHash().insert(e->javaName, metaObject);
+                }
+                continue;
+            }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+            if((e->flags & StaticTypeEntry::IsNativeInterface) && !e->typeId && e->javaName){
+                // native interface whose preprocessor condition does not hold: known by its Java name only
+                storage->nativeInterfaceMap().insert(e->javaName, QPair<const char*, int>{e->nativeInterfaceName, e->nativeInterfaceRevision});
+            }
+#endif
+            if(e->kind==StaticTypeKind::Supplement && e->typeId){
+                // a supplement's meta type and hash function (its container access factory is entered separately)
+                size_t uid = unique_id(*e->typeId);
+                const QMetaType& metaType = metaTypes[qsizetype(i)];
+                if(metaType.isValid()){
+                    if(!storage->metaTypeByTypeInfos().contains(uid))
+                        storage->metaTypeByTypeInfos().insert(uid, META_TYPE_ACCESS(metaType).iface());
+                    if(!storage->typeInfoByMetaTypes().contains(metaType.id()))
+                        storage->typeInfoByMetaTypes().insert(metaType.id(), e->typeId);
+                    if(QByteArrayView(storage->typeQtNameHash().value(uid, nullptr))!=QByteArrayView(metaType.name()))
+                        registerTypeAliasLocked(storage, *e->typeId, metaType.name(), nullptr);
+                }
+                if(e->hashFunction && !storage->hashFunctionHash().contains(uid))
+                    storage->hashFunctionHash().insert(uid, e->hashFunction);
+                continue;
+            }
+            if(e->kind==StaticTypeKind::None || !e->typeId)
+                continue;
+            const std::type_info& typeId = *e->typeId;
+            size_t uid = unique_id(typeId);
+            switch(e->kind){
+            case StaticTypeKind::IteratorType:
+                if(e->relatedTypeId)
+                    storage->containersIteratorJavaNames()[unique_id(*e->relatedTypeId)][uid] = QPair<const char*,const char*>{e->qtName, e->javaName};
+                break;
+            case StaticTypeKind::FlagsType:
+                if(e->qtNameAlias && QByteArrayView(e->qtName)!=QByteArrayView(e->qtNameAlias))
+                    storage->qtNameTypeHash().insert(e->qtNameAlias, &typeId);
+                break;
+            default: break;
+            }
+            registerTypeInfoLocked(storage, typeId, e->qtName, e->javaName, toEntryTypes(e->kind), true);
+            if(e->interfaceIID){ // interfaces and classes with qobject_interface_iid (e.g. plugins)
+                storage->iidTypeHash().insert(e->interfaceIID, &typeId);
+                storage->javaClassIIDHash().insert(e->javaName, e->interfaceIID);
+            }
+            const bool isFunctionalEntry = e->kind==StaticTypeKind::FunctionPointerType || e->kind==StaticTypeKind::StdFunctionType;
+            const QMetaType& metaType = metaTypes[qsizetype(i)];
+            if(metaType.isValid()){
+                if(!storage->metaTypeByTypeInfos().contains(uid))
+                    storage->metaTypeByTypeInfos().insert(uid, META_TYPE_ACCESS(metaType).iface());
+                if(!storage->typeInfoByMetaTypes().contains(metaType.id()))
+                    storage->typeInfoByMetaTypes().insert(metaType.id(), &typeId);
+                if(QByteArrayView(metaType.name())!=QByteArrayView(e->qtName))
+                    registerTypeAliasLocked(storage, *e->typeId, metaType.name(), nullptr);
+            }
+            if(isFunctionalEntry){
+                if(metaType.isValid()){
+                    storage->javaNameByMetaTypes().insert(metaType.id(), e->javaName);
+                    storage->metaTypesByJavaTypeNames().insert(e->javaName, metaType.iface());
+                }
+            }
+            const QMetaObject* metaObject = metaObjects[qsizetype(i)];
+            if(metaObject){
+                storage->originalMetaObjectHash().insert(uid, metaObject);
+                storage->typeIdsByMetaObject().insert(metaObject, &typeId);
+                if(e->flags & StaticTypeEntry::IsValueOwner)
+                    storage->valueOwners().insert(metaObject);
+            }
+            // size, type info supplier, hash function, enum/flags relation, functional resolver and native interface
+            // are only needed when the type is used: they are entered together with the details on demand
+            if(e->loadDetails || hasDeferredStaticInfo(*e)){
+                StaticDetailRef ref{e, &states[i]};
+                storage->pendingDetailsByUid().insert(uid, ref);
+                if(metaObject)
+                    storage->pendingDetailsByMetaObject().insert(metaObject, ref);
+            }
+            storage->pendingTypeAliases().append(e);
+            hasAliases = true;
+        }
+        for(const auto& p : nativeMetaTypes)
+            storage->metaTypeByNativeMetaType().insert(p.first, p.second);
+        if(hasAliases)
+            storage->hasPendingTypeAliases().store(true, std::memory_order_release);
+        storage->staticDetailStates().push_back(std::move(states));
+    }
+    removedTypeEntries.clear(); // destroys the removed type entries without lock
+    for(size_t i=0; i<count; ++i){
+        const QMetaType& metaType = metaTypes[qsizetype(i)];
+        if(metaType.isValid()){
+            const StaticTypeEntry* e = entries[qsizetype(i)];
+            registerJObjectWrapperConverters(*e->typeId, metaType);
+        }
+        if(entries[qsizetype(i)]->initialize)
+            entries[qsizetype(i)]->initialize();
+    }
+}
 
-        if(!storage->typeJavaNameHash().contains(unique_id(typeId))){
-            storage->typeJavaNameHash().insert(unique_id(typeId), java_name);
-        }
-        if(registerJavaToQtType)
-            storage->javaNameTypeHash()[java_name].append(&typeId);
-        if(entryTypes!=EntryTypes::Unspecific)
-            storage->entryTypesHash().insert(unique_id(typeId), entryTypes);
-        if(entryTypes==EntryTypes::FunctionPointerTypeInfo
-                || entryTypes==EntryTypes::StdFunctionTypeInfo){
-            storage->qtFunctionalJavaNameHash().insert(qt_name, java_name);
-            storage->qtFunctionalQtNameHash().insert(java_name, qt_name);
+static void loadStaticDetails(QtJambiStorage* storage, const StaticDetailRef& ref){
+    std::atomic<quint8>& state = *ref.state;
+    for(;;){
+        quint8 current = state.load(std::memory_order_acquire);
+        if(current==2)
+            return;
+        quint8 expected = 0;
+        if(current==0 && state.compare_exchange_strong(expected, 1, std::memory_order_acq_rel)){
+            try{
+                RegistryAPI::TypeRegistryPrivate data(*ref.entry);
+                data.load(ref.entry->loadDetails);
+                const QMetaObject* metaObject = ref.entry->metaObject ? ref.entry->metaObject(nullptr) : nullptr;
+                {
+                    QWriteLocker locker(storage->registryLock());
+                    data.commitEntry(storage);
+                    data.commitMetaTypes(storage);
+                    data.commit(storage, metaObject);
+                    storage->pendingDetailsByUid().remove(unique_id(*ref.entry->typeId));
+                    if(metaObject)
+                        storage->pendingDetailsByMetaObject().remove(metaObject);
+                }
+                data.registerMetaTypeConverters();
+            }catch(...){
+                QMutexLocker locker(&detailMutex);
+                state.store(0, std::memory_order_release);
+                detailCondition().wakeAll();
+                throw;
+            }
+            QMutexLocker locker(&detailMutex);
+            state.store(2, std::memory_order_release);
+            detailCondition().wakeAll();
+            return;
+        }else{
+            // another thread is currently loading the details
+            QMutexLocker locker(&detailMutex);
+            while(state.load(std::memory_order_acquire)==1)
+                detailCondition().wait(&detailMutex);
         }
     }
-    QByteArray type_name = QtJambiAPI::typeName(typeId);
-    if(type_name!=QByteArray(qt_name)){
-        registerTypeAlias(typeId, type_name, nullptr);
+}
+
+// to be called with a locked QReadLocker; temporarily unlocks it to load pending details
+static void ensureStaticDetails(QtJambiStorage* storage, QReadLocker& locker, size_t uid){
+    const QHash<size_t, StaticDetailRef>& pending = storage->pendingDetailsByUid();
+    if(pending.isEmpty())
+        return;
+    auto iter = pending.constFind(uid);
+    if(iter==pending.constEnd())
+        return;
+    StaticDetailRef ref = *iter;
+    locker.unlock();
+    loadStaticDetails(storage, ref);
+    locker.relock();
+}
+
+static void ensureStaticDetails(QtJambiStorage* storage, QReadLocker& locker, const QMetaObject* metaObject){
+    const QHash<const QMetaObject*, StaticDetailRef>& pending = storage->pendingDetailsByMetaObject();
+    if(pending.isEmpty())
+        return;
+    auto iter = pending.constFind(metaObject);
+    if(iter==pending.constEnd())
+        return;
+    StaticDetailRef ref = *iter;
+    locker.unlock();
+    loadStaticDetails(storage, ref);
+    locker.relock();
+}
+
+static void resolvePendingTypeAliases(QtJambiStorage* storage){
+    if(!storage->hasPendingTypeAliases().load(std::memory_order_acquire))
+        return;
+    QMutexLocker aliasLocker(&typeAliasMutex);
+    QVector<const RegistryAPI::StaticTypeEntry*> entries;
+    {
+        QWriteLocker locker(storage->registryLock());
+        entries.swap(storage->pendingTypeAliases());
     }
+    QList<QPair<QByteArray,const std::type_info*>> aliases;
+    for(const RegistryAPI::StaticTypeEntry* e : std::as_const(entries)){
+        QByteArray type_name = QtJambiAPI::typeName(*e->typeId);
+        if(type_name!=QByteArrayView(e->qtName))
+            aliases.append({type_name, e->typeId});
+    }
+    QWriteLocker locker(storage->registryLock());
+    for(const QPair<QByteArray,const std::type_info*>& alias : std::as_const(aliases)){
+        if(!storage->qtNameTypeHash().contains(alias.first))
+            storage->qtNameTypeHash().insert(alias.first, alias.second);
+    }
+    storage->hasPendingTypeAliases().store(!storage->pendingTypeAliases().isEmpty(), std::memory_order_release);
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
-void RegistryAPI::registerNativeInterface(const char* className, QPair<const char*, int>&& nameAndRevision){
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->nativeInterfaceMap().insert(className, std::move(nameAndRevision));
-    }
-}
-
 bool registeredNativeInterface(JNIEnv* env, jclass cls, QPair<const char*, int>& nameAndRevision){
-    const QtJambiStorage* storage = getQtJambiStorage();
+    QtJambiStorage* storage = getQtJambiStorage();
     {
         QByteArray className = QtJambiAPI::getClassNameJNI(env, cls);
         QReadLocker locker(storage->registryLock());
+        if(!storage->nativeInterfaceMap().contains(className)){
+            // the native interface information of static type entries is entered on demand
+            const QList<const std::type_info*> typeIds = storage->javaNameTypeHash().value(className);
+            for(const std::type_info* typeId : typeIds)
+                ensureStaticDetails(storage, locker, unique_id(*typeId));
+        }
         if(storage->nativeInterfaceMap().contains(className)){
             nameAndRevision = storage->nativeInterfaceMap().value(className);
             return true;
@@ -154,17 +874,6 @@ CoreAPI::NITypeInfo CoreAPI::getNativeInterfaceInfo(JNIEnv * env, jclass cls){
     return info;
 }
 #endif
-
-void RegistryAPI::registerInterfaceTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const char *interface_iid)
-{
-    registerTypeInfo(typeId, qt_name, java_name, EntryTypes::InterfaceTypeInfo);
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->iidTypeHash().insert(interface_iid, &typeId);
-        storage->javaClassIIDHash().insert(java_name, interface_iid);
-    }
-}
 
 void RegistryAPI::registerIID(const std::type_info& typeId, const char *interface_iid)
 {
@@ -218,71 +927,9 @@ const char * RegistryAPI::registerInterfaceID(JNIEnv* env, jclass cls)
     }
 }
 
-void RegistryAPI::registerInterfaceValueTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const char *interface_iid)
-{
-    registerTypeInfo(typeId, qt_name, java_name, EntryTypes::InterfaceValueTypeInfo);
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->iidTypeHash().insert(interface_iid, &typeId);
-        storage->javaClassIIDHash().insert(java_name, interface_iid);
-    }
-}
-
-void RegistryAPI::registerFunctionalTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, bool isFunctionPointer, QMetaType&& metaType, QMetaType&& nativeMetaType,
-                                             size_t size, size_t alignment, size_t sizeOfShell, size_t alignmentOfShell, FunctionalResolver resolver, uint returnScopes,
-                                             RegistryAPI::DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors,
-                                             PtrDeleterFunction deleter, std::initializer_list<FunctionInfo> virtualFunctions)
-{
-    registerTypeInfo(typeId, qt_name, java_name, isFunctionPointer ? EntryTypes::FunctionPointerTypeInfo : EntryTypes::StdFunctionTypeInfo);
-    registerSizeOfType(typeId, size, alignment);
-    registerMetaType(typeId, metaType);
-    int metaTypeId = metaType.id();
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->javaNameByMetaTypes().insert(metaTypeId, java_name);
-        storage->metaTypesByJavaTypeNames().insert(java_name, metaType.iface());
-    }
-    if(sizeOfShell>0)
-        registerSizeOfShell(typeId, sizeOfShell, alignmentOfShell);
-    if(resolver)
-        registerFunctionalResolver(typeId, resolver);
-    if(destructor || constructors.size()>0)
-        registerConstructorInfos(typeId, returnScopes, destructor, constructors);
-    if(deleter)
-        registerDeleter(typeId, deleter);
-    if(virtualFunctions.size()>0)
-        registerFunctionInfos(typeId, virtualFunctions);
-    if(nativeMetaType.isValid()){
-        QWriteLocker locker(storage->registryLock());
-        storage->metaTypeByNativeMetaType().insert(std::move(nativeMetaType), std::move(metaType));
-    }
-}
-
-void RegistryAPI::registerQObjectTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
-{
-    registerTypeInfo(typeId, qt_name, java_name, EntryTypes::QObjectTypeInfo);
-}
-
-void RegistryAPI::registerObjectTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
-{
-    registerTypeInfo(typeId, qt_name, java_name, EntryTypes::ObjectTypeInfo);
-}
-
-void RegistryAPI::registerValueTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
+void QtJambiPrivate::registerValueTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
 {
     registerTypeInfo(typeId, qt_name, java_name, EntryTypes::ValueTypeInfo);
-}
-
-void RegistryAPI::registerIteratorTypeInfo(const std::type_info& containerTypeId, const std::type_info& iteratorTypeId, const char *qt_name, const char *java_name)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->containersIteratorJavaNames()[unique_id(containerTypeId)][unique_id(iteratorTypeId)] = QPair<const char*,const char*>{qt_name,java_name};
-    }
-    registerTypeInfo(iteratorTypeId, qt_name, java_name, EntryTypes::IteratorTypeInfo);
 }
 
 QPair<const char*,const char*> iteratorJavaType(const std::type_info& containerTypeId, const std::type_info& iteratorTypeId)
@@ -294,128 +941,33 @@ QPair<const char*,const char*> iteratorJavaType(const std::type_info& containerT
     }
 }
 
-void RegistryAPI::registerEnumTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
+void QtJambiPrivate::registerEnumTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
 {
     registerTypeInfo(typeId, qt_name, java_name, EntryTypes::EnumTypeInfo);
 }
 
-void RegistryAPI::registerEnumTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const std::type_info& flagsTypeId, const char *flags_qt_name, const char *flags_qt_name_alias, const char *flags_java_name)
+void QtJambiPrivate::registerEnumTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const std::type_info& flagsTypeId, const char *flags_qt_name, const char *flags_qt_name_alias, const char *flags_java_name)
 {
-    registerTypeInfo(typeId, qt_name, java_name, EntryTypes::EnumTypeInfo);
-    registerTypeInfo(flagsTypeId, flags_qt_name, flags_java_name, EntryTypes::FlagsTypeInfo);
     QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        if(QLatin1String(flags_qt_name)!=QLatin1String(flags_qt_name_alias))
-            storage->qtNameTypeHash().insert(flags_qt_name_alias, &flagsTypeId);
-        storage->flagEnumIDHash().insert(unique_id(flagsTypeId), &typeId);
-        storage->enumFlagIDHash().insert(unique_id(typeId), &flagsTypeId);
-    }
+    QWriteLocker locker(storage->registryLock());
+    registerEnumTypeInfoUnlocked(storage, typeId, qt_name, java_name, flagsTypeId, flags_qt_name, flags_qt_name_alias, flags_java_name);
 }
 
-void RegistryAPI::registerUnspecificTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
+void QtJambiPrivate::registerUnspecificTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
 {
     registerTypeInfo(typeId, qt_name, java_name, EntryTypes::Unspecific);
 }
 
-void RegistryAPI::registerPrimitiveTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
+void QtJambiPrivate::registerPrimitiveTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name)
 {
     registerTypeInfo(typeId, qt_name, java_name, EntryTypes::PrimitiveTypeInfo);
 }
 
 void registerContainerTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const char *java_interface)
 {
-    registerTypeInfo(typeId, qt_name, java_name, EntryTypes::Unspecific);
     QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        if(!storage->typeJavaInterfaceHash().contains(unique_id(typeId))){
-            storage->typeJavaInterfaceHash().insert(unique_id(typeId), java_interface);
-        }
-    }
-}
-
-void RegistryAPI::registerNamespaceTypeInfo(const char *qt_name, const char *java_name, const QMetaObject* namespaceMetaObject){
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        if(!storage->javaNamespaceQtNameHash().contains(java_name)){
-            storage->javaNamespaceQtNameHash().insert(java_name, qt_name);
-        }
-        if(!storage->qtNamespaceJavaNameHash().contains(qt_name)){
-            storage->qtNamespaceJavaNameHash().insert(qt_name, java_name);
-        }
-        if(namespaceMetaObject && !storage->namespaceMetaObjectHash().contains(java_name)){
-            storage->namespaceMetaObjectHash().insert(java_name, namespaceMetaObject);
-        }
-    }
-}
-
-void RegistryAPI::registerContainerAccessFactory(const std::type_info& typeId, NewContainerAccessFunction factory){
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        {
-            if(!storage->containerAccessFactories().contains(unique_id(typeId))){
-                storage->containerAccessFactories().insert(unique_id(typeId), factory);
-            }
-        }
-        if(AbstractContainerAccess* access = factory()){
-            if(access->isList()){
-                AbstractListAccess* ca = static_cast<AbstractListAccess*>(access);
-                const QMetaType& mid = ca->elementMetaType();
-                int metaTypeId = mid.id();
-                QWriteLocker locker(storage->registryLock());
-                if(!storage->sequentialContainerAccessFactoryByMetaTypes().contains(metaTypeId)){
-                    storage->sequentialContainerAccessFactoryByMetaTypes()[metaTypeId][SequentialContainerType::QList] = factory;
-                }
-            }else if(access->isSet()){
-                AbstractSetAccess* ca = static_cast<AbstractSetAccess*>(access);
-                const QMetaType& mid = ca->elementMetaType();
-                int metaTypeId = mid.id();
-                QWriteLocker locker(storage->registryLock());
-                if(!storage->sequentialContainerAccessFactoryByMetaTypes().contains(metaTypeId)){
-                    storage->sequentialContainerAccessFactoryByMetaTypes()[metaTypeId][SequentialContainerType::QSet] = factory;
-                }
-            }else if(access->isHash()){
-                AbstractHashAccess* ca = static_cast<AbstractHashAccess*>(access);
-                const QMetaType& kid = ca->keyMetaType();
-                const QMetaType& vid = ca->valueMetaType();
-                QPair<int,int> pair{kid.id(),vid.id()};
-                QWriteLocker locker(storage->registryLock());
-                if(!storage->associativeContainerAccessFactoryByMetaTypes().contains(pair)){
-                    storage->associativeContainerAccessFactoryByMetaTypes()[pair][AssociativeContainerType::QHash] = factory;
-                }
-            }else if(access->isMap()){
-                AbstractMapAccess* ca = static_cast<AbstractMapAccess*>(access);
-                const QMetaType& kid = ca->keyMetaType();
-                const QMetaType& vid = ca->valueMetaType();
-                QPair<int,int> pair{kid.id(),vid.id()};
-                QWriteLocker locker(storage->registryLock());
-                if(!storage->associativeContainerAccessFactoryByMetaTypes().contains(pair)){
-                    storage->associativeContainerAccessFactoryByMetaTypes()[pair][AssociativeContainerType::QMap] = factory;
-                }
-            }else if(access->isMultiHash()){
-                AbstractMultiHashAccess* ca = static_cast<AbstractMultiHashAccess*>(access);
-                const QMetaType& kid = ca->keyMetaType();
-                const QMetaType& vid = ca->valueMetaType();
-                QPair<int,int> pair{kid.id(),vid.id()};
-                QWriteLocker locker(storage->registryLock());
-                if(!storage->associativeContainerAccessFactoryByMetaTypes().contains(pair)){
-                    storage->associativeContainerAccessFactoryByMetaTypes()[pair][AssociativeContainerType::QMultiHash] = factory;
-                }
-            }else if(access->isMultiMap()){
-                AbstractMultiMapAccess* ca = static_cast<AbstractMultiMapAccess*>(access);
-                const QMetaType& kid = ca->keyMetaType();
-                const QMetaType& vid = ca->valueMetaType();
-                QPair<int,int> pair{kid.id(),vid.id()};
-                QWriteLocker locker(storage->registryLock());
-                if(!storage->associativeContainerAccessFactoryByMetaTypes().contains(pair)){
-                    storage->associativeContainerAccessFactoryByMetaTypes()[pair][AssociativeContainerType::QMultiMap] = factory;
-                }
-            }
-            access->dispose();
-        }
-    }
+    QWriteLocker locker(storage->registryLock());
+    QtJambiPrivate::registerContainerTypeInfoUnlocked(storage, typeId, qt_name, java_name, java_interface);
 }
 
 std::function<AbstractContainerAccess*()> getContainerAccessFactory(SequentialContainerType containerType, const QMetaType& type){
@@ -633,19 +1185,33 @@ bool isQtNameNamespace(const QByteArray& qt_name){
 const std::type_info* getTypeByQtName(const QByteArray& qt_name)
 {
     QtJambiStorage* storage = getQtJambiStorage();
+    const std::type_info* result;
     {
         QReadLocker locker(storage->registryLock());
-        return storage->qtNameTypeHash().value(qt_name, nullptr);
+        result = storage->qtNameTypeHash().value(qt_name, nullptr);
     }
+    if(!result && storage->hasPendingTypeAliases().load(std::memory_order_acquire)){
+        resolvePendingTypeAliases(storage);
+        QReadLocker locker(storage->registryLock());
+        result = storage->qtNameTypeHash().value(qt_name, nullptr);
+    }
+    return result;
 }
 
 const std::type_info* getTypeByQtName(QByteArrayView qt_name)
 {
     QtJambiStorage* storage = getQtJambiStorage();
+    const std::type_info* result;
     {
         QReadLocker locker(storage->registryLock());
-        return storage->qtNameTypeHash().value(qt_name, nullptr);
+        result = storage->qtNameTypeHash().value(qt_name, nullptr);
     }
+    if(!result && storage->hasPendingTypeAliases().load(std::memory_order_acquire)){
+        resolvePendingTypeAliases(storage);
+        QReadLocker locker(storage->registryLock());
+        result = storage->qtNameTypeHash().value(qt_name, nullptr);
+    }
+    return result;
 }
 
 const char * getQtName(const std::type_info& typeId)
@@ -677,6 +1243,36 @@ const char * getJavaInterfaceName(const std::type_info& typeId)
     }
 }
 
+// types without converters to and from JObjectWrapper (they have their own conversion)
+static bool needsJObjectWrapperConverters(const std::type_info& nonPointerTypeId){
+    return typeid_not_equals(nonPointerTypeId, typeid(JObjectWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(QString))
+            && typeid_not_equals(nonPointerTypeId, typeid(QStringView))
+            && typeid_not_equals(nonPointerTypeId, typeid(qint8))
+            && typeid_not_equals(nonPointerTypeId, typeid(qint16))
+            && typeid_not_equals(nonPointerTypeId, typeid(qint32))
+            && typeid_not_equals(nonPointerTypeId, typeid(qint64))
+            && typeid_not_equals(nonPointerTypeId, typeid(quint8))
+            && typeid_not_equals(nonPointerTypeId, typeid(quint16))
+            && typeid_not_equals(nonPointerTypeId, typeid(quint32))
+            && typeid_not_equals(nonPointerTypeId, typeid(quint64))
+            && typeid_not_equals(nonPointerTypeId, typeid(bool))
+            && typeid_not_equals(nonPointerTypeId, typeid(wchar_t))
+            && typeid_not_equals(nonPointerTypeId, typeid(QVariant))
+            && typeid_not_equals(nonPointerTypeId, typeid(JObjectArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JIntArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JLongArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JShortArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JByteArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JBooleanArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JCharArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JDoubleArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JFloatArrayWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JCollectionWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(JMapWrapper))
+            && typeid_not_equals(nonPointerTypeId, typeid(std::nullptr_t));
+}
+
 void registerMetaType(const std::type_info& typeId,
                         const std::type_info& nonPointerTypeId,
                         const QMetaType& metaType,
@@ -705,74 +1301,10 @@ void registerMetaType(const std::type_info& typeId,
     if(registeredQtName!=metaType.name() && !access && !sharedAccess){
         registerTypeAlias(typeId, metaType.name(), nullptr);
     }
-    if(typeid_not_equals(nonPointerTypeId, typeid(JObjectWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(QString))
-            && typeid_not_equals(nonPointerTypeId, typeid(QStringView))
-            && typeid_not_equals(nonPointerTypeId, typeid(qint8))
-            && typeid_not_equals(nonPointerTypeId, typeid(qint16))
-            && typeid_not_equals(nonPointerTypeId, typeid(qint32))
-            && typeid_not_equals(nonPointerTypeId, typeid(qint64))
-            && typeid_not_equals(nonPointerTypeId, typeid(quint8))
-            && typeid_not_equals(nonPointerTypeId, typeid(quint16))
-            && typeid_not_equals(nonPointerTypeId, typeid(quint32))
-            && typeid_not_equals(nonPointerTypeId, typeid(quint64))
-            && typeid_not_equals(nonPointerTypeId, typeid(bool))
-            && typeid_not_equals(nonPointerTypeId, typeid(wchar_t))
-            && typeid_not_equals(nonPointerTypeId, typeid(QVariant))
-            && typeid_not_equals(nonPointerTypeId, typeid(JObjectArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JIntArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JLongArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JShortArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JByteArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JBooleanArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JCharArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JDoubleArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JFloatArrayWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JCollectionWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(JMapWrapper))
-            && typeid_not_equals(nonPointerTypeId, typeid(std::nullptr_t))
+    if(needsJObjectWrapperConverters(nonPointerTypeId)
             && !access
             && !sharedAccess){
-        const std::type_info* _nonPointerTypeId = &nonPointerTypeId;
-        QMetaType jObjectWrapperMetaType = QMetaType::fromType<JObjectWrapper>();
-        if(!QMetaType::hasRegisteredConverterFunction(jObjectWrapperMetaType, metaType) && QByteArrayView("QRemoteObjectPendingCall")!=metaType.name()){
-            QMetaType::registerConverterFunction([metaType,_nonPointerTypeId](const void *src, void *target) -> bool {
-                const JObjectWrapper * wrapper = reinterpret_cast<const JObjectWrapper *>(src);
-                if(JniEnvironment env{200}){
-                    if(wrapper->object(env)){
-                        void * ptr(nullptr);
-                        if(QtJambiAPI::convertJavaToNative(env, wrapper->object(env), &ptr, *_nonPointerTypeId)){
-                            if((metaType.flags() & QMetaType::IsPointer)){
-                                *reinterpret_cast<void**>(target) = ptr;
-                            }else {
-                                metaType.destruct(target);
-                                metaType.construct(target, ptr);
-                            }
-                            return true;
-                        }
-                        return QtJambiAPI::convertJavaToNative(env, wrapper->object(env), target, *_nonPointerTypeId);
-                    }
-                }
-                return false;
-            }, jObjectWrapperMetaType, metaType);
-        }
-        if(!QMetaType::hasRegisteredConverterFunction(metaType, jObjectWrapperMetaType)){
-            QMetaType::registerConverterFunction([_nonPointerTypeId](const void *src, void *target) -> bool {
-                if(!src){
-                    new (target)JObjectWrapper();
-                    return true;
-                }else if(JniEnvironment env{200}){
-                    try{
-                        jobject output = QtJambiAPI::convertNativeToJavaObjectAsCopy(env, src, *_nonPointerTypeId);
-                        new (target)JObjectWrapper(env, output);
-                        return true;
-                    }catch(const JavaException& exn){
-                        exn.report(env);
-                    }
-                }
-                return false;
-            }, metaType, jObjectWrapperMetaType);
-        }
+        registerJObjectWrapperConverters(nonPointerTypeId, metaType);
     }
 }
 
@@ -805,7 +1337,7 @@ const QMetaObject* metaobjectByMetaTypeInterface(const QtPrivate::QMetaTypeInter
     }
 }
 
-void RegistryAPI::registerMetaType(const std::type_info& typeId, const QMetaType& netaType)
+void QtJambiPrivate::registerMetaType(const std::type_info& typeId, const QMetaType& netaType)
 {
     ::registerMetaType(typeId, typeId, netaType);
 }
@@ -999,7 +1531,52 @@ QMetaType createMetaType(QByteArrayView typeName,
     return result;
 }
 
-QMetaType RegistryAPI::registerMetaType(const std::type_info& typeId,
+QMetaType RegistryAPI::createMetaType(const char *typeName,
+                     QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+                     QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+                     QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+                     QtPrivate::QMetaTypeInterface::DtorFn dtor,
+                     QtPrivate::QMetaTypeInterface::EqualsFn equals,
+                     QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
+                     QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
+                     QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
+                     QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn,
+                     QtPrivate::QMetaTypeInterface::LegacyRegisterOp legacyRegisterOp,
+                     uint size,
+                     ushort align,
+                     int builtInTypeId,
+                     QMetaType::TypeFlags flags,
+                     QtPrivate::QMetaTypeInterface::MetaObjectFn metaObjectFn,
+                     AfterRegistrationFunction afterRegistrationFunction)
+{
+    // no access to the QtJambi registry: the name is not copied and no meta object is mapped by registerMetaObjectByMetaTypeInterface
+    QMetaType metaType = QMetaType::fromName(typeName);
+    if(!metaType.isValid()){
+        metaType = ::createMetaType(typeName,
+                                    false,
+                                    defaultCtr,
+                                    copyCtr,
+                                    moveCtr,
+                                    dtor,
+                                    equals,
+                                    lessThan,
+                                    debugStream,
+                                    dataStreamOutFn,
+                                    dataStreamInFn,
+                                    legacyRegisterOp,
+                                    size,
+                                    align,
+                                    builtInTypeId,
+                                    flags,
+                                    nullptr,
+                                    metaObjectFn);
+        if(afterRegistrationFunction)
+            afterRegistrationFunction(metaType.iface());
+    }
+    return metaType;
+}
+
+QMetaType QtJambiPrivate::registerMetaType(const std::type_info& typeId,
                      const std::type_info& nonPointerTypeId,
                      const char *typeName,
                      QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
@@ -1051,6 +1628,132 @@ QMetaType RegistryAPI::registerMetaType(const std::type_info& typeId,
             afterRegistrationFunction(metaType.iface());
         ::registerMetaType(typeId, nonPointerTypeId, metaType);
     }
+    return metaType;
+}
+
+/*
+ * Registrations without registryLock(): the caller has to hold registryLock() for writing
+ * or to have exclusive access to the storage (JNI_OnLoad of QtJambi registers the basic types
+ * before any other thread can access the registry).
+ */
+void QtJambiPrivate::registerTypeAliasUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name)
+{
+    registerTypeAliasLocked(storage, typeId, qt_name, java_name);
+}
+
+void QtJambiPrivate::registerTypeInfoUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, EntryTypes entryTypes, bool registerJavaToQtType)
+{
+    registerTypeInfoLocked(storage, typeId, qt_name, java_name, entryTypes, registerJavaToQtType);
+    QByteArray type_name = QtJambiAPI::typeName(typeId);
+    if(type_name!=QByteArray(qt_name) && !storage->qtNameTypeHash().contains(type_name))
+        storage->qtNameTypeHash().insert(type_name, &typeId);
+}
+
+void QtJambiPrivate::registerContainerTypeInfoUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, const char *java_interface)
+{
+    registerTypeInfoUnlocked(storage, typeId, qt_name, java_name, EntryTypes::Unspecific);
+    if(!storage->typeJavaInterfaceHash().contains(unique_id(typeId)))
+        storage->typeJavaInterfaceHash().insert(unique_id(typeId), java_interface);
+}
+
+void QtJambiPrivate::registerEnumTypeInfoUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const char *qt_name, const char *java_name, const std::type_info& flagsTypeId, const char *flags_qt_name, const char *flags_qt_name_alias, const char *flags_java_name)
+{
+    registerTypeInfoUnlocked(storage, typeId, qt_name, java_name, EntryTypes::EnumTypeInfo);
+    registerTypeInfoUnlocked(storage, flagsTypeId, flags_qt_name, flags_java_name, EntryTypes::FlagsTypeInfo);
+    if(QLatin1String(flags_qt_name)!=QLatin1String(flags_qt_name_alias))
+        storage->qtNameTypeHash().insert(flags_qt_name_alias, &flagsTypeId);
+    storage->flagEnumIDHash().insert(unique_id(flagsTypeId), &typeId);
+    storage->enumFlagIDHash().insert(unique_id(typeId), &flagsTypeId);
+}
+
+void QtJambiPrivate::registerSizeOfTypeUnlocked(QtJambiStorage* storage, const std::type_info& typeId, size_t size, size_t alignment)
+{
+    if(!storage->valueSizeHash().contains(unique_id(typeId)))
+        storage->valueSizeHash().insert(unique_id(typeId), {size, alignment});
+}
+
+void QtJambiPrivate::registerTypeInfoSupplierUnlocked(QtJambiStorage* storage, const std::type_info& typeId, TypeInfoSupplier resolver)
+{
+    storage->typeInfoSupplierHash().insert(unique_id(typeId), resolver);
+}
+
+void QtJambiPrivate::registerOwnerFunctionUnlocked(QtJambiStorage* storage, const std::type_info& typeId, PtrOwnerFunction ownerFunction)
+{
+    storage->ownerFunctionHash().insert(unique_id(typeId), ownerFunction);
+}
+
+void QtJambiPrivate::registerDeleterUnlocked(QtJambiStorage* storage, const std::type_info& typeId, PtrDeleterFunction deleter)
+{
+    storage->deleterHash().insert(unique_id(typeId), deleter);
+}
+
+void QtJambiPrivate::registerHashFunctionUnlocked(QtJambiStorage* storage, const std::type_info& typeId, RegistryAPI::qHashFn hashFunction)
+{
+    if(!storage->hashFunctionHash().contains(unique_id(typeId)))
+        storage->hashFunctionHash().insert(unique_id(typeId), hashFunction);
+}
+
+void QtJambiPrivate::registerMetaTypeUnlocked(QtJambiStorage* storage, const std::type_info& typeId, const std::type_info& nonPointerTypeId, const QMetaType& metaType)
+{
+    const size_t uid = unique_id(typeId);
+    const int metaTypeId = metaType.id();
+    if(!storage->metaTypeByTypeInfos().contains(uid))
+        storage->metaTypeByTypeInfos().insert(uid, META_TYPE_ACCESS(metaType).iface());
+    if(!storage->typeInfoByMetaTypes().contains(metaTypeId))
+        storage->typeInfoByMetaTypes().insert(metaTypeId, &typeId);
+    if(QByteArrayView(storage->typeQtNameHash().value(uid, nullptr))!=QByteArrayView(metaType.name()))
+        registerTypeAliasLocked(storage, typeId, metaType.name(), nullptr);
+    if(needsJObjectWrapperConverters(nonPointerTypeId))
+        registerJObjectWrapperConverters(nonPointerTypeId, metaType);
+}
+
+QMetaType QtJambiPrivate::registerMetaTypeUnlocked(QtJambiStorage* storage,
+                     const std::type_info& typeId,
+                     const std::type_info& nonPointerTypeId,
+                     const char *typeName,
+                     QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+                     QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+                     QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+                     QtPrivate::QMetaTypeInterface::DtorFn dtor,
+                     QtPrivate::QMetaTypeInterface::EqualsFn equals,
+                     QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
+                     QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
+                     QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
+                     QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn,
+                     QtPrivate::QMetaTypeInterface::LegacyRegisterOp legacyRegisterOp,
+                     uint size,
+                     ushort align,
+                     int builtInTypeId,
+                     QMetaType::TypeFlags flags,
+                     const QMetaObject *metaObject,
+                     AfterRegistrationFunction afterRegistrationFunction)
+{
+    QMetaType metaType = QMetaType::fromName(typeName);
+    if(metaType.isValid()){
+        if(storage->metaTypeByTypeInfos().contains(unique_id(typeId)))
+            return metaType;
+    }else{
+        metaType = createMetaType(typeName,
+                                  false,
+                                  defaultCtr,
+                                  copyCtr,
+                                  moveCtr,
+                                  dtor,
+                                  equals,
+                                  lessThan,
+                                  debugStream,
+                                  dataStreamOutFn,
+                                  dataStreamInFn,
+                                  legacyRegisterOp,
+                                  size,
+                                  align,
+                                  builtInTypeId,
+                                  flags,
+                                  metaObject, nullptr);
+        if(afterRegistrationFunction)
+            afterRegistrationFunction(metaType.iface());
+    }
+    registerMetaTypeUnlocked(storage, typeId, nonPointerTypeId, metaType);
     return metaType;
 }
 
@@ -1504,36 +2207,30 @@ const std::type_info* getTypeByMetaType(const QMetaType& metaType)
     }
 }
 
-void RegistryAPI::registerFunctionInfos(const std::type_info& typeId, std::initializer_list<FunctionInfo> virtualFunctions)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        size_t uid = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        if(!storage->virtualFunctionInfos().contains(uid))
-            storage->virtualFunctionInfos().insert(uid, virtualFunctions);
+struct RegistryAPI::ParameterInfosPrivate{
+    std::vector<ParameterInfo> infos;
+    static std::vector<ParameterInfo> get(ParameterInfos&& infos){
+        if(infos.d)
+            return {std::move(infos.d->infos)};
+        return {};
     }
+};
+
+std::vector<RegistryAPI::ParameterInfo> getParameterInfo(RegistryAPI::ParameterInfoProviderFn ptip, const QMetaMethod& method){
+    if(ptip)
+        return RegistryAPI::ParameterInfosPrivate::get(ptip(method));
+    else return {};
 }
 
-void RegistryAPI::registerConstructorInfos(const std::type_info& typeId, uint returnScopes, RegistryAPI::DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors){
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        size_t uid = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        if(!storage->constructorInfos().contains(uid))
-            storage->constructorInfos().insert(uid, constructors);
-        if(!storage->destructorHash().contains(uid))
-            storage->destructorHash().insert(uid, destructor);
-        if(returnScopes>0 && !storage->returnScopes().contains(uid))
-            storage->returnScopes().insert(uid, returnScopes);
-    }
-}
+RegistryAPI::ParameterInfos::ParameterInfos(std::initializer_list<ParameterInfo> infos) noexcept : d(new ParameterInfosPrivate{infos}){}
+RegistryAPI::ParameterInfos::~ParameterInfos() noexcept { delete d; }
 
 uint returnScopes(const std::type_info& typeId){
     QtJambiStorage* storage = getQtJambiStorage();
     {
         size_t uid = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uid);
         return storage->returnScopes().value(uid, 0);
     }
 }
@@ -1543,6 +2240,7 @@ const QVector<const RegistryAPI::ConstructorInfo>* registeredConstructorInfos(co
     {
         size_t uid = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uid);
         if(storage->constructorInfos().contains(uid)){
             return reinterpret_cast<const QVector<const RegistryAPI::ConstructorInfo>*>(&storage->constructorInfos()[uid]);
         }
@@ -1606,32 +2304,22 @@ bool isFunctional(const char*qt_interface)
     return false;
 }
 
-void RegistryAPI::registerDeleter(const std::type_info& typeId, PtrDeleterFunction deleter)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->deleterHash().insert(unique_id(typeId), deleter);
-    }
-}
-
 PtrDeleterFunction deleter(const std::type_info& typeId)
 {
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, unique_id(typeId));
         return storage->deleterHash().value(unique_id(typeId), nullptr);
     }
     return nullptr;
 }
 
-void RegistryAPI::registerOwnerFunction(const std::type_info& typeId, PtrOwnerFunction ownerFunction)
+void QtJambiPrivate::registerOwnerFunction(const std::type_info& typeId, PtrOwnerFunction ownerFunction)
 {
     QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker locker(storage->registryLock());
-        storage->ownerFunctionHash().insert(unique_id(typeId), ownerFunction);
-    }
+    QWriteLocker locker(storage->registryLock());
+    registerOwnerFunctionUnlocked(storage, typeId, ownerFunction);
 }
 
 PtrOwnerFunction registeredOwnerFunction(const std::type_info& typeId)
@@ -1639,24 +2327,10 @@ PtrOwnerFunction registeredOwnerFunction(const std::type_info& typeId)
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, unique_id(typeId));
         return storage->ownerFunctionHash().value(unique_id(typeId), nullptr);
     }
     return nullptr;
-}
-
-void clear_type_entry(const std::type_info& typeId);
-
-void RegistryAPI::registerPolymorphyHandler(const std::type_info& polymorphicBaseTypeId, const std::type_info& targetTypeId, PolymorphyHandler handler)
-{
-    if(handler){
-        QtJambiStorage* storage = getQtJambiStorage();
-        {
-            QWriteLocker locker(storage->registryLock());
-            storage->polymorphicIDs().insert(unique_id(polymorphicBaseTypeId), QExplicitlySharedDataPointer<const PolymorphicIdHandler>(new PolymorphicIdHandler(targetTypeId, handler)));
-            storage->polymorphicBasesHash().insert(unique_id(targetTypeId), &polymorphicBaseTypeId);
-        }
-        clear_type_entry(polymorphicBaseTypeId);
-    }
 }
 
 bool isPolymorphicBase(const std::type_info& typeId){
@@ -1686,7 +2360,7 @@ QList<QExplicitlySharedDataPointer<const PolymorphicIdHandler>> getPolymorphicId
     return {};
 }
 
-void RegistryAPI::registerSizeOfType(const std::type_info& typeId, size_t size, size_t alignment)
+void QtJambiPrivate::registerSizeOfType(const std::type_info& typeId, size_t size, size_t alignment)
 {
     QtJambiStorage* storage = getQtJambiStorage();
     {
@@ -1699,23 +2373,6 @@ void RegistryAPI::registerSizeOfType(const std::type_info& typeId, size_t size, 
             QWriteLocker locker(storage->registryLock());
             if(!storage->valueSizeHash().contains(unique_id(typeId)))
                 storage->valueSizeHash().insert(unique_id(typeId), {size, alignment});
-        }
-    }
-}
-
-void RegistryAPI::registerSizeOfShell(const std::type_info& typeId, size_t size, size_t alignment)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        {
-            QReadLocker locker(storage->registryLock());
-            if(storage->shellSizeHash().contains(unique_id(typeId)))
-                return;
-        }
-        {
-            QWriteLocker locker(storage->registryLock());
-            if(!storage->shellSizeHash().contains(unique_id(typeId)))
-                storage->shellSizeHash().insert(unique_id(typeId), {size, alignment});
         }
     }
 }
@@ -1786,6 +2443,7 @@ RegistryAPI::qHashFn registeredHashFunction(const std::type_info& typeId)
     {
         auto uniq = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uniq);
         return storage->hashFunctionHash().value(uniq, nullptr);
     }
 }
@@ -1796,6 +2454,7 @@ QPair<size_t,size_t> getValueSizeAndAlignment(const std::type_info& typeId)
     {
         auto uniq = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uniq);
         return storage->valueSizeHash().value(uniq, {0,0});
     }
 }
@@ -1806,22 +2465,8 @@ QPair<size_t,size_t> getShellSizeAndAlignment(const std::type_info& typeId)
     {
         auto uniq = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uniq);
         return storage->shellSizeHash().value(uniq, {0,0});
-    }
-}
-
-void RegistryAPI::registerInterfaceOffset(const std::type_info& qt_base, const std::type_info& qt_interface, int offset)
-{
-    if(offset!=0){
-        auto uniq = unique_id(qt_base);
-        auto uniq2 = unique_id(qt_interface);
-        QtJambiStorage* storage = getQtJambiStorage();
-        {
-            QWriteLocker locker(storage->registryLock());
-            storage->offsetHash()[uniq].insert(uniq2, offset);
-            storage->offsetHash()[uniq2].insert(uniq, -offset);
-            storage->interfacesHash()[uniq] << &qt_interface;
-        }
     }
 }
 
@@ -1945,29 +2590,14 @@ RegistryAPI::DestructorFn registeredDestructor(const std::type_info& typeId){
     {
         auto uniq = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uniq);
         return storage->destructorHash().value(uniq, nullptr);
     }
     return nullptr;
 }
 
 size_t qHash(const QMetaObject* mo, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, qintptr(mo));
-    return seed;
-}
-
-void RegistryAPI::registerCustomMetaObject(const std::type_info& typeId, const QMetaObject& superTypeMetaObject)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        auto uniq = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        storage->customMetaObject().insert(uniq, &superTypeMetaObject);
-    }
+    return qHash(qintptr(mo), seed);
 }
 
 bool hasCustomMetaObject(const std::type_info& typeId, const QMetaObject** superTypeMetaObject){
@@ -1975,6 +2605,7 @@ bool hasCustomMetaObject(const std::type_info& typeId, const QMetaObject** super
     {
         auto uniq = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uniq);
         if(storage->customMetaObject().contains(uniq)){
             if(superTypeMetaObject)
                 *superTypeMetaObject = storage->customMetaObject().value(uniq, nullptr);
@@ -1989,6 +2620,7 @@ const QMetaObject* customMetaObject(const std::type_info& typeId)
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, unique_id(typeId));
         return storage->customMetaObject().value(unique_id(typeId), nullptr);
     }
     return nullptr;
@@ -2000,6 +2632,7 @@ RegisteredTypeInfo registeredTypeInfo(const std::type_info& typeId, const char* 
     size_t uid = unique_id(typeId);
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uid);
         result.entryType = storage->entryTypesHash().value(uid, EntryTypes::Unspecific);
         result.metaType = QMetaType(storage->metaTypeByTypeInfos().value(uid, nullptr));
         if(result.metaType.isValid() && !(result.metaType.flags() & QMetaType::IsPointer)){
@@ -2107,44 +2740,6 @@ RegisteredTypeInfo registeredTypeInfo(const std::type_info& typeId, const char* 
     return result;
 }
 
-void RegistryAPI::registerMetaObject(const std::type_info& typeId, const QMetaObject& originalMetaObject, bool isValueOwner,
-                        QMetaMethodRenamerFn methodRenamer)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        auto uniq = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        storage->originalMetaObjectHash().insert(uniq, &originalMetaObject);
-        storage->typeIdsByMetaObject().insert(&originalMetaObject, &typeId);
-        if(methodRenamer)
-            storage->metaMethodRenamerFnByMetaObject().insert(&originalMetaObject, methodRenamer);
-        if(isValueOwner)
-            storage->valueOwners().insert(&originalMetaObject);
-    }
-}
-
-void RegistryAPI::registerMetaObject(const std::type_info& typeId, const QMetaObject& metaObject, bool isValueOwner,
-                        std::initializer_list<SignalMetaInfo> signalMetaInfos,
-                        ParameterInfoProviderFn parameterTypeInfoProvider,
-                        QMetaMethodRenamerFn methodRenamer)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        auto uniq = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        storage->originalMetaObjectHash().insert(uniq, &metaObject);
-        storage->typeIdsByMetaObject().insert(&metaObject, &typeId);
-        if(!storage->signalMetaInfos().contains(&metaObject))
-            storage->signalMetaInfos().insert(&metaObject, signalMetaInfos);
-        if(parameterTypeInfoProvider && !storage->parameterTypeInfoProviders().contains(&metaObject))
-            storage->parameterTypeInfoProviders().insert(&metaObject, parameterTypeInfoProvider);
-        if(methodRenamer)
-            storage->metaMethodRenamerFnByMetaObject().insert(&metaObject, methodRenamer);
-        if(isValueOwner)
-            storage->valueOwners().insert(&metaObject);
-    }
-}
-
 bool isValueOwner(const QMetaObject* metaObject){
     bool result = false;
     QtJambiStorage* storage = getQtJambiStorage();
@@ -2201,6 +2796,7 @@ const QVector<const RegistryAPI::SignalMetaInfo>* signalMetaInfos(const QMetaObj
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, metaObject);
         if(storage->signalMetaInfos().contains(metaObject)){
             return reinterpret_cast<const QVector<const RegistryAPI::SignalMetaInfo>*>(&storage->signalMetaInfos()[metaObject]);
         }
@@ -2255,6 +2851,7 @@ RegistryAPI::ParameterInfoProviderFn registeredParameterInfoProviderFn(const QMe
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, metaObject);
         if(storage->parameterTypeInfoProviders().contains(metaObject)){
             return storage->parameterTypeInfoProviders()[metaObject];
         }
@@ -2266,6 +2863,7 @@ const QHash<int,const char*>* CoreAPI::renamedMethods(const QMetaObject* metaObj
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, metaObject);
         if(storage->metaMethodRenamerFnByMetaObject().contains(metaObject)){
             if(!storage->renamedMethodsHash().contains(metaObject)){
                 RegistryAPI::QMetaMethodRenamerFn registeredMetaMethodRenamer = storage->metaMethodRenamerFnByMetaObject()[metaObject];
@@ -2288,6 +2886,7 @@ RegistryAPI::QMetaMethodRenamerFn registeredMetaMethodRenamer(const QMetaObject*
     QtJambiStorage* storage = getQtJambiStorage();
     {
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, metaObject);
         if(storage->metaMethodRenamerFnByMetaObject().contains(metaObject)){
             return storage->metaMethodRenamerFnByMetaObject()[metaObject];
         }
@@ -2295,23 +2894,10 @@ RegistryAPI::QMetaMethodRenamerFn registeredMetaMethodRenamer(const QMetaObject*
     return nullptr;
 }
 
-void RegistryAPI::registerTypeInfoSupplier(const std::type_info& typeId, TypeInfoSupplier resolver){
+void QtJambiPrivate::registerTypeInfoSupplier(const std::type_info& typeId, TypeInfoSupplier resolver){
     QtJambiStorage* storage = getQtJambiStorage();
-    {
-        auto uniq = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        storage->typeInfoSupplierHash().insert(uniq, resolver);
-    }
-}
-
-void RegistryAPI::registerFunctionalResolver(const std::type_info& typeId, FunctionalResolver resolver)
-{
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        auto uniq = unique_id(typeId);
-        QWriteLocker locker(storage->registryLock());
-        storage->functionalResolverHash().insert(uniq, resolver);
-    }
+    QWriteLocker locker(storage->registryLock());
+    registerTypeInfoSupplierUnlocked(storage, typeId, resolver);
 }
 
 FunctionalResolver registeredFunctionalResolver(const std::type_info& typeId){
@@ -2319,6 +2905,7 @@ FunctionalResolver registeredFunctionalResolver(const std::type_info& typeId){
     {
         auto uniq = unique_id(typeId);
         QReadLocker locker(storage->registryLock());
+        ensureStaticDetails(storage, locker, uniq);
         return storage->functionalResolverHash().value(uniq, nullptr);
     }
     return nullptr;
@@ -3189,23 +3776,23 @@ QMetaType registerMetaType(JNIEnv *env, jclass clazz, jboolean isPointer, jboole
         if(Java::Runtime::Class::isArray(env, clazz) && !isPointer){
             jclass componentType = Java::Runtime::Class::getComponentType(env, clazz);
             if(Java::Runtime::Integer::isPrimitiveType(env, componentType)){
-                return registerMetaType<JIntArrayWrapper>("JIntArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JIntArrayWrapper>("JIntArrayWrapper");
             }else if(Java::Runtime::Short::isPrimitiveType(env, componentType)){
-                return registerMetaType<JShortArrayWrapper>("JShortArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JShortArrayWrapper>("JShortArrayWrapper");
             }else if(Java::Runtime::Byte::isPrimitiveType(env, componentType)){
-                return registerMetaType<JByteArrayWrapper>("JByteArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JByteArrayWrapper>("JByteArrayWrapper");
             }else if(Java::Runtime::Long::isPrimitiveType(env, componentType)){
-                return registerMetaType<JLongArrayWrapper>("JLongArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JLongArrayWrapper>("JLongArrayWrapper");
             }else if(Java::Runtime::Character::isPrimitiveType(env, componentType)){
-                return registerMetaType<JCharArrayWrapper>("JCharArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JCharArrayWrapper>("JCharArrayWrapper");
             }else if(Java::Runtime::Boolean::isPrimitiveType(env, componentType)){
-                return registerMetaType<JBooleanArrayWrapper>("JBooleanArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JBooleanArrayWrapper>("JBooleanArrayWrapper");
             }else if(Java::Runtime::Double::isPrimitiveType(env, componentType)){
-                return registerMetaType<JDoubleArrayWrapper>("JDoubleArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JDoubleArrayWrapper>("JDoubleArrayWrapper");
             }else if(Java::Runtime::Float::isPrimitiveType(env, componentType)){
-                return registerMetaType<JFloatArrayWrapper>("JFloatArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JFloatArrayWrapper>("JFloatArrayWrapper");
             }else{
-                return registerMetaType<JObjectArrayWrapper>("JObjectArrayWrapper");
+                return QtJambiPrivate::registerMetaType<JObjectArrayWrapper>("JObjectArrayWrapper");
             }
         }else if((Java::Runtime::Integer::isSameClass(env, clazz) || Java::Runtime::Integer::isPrimitiveType(env, clazz)) && !isPointer){
             return QMetaType(QMetaType::Int);

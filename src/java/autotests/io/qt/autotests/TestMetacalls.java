@@ -30,8 +30,8 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.*;
 import io.qt.autotests.TestMetaObject.*;
@@ -45,55 +45,51 @@ public class TestMetacalls extends ApplicationInitializer {
 		QMetaObject.forType(SubQObject.class);
 		QMetaObject.forType(SubQObject2.class);
 		Object[] args = {null, 1, true, "Test1"};
-		Assert.assertTrue(SubQObject.staticMetaObject.static_metacall(QMetaObject.Call.CreateInstance, 1, args)<1);
-		Assert.assertTrue(args[0] instanceof SubQObject);
-		Assert.assertTrue(General.internalAccess.isJavaOwnership((QObject)args[0]));
+		Assertions.assertTrue(SubQObject.staticMetaObject.static_metacall(QMetaObject.Call.CreateInstance, 1, args)<1);
+		Assertions.assertInstanceOf(SubQObject.class, args[0]);
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership((QObject)args[0]));
 		SubQObject subQObject = (SubQObject)args[0];
 		AtomicInteger counter = new AtomicInteger();
 		subQObject.dataChanged.connect(counter::incrementAndGet);
-		Assert.assertEquals("Test1", subQObject.s());
-		Assert.assertEquals(0, counter.get());
+		Assertions.assertEquals("Test1", subQObject.s());
+		Assertions.assertEquals(0, counter.get());
 		args = new Object[]{null, 2, true, "Test2"};
 		QMetaMethod method = SubQObject.staticMetaObject.method("initialize", int.class, boolean.class, String.class);
-		Assert.assertTrue(QMetaObject.metacall(subQObject, QMetaObject.Call.InvokeMetaMethod, method.methodIndex(), args)<1);
-		Assert.assertEquals(true, args[0]);
-		Assert.assertEquals(1, counter.get());
+		Assertions.assertTrue(QMetaObject.metacall(subQObject, QMetaObject.Call.InvokeMetaMethod, method.methodIndex(), args)<1);
+		Assertions.assertEquals(true, args[0]);
+		Assertions.assertEquals(1, counter.get());
 		args = new Object[]{null};
 		QMetaProperty property = SubQObject.staticMetaObject.property("s");
-		Assert.assertTrue(QMetaObject.metacall(subQObject, QMetaObject.Call.ReadProperty, property.propertyIndex(), args)<1);
-		Assert.assertEquals("Test2", args[0]);
-		Assert.assertEquals(1, counter.get());
+		Assertions.assertTrue(QMetaObject.metacall(subQObject, QMetaObject.Call.ReadProperty, property.propertyIndex(), args)<1);
+		Assertions.assertEquals("Test2", args[0]);
+		Assertions.assertEquals(1, counter.get());
 		args[0] = "Test3";
-		Assert.assertTrue(QMetaObject.metacall(subQObject, QMetaObject.Call.WriteProperty, property.propertyIndex(), args)<1);
-		Assert.assertEquals("Test3", subQObject.s());
-		Assert.assertEquals(2, counter.get());
+		Assertions.assertTrue(QMetaObject.metacall(subQObject, QMetaObject.Call.WriteProperty, property.propertyIndex(), args)<1);
+		Assertions.assertEquals("Test3", subQObject.s());
+		Assertions.assertEquals(2, counter.get());
 		QMetaObject.activate(subQObject, 3, null);
-		Assert.assertEquals(3, counter.get());
+		Assertions.assertEquals(3, counter.get());
 	}
 	
 	@Test
     public void test_QtObject() {
 		Object[] args = {null, 1, false};
-		Assert.assertTrue(SubQtObject.staticMetaObject.static_metacall(QMetaObject.Call.CreateInstance, 0, args)<1);
-		Assert.assertTrue(args[0] instanceof SubQtObject);
-		Assert.assertTrue(General.internalAccess.isJavaOwnership((QtObject)args[0]));
+		Assertions.assertTrue(SubQtObject.staticMetaObject.static_metacall(QMetaObject.Call.CreateInstance, 0, args)<1);
+		Assertions.assertInstanceOf(SubQtObject.class, args[0]);
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership((QtObject)args[0]));
     }
 	
 	@Test
     public void test_NonQtType() {
 		Object[] args = {null, 5, "Test5"};
-		Assert.assertTrue(NonQtType.staticMetaObject.static_metacall(QMetaObject.Call.CreateInstance, 0, args)<1);
-		Assert.assertTrue(args[0] instanceof NonQtType);
+		Assertions.assertTrue(NonQtType.staticMetaObject.static_metacall(QMetaObject.Call.CreateInstance, 0, args)<1);
+		Assertions.assertInstanceOf(NonQtType.class, args[0]);
 		NonQtType nonQtType = (NonQtType)args[0];
-		Assert.assertEquals("Test5", nonQtType.getText());
-		Assert.assertEquals(5, nonQtType.getIntegerNumber());
+		Assertions.assertEquals("Test5", nonQtType.getText());
+		Assertions.assertEquals(5, nonQtType.getIntegerNumber());
 		QMetaProperty property = NonQtType.staticMetaObject.property("text");
-		Assert.assertEquals("Test5", property.readOnGadget(nonQtType));
-		Assert.assertTrue(property.writeOnGadget(nonQtType, "Test3"));
-		Assert.assertEquals("Test3", nonQtType.getText());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetacalls.class.getName());
+		Assertions.assertEquals("Test5", property.readOnGadget(nonQtType));
+		Assertions.assertTrue(property.writeOnGadget(nonQtType, "Test3"));
+		Assertions.assertEquals("Test3", nonQtType.getText());
     }
 }

@@ -31,9 +31,8 @@ package io.qt.autotests;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QDir;
 import io.qt.core.QDirIterator;
@@ -43,58 +42,56 @@ import io.qt.core.QLibraryInfo;
 
 public class TestQDirListingQt68 extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-    }
-	
 	@Test
     public void test() throws IllegalAccessException {
 		QDirIterator dirIterator = new QDirIterator(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath), QDir.Filter.NoDotAndDotDot.combined(QDir.Filter.AllEntries));
 		QDirListing listing = new QDirListing(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath));
 		QDirListing.Sentinel end = listing.constEnd();
 		for(QDirListing.ConstIterator iter = listing.constBegin(); !iter.equals(end); iter.advance()){
-			Assert.assertTrue(dirIterator.hasNext());
-			Assert.assertEquals(dirIterator.next(), iter.get().absoluteFilePath());
+			Assertions.assertTrue(dirIterator.hasNext());
+			Assertions.assertEquals(dirIterator.next(), iter.get().absoluteFilePath());
 		}
 		dirIterator = new QDirIterator(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath), QDir.Filter.NoDotAndDotDot.combined(QDir.Filter.AllEntries));
 		for(DirEntry entry : listing) {
-			Assert.assertTrue(dirIterator.hasNext());
-			Assert.assertEquals(dirIterator.next(), entry.absoluteFilePath());			
+			Assertions.assertTrue(dirIterator.hasNext());
+			Assertions.assertEquals(dirIterator.next(), entry.absoluteFilePath());			
 		}
 		Iterator<DirEntry> iterator = listing.iterator();
 		dirIterator = new QDirIterator(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath), QDir.Filter.NoDotAndDotDot.combined(QDir.Filter.AllEntries));
 		while(iterator.hasNext()) {
-			Assert.assertTrue(dirIterator.hasNext());
-			Assert.assertEquals(dirIterator.next(), iterator.next().absoluteFilePath());
+			Assertions.assertTrue(dirIterator.hasNext());
+			Assertions.assertEquals(dirIterator.next(), iterator.next().absoluteFilePath());
 		}
 		listing = new QDirListing(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath));
 		QDirListing.ConstIterator iter = listing.constBegin();
-		QDirListing.DirEntry entry = iter.get();
-		listing.dispose();
-		Assert.assertTrue(iter.isDisposed());
-		Assert.assertTrue(entry.isDisposed());
+		// The plugins path may be empty or missing (e.g. unresolvable Qt prefix under qemu emulation):
+		// dereferencing begin of an empty listing is not possible, so the dispose check needs an entry.
+		if(!iter.equals(listing.constEnd())) {
+			QDirListing.DirEntry entry = iter.get();
+			listing.dispose();
+			Assertions.assertTrue(iter.isDisposed());
+			Assertions.assertTrue(entry.isDisposed());
+		}else {
+			listing.dispose();
+			Assertions.assertTrue(iter.isDisposed());
+		}
 		listing = new QDirListing(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath));
 		iter = listing.constBegin();
 		end = listing.constEnd();
 		try {
 			end.get();
-			Assert.assertFalse("NoSuchElementException expected to be thrown.", true);
+			Assertions.fail("NoSuchElementException expected to be thrown.");
 		} catch (NoSuchElementException e) {
 		}
 		try {
 			end.advance();
-			Assert.assertFalse("UnsupportedOperationException expected to be thrown.", true);
+			Assertions.fail("UnsupportedOperationException expected to be thrown.");
 		} catch (UnsupportedOperationException e) {
 		}
 		try {
 			end.advance(-1);
-			Assert.assertFalse("UnsupportedOperationException expected to be thrown.", true);
+			Assertions.fail("UnsupportedOperationException expected to be thrown.");
 		} catch (UnsupportedOperationException e) {
 		}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQDirListingQt68.class.getName());
     }
 }

@@ -29,12 +29,24 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class TestInitializationSql extends UnitTestInitializer {
+	static {
+		NativeLibraryLog.install();
+	}
+
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.sql"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.sql"));
+    	io.qt.sql.QSqlQueryModel model = new io.qt.sql.QSqlQueryModel();
+    	Assertions.assertEquals(0, model.rowCount());
+    	model.dispose();
+    	NativeLibraryLog.assertExtracted("QtJambiSql");
+    	// QSqlRelationalDelegate's native library QtJambiSqlWidgets is loaded only when the class is used
+    	NativeLibraryLog.assertNotLoaded("QtJambiSqlWidgets");
+    	NativeLibraryLog.assertNotLoaded("QtJambiWidgets");
+    	NativeLibraryLog.assertNotLoaded(NativeLibraryLog.qtLibrary("Widgets"));
     }
 }

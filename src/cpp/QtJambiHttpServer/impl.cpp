@@ -34,8 +34,8 @@
 #include <QtJambi/CoreAPI>
 #include <QtJambi/JObjectWrapper>
 #include <QtJambi/JavaAPI>
-#include <QtJambi/Cast>
 #include <QtJambi/ArrayCast>
+#include <QtJambiCore/Cast>
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
 typedef void (QHttpServer::*SendResponse)(QHttpServerResponse &&, const QHttpServerRequest &, QTcpSocket *);
@@ -161,20 +161,33 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_httpserver_QHttpServer_sendResponse
         const QHttpServerRequest *request = qtjambi_cast<QHttpServerRequest*>(__request);
         QtJambiAPI::checkNullPointer(__jni_env, request);
         QHttpServerResponder& argX = qtjambi_cast<QHttpServerResponder&>(__jni_env, __argX);
+        // The continuation runs after this function returned, so it must not capture the local variable request by reference.
         response.then(__qt_this,
-                      [__qt_this, &request,
+                      [__qt_this,
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+                       // copyable and implicitly shared since Qt 6.10
+                       requestHolder = QHttpServerRequest(*request),
+#else
+                       // not copyable before Qt 6.10 (Q_DISABLE_COPY): keep the pointer itself
+                       requestHolder = request,
+#endif
                        responder = std::move(argX)](QVariant &&vresponse) mutable {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+                          const QHttpServerRequest& request = requestHolder;
+#else
+                          const QHttpServerRequest& request = *requestHolder;
+#endif
                           if(vresponse.metaType()==QMetaType::fromType<QHttpServerResponse*>()){
                               QHttpServerResponse* response = vresponse.value<QHttpServerResponse*>();
                               SendResponse function{nullptr};
                               __qt_this->route<void,SendResponse>({}, std::move(function));
-                              (__qt_this->*function)(std::move(*response), *request, std::move(responder));
+                              (__qt_this->*function)(std::move(*response), request, std::move(responder));
                           }else if(vresponse.metaType()==QMetaType::fromType<JObjectWrapper>()){
                               if(JniEnvironment env{128}){
                                   JObjectWrapper object = vresponse.value<JObjectWrapper>();
                                   SendResponse function{nullptr};
                                   __qt_this->route<void,SendResponse>({}, std::move(function));
-                                  (__qt_this->*function)(std::move(*qtjambi_cast<QHttpServerResponse*>(env, object.object(env))), *request, std::move(responder));
+                                  (__qt_this->*function)(std::move(*qtjambi_cast<QHttpServerResponse*>(env, object.object(env))), request, std::move(responder));
                               }
                           }
                       });
@@ -200,12 +213,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_httpserver_QHttpServer_afterRequest
         QTJAMBI_NATIVE_INSTANCE_METHOD_CALL("QHttpServer::afterRequest()", __qt_this)
         if(isBi){
             __qt_this->afterRequest([action = JObjectWrapper(__jni_env, _action)](QHttpServerResponse &&resp, const QHttpServerRequest &request){
-                if(JniEnvironment env{300}){
+                if(JniEnvironmentScope env{nullptr, 300}){
                     QTJAMBI_TRY{
-                        jobject _resp = qtjambi_cast<jobject>(env, &resp);
-                        jobject _request = qtjambi_cast<jobject>(env, &request);
-                        QTJAMBI_INVALIDATE_AFTER_USE(env, _resp);
-                        QTJAMBI_INVALIDATE_AFTER_USE(env, _request);
+                        // both are borrowed: the casts with scope register the wrappers for invalidation
+                        jobject _resp = qtjambi_cast<jobject>(env, env.scope(), &resp);
+                        jobject _request = qtjambi_cast<jobject>(env, env.scope(), &request);
                         jobject result = Java::Runtime::BiFunction::apply(env, action.object(env), _resp, _request);
                         QHttpServerResponse* _result = qtjambi_cast<QHttpServerResponse*>(env, result);
                         if(_result)
@@ -218,10 +230,9 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_httpserver_QHttpServer_afterRequest
             });
         }else{
             __qt_this->afterRequest([action = JObjectWrapper(__jni_env, _action)](QHttpServerResponse &&resp){
-                if(JniEnvironment env{300}){
+                if(JniEnvironmentScope env{nullptr, 300}){
                     QTJAMBI_TRY{
-                        jobject _resp = qtjambi_cast<jobject>(env, &resp);
-                        QTJAMBI_INVALIDATE_AFTER_USE(env, _resp);
+                        jobject _resp = qtjambi_cast<jobject>(env, env.scope(), &resp);
                         jobject result = Java::Runtime::Function::apply(env, action.object(env), _resp);
                         QHttpServerResponse* _result = qtjambi_cast<QHttpServerResponse*>(env, result);
                         if(_result)

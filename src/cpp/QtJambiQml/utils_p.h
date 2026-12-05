@@ -33,7 +33,7 @@
 #include <QtJambi/QtJambiAPI>
 #include <QtJambiQml/hashes.h>
 #include <QtJambi/JavaAPI>
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 namespace Java{
 namespace QtCore{

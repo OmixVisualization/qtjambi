@@ -36,11 +36,30 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 
+import org.apache.tools.ant.Project;
+import org.apache.tools.ant.Task;
+
 public class StreamConsumer extends Thread {
 
     public StreamConsumer(InputStream in, PrintStream out) {
         this.in = in;
         this.out = out;
+        this.project = null;
+        this.task = null;
+        this.level = Project.MSG_INFO;
+    }
+
+    /**
+     * Logs each line through the project, labeled with the task's name (like ant's own exec task).
+     * Writing to System.out would label the lines with the outermost task of the top-level project
+     * (e.g. foreach-version), because antcall runs the targets in sub projects.
+     */
+    public StreamConsumer(InputStream in, Project project, Task task, int level) {
+        this.in = in;
+        this.out = null;
+        this.project = project;
+        this.task = task;
+        this.level = level;
     }
 
     @Override
@@ -50,7 +69,12 @@ public class StreamConsumer extends Thread {
         if(in!=null) try {
             reader = new BufferedReader(new InputStreamReader(in));
             while((line = reader.readLine()) != null) {
-                if(out != null)
+                if(project != null) {
+                    if(task != null)
+                        AntUtil.log(project, task, line, level);
+                    else
+                        project.log(line, level);
+                }else if(out != null)
                     out.println(line);
             }
             reader.close();
@@ -77,6 +101,9 @@ public class StreamConsumer extends Thread {
         }
     }
 
-    private PrintStream out;
+    private final PrintStream out;
+    private final Project project;
+    private final Task task;
+    private final int level;
     private InputStream in;
 }

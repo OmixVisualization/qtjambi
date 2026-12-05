@@ -44,6 +44,7 @@
 
 #include <QtCore/QString>
 #include <QtCore/QMap>
+#include <QtCore/QHash>
 #include <cstdlib>
 #include <cassert>
 
@@ -158,6 +159,9 @@ class LocationManager {
         LocationTable &line_table;
     private:
         QMap<QString,QStringList>& _M_requiredFeatures;
+        // file name -> canonical file path; the file system lookup is expensive and the files do not change
+        // (parser and binder run in one thread)
+        mutable QHash<QString,QString> _M_canonicalFilePaths;
         Q_DISABLE_COPY_MOVE(LocationManager)
 };
 

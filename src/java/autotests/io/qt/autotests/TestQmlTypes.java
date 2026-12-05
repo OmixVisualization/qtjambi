@@ -28,7 +28,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.autotests.qmlreg.*;
 import io.qt.core.*;
@@ -37,13 +41,13 @@ import io.qt.qml.util.*;
 import io.qt.widgets.*;
 
 public class TestQmlTypes extends ApplicationInitializer{
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue(io.qt.QtUtilities.initializePackage("io.qt.quick"));
+		Assumptions.assumeTrue(io.qt.QtUtilities.initializePackage("io.qt.quick"));
 	}
 
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testQmlTypes() {
 		QtQml.qmlClearTypeRegistrations();
 		QmlTypes.registerPackage("io.qt.autotests.qmltypes");
@@ -52,39 +56,39 @@ public class TestQmlTypes extends ApplicationInitializer{
 		QQmlComponent component = new QQmlComponent(qmlengine);
 		component.setData(data, (QUrl)null);
 		QObject car = component.create();
-		Assert.assertFalse(component.errorString(), component.isError());
-		Assert.assertTrue("car is null", car!=null);
+		Assertions.assertFalse(component.isError(), component.errorString());
+		Assertions.assertNotNull(car, "car is null");
 		QMetaObject carType = car.metaObject();
-		Assert.assertTrue(carType.className().startsWith("Car_QMLTYPE_"));
+		Assertions.assertTrue(carType.className().startsWith("Car_QMLTYPE_"));
 		QMetaProperty engineProp = carType.property("engine");
-		Assert.assertTrue("engine property not available", engineProp!=null);
+		Assertions.assertNotNull(engineProp, "engine property not available");
 		QMetaProperty wheelsProp = carType.property("wheels");
-		Assert.assertTrue("wheels property not available", wheelsProp!=null);
-		Assert.assertEquals("io::qt::autotests::qmltypes::Engine*", engineProp.typeName());
-		Assert.assertTrue(wheelsProp.typeName().startsWith("QQmlListProperty<Wheel_QMLTYPE_") && wheelsProp.typeName().endsWith(">"));
-		Assert.assertEquals(io.qt.autotests.qmltypes.Engine.class, engineProp.classType());
-		Assert.assertEquals(io.qt.qml.QQmlListProperty.class, wheelsProp.classType());
+		Assertions.assertNotNull(wheelsProp, "wheels property not available");
+		Assertions.assertEquals("io::qt::autotests::qmltypes::Engine*", engineProp.typeName());
+		Assertions.assertTrue(wheelsProp.typeName().startsWith("QQmlListProperty<Wheel_QMLTYPE_") && wheelsProp.typeName().endsWith(">"));
+		Assertions.assertEquals(io.qt.autotests.qmltypes.Engine.class, engineProp.classType());
+		Assertions.assertEquals(io.qt.qml.QQmlListProperty.class, wheelsProp.classType());
 		Object engine = car.property("engine");
 		Object wheels = car.property("wheels");
-		Assert.assertTrue("engine is null", engine!=null);
-		Assert.assertTrue("wheels is null", wheels!=null);
-		Assert.assertTrue("engine has wrong type: "+engine.getClass().getName(), engine instanceof io.qt.autotests.qmltypes.Engine);
-		Assert.assertEquals(150, ((io.qt.autotests.qmltypes.Engine)engine).getPerformance());
-		Assert.assertTrue("wheels has wrong type: "+wheels.getClass().getName(), wheels instanceof io.qt.qml.QQmlListProperty);
+		Assertions.assertNotNull(engine, "engine is null");
+		Assertions.assertNotNull(wheels, "wheels is null");
+		Assertions.assertInstanceOf(io.qt.autotests.qmltypes.Engine.class, engine, "engine has wrong type: "+engine.getClass().getName());
+		Assertions.assertEquals(150, ((io.qt.autotests.qmltypes.Engine)engine).getPerformance());
+		Assertions.assertInstanceOf(io.qt.qml.QQmlListProperty.class, wheels, "wheels has wrong type: "+wheels.getClass().getName());
 		io.qt.qml.QQmlListProperty<?> wheelsList = (io.qt.qml.QQmlListProperty<?>)wheels;
-		Assert.assertEquals(4, wheelsList.count());
+		Assertions.assertEquals(4, wheelsList.count());
 		for (int i = 0; i < wheelsList.count(); i++) {
 			QObject wheel = (QObject)wheelsList.at(i);
-			Assert.assertEquals(52., wheel.property("radius"));
+			Assertions.assertEquals(52., wheel.property("radius"));
 		}
 		car.setProperty("wheelRadius", 53);
 		for (int i = 0; i < wheelsList.count(); i++) {
 			QObject wheel = (QObject)wheelsList.at(i);
-			Assert.assertEquals(53., wheel.property("radius"));
+			Assertions.assertEquals(53., wheel.property("radius"));
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testForeignQObjectExtendedByQObject() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterTypesAndRevisions("io.qt.widgets", 6, LineEditForeignExtendedByQObjectWrapper.class);
@@ -102,32 +106,24 @@ public class TestQmlTypes extends ApplicationInitializer{
 		
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof QLineEdit);
+		Assertions.assertInstanceOf(QLineEdit.class, root);
 		QLineEdit lineEdit = (QLineEdit)root;
-		Assert.assertEquals(20, lineEdit.textMargins().left());
+		Assertions.assertEquals(20, lineEdit.textMargins().left());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testForeignQObjectExtendedByNativeObject() {
 		QtQml.qmlClearTypeRegistrations();
-		try {
-			QtQml.qmlRegisterTypesAndRevisions("io.qt.widgets", 6, LineEditForeignExtendedByNativeObjectWrapper.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QtQml.qmlRegisterTypesAndRevisions("io.qt.widgets", 6, LineEditForeignExtendedByNativeObjectWrapper.class));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testForeignQObjectExtendedByJavaWrapper() {
 		QtQml.qmlClearTypeRegistrations();
-		try {
-			QtQml.qmlRegisterTypesAndRevisions("io.qt.widgets", 6, LineEditForeignExtendedByJavaWrapper.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QtQml.qmlRegisterTypesAndRevisions("io.qt.widgets", 6, LineEditForeignExtendedByJavaWrapper.class));
 	}
 	
 	@QmlElement

@@ -40,6 +40,7 @@
 #include <QHash>
 #include <QStringList>
 #include <QSet>
+#include <QMutex>
 #include "codesnip.h"
 #include "modification.h"
 
@@ -531,6 +532,36 @@ class TypeSystemTypeEntry : public TypeEntry {
                 m_requiredTypeSystems.append(entry);
         }
 
+        // Required type systems whose types appear in the generated Java code (module-info: requires transitive).
+        bool isApiTypeSystem(const TypeSystemTypeEntry* entry) const{
+            return m_apiTypeSystems.contains(entry);
+        }
+
+        void addApiTypeSystem(const TypeSystemTypeEntry* entry){
+            if(entry && entry!=this)
+                m_apiTypeSystems.insert(entry);
+        }
+
+        // Packages required with RequiredPackage.Static (module-info: requires static).
+        bool isStaticTypeSystem(const TypeSystemTypeEntry* entry) const{
+            return entry && m_staticPackages.contains(entry->name());
+        }
+
+        void addStaticPackage(const QString& packageName){
+            m_staticPackages.insert(packageName);
+        }
+
+        // Type systems of other modules only required by the sub type systems (NativeLibrary):
+        // module-info: requires static, without loading their Qt libraries in the initializer.
+        const QList<const TypeSystemTypeEntry*>& staticTypeSystems() const{
+            return m_staticTypeSystems;
+        }
+
+        void addStaticTypeSystem(const TypeSystemTypeEntry* entry){
+            if(entry && entry!=this && !m_staticTypeSystems.contains(entry))
+                m_staticTypeSystems.append(entry);
+        }
+
         const QList<Dependency>& requiredQtLibraries() const{
             return m_requiredQtLibraries;
         }
@@ -549,6 +580,15 @@ class TypeSystemTypeEntry : public TypeEntry {
 
         const QList<QString>& forwardDeclarations() const{
             return m_forwardDeclarations;
+        }
+
+        // RegistryAPI::StaticTypeEntry variables of hand written code: name and preprocessor condition (may be empty)
+        void addStaticTypeEntry(const QString &name, const QString &ppCondition) {
+            m_staticTypeEntries.append({name, ppCondition});
+        }
+
+        const QList<QPair<QString,QString>>& staticTypeEntries() const{
+            return m_staticTypeEntries;
         }
 
         bool isNoExports() const{
@@ -600,16 +640,70 @@ class TypeSystemTypeEntry : public TypeEntry {
         bool noPackageInfo() const;
         void setNoPackageInfo(bool newNoPackageInfo);
 
+        // A sub type system (NativeLibrary) shares package and module with its parent type system
+        // but has its own native library (targetName).
+        TypeSystemTypeEntry* parentTypeSystem() const {
+            return m_parentTypeSystem;
+        }
+        bool isSubTypeSystem() const {
+            return m_parentTypeSystem!=nullptr;
+        }
+        // the type system owning the Java package: the parent for a sub type system, otherwise this one
+        TypeSystemTypeEntry* packageTypeSystem() {
+            return m_parentTypeSystem ? m_parentTypeSystem : this;
+        }
+        const TypeSystemTypeEntry* packageTypeSystem() const {
+            return m_parentTypeSystem ? m_parentTypeSystem : this;
+        }
+        // Java class initializing the type system's native library:
+        // for a sub type system a subclass of the package's QtJambi_LibraryUtilities
+        QString javaInitializerClass() const {
+            return m_parentTypeSystem ? m_targetName + QStringLiteral(u"_LibraryUtilities") : QStringLiteral(u"QtJambi_LibraryUtilities");
+        }
+        // Functions of a class of the parent type system whose native bindings belong to this sub type system.
+        // Without signatures the functions are assigned by the type systems of their argument and return types.
+        struct NativeFunctions{
+            QString className;
+            QStringList signatures;
+            // includes of the class only to be used in the native library of this sub type system;
+            // the class' enums declared in these headers are registered by this native library
+            QStringList includes;
+            // fields of the class whose accessors belong to this sub type system
+            QStringList fields;
+        };
+        const QList<NativeFunctions>& nativeFunctions() const {
+            return m_nativeFunctions;
+        }
+        void addNativeFunctions(NativeFunctions&& nativeFunctions){
+            m_nativeFunctions.append(std::move(nativeFunctions));
+        }
+        const QList<TypeSystemTypeEntry*>& subTypeSystems() const {
+            return m_subTypeSystems;
+        }
+        void addSubTypeSystem(TypeSystemTypeEntry* entry){
+            if(entry && entry!=this && !m_subTypeSystems.contains(entry)){
+                m_subTypeSystems.append(entry);
+                entry->m_parentTypeSystem = this;
+            }
+        }
+
     private:
+        TypeSystemTypeEntry* m_parentTypeSystem = nullptr;
+        QList<TypeSystemTypeEntry*> m_subTypeSystems;
+        QList<NativeFunctions> m_nativeFunctions;
         QMap<QString,QList<CodeSnip>> m_snips;
         Include m_include;
         IncludeList m_extra_includes;
         QString m_qtLibrary;
         QString m_module;
         QList<const TypeSystemTypeEntry*> m_requiredTypeSystems;
+        QSet<const TypeSystemTypeEntry*> m_apiTypeSystems;
+        QSet<QString> m_staticPackages;
+        QList<const TypeSystemTypeEntry*> m_staticTypeSystems;
         QList<Dependency> m_requiredQtLibraries;
         QString m_description;
         QList<QString> m_forwardDeclarations;
+        QList<QPair<QString,QString>> m_staticTypeEntries;
         FunctionModificationList m_function_mods;
         bool m_noExports = false;
         QString m_targetName;
@@ -1378,6 +1472,8 @@ class ComplexTypeEntry : public TypeEntry {
         void addFieldModifications(const FieldModificationList &mods);
         void addFieldModification(const FieldModification &mod);
         void useFunctionSignature(const QString& sign) const{
+            // called concurrently by the generator threads
+            QMutexLocker locker(&m_function_mod_index.mutex);
             m_usedFunctionSignatures.insert(sign);
         }
         const FieldModificationList& fieldModifications() const;
@@ -1413,9 +1509,6 @@ class ComplexTypeEntry : public TypeEntry {
         void setQAction(bool qw);
         bool isQFuturing() const;
         void setQFuturing(bool qw);
-
-        bool isQMediaControl() const;
-        void setQMediaControl(bool qw);
 
         bool isQCoreApplication() const;
         void setQCoreApplication(bool qw);
@@ -1657,7 +1750,6 @@ class ComplexTypeEntry : public TypeEntry {
             IsValueOwner = 0x010000,
             SkipMetaTypeRegistration = 0x20000,
             ForceMetaTypeRegistration = 0x40000,
-            IsQMediaControl = 0x80000,
             IsQEvent = 0x100000,
             IsQByteArrayView = 0x200000,
             IsQModelIndex = 0x800000,
@@ -1704,6 +1796,27 @@ private:
         Include m_include;
         QMap<QString, bool> m_includes_used;
         FunctionModificationList m_function_mods;
+        // Lazily built index: signature (or original signature) -> positions in m_function_mods.
+        // A copy of the type entry starts without index, every change of m_function_mods invalidates it.
+        struct FunctionModificationIndex{
+            FunctionModificationIndex() = default;
+            FunctionModificationIndex(const FunctionModificationIndex&) {}
+            FunctionModificationIndex& operator=(const FunctionModificationIndex&){
+                invalidate();
+                return *this;
+            }
+            void invalidate(){
+                QMutexLocker locker(&mutex);
+                valid = false;
+                positions.clear();
+            }
+            QMutex mutex;
+            bool valid = false;
+            QHash<QString,QList<qsizetype>> positions;
+        };
+        // Returns the positions in m_function_mods of all modifications matching the signature, in list order.
+        QList<qsizetype> functionModificationPositions(const QString &signature) const;
+        mutable FunctionModificationIndex m_function_mod_index;
         mutable QSet<QString> m_usedFunctionSignatures;
         FieldModificationList m_field_mods;
         CodeSnipList m_code_snips;
@@ -1783,9 +1896,13 @@ public:
         }
         bool isHeader() const{return m_isHeader;}
         bool hasMetaObject() const{return m_hasMetaObject;}
+        // preprocessor condition under which staticMetaObject exists; empty: always (with hasMetaObject)
+        const QString& metaObjectPpCondition() const{return m_metaObjectPpCondition;}
+        void setMetaObjectPpCondition(const QString& condition){m_metaObjectPpCondition = condition;}
 private:
         uint m_isHeader : 1;
         uint m_hasMetaObject : 1;
+        QString m_metaObjectPpCondition;
 };
 
 class ImplementorTypeEntry;

@@ -28,14 +28,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.lang.reflect.Field;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QSignalAccessException;
 import io.qt.QtObject;
@@ -108,7 +112,7 @@ public class TestPrivateSignals extends ApplicationInitializer {
             signal = QAbstractItemModel.class.getField("modelReset");
         } catch (Exception e) { }
 
-        assertTrue(signal != null);
+        assertNotNull(signal);
         assertEquals(signal.getType().getName(), io.qt.core.QObject.PrivateSignal0.class.getName());
     }
     
@@ -154,7 +158,7 @@ public class TestPrivateSignals extends ApplicationInitializer {
     	String[] result = {null};
     	QMetaObject.Connection con = o.privateSignal.connect(s->result[0] = s);
     	assertTrue(con.isConnected());
-    	assertTrue(con instanceof QtObject);
+    	assertInstanceOf(QtObject.class, con);
     	o.emitString("test");
     	assertEquals("test", result[0]);
     }
@@ -165,13 +169,9 @@ public class TestPrivateSignals extends ApplicationInitializer {
     	String[] result = {null};
     	QMetaObject.Connection con = o.privateSignal.connect(s->result[0] = s);
     	assertTrue(con.isConnected());
-    	assertTrue(con instanceof QtObject);
-    	try{
-        	PrivateSignalAccessor.emitPrivateSignal(o.privateSignal, "test");
-    		Assert.fail("QSignalAccessException expected to be thrown.");
-    	}catch(QSignalAccessException e) {
-    	}
-    	assertEquals(null, result[0]);
+    	assertInstanceOf(QtObject.class, con);
+    	Assertions.assertThrows(QSignalAccessException.class, () -> PrivateSignalAccessor.emitPrivateSignal(o.privateSignal, "test"));
+    	assertNull(result[0]);
     }
     
     @Test
@@ -192,12 +192,8 @@ public class TestPrivateSignals extends ApplicationInitializer {
     	QMetaObject.Connection con = o.privateSignal.connect(s->result[0] = s);
     	assertTrue(con.isConnected());
     	assertFalse(con instanceof QtObject);
-    	try{
-    		QInstanceMemberSignals.emit(o.privateSignal, "test");
-    		Assert.fail("QSignalAccessException expected to be thrown.");
-    	}catch(QSignalAccessException e) {
-    	}
-    	assertEquals(null, result[0]);
+    	Assertions.assertThrows(QSignalAccessException.class, () -> QInstanceMemberSignals.emit(o.privateSignal, "test"));
+    	assertNull(result[0]);
     }
     
     @Test
@@ -221,17 +217,15 @@ public class TestPrivateSignals extends ApplicationInitializer {
     	assertEquals("statictest", result[0]);
     }
     
-    @Test(expected=QSignalAccessException.class)
+    @Test
     public void test_external_emit_private_signal_static() {
-    	String[] result = {null};
-    	QMetaObject.Connection con = PrivateStaticSignalOwner.privateStaticSignal.connect(s->result[0] = s);
-    	assertTrue(con.isConnected());
-    	assertFalse(con instanceof QtObject);
-    	QStaticMemberSignals.emit(PrivateStaticSignalOwner.privateStaticSignal, "statictest");
-    	assertEquals("statictest", result[0]);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPrivateSignals.class.getName());
-    }
+		assertThrows(QSignalAccessException.class, () -> {
+			String[] result = {null};
+			QMetaObject.Connection con = PrivateStaticSignalOwner.privateStaticSignal.connect(s -> result[0] = s);
+			assertTrue(con.isConnected());
+			assertFalse(con instanceof QtObject);
+			QStaticMemberSignals.emit(PrivateStaticSignalOwner.privateStaticSignal, "statictest");
+			assertEquals("statictest", result[0]);
+		});
+	}
 }

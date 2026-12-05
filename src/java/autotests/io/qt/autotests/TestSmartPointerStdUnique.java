@@ -28,10 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.Nullable;
 import io.qt.autotests.generated.General;
@@ -43,23 +42,16 @@ import io.qt.core.QTimer;
 import io.qt.gui.QStandardItemModel;
 import io.qt.gui.QStatusTipEvent;
 
+@QtApplication(AppType.QApplication)
 public class TestSmartPointerStdUnique extends ApplicationInitializer {
 
-	public static void main(String args[]) {
-		org.junit.runner.JUnitCore.main(TestSmartPointerStdUnique.class.getName());
-	}
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-
 	@Test
 	public void testUniqueObjectToJava() {
 		SmartPointerTest object = new SmartPointerTest();
 		QObject uobj = object.createUniqueObject();
 		assertFalse(uobj.isDisposed());
-		assertTrue(uobj instanceof QStandardItemModel);
+		assertInstanceOf(QStandardItemModel.class, uobj);
 		assertEquals("UniqueModel", uobj.objectName());
 		assertTrue(General.internalAccess.isJavaOwnership(uobj));
 	}
@@ -73,7 +65,7 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 				QObject uobj = super.createUniqueObject();
 				createdObj[0] = uobj;
 				assertFalse(uobj.isDisposed());
-				assertTrue(uobj instanceof QStandardItemModel);
+				assertInstanceOf(QStandardItemModel.class, uobj);
 				assertEquals("UniqueModel", uobj.objectName());
 				assertTrue(General.internalAccess.isJavaOwnership(uobj));
 				return uobj;
@@ -81,9 +73,9 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 			
 		};
 		QObject uobj = object.createUniqueObject();
-		assertTrue(createdObj[0] == uobj);
+		assertSame(createdObj[0], uobj);
 		assertFalse(uobj.isDisposed());
-		assertTrue(uobj instanceof QStandardItemModel);
+		assertInstanceOf(QStandardItemModel.class, uobj);
 		assertEquals("UniqueModel", uobj.objectName());
 		assertTrue(General.internalAccess.isJavaOwnership(uobj));
 	}
@@ -97,7 +89,7 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 				QObject uobj = super.createUniqueObject();
 				createdObj[0] = uobj;
 				assertFalse(uobj.isDisposed());
-				assertTrue(uobj instanceof QStandardItemModel);
+				assertInstanceOf(QStandardItemModel.class, uobj);
 				assertEquals("UniqueModel", uobj.objectName());
 				assertTrue(General.internalAccess.isJavaOwnership(uobj));
 				return uobj;
@@ -106,15 +98,15 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 			@Override
 			public void analyze(@Nullable QObject obj) {
 				assertFalse(obj.isDisposed());
-				assertTrue(createdObj[0] == obj);
-				assertTrue(obj instanceof QStandardItemModel);
+				assertSame(createdObj[0], obj);
+				assertInstanceOf(QStandardItemModel.class, obj);
 				assertEquals("UniqueModel", obj.objectName());
 				assertTrue(General.internalAccess.isCppOwnership(obj));				
 			}
 			
 		};
 		object.useUniqueObject();
-		assertTrue(createdObj[0]!=null);
+		assertNotNull(createdObj[0]);
 		assertTrue(createdObj[0].isDisposed());
 	}
 	
@@ -134,15 +126,15 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 			@Override
 			public void analyze(@Nullable QObject obj) {
 				assertFalse(obj.isDisposed());
-				assertTrue(createdObj[0] == obj);
-				assertTrue(obj instanceof QTimer);
+				assertSame(createdObj[0], obj);
+				assertInstanceOf(QTimer.class, obj);
 				assertEquals("UniqueTimer", obj.objectName());
 				assertTrue(General.internalAccess.isCppOwnership(obj));				
 			}
 			
 		};
 		object.useUniqueObject();
-		assertTrue(createdObj[0]!=null);
+		assertNotNull(createdObj[0]);
 		assertTrue(createdObj[0].isDisposed());
 	}
 
@@ -151,7 +143,7 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 		SmartPointerTest object = new SmartPointerTest();
 		QEvent uobj = object.createUniqueEvent();
 		assertFalse(uobj.isDisposed());
-		assertTrue(uobj instanceof QDynamicPropertyChangeEvent);
+		assertInstanceOf(QDynamicPropertyChangeEvent.class, uobj);
 		assertEquals("UniqueEvent", ((QDynamicPropertyChangeEvent)uobj).propertyName().toString());
 		assertTrue(General.internalAccess.isJavaOwnership(uobj));
 	}
@@ -165,7 +157,7 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 				QEvent uobj = super.createUniqueEvent();
 				createdObj[0] = uobj;
 				assertFalse(uobj.isDisposed());
-				assertTrue(uobj instanceof QDynamicPropertyChangeEvent);
+				assertInstanceOf(QDynamicPropertyChangeEvent.class, uobj);
 				assertEquals("UniqueEvent", ((QDynamicPropertyChangeEvent)uobj).propertyName().toString());
 				assertTrue(General.internalAccess.isJavaOwnership(uobj));
 				return uobj;
@@ -173,9 +165,9 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 			
 		};
 		QEvent uobj = object.createUniqueEvent();
-		assertTrue(createdObj[0] == uobj);
+		assertSame(createdObj[0], uobj);
 		assertFalse(uobj.isDisposed());
-		assertTrue(uobj instanceof QDynamicPropertyChangeEvent);
+		assertInstanceOf(QDynamicPropertyChangeEvent.class, uobj);
 		assertEquals("UniqueEvent", ((QDynamicPropertyChangeEvent)uobj).propertyName().toString());
 		assertTrue(General.internalAccess.isJavaOwnership(uobj));
 	}
@@ -189,7 +181,7 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 				QEvent uobj = super.createUniqueEvent();
 				createdObj[0] = uobj;
 				assertFalse(uobj.isDisposed());
-				assertTrue(uobj instanceof QDynamicPropertyChangeEvent);
+				assertInstanceOf(QDynamicPropertyChangeEvent.class, uobj);
 				assertEquals("UniqueEvent", ((QDynamicPropertyChangeEvent)uobj).propertyName().toString());
 				assertTrue(General.internalAccess.isJavaOwnership(uobj));
 				return uobj;
@@ -199,15 +191,15 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 			public void analyze(@Nullable QEvent obj) {
 				assertTrue(createdObj[0].isDisposed());
 				assertFalse(obj.isDisposed());
-				assertTrue(createdObj[0]!=obj);
-				assertTrue(obj instanceof QDynamicPropertyChangeEvent);
+				assertNotSame(createdObj[0],obj);
+				assertInstanceOf(QDynamicPropertyChangeEvent.class, obj);
 				assertEquals("UniqueEvent", ((QDynamicPropertyChangeEvent)obj).propertyName().toString());
 				assertTrue(General.internalAccess.isSplitOwnership(obj));				
 			}
 			
 		};
 		object.useUniqueEvent();
-		assertTrue(createdObj[0]!=null);
+		assertNotNull(createdObj[0]);
 		assertTrue(createdObj[0].isDisposed());
 	}
 	
@@ -226,15 +218,15 @@ public class TestSmartPointerStdUnique extends ApplicationInitializer {
 			@Override
 			public void analyze(@Nullable QEvent obj) {
 				assertFalse(obj.isDisposed());
-				assertTrue(createdObj[0]==obj);
-				assertTrue(obj instanceof QStatusTipEvent);
+				assertSame(createdObj[0],obj);
+				assertInstanceOf(QStatusTipEvent.class, obj);
 				assertEquals("UniqueEvent", ((QStatusTipEvent)obj).tip().toString());
 				assertTrue(General.internalAccess.isCppOwnership(obj));				
 			}
 			
 		};
 		object.useUniqueEvent();
-		assertTrue(createdObj[0]!=null);
+		assertNotNull(createdObj[0]);
 		assertTrue(createdObj[0].isDisposed());
 	}
 }

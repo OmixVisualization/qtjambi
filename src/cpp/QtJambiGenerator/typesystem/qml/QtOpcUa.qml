@@ -47,6 +47,9 @@ TypeSystem{
         NamespaceType{
             name: "NodeIds"
             hasMetaObject: true
+            // Q_NAMESPACE only with feature ns0idnames; without it Qt defines QT_OPCUA_NO_NS0IDNAMES for all users
+            // of the module (e.g. the MSVC kits of Qt 6.8)
+            metaObjectPpCondition: "!defined(QT_OPCUA_NO_NS0IDNAMES)"
             EnumType{
                 name: "Namespace0"
                 forceInteger: true
@@ -168,6 +171,12 @@ TypeSystem{
     }
     ValueType{
         name: "QOpcUaApplicationRecordDataType"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
     }
     ValueType{
         name: "QOpcUaArgument"
@@ -195,6 +204,12 @@ TypeSystem{
     }
     ObjectType{
         name: "QOpcUaBinaryDataEncoding"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
         ModifyFunction{
             signature: "decode(bool&)"
             remove: RemoveFlag.All
@@ -1095,6 +1110,12 @@ TypeSystem{
     }
     ValueType{
         name: "QOpcUaContentFilterElementResult"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
         ModifyFunction{
             signature: "operandStatusCodesRef()"
             remove: RemoveFlag.All
@@ -1138,6 +1159,12 @@ TypeSystem{
     }
     ValueType{
         name: "QOpcUaEnumDefinition"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
     }
     ValueType{
         name: "QOpcUaEnumField"
@@ -1150,6 +1177,12 @@ TypeSystem{
     }
     ValueType{
         name: "QOpcUaEventFilterResult"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
         ModifyFunction{
             signature: "whereClauseResultsRef()"
             remove: RemoveFlag.All
@@ -1172,14 +1205,12 @@ TypeSystem{
                     expression: "Encoding.ByteString"
                 }
             }
+            since: [6,9]
         }
         ModifyFunction{
             signature: "encodedBodyRef()"
             remove: RemoveFlag.All
         }
-    }
-    ObjectType{
-        name: "QOpcUaGdsClient"
     }
     ObjectType{
         name: "QOpcUaGenericStructHandler"
@@ -1196,6 +1227,12 @@ TypeSystem{
     }
     ObjectType{
         name: "QOpcUaHistoryData"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
     }
     ValueType{
         name: "QOpcUaHistoryEvent"
@@ -1210,45 +1247,6 @@ TypeSystem{
         name: "QOpcUaHistoryReadResponse"
         EnumType{
             name: "State"
-        }
-    }
-    ObjectType{
-        name: "QOpcUaKeyPair"
-        EnumType{
-            name: "Cipher"
-        }
-        EnumType{
-            name: "KeyType"
-        }
-        EnumType{
-            name: "RsaKeyStrength"
-        }
-        ModifyFunction{
-            signature: "passphraseNeeded(QString &, int, bool)"
-            ModifyArgument{
-                index: 1
-                ConversionRule{
-                    codeClass: CodeClass.Native
-                    Text{content: String.raw`
-                        if(%env->IsSameObject(%in, nullptr))
-                            JavaException::raiseNullPointerException(%env, "String argument must not be null." QTJAMBI_STACKTRACEINFO );
-                        QString* s = qtjambi_cast<QString*>(%env, %in);
-                        QString** %out = &s;`}
-                }
-                ConversionRule{
-                    codeClass: CodeClass.Shell
-                    Text{content: "%out = qtjambi_cast<jcoreobject>(%env, &%in);"}
-                }
-            }
-            ModifyArgument{
-                index: 1
-                AddImplicitCall{type: "io.qt.core.@NonNull QByteArray"}
-                AddImplicitCall{type: "java.nio.@NonNull ByteBuffer"}
-                AddImplicitCall{type: "java.lang.@NonNull CharSequence"}
-                AddImplicitCall{type: "java.lang.@NonNull String"}
-                AddImplicitCall{type: "byte @NonNull[]"}
-            }
-            since: 6.7
         }
     }
     ValueType{
@@ -1379,6 +1377,12 @@ TypeSystem{
     }
     ValueType{
         name: "QOpcUaSimpleAttributeOperand"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
         ModifyFunction{
             signature: "browsePathRef()"
             remove: RemoveFlag.All
@@ -1386,6 +1390,12 @@ TypeSystem{
     }
     ValueType{
         name: "QOpcUaStructureDefinition"
+        ExtraIncludes{
+            Include{
+                fileName: "utils_p.h"
+                location: Include.Local
+            }
+        }
     }
     ValueType{
         name: "QOpcUaStructureField"
@@ -1406,50 +1416,106 @@ TypeSystem{
     ValueType{
         name: "QOpcUaWriteResult"
     }
-    ObjectType{
-        name: "QOpcUaX509CertificateSigningRequest"
-        EnumType{
-            name: "Encoding"
-        }
-        EnumType{
-            name: "MessageDigest"
-        }
-        ModifyFunction{
-            signature: "addExtension(QOpcUaX509Extension*)"
-            ModifyArgument{
-                index: 1
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Cpp
-                }
-            }
-            since: 6.8
-        }
-    }
-    ValueType{
-        name: "QOpcUaX509DistinguishedName"
-        EnumType{
-            name: "Type"
-        }
-    }
-    ValueType{
-        name: "QOpcUaX509Extension"
-        Rejection{ fieldName: "data" }
-    }
-    ValueType{
-        name: "QOpcUaX509ExtensionBasicConstraints"
-    }
-    ValueType{
-        name: "QOpcUaX509ExtensionExtendedKeyUsage"
-    }
-    ValueType{
-        name: "QOpcUaX509ExtensionKeyUsage"
-    }
-    ValueType{
-        name: "QOpcUaX509ExtensionSubjectAlternativeName"
-    }
     ValueType{
         name: "QOpcUaXValue"
+    }
+    NativeLibrary{
+        // QtOpcUa provides these classes only with feature gds (OpenSSL 3) and never on Apple platforms.
+        // Their native bindings are kept in a separate library so that QtJambiOpcUa does not depend on them.
+        targetName: "QtJambiOpcUaX509"
+        ObjectType{
+            name: "QOpcUaGdsClient"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuagdsclient.h>)"
+        }
+        ObjectType{
+            name: "QOpcUaKeyPair"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuakeypair.h>)"
+            EnumType{
+                name: "Cipher"
+            }
+            EnumType{
+                name: "KeyType"
+            }
+            EnumType{
+                name: "RsaKeyStrength"
+            }
+            ModifyFunction{
+                signature: "passphraseNeeded(QString &, int, bool)"
+                ModifyArgument{
+                    index: 1
+                    ConversionRule{
+                        codeClass: CodeClass.Native
+                        Text{content: String.raw`
+                            if(%env->IsSameObject(%in, nullptr))
+                                JavaException::raiseNullPointerException(%env, "String argument must not be null." QTJAMBI_STACKTRACEINFO );
+                            QString* s = qtjambi_cast<QString*>(%env, %in);
+                            QString** %out = &s;`}
+                    }
+                    ConversionRule{
+                        codeClass: CodeClass.Shell
+                        Text{content: "%out = qtjambi_cast<jcoreobject>(%env, &%in);"}
+                    }
+                }
+                ModifyArgument{
+                    index: 1
+                    AddImplicitCall{type: "io.qt.core.@NonNull QByteArray"}
+                    AddImplicitCall{type: "java.nio.@NonNull ByteBuffer"}
+                    AddImplicitCall{type: "java.lang.@NonNull CharSequence"}
+                    AddImplicitCall{type: "java.lang.@NonNull String"}
+                    AddImplicitCall{type: "byte @NonNull[]"}
+                }
+                since: 6.7
+            }
+        }
+        ObjectType{
+            name: "QOpcUaX509CertificateSigningRequest"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509certificatesigningrequest.h>)"
+            EnumType{
+                name: "Encoding"
+            }
+            EnumType{
+                name: "MessageDigest"
+            }
+            ModifyFunction{
+                signature: "addExtension(QOpcUaX509Extension*)"
+                ModifyArgument{
+                    index: 1
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Cpp
+                    }
+                }
+                since: 6.8
+            }
+        }
+        ValueType{
+            name: "QOpcUaX509DistinguishedName"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509distinguishedname.h>)"
+            EnumType{
+                name: "Type"
+            }
+        }
+        ValueType{
+            name: "QOpcUaX509Extension"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509extension.h>)"
+            Rejection{ fieldName: "data" }
+        }
+        ValueType{
+            name: "QOpcUaX509ExtensionBasicConstraints"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509extensionbasicconstraints.h>)"
+        }
+        ValueType{
+            name: "QOpcUaX509ExtensionExtendedKeyUsage"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509extensionextendedkeyusage.h>)"
+        }
+        ValueType{
+            name: "QOpcUaX509ExtensionKeyUsage"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509extensionkeyusage.h>)"
+        }
+        ValueType{
+            name: "QOpcUaX509ExtensionSubjectAlternativeName"
+            ppCondition: "QT_CONFIG(gds) && !defined(Q_OS_DARWIN) && __has_include(<QtOpcUa/qopcuax509extensionsubjectalternativename.h>)"
+        }
     }
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: duplicate enum values: QOpcUa$NodeIds::Namespace0*"}
     SuppressedWarning{text: "WARNING(JavaGenerator) :: No ==/!= operator found for value type QOpcUa*."}

@@ -29,8 +29,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QTimer;
@@ -43,7 +43,7 @@ import io.qt.widgets.QApplication;
 public class TestInitializationQt3DExtras extends UnitTestInitializer {
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.qt3d.extras"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.qt3d.extras"));
     	QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
     	QCoreApplication.setApplicationName("QtJambiUnitTest");
     	QGuiApplication.initialize(new String[0]);

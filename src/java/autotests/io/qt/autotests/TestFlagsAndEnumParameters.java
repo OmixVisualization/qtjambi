@@ -29,16 +29,19 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QFlags;
 import io.qt.QtFlagEnumerator;
@@ -90,20 +93,17 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		private int result;
 	}
 	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDestruction.class.getName());
-    }
     
     private static FlagsAndEnumParameters instance;
     
-    @BeforeClass
-	public static void testInitialize() throws Exception {
+    @BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitialize();
     	instance = new FlagsAndEnumParameters();
     }
     
-    @AfterClass
-    public static void testDispose() throws Exception {
+    @AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	instance = null;
     	ApplicationInitializer.testDispose();
     }
@@ -150,11 +150,11 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		try{
 			instance.result = 0;
 			QMetaMethod method = instance.metaObject().method("testSignal1", Qt.AlignmentFlag.class);
-			assertTrue(method!=null);
+			assertNotNull(method);
 			method.invoke(instance, Qt.AlignmentFlag.AlignJustify);
 			assertEquals(Qt.AlignmentFlag.AlignJustify, Qt.AlignmentFlag.resolve(instance.result));
 		}catch(io.qt.QNoSuchEnumValueException e){
-			org.junit.Assert.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
+			Assertions.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
 		}
 	}
 	
@@ -165,7 +165,7 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 			instance.testSignal1.emit(Qt.AlignmentFlag.AlignJustify);
 			assertEquals(Qt.AlignmentFlag.AlignJustify, Qt.AlignmentFlag.resolve(instance.result));
 		}catch(io.qt.QNoSuchEnumValueException e){
-			org.junit.Assert.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
+			Assertions.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
 		}
 	}
 	
@@ -174,11 +174,11 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		try{			
 			instance.result = 0;
 			QMetaMethod method = instance.metaObject().method("testSignal2", Qt.Orientation.class);
-			assertTrue(method!=null);
+			assertNotNull(method);
 			method.invoke(instance, Qt.Orientation.Horizontal);
 			assertEquals(Qt.Orientation.Horizontal, Qt.Orientation.resolve(instance.result));
 		}catch(io.qt.QNoSuchEnumValueException e){
-			org.junit.Assert.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
+			Assertions.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
 		}
 	}
 	
@@ -189,7 +189,7 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 			instance.testSignal2.emit(Qt.Orientation.Horizontal);
 			assertEquals(Qt.Orientation.Horizontal, Qt.Orientation.resolve(instance.result));
 		}catch(io.qt.QNoSuchEnumValueException e){
-			org.junit.Assert.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
+			Assertions.fail("No Such Enum Value: Qt.AlignmentFlag " +instance.result+"\n"+e.getMessage());
 		}
 	}
 	
@@ -197,7 +197,7 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 	public void testEmitNativeSignal3() throws Throwable{
 		instance.result = 0;
 		QMetaMethod method = instance.metaObject().method("testSignal3", Qt.Alignment.class);
-		assertTrue(method!=null);
+		assertNotNull(method);
 		Qt.Alignment a = new Qt.Alignment(Qt.AlignmentFlag.AlignTop, Qt.AlignmentFlag.AlignJustify);
 		method.invoke(instance, a);
 		assertEquals(a, new Qt.Alignment(instance.result));
@@ -231,21 +231,21 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		Connection connection = instance.testSignal4.connect(attr->{
 			receivedAttributes[0] = attr;
 		});
-		assertTrue(connection!=null);
+		assertNotNull(connection);
 		instance.testSignal4.emit(attributes);
-		assertEquals("testSignal4 result",
-						Qt.WidgetAttribute.WA_TranslucentBackground.value() +
+		assertEquals(Qt.WidgetAttribute.WA_TranslucentBackground.value() +
 						Qt.WidgetAttribute.WA_X11NetWmWindowTypeDesktop.value() +
-						Qt.WidgetAttribute.WA_OpaquePaintEvent.value(), instance.result);
+						Qt.WidgetAttribute.WA_OpaquePaintEvent.value(),
+						instance.result, "testSignal4 result");
 		instance.result = 0;
-		assertArrayEquals("getAttributes() after emmitting instance.testSignal4", attributes, instance.getAttributes().toArray(new Qt.WidgetAttribute[3]));
-		assertArrayEquals("receivedAttributes after emmitting instance.testSignal4", attributes, receivedAttributes[0]);
+		assertArrayEquals(attributes, instance.getAttributes().toArray(new Qt.WidgetAttribute[3]), "getAttributes() after emmitting instance.testSignal4");
+		assertArrayEquals(attributes, receivedAttributes[0], "receivedAttributes after emmitting instance.testSignal4");
 	}
 	
 	@Test
 	public void testInitializerList3(){
 		instance.setAttributes(Qt.WidgetAttribute.WA_DeleteOnClose, Qt.WidgetAttribute.WA_PaintOnScreen);
-		assertArrayEquals("getAttributes() after setAttributes(...)", new Qt.WidgetAttribute[]{Qt.WidgetAttribute.WA_DeleteOnClose, Qt.WidgetAttribute.WA_PaintOnScreen}, instance.getAttributes().toArray(new Qt.WidgetAttribute[2]));
+		assertArrayEquals(new Qt.WidgetAttribute[]{Qt.WidgetAttribute.WA_DeleteOnClose, Qt.WidgetAttribute.WA_PaintOnScreen}, instance.getAttributes().toArray(new Qt.WidgetAttribute[2]), "getAttributes() after setAttributes(...)");
 	}
 	
 	@Test
@@ -257,8 +257,8 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		};
 		instance.buffer = null;
 		instance.flagsAndEnumTest.testSignal4.emit(attributes);
-		assertArrayEquals("buffer after emmitting instance.testSignal4 in overriding class", attributes, instance.buffer);
-		assertArrayEquals("getAttributes() after emmitting instance.testSignal4 in overriding class", attributes, instance.flagsAndEnumTest.getAttributes().toArray(new Qt.WidgetAttribute[3]));
+		assertArrayEquals(attributes, instance.buffer, "buffer after emmitting instance.testSignal4 in overriding class");
+		assertArrayEquals(attributes, instance.flagsAndEnumTest.getAttributes().toArray(new Qt.WidgetAttribute[3]), "getAttributes() after emmitting instance.testSignal4 in overriding class");
 	}
 	
 	@Test
@@ -271,8 +271,8 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		};
 		instance.buffer = null;
 		instance.flagsAndEnumTest.setAttributes(attributes);
-		assertArrayEquals("buffer after setAttributes(...) in overriding class", attributes, instance.buffer);
-		assertArrayEquals("getAttributes() after setAttributes(...) in overriding class", attributes, instance.flagsAndEnumTest.getAttributes().toArray(new Qt.WidgetAttribute[3]));
+		assertArrayEquals(attributes, instance.buffer, "buffer after setAttributes(...) in overriding class");
+		assertArrayEquals(attributes, instance.flagsAndEnumTest.getAttributes().toArray(new Qt.WidgetAttribute[3]), "getAttributes() after setAttributes(...) in overriding class");
 	}
 	
 	@Test
@@ -285,21 +285,21 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		Connection connection = instance.testSignal5.connect(n->{
 			receivedNumbers[0] = n;
 		});
-		assertTrue(connection!=null);
+		assertNotNull(connection);
 		instance.testSignal5.emit(numbers);
 		int sum = 0;
 		for (int i = 0; i < numbers.length; i++) {
 			sum += numbers[i];
 		}
-		assertEquals("testSignal5 result", sum, instance.result);
+		assertEquals(sum, instance.result, "testSignal5 result");
 		instance.result = 0;
 		List<Integer> ints = instance.getInts();
 		int[] _ints = new int[ints.size()];
 		for (int i = 0; i < _ints.length; i++) {
 			_ints[i] = ints.get(i);
 		}
-		assertArrayEquals("getInts() after emmitting instance.testSignal5", numbers, _ints);
-		assertArrayEquals("receivedNumbers after emmitting instance.testSignal5", numbers, receivedNumbers[0]);
+		assertArrayEquals(numbers, _ints, "getInts() after emmitting instance.testSignal5");
+		assertArrayEquals(numbers, receivedNumbers[0], "receivedNumbers after emmitting instance.testSignal5");
 	}
 	
 	public enum AutoFlag implements QtFlagEnumerator{
@@ -324,6 +324,67 @@ public class TestFlagsAndEnumParameters extends ApplicationInitializer{
 		assertEquals(AutoFlag.P.value(), ((AutoFlags)flags).value());
 	}
 	
+	public enum AutoLongFlag implements io.qt.QtLongFlagEnumerator{
+		N,
+		B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B11,B12,B13,B14,B15,
+		B16,B17,B18,B19,B20,B21,B22,B23,B24,B25,B26,B27,B28,B29,B30,B31,
+		B32,B33,B34,B35,B36,B37,B38,B39,B40,B41,B42,B43,B44,B45,B46,B47,
+		B48,B49,B50,B51,B52,B53,B54,B55,B56,B57,B58,B59,B60,B61,B62,B63
+	}
+
+	public enum AutoLongEnum implements io.qt.QtLongFlagEnumerator{
+		N,
+		B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B11,B12,B13,B14,B15,
+		B16,B17,B18,B19,B20,B21,B22,B23,B24,B25,B26,B27,B28,B29,B30,B31,
+		B32,B33,B34,B35,B36,B37,B38,B39,B40,B41,B42,B43,B44,B45,B46,B47,
+		B48,B49,B50,B51,B52,B53,B54,B55,B56,B57,B58,B59,B60,B61,B62,B63,
+		TooMany
+	}
+
+	@Test
+	public void testAutoLongFlag(){
+		assertEquals(0L, AutoLongFlag.N.value());
+		assertEquals(0x1L, AutoLongFlag.B0.value());
+		assertEquals(0x8000_0000L, AutoLongFlag.B31.value());
+		assertEquals(0x1_0000_0000L, AutoLongFlag.B32.value());
+		assertEquals(Long.MIN_VALUE, AutoLongFlag.B63.value());
+		// more constants than bits: values are the ordinals
+		assertEquals(32L, AutoLongEnum.B31.value());
+		assertEquals(65L, AutoLongEnum.TooMany.value());
+	}
+
+	public enum AutoShortFlag implements io.qt.QtShortFlagEnumerator{
+		N,B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B11,B12,B13,B14,B15
+	}
+
+	public enum AutoShortEnum implements io.qt.QtShortFlagEnumerator{
+		N,B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B11,B12,B13,B14,B15,TooMany
+	}
+
+	public enum AutoByteFlag implements io.qt.QtByteFlagEnumerator{
+		N,B0,B1,B2,B3,B4,B5,B6,B7
+	}
+
+	public enum AutoByteEnum implements io.qt.QtByteFlagEnumerator{
+		N,B0,B1,B2,B3,B4,B5,B6,B7,TooMany
+	}
+
+	@Test
+	public void testAutoShortAndByteFlag(){
+		assertEquals((short)0, AutoShortFlag.N.value());
+		assertEquals((short)0x1, AutoShortFlag.B0.value());
+		assertEquals(Short.MIN_VALUE, AutoShortFlag.B15.value());
+		// more constants than bits: values are the ordinals
+		assertEquals((short)16, AutoShortEnum.B15.value());
+		assertEquals((short)17, AutoShortEnum.TooMany.value());
+
+		assertEquals((byte)0, AutoByteFlag.N.value());
+		assertEquals((byte)0x1, AutoByteFlag.B0.value());
+		assertEquals(Byte.MIN_VALUE, AutoByteFlag.B7.value());
+		assertEquals((byte)8, AutoByteEnum.B7.value());
+		assertEquals((byte)9, AutoByteEnum.TooMany.value());
+	}
+
 	public enum TestEnum{
 		ENTRY1, ENTRY2, ENTRY3
 	}

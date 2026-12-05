@@ -38,14 +38,27 @@
 #if defined(QT_SHARED) || !defined(QT_STATIC)
 #  if defined(QTJAMBI_BUILD_LIB)
 #    define QTJAMBI_EXPORT Q_DECL_EXPORT
-#    define QTJAMBI_TEMPLATE_EXPORT
+// QTJAMBI_TEMPLATE_EXPORT: explicit instantiation declaration of a class template (extern template class),
+// QTJAMBI_TEMPLATE_DEFINITION_EXPORT: the corresponding explicit instantiation definition.
+#    if defined(Q_CC_MSVC)
+// MSVC does not allow dllexport on the declaration, the definition exports the class.
+#      define QTJAMBI_TEMPLATE_EXPORT
+#      define QTJAMBI_TEMPLATE_DEFINITION_EXPORT Q_DECL_EXPORT
+#    else
+// GCC and clang (including MinGW) instantiate the class at the declaration and ignore
+// attributes at the later definition (-Wattributes), so the declaration exports the class.
+#      define QTJAMBI_TEMPLATE_EXPORT Q_DECL_EXPORT
+#      define QTJAMBI_TEMPLATE_DEFINITION_EXPORT
+#    endif
 #  else
 #    define QTJAMBI_EXPORT Q_DECL_IMPORT
 #    define QTJAMBI_TEMPLATE_EXPORT Q_DECL_IMPORT
+#    define QTJAMBI_TEMPLATE_DEFINITION_EXPORT
 #  endif
 #else
 #  define QTJAMBI_EXPORT
 #  define QTJAMBI_TEMPLATE_EXPORT
+#  define QTJAMBI_TEMPLATE_DEFINITION_EXPORT
 #endif
 
 #  include <jni.h>
@@ -54,6 +67,10 @@
 #endif
 
 #ifndef QTJAMBI_GENERATOR_RUNNING
+
+#if defined(Q_OS_WINDOWS)
+static_assert(std::is_same_v<jint,int>, "QtJambi requires JDK 22+ JNI headers on Windows (jint must be int)");
+#endif
 
 typedef void (*PtrDeleterFunction)(void *,bool);
 
@@ -65,10 +82,10 @@ struct SafeBool{
     SafeBool() = delete;
     template<typename T, typename = std::enable_if_t<!std::is_same_v<std::decay_t<T>, bool>>>
     SafeBool(T) = delete;
-    inline SafeBool(bool _value) : value(_value){}
-    inline operator bool() const { return value; }
-    inline bool operator!() const { return !value; }
-    friend inline void swap(SafeBool& a, SafeBool& b){
+    inline SafeBool(bool _value) noexcept : value(_value){}
+    inline operator bool() const noexcept { return value; }
+    inline bool operator!() const noexcept { return !value; }
+    friend inline void swap(SafeBool& a, SafeBool& b) noexcept {
         std::swap(a.value, b.value);
     }
 private:

@@ -110,18 +110,18 @@ public class ResolvePathTask extends Task {
 			String oldPath = AntUtil.getPropertyAsString(props, var);
 			if(oldPath == null) {
 			    AntUtil.setNewProperty(props, var, newValue);
-			    getProject().log(this, var + "=\"" + newValue + "\"", Project.MSG_VERBOSE);
+			    AntUtil.log(this, var + "=\"" + newValue + "\"", Project.MSG_VERBOSE);
 			} else {
 			    if(isOverwrite()) {
 			        AntUtil.setProperty(props, var, newValue, false);
-			        getProject().log(this, var + "=\"" + newValue + "\" (old value=\"" + oldPath + "\")", Project.MSG_VERBOSE);
+			        AntUtil.log(this, var + "=\"" + newValue + "\" (old value=\"" + oldPath + "\")", Project.MSG_VERBOSE);
 			    }
 			}
 		} catch (BuildException e) {
 			if(failonerror)
 				throw e;
 			else
-				getProject().log(this, e.getMessage(), Project.MSG_WARN);
+				AntUtil.log(this, e.getMessage(), Project.MSG_WARN);
 		}
     }
 

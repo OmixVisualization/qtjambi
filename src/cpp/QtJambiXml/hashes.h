@@ -30,8 +30,12 @@
 #ifndef QTJAMBIXML_HASHES_H
 #define QTJAMBIXML_HASHES_H
 
-#include <QtXml/QtXml>
+#include <QtXml/QDomNodeList>
+#include <QtXml/QDomNamedNodeMap>
+#include <QtXml/QDomNode>
+#include <QtXml/QDomImplementation>
 #include <QtJambi/Global>
+#include <QtJambi/HashCombine>
 
 #if !defined(QTJAMBI_GENERATOR_RUNNING)
 namespace QtJambiPrivate{
@@ -49,33 +53,11 @@ struct ContainerSharedInfo<QDomNodeList,false>{
 }
 #endif
 
-inline size_t qHash(const QDomNamedNodeMap &value, size_t seed = 0);
+size_t qHash(const QDomNode &value, size_t seed = 0);
 
-inline size_t qHash(const QDomNode &value, size_t seed = 0)
+inline size_t qHash(const QDomNamedNodeMap &value, size_t seed = 0)
 {
-    if(value.parentNode().isNull())
-        return 0;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.nodeType()));
-    seed = hash(seed, value.nodeName());
-    seed = hash(seed, value.nodeValue());
-    seed = hash(seed, value.prefix());
-    seed = hash(seed, value.attributes());
-    seed = hash(seed, value.parentNode());
-    return seed;
-}
-
-inline size_t qHash(const QDomNamedNodeMap &value, size_t seed)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
+    HASHCOMBINE(hash,seed,Commutative);
     seed = hash(seed, value.count());
     for (int i=0; i< value.count(); ++i) {
         seed = hash(seed, value.item(i));
@@ -85,16 +67,19 @@ inline size_t qHash(const QDomNamedNodeMap &value, size_t seed)
 
 inline size_t qHash(const QDomNodeList &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
+    HASHCOMBINE(hash,seed,Commutative);
     seed = hash(seed, value.count());
     for (int i=0; i< value.count(); ++i) {
         seed = hash(seed, value.item(i));
     }
     return seed;
+}
+
+inline size_t qHash(const QDomNode &value, size_t seed)
+{
+    if(value.parentNode().isNull())
+        return 0;
+    return qHashMulti(seed, int(value.nodeType()), value.nodeName(), value.nodeValue(), value.prefix(), value.attributes(), value.parentNode());
 }
 
 inline size_t qHash(const QDomImplementation &impl, size_t seed = 0)

@@ -55,25 +55,21 @@ public class InstallNameToolTask extends Task {
     @Override
     public void execute() throws NullPointerException {
     	OSInfo osInfo = OSInfo.instance(getProject());
-        getProject().log(this, msg, Project.MSG_INFO);
+        AntUtil.log(this, msg, Project.MSG_INFO);
         
         int qtMajorVersion = Integer.parseInt(""+PropertyHelper.getProperty(getProject(), "qtjambi.soname.version.major"));
-        int qtMinorVersion = Integer.parseInt(""+PropertyHelper.getProperty(getProject(), "qtjambi.soname.version.minor"));
         String libInfix = (String)PropertyHelper.getProperty(getProject(), "qtjambi.qt.libinfix");
         String qtlibdir = (String)PropertyHelper.getProperty(getProject(), "qtjambi.qt.libdir");
         
         String debugLib1 = debug ? "_debug" : "";
         String debugQtLib = debugLib1;
-        if(qtMajorVersion==5 && qtMinorVersion>=14){
-        	debugQtLib = "";
-        }
         String[] libraries = {"Network", "Core", "Gui", "Widgets", "Quick", "Sql", "Xml", "Qml", "QmlModels"};
         File dirExecute = null;
         String libraryName = "lib"+libname+debugLib1+"."+suffix;
         if(dir != null){
             dirExecute = new File(dir);
             if(!new File(dirExecute, libraryName).exists()){
-            	System.err.println("install_name_tool: Unable to find file "+new File(dirExecute, libraryName).getAbsolutePath());
+            	AntUtil.log(this, "install_name_tool: Unable to find file "+new File(dirExecute, libraryName).getAbsolutePath(), Project.MSG_WARN);
                 return;
             }
         }
@@ -90,7 +86,7 @@ public class InstallNameToolTask extends Task {
         }
         OToolOut otoolOut = no_otool ? null : getOtoolOut(osInfo, this, libraryName, dirExecute);
         if(otoolOut==null && !no_otool) {
-        	getProject().log(this, "otool does not provide info for " + libraryName, Project.MSG_INFO);
+        	AntUtil.log(this, "otool does not provide info for " + libraryName, Project.MSG_INFO);
         }
         final List<String> command =  new ArrayList<String>();
         command.add("install_name_tool");
@@ -110,19 +106,11 @@ public class InstallNameToolTask extends Task {
         boolean useFrameworks = Boolean.valueOf(AntUtil.getPropertyAsString(propertyHelper, Constants.MAC_OS_USE_FRAMEWORK));
         boolean convertQtFrameworks = Boolean.valueOf(AntUtil.getPropertyAsString(propertyHelper, Constants.MAC_OS_CONVERT_QT_FRAMEWORK));
         if(convertQtFrameworks){
-        	if(qtMajorVersion<6) {
-	            for (String library : libraries) {
-	                command.set(2, "@rpath/Qt"+library+".framework/Versions/"+qtMajorVersion+"/Qt"+library);
-	                command.set(3, "@rpath/libQt"+qtMajorVersion+library+libInfix+debugQtLib+"."+qtMajorVersion+".dylib");
-	                Exec.execute(this, command, dirExecute, getProject());
-	            }
-        	}else {
-        		for (String library : libraries) {
-	                command.set(2, "@rpath/Qt"+library+".framework/Versions/A/Qt"+library);
-	                command.set(3, "@rpath/libQt"+qtMajorVersion+library+libInfix+debugQtLib+"."+qtMajorVersion+".dylib");
-	                Exec.execute(this, command, dirExecute, getProject());
-	            }
-        	}
+    		for (String library : libraries) {
+                command.set(2, "@rpath/Qt"+library+".framework/Versions/A/Qt"+library);
+                command.set(3, "@rpath/libQt"+qtMajorVersion+library+libInfix+debugQtLib+"."+qtMajorVersion+".dylib");
+                Exec.execute(this, command, dirExecute, getProject());
+            }
         }else {
         	if(!useFrameworks) {
 	        	for (String library : libraries) {
@@ -173,7 +161,7 @@ public class InstallNameToolTask extends Task {
 				Exec.exec(this, commands.toArray(new String[commands.size()]), dirExecute, getProject(), false);
 			} catch ( BuildException e )
 	        {
-	        	getProject().log(this, " - " + (e.getMessage()!=null && !e.getMessage().isEmpty() ? e.getMessage() : e), e, Project.MSG_INFO);
+	        	AntUtil.log(this, " - " + (e.getMessage()!=null && !e.getMessage().isEmpty() ? e.getMessage() : e), e, Project.MSG_INFO);
 	        }
     	}
     }

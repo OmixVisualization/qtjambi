@@ -101,6 +101,7 @@ class AbstractGenerator : public QObject {
             IsNativeCall                    = 0x200000000000LL,
             NoSpace                         = 0x400000000000LL,
             NoGeneric                       = 0x800000000000LL,
+            InvalidateAfterUseByScope       = 0x1000000000000LL,
 
             ForceValueType                  = (ExcludeReference | ExcludeConst) & ~ForceConstReference
         };
@@ -119,6 +120,20 @@ class AbstractGenerator : public QObject {
 
         int numGenerated() { return m_num_generated; }
         int numGeneratedAndWritten() { return m_num_generated_written; }
+
+        // Parallel generation: several instances of a generator share a list of work groups and one counter.
+        // A work group is a list of class indexes generated in this order by one instance.
+        // Each instance takes the next group from the counter, so every class is generated exactly once.
+        // Without work groups, generate() writes all classes.
+        void setSharedWork(const QList<QList<qsizetype>>* groups, QAtomicInteger<qsizetype>* counter) {
+            m_sharedWorkGroups = groups;
+            m_sharedClassCounter = counter;
+        }
+        // Adds the file counters of another instance after parallel generation.
+        void addCounters(const AbstractGenerator& other) {
+            m_num_generated += other.m_num_generated;
+            m_num_generated_written += other.m_num_generated_written;
+        }
 
         virtual bool shouldGenerate(const MetaClass *) const;
         virtual bool shouldGenerate(const MetaFunctional *) const;
@@ -145,7 +160,11 @@ class AbstractGenerator : public QObject {
         void setDocsUrl(const QString &newDocsUrl);
 
     protected:
+        // index in classes() of the class currently generated, -1 outside of generate()
+        qsizetype currentClassIndex() const { return m_currentClassIndex; }
         void writeInclude(QTextStream &s, const TS::Include &inc, QSet<QString> &dedupe);
+        // includes needed to evaluate the QT_CONFIG(feature) expressions of a preprocessor condition
+        void writeFeatureIncludes(QTextStream &s, const QString &ppCondition, QSet<QString> &dedupe);
         void verifyDirectoryFor(const QFile &file);
         static bool isCharSequenceSubstitute(const MetaType* type);
 
@@ -159,6 +178,11 @@ class AbstractGenerator : public QObject {
         uint m_qtVersionMinor;
         uint m_qtVersionPatch;
         uint m_qtjambiVersionPatch;
+    private:
+        void generateClass(qsizetype index);
+        const QList<QList<qsizetype>>* m_sharedWorkGroups = nullptr;
+        QAtomicInteger<qsizetype>* m_sharedClassCounter = nullptr;
+        qsizetype m_currentClassIndex = -1;
 };
 
 class Indentor {

@@ -41,7 +41,6 @@
 #include <QtWidgets/QtWidgets>
 #endif
 
-#include <QtJambi/Cast>
 #include <QtJambi/ModelCast>
 #include <QtJambi/FutureCast>
 #include <QtJambi/ArrayCast>
@@ -57,7 +56,7 @@
 #include <QtJambi/StringAPI>
 #include <QtJambi/BufferAPI>
 #include <QtJambiQml/Cast>
-#include <QtJambiCore/Cast>
+#include <QtJambiWidgets/Cast>
 #include <QtJambi/QList>
 #include <QtJambi/QVariantList>
 #include <QtJambi/QObjectList>

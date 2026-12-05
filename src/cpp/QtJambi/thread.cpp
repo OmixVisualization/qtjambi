@@ -186,8 +186,56 @@ struct QThreadObjectDataPrivate : public QSharedData{
     QWeakPointer<QList<QtJambiUtils::Runnable>> m_finalActions;
     QSharedPointer<QMutex> m_mutex{new QMutex()};
     QMetaObject::Connection m_finishedConnection;
+    // object of an adopted thread keeping a reference to its QThreadData, see holdAdoptedThreadData
+    QObject* m_adoptedThreadKeeper{nullptr};
     void cleanup(bool isInDestructor);
+    void holdAdoptedThreadData(QThread* thread);
+    void releaseAdoptedThreadData();
 };
+
+/*
+ * An adopted thread (QAdoptedThread) is deleted by the last QThreadData::deref(). Each connection to an object
+ * of the thread holds such a reference (Connection::receiverThreadData), which QObject::disconnect releases in
+ * QObjectPrivate::ConnectionData::removeConnection while holding the signal slot locks of sender and receiver.
+ * If the thread has ended before, this is the last reference: ~QThread then waits for the lock of the receiver,
+ * which this thread holds itself (deadlock, e.g. disconnecting a signal from QThread::quit after quitting).
+ * QtJambi therefore keeps a reference of its own until the thread has finished and releases it by an event in
+ * the main thread, where no signal slot lock is held. The reference is held by an object of the thread (each
+ * QObject references the QThreadData of its thread and releases it in ~QObject): QThreadData::deref() itself
+ * cannot be called here, its destructor is not exported by QtCore.
+ */
+void QThreadObjectDataPrivate::holdAdoptedThreadData(QThread* thread){
+    QTJAMBI_INTERNAL_METHOD_CALL("QThreadObjectDataPrivate::holdAdoptedThreadData()")
+    if(m_adoptedThreadKeeper)
+        return;
+    // only while finished is still to come, which releases the reference
+    if(QThreadData* td = thread->isFinished() ? nullptr : QThreadData::get2(thread)){
+        if(td->isAdopted){
+            QObject* keeper = new QObject();
+            keeper->moveToThread(thread);
+            m_adoptedThreadKeeper = keeper;
+        }
+    }
+}
+
+void QThreadObjectDataPrivate::releaseAdoptedThreadData(){
+    QTJAMBI_INTERNAL_METHOD_CALL("QThreadObjectDataPrivate::releaseAdoptedThreadData()")
+    QObject* keeper = m_adoptedThreadKeeper;
+    m_adoptedThreadKeeper = nullptr;
+    if(!keeper)
+        return;
+    if(QCoreApplication* app = QCoreApplication::instance()){
+        if(!QCoreApplication::closingDown()){
+            // the thread has finished: the object may be deleted in another thread
+            QMetaObject::invokeMethod(app, [keeper](){
+                QTJAMBI_INTERNAL_METHOD_CALL("delete adopted thread data keeper")
+                delete keeper;
+            }, Qt::QueuedConnection);
+            return;
+        }
+    }
+    delete keeper;
+}
 
 QThreadObjectData::QThreadObjectData():
     QtJambiObjectData(),
@@ -207,6 +255,10 @@ QThreadObjectData::~QThreadObjectData(){
             QObject::disconnect(p->m_finishedConnection);
             p->cleanup(true);
         }
+        // a native thread detached from the JVM (JniEnvironment) loses its data while it keeps running, so the
+        // finished handler releasing the reference to its QThreadData is gone: without releasing it here, the
+        // adopted thread would never be deleted (one leaked reference per attachment)
+        p->releaseAdoptedThreadData();
         break;
     }
 }
@@ -216,11 +268,14 @@ QObject* QThreadObjectData::threadDeleter() const {return p->m_threadDeleter.get
 void QThreadObjectData::initializeDefault(QThread* thread){
     p->m_threadDeleter->moveToThread(thread);
     m_threadType = QThreadData::get2(thread)->isAdopted ? AdoptedThread : DefaultThread;
+    if(m_threadType==AdoptedThread)
+        p->holdAdoptedThreadData(thread);
     p->m_finishedConnection = QObject::connect(thread, &QThread::finished, thread, [p{this->p}]() {
         QTJAMBI_INTERNAL_METHOD_CALL("QThread::finished received")
         QObject::disconnect(p->m_finishedConnection);
         p->m_finishedConnection = QMetaObject::Connection();
         p->cleanup(false);
+        p->releaseAdoptedThreadData();
     }, Qt::DirectConnection);
 }
 
@@ -228,11 +283,13 @@ void QThreadObjectData::initializeAdopted(QThread* thread){
     m_isJavaLaunched = true;
     p->m_threadDeleter->moveToThread(thread);
     m_threadType = AdoptedThread;
+    p->holdAdoptedThreadData(thread);
     p->m_finishedConnection = QObject::connect(thread, &QThread::finished, thread, [p{this->p}]() mutable {
         QTJAMBI_INTERNAL_METHOD_CALL("QThread::finished received")
         QObject::disconnect(p->m_finishedConnection);
         p->m_finishedConnection = QMetaObject::Connection();
         p->cleanup(false);
+        p->releaseAdoptedThreadData();
     }, Qt::DirectConnection);
 }
 
@@ -392,23 +449,7 @@ QThreadAdoptionObjectData::~QThreadAdoptionObjectData(){}
 namespace ThreadPrivate{
 
 QThread* currentThread(){
-    /*if(!QCoreApplicationPrivate::theMainThread.loadRelaxed()){
-        QCoreApplicationPrivate::theMainThread.storeRelease(reinterpret_cast<QThread*>(1));
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-        QCoreApplicationPrivate::theMainThreadId.storeRelaxed(reinterpret_cast<void*>(1));
-#endif
-        QThread* currentQThread = QThread::currentThread();
-        QCoreApplicationPrivate::theMainThread.storeRelease(currentQThread);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-        QCoreApplicationPrivate::theMainThreadId.storeRelaxed(QThreadData::get2(currentQThread)->threadId.loadRelaxed());
-#else
-        QThreadObjectData::theMainThreadId.storeRelaxed(QThreadData::get2(currentQThread)->threadId.loadRelaxed());
-#endif
-        return currentQThread;
-    }else
-    */{
-        return QThread::currentThread();
-    }
+    return QThread::currentThread();
 }
 
 void purgeThread(JNIEnv* env, EventDispatcherCheck::Data* threadData){
@@ -1140,49 +1181,3 @@ void ThreadPrivate::initializeMainThread(JNIEnv *__jni_env)
     }
 }
 
-struct JNIInvokablePrivate : QSharedData{
-    void* data = nullptr;
-    ThreadPrivate::JNIInvokable::Invoker invoker;
-    ThreadPrivate::JNIInvokable::Deleter deleter;
-    JNIInvokablePrivate(void* _data, ThreadPrivate::JNIInvokable::Invoker _invoker, ThreadPrivate::JNIInvokable::Deleter _deleter = nullptr)
-        : QSharedData(), data(_data), invoker(_invoker), deleter(_deleter){
-        Q_ASSERT(_data);
-        Q_ASSERT(_invoker);
-    }
-    ~JNIInvokablePrivate(){ if(deleter) deleter(data); }
-};
-
-namespace ThreadPrivate{
-
-JNIInvokable::JNIInvokable(FunctionPointer functor) noexcept
-    : d(!functor ? nullptr : new JNIInvokablePrivate(
-                                 reinterpret_cast<void*>(functor),
-                                 [](void* data, JNIEnv * env){
-                                     FunctionPointer task = reinterpret_cast<FunctionPointer>(data);
-                                     (*task)(env);
-                                 })){}
-
-JNIInvokable::JNIInvokable() noexcept : d(){}
-JNIInvokable::~JNIInvokable() noexcept {}
-JNIInvokable::JNIInvokable(const JNIInvokable& other) noexcept : d(other.d) {}
-JNIInvokable::JNIInvokable(JNIInvokable&& other) noexcept : d(std::move(other.d)) {}
-JNIInvokable::JNIInvokable(void* data, Invoker invoker, Deleter deleter) noexcept
-    : d(!data ? nullptr : new JNIInvokablePrivate(data, invoker, deleter)) {}
-JNIInvokable& JNIInvokable::operator=(const JNIInvokable& other) noexcept { d = other.d; return *this; }
-JNIInvokable& JNIInvokable::operator=(JNIInvokable&& other) noexcept { d = std::move(other.d); return *this; }
-bool JNIInvokable::operator==(const JNIInvokable& other) const noexcept { return d == other.d; }
-
-JNIInvokable::operator bool() const noexcept{
-    return d;
-}
-
-bool JNIInvokable::operator !() const noexcept{
-    return !d;
-}
-
-void JNIInvokable::operator()(JNIEnv * env) const{
-    if(d)
-        d->invoker(d->data, env);
-}
-
-} // namespace QtJambiUtils

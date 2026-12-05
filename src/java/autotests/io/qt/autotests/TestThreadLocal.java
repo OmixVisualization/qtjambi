@@ -29,7 +29,7 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.PerformanceTests;
 import io.qt.core.QThread;
@@ -71,8 +71,4 @@ public class TestThreadLocal extends ApplicationInitializer{
 		jThread.start();
 		jThread.join(2000);
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestThreadLocal.class.getName());
-    }
 }

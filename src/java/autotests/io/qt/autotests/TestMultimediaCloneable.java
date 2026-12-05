@@ -29,38 +29,24 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.multimedia.*;
 
+@QtApplication(AppType.QGuiApplication)
 public class TestMultimediaCloneable extends ApplicationInitializer {
 
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-        ApplicationInitializer.testInitializeWithGui();
-    }
-    
-    @AfterClass
-    public static void testDispose() throws Exception {
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+    @AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+    	ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
     
@@ -68,10 +54,10 @@ public class TestMultimediaCloneable extends ApplicationInitializer {
 	public void run_clone_QAudioDevice() {
 		QAudioDevice org = QMediaDevices.defaultAudioInput();
 		QAudioDevice clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QAudioDevice clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.id(), clone2.id());
 	}
 	
@@ -79,10 +65,10 @@ public class TestMultimediaCloneable extends ApplicationInitializer {
 	public void run_clone_QCameraDevice() {
 		QCameraDevice org = QMediaDevices.defaultVideoInput();
 		QCameraDevice clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QCameraDevice clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.id(), clone2.id());
 	}
 
@@ -91,10 +77,10 @@ public class TestMultimediaCloneable extends ApplicationInitializer {
 		QAudioFormat org = new QAudioFormat();
 		org.setSampleRate(40);
 		QAudioFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QAudioFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.sampleRate(), 40);
 		assertEquals(clone.sampleRate(), clone2.sampleRate());
 	}
@@ -104,15 +90,11 @@ public class TestMultimediaCloneable extends ApplicationInitializer {
 		QVideoFrameFormat org = new QVideoFrameFormat();
 		org.setStreamFrameRate(20.0);
 		QVideoFrameFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QVideoFrameFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.streamFrameRate(), 20.);
 		assertEquals((Object)clone.streamFrameRate(), clone2.streamFrameRate());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMultimediaCloneable.class.getName());
-    }
 }

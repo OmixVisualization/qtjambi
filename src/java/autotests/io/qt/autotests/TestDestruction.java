@@ -29,10 +29,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 import java.lang.ref.*;
 import java.util.*;
-import org.junit.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
@@ -46,13 +49,13 @@ public class TestDestruction extends ApplicationInitializer {
     private static List<Integer> aliveAndUnderTest = new ArrayList<Integer>();
     private static int counter = 0;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         QCoreApplication.processEvents();
         clearGcReferences();
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         QCoreApplication.processEvents();
         QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
@@ -226,15 +229,15 @@ public class TestDestruction extends ApplicationInitializer {
         accountingForNewObject(d);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testJavaCreationJavaOwnership() {
     	DisposeCounter counter = new DisposeCounter();
         testJavaCreationJavaOwnership_internal(counter);
 
         gcAndWait(counter, 500, (long)50, 1, 1);
 
-        assertEquals("disposed count", 1, counter.disposedCount());
-        assertEquals("destroyed count", 1, counter.destroyedCount());
+        assertEquals(1, counter.disposedCount(), "disposed count");
+        assertEquals(1, counter.destroyedCount(), "destroyed count");
     }
 
     // method exists to ensure object reference created here is discarded for GC
@@ -246,7 +249,7 @@ public class TestDestruction extends ApplicationInitializer {
     }
 
     // Method requires: getObjectCacheMode == DEFAULT
-    @Test
+    @org.junit.jupiter.api.Test
     public void testJavaCreationCppOwnership() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -257,8 +260,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 0, 0);		// Need to give it all the time
 
-        assertEquals("disposed count", 0, counter.disposedCount());
-        assertEquals("destroyed count", 0, counter.destroyedCount());
+        assertEquals(0, counter.disposedCount(), "disposed count");
+        assertEquals(0, counter.destroyedCount(), "destroyed count");
         dontBeDeleted.dispose();
         // CHECKME: Can we undo that hold and test for release?
     }
@@ -275,7 +278,7 @@ public class TestDestruction extends ApplicationInitializer {
     }
 
     // Method requires: getObjectCacheMode == DEFAULT
-    @Test
+    @org.junit.jupiter.api.Test
     public void testJavaCreationDefaultOwnershipThroughNative() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -286,8 +289,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 1, 1);
 
-        assertEquals("disposed count", 1, counter.disposedCount());
-        assertEquals("destroyed count", 1, counter.destroyedCount());
+        assertEquals(1, counter.disposedCount(), "disposed count");
+        assertEquals(1, counter.destroyedCount(), "destroyed count");
         dontBeDeleted.dispose();
     }
 
@@ -303,7 +306,7 @@ public class TestDestruction extends ApplicationInitializer {
     }
 
     // Method requires: getObjectCacheMode == DEFAULT
-    @Test
+    @org.junit.jupiter.api.Test
     public void testJavaCreationDefaultOwnershipThroughShell() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -314,8 +317,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 1, 1);
 
-        assertEquals("disposed count", 1, counter.disposedCount());
-        assertEquals("destroyed count", 1, counter.destroyedCount());
+        assertEquals(1, counter.disposedCount(), "disposed count");
+        assertEquals(1, counter.destroyedCount(), "destroyed count");
         dontBeDeleted.dispose();
     }
 
@@ -328,7 +331,7 @@ public class TestDestruction extends ApplicationInitializer {
         accountingForNewObject(d);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testCppCreationSplitOwnership() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -336,8 +339,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 1, 0);	// Need to give it time for destroy
 
-        assertEquals("disposed count", 1, counter.disposedCount());
-        assertEquals("destroyed count", 0, counter.destroyedCount());
+        assertEquals(1, counter.disposedCount(), "disposed count");
+        assertEquals(0, counter.destroyedCount(), "destroyed count");
 
         // FIXME: Undo what we did above and ensure it does actually go then
     }
@@ -349,7 +352,7 @@ public class TestDestruction extends ApplicationInitializer {
         accountingForNewObject(d);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testCppCreationCppOwnership() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -357,8 +360,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 0, 0);		// Need to give it all the time
 
-        assertEquals("disposed count", 0, counter.disposedCount());
-        assertEquals("destroyed count", 0, counter.destroyedCount());
+        assertEquals(0, counter.disposedCount(), "disposed count");
+        assertEquals(0, counter.destroyedCount(), "destroyed count");
 
         // FIXME: Undo what we did above and ensure it does actually go then
     }
@@ -371,7 +374,7 @@ public class TestDestruction extends ApplicationInitializer {
         accountingForNewObject(d);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testCppCreationJavaOwnership() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -379,8 +382,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 1, 1);
 
-        assertEquals("disposed count", 1, counter.disposedCount());
-        assertEquals("destroyed count", 1, counter.destroyedCount());
+        assertEquals(1, counter.disposedCount(), "disposed count");
+        assertEquals(1, counter.destroyedCount(), "destroyed count");
     }
 
     // method exists to ensure object reference created here is discarded for GC
@@ -394,7 +397,7 @@ public class TestDestruction extends ApplicationInitializer {
         accountingForNewObject(d);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testCppCreationDefaultOwnershipThroughShell() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -405,8 +408,8 @@ public class TestDestruction extends ApplicationInitializer {
 
         gcAndWait(counter, 500, (long)50, 1, 0);	// Need to give it time for destroy
 
-        assertEquals("disposed count", 0, counter.disposedCount());
-        assertEquals("destroyed count", 0, counter.destroyedCount());
+        assertEquals(0, counter.disposedCount(), "disposed count");
+        assertEquals(0, counter.destroyedCount(), "destroyed count");
         dontBeDeleted.dispose();
         // FIXME: Undo what we did above and ensure it does actually go then
     }
@@ -422,7 +425,7 @@ public class TestDestruction extends ApplicationInitializer {
         accountingForNewObject(d);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void testCppCreationDefaultOwnershipThroughNative() {
         DisposeCounter counter = new DisposeCounter();
 
@@ -433,8 +436,8 @@ public class TestDestruction extends ApplicationInitializer {
         
         gcAndWait(counter, 500, (long)50, 1, 0);	// Need to give it time for destory
 
-        assertEquals("disposed count", 0, counter.disposedCount());
-        assertEquals("destroyed count", 0, counter.destroyedCount());
+        assertEquals(0, counter.disposedCount(), "disposed count");
+        assertEquals(0, counter.destroyedCount(), "destroyed count");
 
         if(counter.disposedCount() > 1) {    // PS. Expression never true here.
             System.err.println("Avoid reordering of code which may cause dontBeDeleted to be deleted: "
@@ -442,9 +445,6 @@ public class TestDestruction extends ApplicationInitializer {
         }
     }
     
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDestruction.class.getName());
-    }
     
     private static class MyOrdinaryDestroyed extends OrdinaryDestroyed {
         public final Integer id;

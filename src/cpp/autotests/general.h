@@ -205,7 +205,9 @@ public:
     }
 
     static QFunctionPointer getFunction(int id);
-	
+    // arguments recorded by the last call of a void test function of getFunction(); cleared by the call
+    static QVariantList lastArguments();
+
 	int m_last_integer;
 	QString m_last_string;
 	QObject* m_last_object;

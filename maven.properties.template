@@ -1,0 +1,168 @@
+## Settings of the Maven upload (ant maven.upload, maven.publish, maven.status, maven.drop).
+##
+## Copy this file to maven.properties (not under version control) and adapt it. Without maven.properties
+## nothing is uploaded. Another location: -Dmaven.properties=<file>. Every key can also be given on the
+## command line (-Dmaven.xyz=...), which takes precedence over the file.
+## POM files, signatures, checksums and bundles are created for the upload only and deleted afterwards.
+##
+## Never put credentials into a file under version control, and use a user token of the repository,
+## not the password of the account.
+
+# ---------------------------------------------------------------------------------------------------------------
+# Coordinates
+
+# groupId of all artifacts (required)
+maven.namespace=io.qtjambi
+
+# artifactId of the parent POM (packaging pom, lists the Java artifacts); empty: no parent
+maven.parent=qtjambi-parent
+maven.parent.name=QtJambi Parent
+maven.parent.description=QtJambi
+
+# ---------------------------------------------------------------------------------------------------------------
+# POM metadata (Maven Central requires url, license, developer and scm for releases)
+
+maven.pom.url=https://www.qtjambi.io
+# licenses: maven.pom.license(<id>).name / .url / .distribution; <id> any identifier, entries ordered alphabetically by <id>
+maven.pom.license(1-lgpl).name=GNU Lesser General Public License 2.1
+maven.pom.license(1-lgpl).url=http://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+maven.pom.license(2-gpl).name=GNU General Public License 3
+maven.pom.license(2-gpl).url=http://www.gnu.org/copyleft/gpl.html
+maven.pom.scm.connection=scm:git:git@github.com:OmixVisualization/qtjambi.git
+maven.pom.scm.developerConnection=scm:git:ssh://github.com:OmixVisualization/qtjambi.git
+maven.pom.scm.url=https://github.com/OmixVisualization/qtjambi/tree/master
+# developers: maven.pom.developer(<id>).id / .name / .email / .organization / .url (ordered alphabetically by <id>)
+#maven.pom.developer(main).id=
+#maven.pom.developer(main).name=
+#maven.pom.developer(main).email=
+# The dependencies come from the generator output (qtjambi.required.modules); those required static in the
+# generated module-info.java are optional.
+
+# ---------------------------------------------------------------------------------------------------------------
+# Selection of the artifacts
+#
+# Artifacts: <module> (Java), <module>-native-<platform>, <module>-debuginfo-<platform>.
+# Lists are separated by commas or blanks, * and ? are wildcards, @<name> refers to maven.group.<name>.
+#
+# Include and exclude keys: maven.include[.native|.debuginfo][@<platform pattern>,...][[<version prefix>,...]]
+# (lists in @ and [] separated by commas without blanks, e.g. maven.include.native@linux-*,macos[6.8,6.12]=...)
+# (likewise maven.exclude...). For native artifacts maven.include.native replaces maven.include, for
+# debuginfo artifacts maven.include.debuginfo replaces maven.include.native. A key with a platform pattern
+# matching the platform replaces the key without. Keys with a version prefix add to the chosen ones for
+# matching versions (e.g. [6.8] for 6.8.x).
+
+# The uploaded versions are those of the build (-Dqt and the QtJambi patch version).
+# platforms of the native and debuginfo artifacts (default *)
+#maven.platforms=windows-x64,windows-arm64,linux-x64,linux-arm64,macos,android-common,android-arm64,android-x64
+# upload debuginfo artifacts (default false)
+#maven.debuginfo=false
+
+#maven.group.core=qtjambi,qtjambi-parent
+#maven.group.tools=qtjambi-deployer,qtjambi-uic,qtjambi-generator
+#maven.include=*
+#maven.include.native=@core,@tools
+#maven.include.native[6.8,6.12]=qtjambi-webengine*
+#maven.include.native@android-*=@core
+#maven.exclude=qtjambi-activex
+
+# ---------------------------------------------------------------------------------------------------------------
+# Repository
+
+# publisher API of the Central Portal (releases)
+#maven.url=https://central.sonatype.com/api/v1/publisher
+# snapshot repository (maven.snapshot=true or -Dmaven.snapshot=true); snapshots have to be enabled for the namespace
+#maven.snapshot.url=https://central.sonatype.com/repository/maven-snapshots
+#maven.snapshot=false
+
+# USER_MANAGED (default): validated deployments are published by ant maven.publish (or maven.publish=true)
+# AUTOMATIC: published after validation
+#maven.publishing.type=USER_MANAGED
+# with USER_MANAGED: publish right after the upload once validated (default false)
+#maven.publish=false
+# skip artifacts that are published already (default true)
+#maven.published.check=true
+# deployments published in one round (default 10)
+#maven.batch.size=10
+# Names in maven.include*/maven.exclude* (without wildcards, groups expanded) that match no artifact of the build
+# are reported as warnings. If nothing is staged at all, the upload fails, with maven.fail.empty=false it only warns
+# (e.g. versions without selected artifacts in a run over several versions). Default true.
+#maven.fail.empty=true
+# only show what would be uploaded (default false)
+#maven.dry.run=false
+# sandbox run: signs, writes checksums, bundles and snapshot metadata like a real upload, but into a local directory
+# instead of the repository; needs no credentials, uses no network and leaves the recorded deployments untouched.
+#   true:        <version>/distribute/maven-sandbox
+#   <directory>: that directory (only its subdirectories bundles, repository and maven-upload-report.txt are replaced)
+# Result: bundles/ (release bundles as uploaded), repository/ (Maven layout, usable as file: repository),
+# maven-upload-report.txt (every deployment with its files and sizes). Default false.
+#maven.sandbox=false
+# keep the staging directory <version>/distribute/maven-staging after the upload (default false)
+#maven.keep.staging=false
+# recorded deployments (default: maven-deployments.properties next to maven.properties, not under version control)
+#maven.state.file=
+
+# ---------------------------------------------------------------------------------------------------------------
+# Signing and checksums (releases; snapshots are signed only with maven.snapshot.sign=true)
+
+#maven.sign=true
+#maven.checksums=md5,sha1
+#maven.snapshot.sign=false
+# bouncycastle (default): signs in the build itself, no gpg installation needed; gpg: with an installed gpg
+#maven.sign.with=bouncycastle
+# key: key id (last 8 or 16 hex digits, also of a subkey) or part of a user id, default: the first signing key
+#maven.sign.key=
+# passphrase of the key from an environment variable or the output of a command (see the credentials below),
+# never logged; without: bouncycastle asks on the console, gpg lets gpg-agent ask (pinentry)
+#maven.sign.passphrase.env=MAVEN_SIGN_PASSPHRASE
+#maven.sign.passphrase.command=
+
+# bouncycastle: the exported secret key (gpg --export-secret-keys --armor <key id> > signing-key.asc), outside
+# the repository; it stays protected by its passphrase
+#maven.sign.key.file=~/.qtjambi/signing-key.asc
+# the library is downloaded once from Maven Central (checked against the published SHA-1) and cached
+#maven.bouncycastle.version=1.80
+#maven.bouncycastle.artifacts=bcprov-jdk18on,bcutil-jdk18on,bcpg-jdk18on
+#maven.bouncycastle.url=https://repo1.maven.org/maven2/org/bouncycastle
+#maven.bouncycastle.dir=<default: ${resourcesdir}/bouncycastle>
+
+# gpg
+#maven.gpg.executable=gpg
+#maven.gpg.args=--armor --detach-sign --yes
+# ---------------------------------------------------------------------------------------------------------------
+# Waiting times (500ms, 5s, 2m, 1h; plain numbers are milliseconds)
+
+#maven.wait.between.uploads=5s
+#maven.wait.before.publish=60s
+#maven.wait.after.publish=5s
+# polling for VALIDATED before publishing
+#maven.status.poll=10s
+#maven.status.timeout=30m
+# retries on connection errors and HTTP 429/5xx
+#maven.retry.count=2
+#maven.retry.wait=4m
+# timeout of a single request
+#maven.timeout=10m
+
+# ---------------------------------------------------------------------------------------------------------------
+# Credentials (user token of the repository), looked up in the order of maven.credentials:
+#   env        environment variables (default MAVEN_CENTRAL_USERNAME / MAVEN_CENTRAL_PASSWORD), e.g. for CI
+#   command    output (first line) of a command, e.g. a query of the system's secret store:
+#                Windows:  DPAPI-encrypted file (built into Windows PowerShell, bound to the Windows account), stored once with
+#                            Read-Host "Token password" -AsSecureString | ConvertFrom-SecureString | Set-Content "$env:APPDATA\qtjambi\maven-password.txt"
+#                          and read with
+#                            powershell -NoProfile -NonInteractive -Command "[Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Get-Content $env:APPDATA/qtjambi/maven-password.txt | ConvertTo-SecureString)))"
+#                          or with the SecretManagement module: pwsh -NoProfile -Command "Get-Secret central -AsPlainText"
+#                macOS:    security find-generic-password -s central -a <token name> -w
+#                Linux:    secret-tool lookup service central
+#   settings   <server> maven.server.id (default central) of ~/.m2/settings.xml (unencrypted)
+#   file       a properties file outside the repository with username= and password=
+#   properties maven.username / maven.password in this file (only if listed explicitly; not recommended)
+#maven.credentials=env,command,settings,file
+#maven.username.env=MAVEN_CENTRAL_USERNAME
+#maven.password.env=MAVEN_CENTRAL_PASSWORD
+#maven.username=<token name, used with maven.password.command if maven.username.command is not set>
+#maven.username.command=
+#maven.password.command=
+#maven.settings=~/.m2/settings.xml
+#maven.server.id=central
+#maven.credentials.file=

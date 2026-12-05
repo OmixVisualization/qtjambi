@@ -31,26 +31,14 @@ package io.qt.autotests;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QFuture;
 import io.qt.core.QSemaphore;
 import io.qt.core.QThreadPool;
 
 public class TestQFutureQt610 extends ApplicationInitializer {
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-	}
-	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		ApplicationInitializer.testDispose();
-	}
-	
 	@Test
     public void testCancelChain() {
     	QSemaphore semaphore = new QSemaphore();
@@ -68,14 +56,10 @@ public class TestQFutureQt610 extends ApplicationInitializer {
     	future.cancelChain();
     	semaphore.release();
     	future.waitForFinished();
-    	Assert.assertFalse(boolean1.get());
-    	Assert.assertTrue(boolean2.get());
-    	Assert.assertFalse(boolean3.get());
-    	Assert.assertFalse(boolean4.get());
-    	Assert.assertTrue(boolean5.get());
-    }
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQFutureQt610.class.getName());
+    	Assertions.assertFalse(boolean1.get());
+    	Assertions.assertTrue(boolean2.get());
+    	Assertions.assertFalse(boolean3.get());
+    	Assertions.assertFalse(boolean4.get());
+    	Assertions.assertTrue(boolean5.get());
     }
 }

@@ -46,6 +46,8 @@
 #include "docindex/docindexreader.h"
 #include "preprocesshandler.h"
 #include "reporthandler.h"
+#include "phasetimer.h"
+#include "javanativemethods.h"
 
 #include "ast.h"
 #include "binder.h"
@@ -474,8 +476,68 @@ void GeneratorApplication::parseArguments(){
 
 void dumpMetaJavaClass(const MetaClass *cls);
 
+// Fills all lazily computed caches of the meta model (signatures, constructor flags, field accessors, qualifier types).
+// The generators run concurrently and only read the model afterwards; without this step
+// several threads would initialize the same cache at the same time.
+static void warmUpModelCaches(const MetaClassList& classes, TypeDatabase& database){
+    QSet<const MetaClass*> visited;
+    QList<const MetaClass*> pending(classes.begin(), classes.end());
+    while(!pending.isEmpty()){
+        const MetaClass* cls = pending.takeLast();
+        if(!cls || visited.contains(cls))
+            continue;
+        visited.insert(cls);
+        pending << cls->baseClass() << cls->templateBaseClass() << cls->enclosingClass();
+        for(const MetaClass* iface : cls->interfaces())
+            pending << iface;
+
+        cls->hasStandardConstructor();
+        cls->hasPublicStandardConstructor();
+        cls->hasExplicitStandardConstructor();
+        cls->hasExplicitCopyConstructor();
+        cls->hasPublicAssignment();
+        cls->publicCopyConstructor();
+        for(const MetaFunction* function : cls->functions()){
+            function->minimalSignature();
+            function->minimalSignatureNoTemplate();
+            function->signature(false);
+            function->signature(true);
+            function->modifiedName();
+            function->actualMinimumArgumentCount();
+        }
+        for(const MetaField* field : cls->fields()){
+            if(const MetaFunction* getter = field->getter()){
+                getter->minimalSignature();
+                getter->minimalSignatureNoTemplate();
+                getter->signature(false);
+                getter->signature(true);
+                getter->modifiedName();
+                getter->actualMinimumArgumentCount();
+            }
+            if(const MetaFunction* setter = field->setter()){
+                setter->minimalSignature();
+                setter->minimalSignatureNoTemplate();
+                setter->signature(false);
+                setter->signature(true);
+                setter->modifiedName();
+                setter->actualMinimumArgumentCount();
+            }
+        }
+    }
+    // enum and functional type entries resolve their qualifier type lazily
+    for(const QList<TypeEntry *>& entries : database.allEntries()){
+        for(const TypeEntry* entry : entries){
+            if(entry){
+                entry->javaPackage();
+                entry->targetLangName();
+            }
+        }
+    }
+}
+
 int GeneratorApplication::generate() {
     try{
+        PhaseTimer totalTimer("Total");
         //parse the type system file
         QSemaphore versionAvailable;
         QSemaphore docDirectoryAvailable;
@@ -491,6 +553,7 @@ int GeneratorApplication::generate() {
                     }
                     docDirectoryAvailable.release();
                 }
+                PhaseTimer typesystemTimer("Typesystem (background, after version)");
                 ReportHandler::setContext("Typesystem");
                 m_database.setDefined([this](QStringView name)->bool{
                     for(const DefineUndefine& ddf : std::as_const(m_defineUndefineList)){
@@ -508,6 +571,7 @@ int GeneratorApplication::generate() {
                 if(m_docsDirectory.isEmpty()){
                     docModelFuture = QtConcurrent::run([&docDirectoryAvailable,targetThread,this]() -> const DocModel* {
                         docDirectoryAvailable.acquire();
+                        PhaseTimer docsTimer("Doc index (background)");
                         QDir docsDirectory(m_docsDirectory);
                         if(docsDirectory.exists()){
                             DocIndexReader reader;
@@ -516,6 +580,7 @@ int GeneratorApplication::generate() {
                     });
                 }else{
                     docModelFuture = QtConcurrent::run([this, targetThread]() -> const DocModel* {
+                        PhaseTimer docsTimer("Doc index (background)");
                         QDir docsDirectory(m_docsDirectory);
                         if(docsDirectory.exists()){
                             DocIndexReader reader;
@@ -589,6 +654,7 @@ int GeneratorApplication::generate() {
 
         //preprocess using master include, preprocessed file and command line given include paths, if any
         QByteArray preprocessorOutput;
+        PhaseTimer mainTimer("Main thread");
         {
             QBuffer buffer(&preprocessorOutput);
             buffer.open(QIODevice::Append | QIODevice::Text);
@@ -607,6 +673,7 @@ int GeneratorApplication::generate() {
             }
         }
         versionAvailable.release(3);
+        mainTimer.lap("Preprocessor");
 
         try{
             typeSystemFuture.waitForFinished();
@@ -618,6 +685,7 @@ int GeneratorApplication::generate() {
             return -1;
         }
         typeSystemFuture = {};
+        mainTimer.lap("Waiting for typesystem");
 
         QMap<QString,QStringList> requiredFeatures;
         FileModelItem dom;
@@ -627,12 +695,14 @@ int GeneratorApplication::generate() {
             Parser p(&control, requiredFeatures);
             pool __pool;
             TranslationUnitAST *ast = p.parse(preprocessorOutput, std::size_t(preprocessorOutput.size()), &__pool);
+            mainTimer.lap("Parser");
             CodeModelPtr model{new CodeModel};
             Binder binder(m_qtVersionMajor, m_qtVersionMinor, m_qtVersionPatch, m_database, model, p.location());
             binder.run(ast);
             preprocessorOutput.clear();
             dom = model->globalNamespace();
         }
+        mainTimer.lap("Binder");
 
         //convert temp preprocessed file to xml
         if (m_astToXml) {
@@ -648,12 +718,14 @@ int GeneratorApplication::generate() {
                 m_metaBuilder.setLogsDirectory(m_logsOutputDirectory);
             }
             m_metaBuilder.setFeatures(features);
+            m_database.setFeatures(features);
             m_metaBuilder.setGenerateTypeSystemQML(m_generateTypeSystemQML);
             if(!m_generateTypeSystemQML.isEmpty()){
                 TypeDatabase::instance()->addType(new TypeSystemTypeEntry("generic"));
             }
 
             m_metaBuilder.build(std::move(dom));
+            mainTimer.lap("MetaBuilder");
 
             if (m_dumpObjectTree) {
                 for(MetaClass *cls : m_metaBuilder.classes()) {
@@ -673,6 +745,7 @@ int GeneratorApplication::generate() {
                 }
                 delete docModel;
             }
+            mainTimer.lap("Waiting for docs + applying docs");
 
 
             // Code generation
@@ -683,32 +756,44 @@ int GeneratorApplication::generate() {
             CppImplGenerator *cpp_impl_generator = nullptr;
             MetaInfoGenerator *metainfo = nullptr;
 
+            auto createJavaGenerator = [this]() -> JavaGenerator* {
+                JavaGenerator* generator = new JavaGenerator(&m_database, m_nullness, m_noKotlinDelegates);
+                generator->setTypeSystemByPackage(m_metaBuilder.typeSystemByPackage());
+                if (!m_javaOutputDirectory.isNull())
+                    generator->setJavaOutputDirectory(m_javaOutputDirectory);
+                if (!m_logsOutputDirectory.isNull())
+                    generator->setLogOutputDirectory(m_logsOutputDirectory);
+                generator->setDocsUrl(m_docsUrl);
+                return generator;
+            };
+            auto createCppHeaderGenerator = [this, priGenerator]() -> CppHeaderGenerator* {
+                CppHeaderGenerator* generator = new CppHeaderGenerator(priGenerator);
+                if (!m_cppOutputDirectory.isNull())
+                    generator->setCppOutputDirectory(m_cppOutputDirectory);
+                return generator;
+            };
+            auto createCppImplGenerator = [this, priGenerator]() -> CppImplGenerator* {
+                CppImplGenerator* generator = new CppImplGenerator(priGenerator);
+                if (!m_cppOutputDirectory.isNull())
+                    generator->setCppOutputDirectory(m_cppOutputDirectory);
+                return generator;
+            };
+
             QStringList contexts;
             if (!m_noJava) {
-                java_generator = new JavaGenerator(&m_database, m_nullness, m_noKotlinDelegates);
-                java_generator->setTypeSystemByPackage(m_metaBuilder.typeSystemByPackage());
-                if (!m_javaOutputDirectory.isNull())
-                    java_generator->setJavaOutputDirectory(m_javaOutputDirectory);
-                if (!m_logsOutputDirectory.isNull())
-                    java_generator->setLogOutputDirectory(m_logsOutputDirectory);
-                java_generator->setDocsUrl(m_docsUrl);
+                java_generator = createJavaGenerator();
                 generators << java_generator;
-
                 contexts << "JavaGenerator";
             }
 
             if (!m_noCppHeaders) {
-                cpp_header_generator = new CppHeaderGenerator(priGenerator);
-                if (!m_cppOutputDirectory.isNull())
-                    cpp_header_generator->setCppOutputDirectory(m_cppOutputDirectory);
+                cpp_header_generator = createCppHeaderGenerator();
                 generators << cpp_header_generator;
                 contexts << "CppHeaderGenerator";
             }
 
             if (!m_noCppImpl) {
-                cpp_impl_generator = new CppImplGenerator(priGenerator);
-                if (!m_cppOutputDirectory.isNull())
-                    cpp_impl_generator->setCppOutputDirectory(m_cppOutputDirectory);
+                cpp_impl_generator = createCppImplGenerator();
                 generators << cpp_impl_generator;
                 contexts << "CppImplGenerator";
             }
@@ -729,33 +814,115 @@ int GeneratorApplication::generate() {
             if (!m_cppOutputDirectory.isNull())
                 priGenerator->setCppOutputDirectory(m_cppOutputDirectory);
 
+            // Decide about short JNI names of native methods from the meta model.
+            // This makes CppImplGenerator independent of JavaGenerator, so all generators run in parallel.
+            JavaNativeMethods::assignJniNames(m_metaBuilder.classes());
+            mainTimer.lap("JNI names");
+            warmUpModelCaches(m_metaBuilder.classes(), m_database);
+            mainTimer.lap("Warm up model caches");
+
+            // Java, C++ header and C++ implementation generation is split among several instances per generator.
+            // The instances share a class counter, so each class is generated by exactly one instance.
+            // Each instance has its own state, the model is read-only during generation (see warmUpModelCaches).
+            const int instancesPerGenerator = qMax(1, QThreadPool::globalInstance()->maxThreadCount() / 2);
+            QHash<AbstractGenerator*,QList<AbstractGenerator*>> parallelInstances;
+            QList<QAtomicInteger<qsizetype>*> classCounters;
+            // Work groups: Java and C++ headers are distributed class by class.
+            // CppImplGenerator shares converter functions between the classes of a module
+            // (the first class of a module in class order defines a converter, the others declare it),
+            // therefore all classes of a module are generated by one instance in class order.
+            // The largest modules come first for a better distribution.
+            QList<QList<qsizetype>> classWorkGroups;
+            QList<QList<qsizetype>> moduleWorkGroups;
+            {
+                const MetaClassList& classes = m_metaBuilder.classes();
+                QMap<QString,QList<qsizetype>> classesByModule;
+                for(qsizetype index = 0; index < classes.size(); ++index){
+                    classWorkGroups << QList<qsizetype>{index};
+                    classesByModule[priGenerator->subDirectoryForClass(classes.at(index), PriGenerator::CppDirectory)] << index;
+                }
+                moduleWorkGroups = classesByModule.values();
+                std::stable_sort(moduleWorkGroups.begin(), moduleWorkGroups.end(), [](const QList<qsizetype>& a, const QList<qsizetype>& b){ return a.size() > b.size(); });
+            }
             QList<QFuture<void>> generated;
             for (int i = 0; i < generators.size(); ++i) {
                 AbstractGenerator *generator = generators.at(i);
-                generator->setQtVersion(m_qtVersionMajor, m_qtVersionMinor, m_qtVersionPatch, m_qtjambiVersionPatch);
-
-                if (generator->outputDirectory().isNull())
-                    generator->setOutputDirectory(m_outputDirectory);
-                generator->setClasses(m_metaBuilder.classes());
+                auto configure = [this](AbstractGenerator *generator){
+                    generator->setQtVersion(m_qtVersionMajor, m_qtVersionMinor, m_qtVersionPatch, m_qtjambiVersionPatch);
+                    if (generator->outputDirectory().isNull())
+                        generator->setOutputDirectory(m_outputDirectory);
+                    generator->setClasses(m_metaBuilder.classes());
+                };
+                configure(generator);
                 if (m_printStdout){
                     ReportHandler::setContext(contexts.at(i));
                     generator->printClasses();
                 }else{
                     QString context = contexts.at(i);
-                    generated << QtConcurrent::run([generator, context](){
+                    QList<AbstractGenerator*> instances{generator};
+                    if(generator!=metainfo){
+                        for(int n=1; n<instancesPerGenerator; ++n){
+                            AbstractGenerator* instance;
+                            if(generator==java_generator)
+                                instance = createJavaGenerator();
+                            else if(generator==cpp_header_generator)
+                                instance = createCppHeaderGenerator();
+                            else
+                                instance = createCppImplGenerator();
+                            configure(instance);
+                            instances << instance;
+                        }
+                        QAtomicInteger<qsizetype>* counter = new QAtomicInteger<qsizetype>(0);
+                        classCounters << counter;
+                        const QList<QList<qsizetype>>* groups = generator==cpp_impl_generator ? &moduleWorkGroups : &classWorkGroups;
+                        for(AbstractGenerator* instance : std::as_const(instances))
+                            instance->setSharedWork(groups, counter);
+                        parallelInstances[generator] = instances;
+                    }
+                    const bool isJava = generator==java_generator;
+                    for(AbstractGenerator* instance : std::as_const(instances)){
+                        const bool isMainInstance = instance==generator;
+                        generated << QtConcurrent::run([instance, context, isMainInstance, isJava](){
                                  ReportHandler::setContext(context);
-                                 generator->generate();
-                    });
+                                 const QByteArray timerName = context.toLatin1() + " (main instance thread)";
+                                 PhaseTimer generatorTimer(isMainInstance ? timerName.constData() : nullptr);
+                                 if(isJava){
+                                     // JavaGenerator::generate() also finishes the generation; this is done after merging all instances.
+                                     instance->AbstractGenerator::generate();
+                                 }else{
+                                     instance->generate();
+                                 }
+                        });
+                    }
                 }
             }
             while(!generated.isEmpty()){
                 generated.takeFirst().waitForFinished();
             }
+            for(auto iter = parallelInstances.constKeyValueBegin(); iter!=parallelInstances.constKeyValueEnd(); ++iter){
+                for(AbstractGenerator* instance : iter->second){
+                    if(instance==iter->first)
+                        continue;
+                    if(iter->first==java_generator){
+                        java_generator->mergeFrom(*static_cast<JavaGenerator*>(instance));
+                    }else{
+                        iter->first->addCounters(*instance);
+                    }
+                    delete instance;
+                }
+            }
+            qDeleteAll(classCounters);
+            if (java_generator && !m_printStdout){
+                ReportHandler::setContext("JavaGenerator");
+                java_generator->finishGeneration();
+            }
+            mainTimer.lap("Generators (wall clock)");
 
             if (metainfo && java_generator) {
                 ReportHandler::setContext("MetaInfoGenerator");
                 metainfo->writeLibraryInitializers();
             }
+            mainTimer.lap("Library initializers");
 
             ReportHandler::setContext("PriGenerator");
             priGenerator->setQtVersion(m_qtVersionMajor, m_qtVersionMinor, m_qtVersionPatch, m_qtjambiVersionPatch);
@@ -767,6 +934,7 @@ int GeneratorApplication::generate() {
             }else{
                 priGenerator->generate();
             }
+            mainTimer.lap("PriGenerator");
 
             QString res;
             res = QString("Classes in typesystem: %1\n"
@@ -1338,4 +1506,31 @@ void dumpMetaJavaClass(const MetaClass *cls) {
     printf("\n  functions:\n");
     for(const MetaFunction *func : cls->functions())
         dumpMetaJavaFunction(func);
+}
+
+// Windows headers are included last, since they define macros like "interface".
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#else
+#include <time.h>
+#endif
+
+qint64 phaseTimerThreadCpuMs(){
+#ifdef Q_OS_WIN
+    FILETIME creation, exit, kernel, user;
+    if(GetThreadTimes(GetCurrentThread(), &creation, &exit, &kernel, &user)){
+        ULARGE_INTEGER k, u;
+        k.LowPart = kernel.dwLowDateTime;
+        k.HighPart = kernel.dwHighDateTime;
+        u.LowPart = user.dwLowDateTime;
+        u.HighPart = user.dwHighDateTime;
+        return qint64((k.QuadPart + u.QuadPart) / 10000);
+    }
+    return 0;
+#else
+    timespec ts;
+    if(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts)==0)
+        return qint64(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
+    return 0;
+#endif
 }

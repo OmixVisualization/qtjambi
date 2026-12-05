@@ -28,7 +28,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.core.*;
 import io.qt.widgets.*;
@@ -39,33 +44,25 @@ public class TestDanglingPointers4 extends ApplicationInitializer{
 //		System.setProperty("io.qt.enable-dangling-pointer-check", "true");
 	}
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Use -Dio.qt.enable-dangling-pointer-check=true or env ENABLE_DANGLING_POINTER_CHECK=true", Boolean.getBoolean("io.qt.enable-dangling-pointer-check") || "true".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")) || "1".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("io.qt.enable-dangling-pointer-check") || "true".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")) || "1".equalsIgnoreCase(System.getenv("ENABLE_DANGLING_POINTER_CHECK")), "Use -Dio.qt.enable-dangling-pointer-check=true or env ENABLE_DANGLING_POINTER_CHECK=true");
 //		Assume.assumeTrue("Can only run successfully on x86_64", "x86_64".equals(QSysInfo.currentCpuArchitecture()));
 		ApplicationInitializer.testInitializeWithWidgets();
 		QtUtilities.setDanglingPointerCheckEnabled(true);
     }
 	
-	@AfterClass
-	public static void testDispose() throws Exception {
+	@AfterAll
+	public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		QtUtilities.setDanglingPointerCheckEnabled(Boolean.getBoolean("io.qt.enable-dangling-pointer-check"));
 		ApplicationInitializer.testDispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testChildren() {
     	QFontDialog dialog = new QFontDialog();
 		QList<QObject> children = dialog.children();
 		dialog.dispose();
-		try {
-			children.at(0);
-			Assert.fail("QDanglingPointerException expected to be thrown");
-		} catch (QDanglingPointerException e) {
-		}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDanglingPointers4.class.getName());
+		Assertions.assertThrows(QDanglingPointerException.class, () -> children.at(0));
     }
 }

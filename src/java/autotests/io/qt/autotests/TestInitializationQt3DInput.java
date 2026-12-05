@@ -29,12 +29,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class TestInitializationQt3DInput extends UnitTestInitializer {
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.qt3d.input"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.qt3d.input"));
     }
 }

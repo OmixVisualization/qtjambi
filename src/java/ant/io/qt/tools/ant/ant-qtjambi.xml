@@ -32,8 +32,12 @@
 <antlib>
     <taskdef name="qmake" classname="io.qt.tools.ant.QMakeTask"/>
     <taskdef name="make" classname="io.qt.tools.ant.MakeTask"/>
-    <taskdef name="create-pom" classname="io.qt.tools.ant.CreatePOMTask"/>
-    <taskdef name="modify-test-results" classname="io.qt.tools.ant.ModifyTestResultsTask"/>
+    <taskdef name="cmake" classname="io.qt.tools.ant.CMakeTask"/>
+    <taskdef name="qtjambi-targets" classname="io.qt.tools.ant.TargetsHelpTask"/>
+    <taskdef name="maven-stage" classname="io.qt.tools.ant.MavenStageTask"/>
+    <taskdef name="maven-upload" classname="io.qt.tools.ant.MavenUploadTask"/>
+    <taskdef name="test-report" classname="io.qt.tools.ant.TestReportTask"/>
+    <taskdef name="qtjambi-test" classname="io.qt.tools.ant.QtJambiTestTask"/>
     <taskdef name="create-native-deployment" classname="io.qt.tools.ant.CreateNativeDeploymentTask"/>
     <taskdef name="generator"
         classname="io.qt.tools.ant.GeneratorTask"/>
@@ -56,10 +60,6 @@
          classname="io.qt.tools.ant.ForeachVersionTask"/>
     <taskdef name="foreach-native"
          classname="io.qt.tools.ant.ForeachNativeTask"/>
-    <taskdef name="gpg"
-         classname="io.qt.tools.ant.GPGTask"/>
-    <taskdef name="aidl"
-         classname="io.qt.tools.ant.AidlTask"/>
     <taskdef name="if"
          classname="io.qt.tools.ant.IfTask"/>
     <taskdef name="extendpath"
@@ -74,6 +74,26 @@
          classname="io.qt.tools.ant.RegisterFinishedModuleTask"/>
     <taskdef name="propertycopy"
          classname="io.qt.tools.ant.PropertyCopyTask"/>
+    <taskdef name="android-test"
+         classname="io.qt.tools.ant.AndroidTestTask"/>
+    <taskdef name="download"
+         classname="io.qt.tools.ant.DownloadTask"/>
+    <taskdef name="extract"
+         classname="io.qt.tools.ant.ExtractTask"/>
+    <taskdef name="ide-module"
+         classname="io.qt.tools.ant.IdeModuleTask"/>
+    <taskdef name="idea-project"
+         classname="io.qt.tools.ant.IdeaProjectTask"/>
+    <taskdef name="eclipse-project"
+         classname="io.qt.tools.ant.EclipseProjectTask"/>
+    <taskdef name="cmake-project"
+         classname="io.qt.tools.ant.CMakeProjectTask"/>
+    <!-- deployer call with the shared JVM settings, or job of a deployer batch (see DeployerTask) -->
+    <taskdef name="qtjambi-deployer"
+         classname="io.qt.tools.ant.DeployerTask"/>
+    <!-- clean targets: deletes build output locally or the working directories on the hosts (see CleanTask) -->
+    <taskdef name="qtjambi-clean"
+         classname="io.qt.tools.ant.CleanTask"/>
 
     <typedef name="directory"
          classname="io.qt.tools.ant.Directory"/>
@@ -87,5 +107,70 @@
          classname="io.qt.tools.ant.IsLessOrEquals"/>
     <componentdef name="greater-or-equals"
          classname="io.qt.tools.ant.IsGreaterOrEquals"/>
+
+    <!-- Native platform bundle of a plugin or QML module (plugins.xml, qml.xml), packed into destfile:
+         Android: the single library lib/<abi>/<androidname>_<abi>.so below srcdir,
+         other platforms: the files desktopincludes below srcdir with the deployment descriptor
+         created by create-native-deployment in tempdir (deployment* attributes). -->
+    <macrodef name="qtjambi-native-plugin-bundle">
+        <attribute name="osname"/>
+        <attribute name="srcdir"/>
+        <attribute name="tempdir"/>
+        <attribute name="destfile"/>
+        <attribute name="title"/>
+        <attribute name="androidname"/>
+        <attribute name="desktopincludes"/>
+        <attribute name="desktopexcludes" default=""/>
+        <attribute name="deploymentdir"/>
+        <attribute name="deploymentmodule"/>
+        <attribute name="deploymentlibraries"/>
+        <attribute name="debug"/>
+        <attribute name="forcedebuginfo"/>
+        <attribute name="createjar" default="true"/>
+        <sequential>
+            <local name="native.bundle.abi"/>
+            <local name="native.bundle.includes"/>
+            <condition property="native.bundle.abi" value="armeabi-v7a"><equals arg1="@{osname}" arg2="android-arm"/></condition>
+            <condition property="native.bundle.abi" value="arm64-v8a"><equals arg1="@{osname}" arg2="android-arm64"/></condition>
+            <condition property="native.bundle.abi" value="x86_64"><equals arg1="@{osname}" arg2="android-x64"/></condition>
+            <condition property="native.bundle.abi" value="x86"><equals arg1="@{osname}" arg2="android-x86"/></condition>
+            <mkdir dir="@{tempdir}"/>
+            <if>
+                <isset property="native.bundle.abi"/>
+                <then>
+                    <property name="native.bundle.includes" value="lib/${native.bundle.abi}/@{androidname}_${native.bundle.abi}.so"/>
+                </then>
+                <else>
+                    <property name="native.bundle.includes" value="@{desktopincludes},META-INF/qtjambi-deployment.xml"/>
+                    <create-native-deployment outputDirectory="@{deploymentdir}"
+                                              tempDirectory="@{tempdir}"
+                                              debug="@{debug}"
+                                              module="@{deploymentmodule}"
+                                              libraries="@{deploymentlibraries}"
+                                              plugin="true"
+                                              jarFile=""
+                                              forcedebuginfo="@{forcedebuginfo}"/>
+                </else>
+            </if>
+            <if>
+                <istrue value="@{createjar}"/>
+                <then>
+                    <jar destfile="@{destfile}">
+                        <manifest>
+                            <attribute name="Built-By" value="${qtjambi.user.name} &lt;${qtjambi.user.email}> - ${TODAY}"/>
+                            <attribute name="Bundle-Name"            value="@{title}"/>
+                            <attribute name="Bundle-Description"     value="@{title}"/>
+                            <attribute name="Bundle-License"         value="GNU LESSER GENERAL PUBLIC LICENSE Version 2.1 February 1999"/>
+                            <attribute name="Bundle-Version"         value="${qtjambi.jar.version}"/>
+                            <attribute name="Bundle-ManifestVersion" value="2"/>
+                        </manifest>
+                        <fileset dir="@{srcdir}" includes="${native.bundle.includes}" excludes="@{desktopexcludes}"/>
+                        <fileset dir="@{tempdir}" includes="META-INF/*" erroronmissingdir="false"/>
+                    </jar>
+                </then>
+            </if>
+            <delete dir="@{tempdir}" failonerror="false"/>
+        </sequential>
+    </macrodef>
 </antlib>
 

@@ -92,11 +92,13 @@ final class LibraryUtility {
         	case "mips64":
         		return mips64;
 	    	default:
-	    		if(arch.startsWith("arm-"))
-	    			return arm;
-	    		else if(arch.startsWith("aarch64-"))
+	    		// 64 bit ARM first; then 32 bit ARM, e.g. armv7l, or armv8l for a 32 bit process on a 64 bit
+	    		// ARM core or in the ARM translation of an x86 Android emulator
+	    		if(arch.startsWith("aarch64") || arch.startsWith("arm64"))
 	    			return arm64;
-	    		else 
+	    		else if(arch.startsWith("arm"))
+	    			return arm;
+	    		else
 	    			return x86;
 	    	}
 	    }
@@ -184,6 +186,17 @@ final class LibraryUtility {
     private static final List<LibraryBundle> nativeDeployments = new ArrayList<>();
 
     private static final File jambiDeploymentDir;
+    /**
+     * true for persistent deployments (io.qt.deploymentdir=user, common or a path):
+     * every native bundle is extracted to a subdirectory named after its content
+     * (see {@link #contentKey(URL)}), and files are written atomically.
+     * Deliberately without initializer: it is assigned in the static initializer below.
+     */
+    private static boolean contentAddressedDeployment;
+    private static File contentAddressedQtDir;
+    private static final Set<File> usedContentDirs = new HashSet<>();
+    // declared before the static initializer, which uses it via userCacheDirectory
+    private static final Set<File> restrictedDirs = new HashSet<>();
     private static final File jambiSourcesDir;
     private static final File jambiHeadersDir;
     private static final File jambiJarDir;
@@ -197,7 +210,36 @@ final class LibraryUtility {
     private static final Map<String,List<String>> javaLibraryPathOverrides = Collections.synchronizedMap(new TreeMap<>());
     
     private static final AtomicBoolean isQmlLoaded = new AtomicBoolean(false);
-    
+
+    /**
+     * Extraction mode of the software OpenGL library (opengl32sw.dll, Windows only).
+     * Qt loads it only when an OpenGL context has to fall back to software rendering.
+     * <ul>
+     * <li>eager: extract together with Qt6Gui (behavior until QtJambi 6.12.1)</li>
+     * <li>async (default): extract in a background thread; loading QtOpenGL waits for it</li>
+     * <li>lazy: extract when QtOpenGL is loaded</li>
+     * </ul>
+     * QT_OPENGL=software or QT_OPENGL_DLL=opengl32sw select eager mode.
+     */
+    private static final String softwareOpenGLMode;
+    static {
+    	String mode = System.getProperty("io.qt.software-opengl", "async").trim().toLowerCase();
+    	if("software".equalsIgnoreCase(System.getenv("QT_OPENGL"))
+    			|| "opengl32sw".equalsIgnoreCase(System.getenv("QT_OPENGL_DLL"))) {
+    		mode = "eager";
+    	}
+    	switch(mode) {
+    	case "eager":
+    	case "lazy":
+    		break;
+    	default:
+    		mode = "async";
+    		break;
+    	}
+    	softwareOpenGLMode = mode;
+    }
+    private static volatile FutureTask<Void> softwareOpenGLExtraction;
+
     private static class LibVersion{
         LibVersion(int qtMajorVersion, int qtMinorVersion, int qtJambiPatch) {
 			this.qtMajorVersion = qtMajorVersion;
@@ -214,7 +256,8 @@ final class LibraryUtility {
     
 	private static BiConsumer<Class<?>, String> libraryLoader;
 	
-	static boolean dontLoadLibraries = false;
+	// set by LibraryExtractor before any QtJambi class is initialized: extract libraries but never load them
+	static boolean dontLoadLibraries = Boolean.getBoolean("io.qt.internal.extract-only");
     
     static {
     	libraryLoader = (callerClass, lib) -> {
@@ -340,67 +383,7 @@ final class LibraryUtility {
         if(operatingSystem!=OperatingSystem.Android) {
 	        try{
 	        	Preferences preferences = Preferences.userNodeForPackage(LibraryUtility.class);
-	        	{
-		        	Preferences pids = preferences.node("qtjambi.pids");
-		        	for(String pid : pids.keys()) {
-		        		if(!RetroHelper.isProcessAlive(pid)) {
-		        			String dir = pids.get(pid, "");
-		        			File jambiTempDir = new File(dir);
-		        			if(jambiTempDir.exists() && jambiTempDir.isDirectory()) {
-		        				try{
-		        					clearAndDelete(jambiTempDir);
-		        				}catch(Throwable t) {}
-		        			}
-		        			if(!jambiTempDir.exists()) {
-		        				pids.remove(pid);
-		        			}
-	        				try{
-	        					pids.sync();
-	        				}catch(Throwable t) {}
-		        		}
-		        	}
-		        	if(pids.keys().length==0) {
-		        		preferences.remove("qtjambi.pids");
-		        	}
-	        	}
-	        	{
-		        	Preferences ppids = preferences.node("qtjambi.previous.pids");
-		        	for(String pid : ppids.keys()) {
-		        		if(!RetroHelper.isProcessAlive(pid)) {
-		        			String dir = ppids.get(pid, "");
-		        			File jambiTempDir = new File(dir);
-		        			if(jambiTempDir.exists() && jambiTempDir.isDirectory()) {
-		        				try{
-		        					clearAndDelete(jambiTempDir);
-		        				}catch(Throwable t) {}
-		        			}
-		        			if(!jambiTempDir.exists()) {
-		        				ppids.remove(pid);
-		        			}
-	        				try{
-	        					ppids.sync();
-	        				}catch(Throwable t) {}
-		        		}
-		        	}
-		        	if(ppids.keys().length==0) {
-		        		preferences.remove("qtjambi.previous.pids");
-		        	}
-	        	}
-	        	{
-		    		String dirs = preferences.get("qtjambi.previous.deployment.dir", null);
-		    		if(dirs!=null && !dirs.isEmpty()) {
-		    	        preferences.remove("qtjambi.previous.deployment.dir");
-		    	        for(String dir : dirs.split("\\"+File.pathSeparator)) {
-		        			File jambiTempDir = new File(dir);
-		        			if(jambiTempDir.exists() && jambiTempDir.isDirectory()) {
-		        				try{
-		        					clearAndDelete(jambiTempDir);
-		        				}catch(Throwable t) {}
-		        			}
-		    	        }
-		    		}
-	        	}
-	    		preferences.sync();
+	        	cleanupRegisteredTempDeployments(preferences);
 	        }catch(Throwable t) {}
         }
         try {
@@ -603,7 +586,7 @@ final class LibraryUtility {
 		            	}
 		    			File f = new File(path, lib);
 		    			if(operatingSystem.isUnixLike()) {
-		    				// libQt5Core.so.5 could point to libQt5Core.so.5.x with x < qtMinorVersion
+		    				// libQt6Core.so.6 could point to libQt6Core.so.6.x with x < qtMinorVersion
 		    				if(f.exists() && (
 		    						lib.endsWith(".so."+QtJambi_LibraryUtilities.qtMajorVersion)
 		    						|| lib.endsWith(".so")
@@ -665,31 +648,9 @@ final class LibraryUtility {
 		        		&& !"temp".equalsIgnoreCase(deploymentdir)) {
 	        		keepDeployment = true;
 		        	if("user".equalsIgnoreCase(deploymentdir)) {
-		        		switch (operatingSystem) {
-		                case Windows:
-		                	tmpDir = new File(System.getProperty("user.home"), "AppData\\Local\\QtJambi");
-		                	break;
-						case MacOS:
-							tmpDir = new File(System.getProperty("user.home"), "Library/Application Support/QtJambi");
-							break;
-						default:
-							if(operatingSystem.isUnixLike())
-								tmpDir = new File(System.getProperty("user.home"), ".local/share/QtJambi");
-							break;
-		        		}
+		        		tmpDir = userCacheDirectory(tmpDir);
 		        	}else if("common".equalsIgnoreCase(deploymentdir)) {
-		        		switch (operatingSystem) {
-		                case Windows:
-		                	tmpDir = new File("C:\\ProgramData\\QtJambi");
-		                	break;
-						case MacOS:
-							tmpDir = new File("/Library/Application Support/QtJambi");
-							break;
-						default:
-							if(operatingSystem.isUnixLike())
-								tmpDir = new File("/usr/local/share/QtJambi");
-							break;
-		        		}
+		        		tmpDir = commonCacheDirectory(tmpDir);
 		        	}else {
 			        	File deploymentDir = new File(deploymentdir);
 			        	if(!deploymentDir.isAbsolute()) {
@@ -699,7 +660,46 @@ final class LibraryUtility {
 	        				dirprefix = "QtJambi";
 		        		tmpDir = deploymentDir;
 		        	}
-	        		jambiDeploymentDir = new File(tmpDir, dirprefix + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch+dirinfix);
+	        		File versionDir = new File(tmpDir, dirprefix + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch+dirinfix);
+	        		boolean fallbackToUserCache = false;
+	        		if(operatingSystem==OperatingSystem.Windows && isWindowsDeploymentPathTooLong(versionDir)) {
+	        			// libraries below this directory would exceed the Windows path limit for loading
+	        			File userDir = userCacheDirectory(tmpDir);
+	        			File fallback = new File(userDir, "v" + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch+dirinfix);
+	        			if(!"user".equalsIgnoreCase(deploymentdir) && !isWindowsDeploymentPathTooLong(fallback)) {
+	        				logger.warning(String.format("Deployment directory %1$s is too long to load libraries on Windows (at most %2$s characters). Using %3$s instead. Specify a shorter io.qt.deploymentdir.",
+	        						versionDir.getAbsolutePath(), LibraryUtility.WINDOWS_MAX_LOADABLE_PATH - LibraryUtility.WINDOWS_DEPLOYMENT_PATH_RESERVE, fallback.getAbsolutePath()));
+	        				tmpDir = userDir;
+	        				versionDir = fallback;
+	        				fallbackToUserCache = true;
+	        			}else {
+	        				logger.warning(String.format("Deployment directory %1$s is too long to load libraries on Windows (at most %2$s characters). Some libraries may fail to load.",
+	        						versionDir.getAbsolutePath(), LibraryUtility.WINDOWS_MAX_LOADABLE_PATH - LibraryUtility.WINDOWS_DEPLOYMENT_PATH_RESERVE));
+	        			}
+	        		}
+	        		// note: isUnixLike() is false for macOS
+	        		if((operatingSystem==OperatingSystem.MacOS || operatingSystem.isUnixLike()) && "common".equalsIgnoreCase(deploymentdir) && !fallbackToUserCache) {
+	        			String reason = checkCommonDeploymentDirectory(tmpDir, versionDir);
+	        			if(reason!=null) {
+	        				File userDir = userCacheDirectory(tmpDir);
+	        				File fallback = new File(userDir, "v" + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch+dirinfix);
+	        				logger.warning(String.format("Machine-wide deployment directory cannot be used: %1$s. Using %2$s instead. "
+	        						+ "Populate %3$s in advance with administrator rights and make sure it belongs to root and is not writable by other users.",
+	        						reason, fallback.getAbsolutePath(), tmpDir.getAbsolutePath()));
+	        				tmpDir = userDir;
+	        				versionDir = fallback;
+	        				fallbackToUserCache = true;
+	        			}
+	        		}
+	        		jambiDeploymentDir = versionDir;
+	        		if(operatingSystem==OperatingSystem.Windows && "common".equalsIgnoreCase(deploymentdir) && !fallbackToUserCache) {
+	        			warnIfWritableByOthers(jambiDeploymentDir);
+	        		}
+	        		if(!fallbackToUserCache && ("user".equalsIgnoreCase(deploymentdir) || "common".equalsIgnoreCase(deploymentdir))) {
+	        			deleteLegacyDeployment("common".equalsIgnoreCase(deploymentdir), jambiDeploymentDir);
+	        		}
+	        		contentAddressedDeployment = true;
+	        		cleanupContentAddressedDeployments(tmpDir, jambiDeploymentDir);
 		        }else {
 			        if(keepDeployment) {
 			        	switch (operatingSystem) {
@@ -719,7 +719,7 @@ final class LibraryUtility {
 				        	jambiDeploymentDir = new File(tmpDir, "QtJambi" + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch+dirinfix + "_" + RetroHelper.processName());
 				        	try{
 					        	Preferences preferences = Preferences.userNodeForPackage(LibraryUtility.class);
-					        	Preferences pids = preferences.node("qtjambi.pids");
+					        	Preferences pids = preferences.node(LibraryUtility.TEMP_DEPLOYMENTS_NODE);
 					        	pids.put(RetroHelper.processName(), jambiDeploymentDir.getAbsolutePath());
 					        	pids.sync();
 					        	preferences.sync();
@@ -742,31 +742,9 @@ final class LibraryUtility {
 			        		&& !"tmp".equalsIgnoreCase(headersdir)
 			        		&& !"temp".equalsIgnoreCase(headersdir)) {
 			        	if("user".equalsIgnoreCase(headersdir)) {
-			        		switch (operatingSystem) {
-			                case Windows:
-			                	tmpDir = new File(System.getProperty("user.home"), "AppData\\Local\\QtJambi");
-			                	break;
-							case MacOS:
-								tmpDir = new File(System.getProperty("user.home"), "Library/Application Support/QtJambi");
-								break;
-							default:
-								if(operatingSystem.isUnixLike())
-									tmpDir = new File(System.getProperty("user.home"), ".local/share/QtJambi");
-								break;
-			        		}
+			        		tmpDir = userCacheDirectory(tmpDir);
 			        	}else if("common".equalsIgnoreCase(headersdir)) {
-			        		switch (operatingSystem) {
-			                case Windows:
-			                	tmpDir = new File("C:\\ProgramData\\QtJambi");
-			                	break;
-							case MacOS:
-								tmpDir = new File("/Library/Application Support/QtJambi");
-								break;
-							default:
-								if(operatingSystem.isUnixLike())
-									tmpDir = new File("/usr/local/share/QtJambi");
-								break;
-			        		}
+			        		tmpDir = commonCacheDirectory(tmpDir);
 			        	}else {
 				        	File deploymentDir = new File(headersdir);
 				        	if(!deploymentDir.isAbsolute()) {
@@ -796,7 +774,7 @@ final class LibraryUtility {
 				        		jambiHeadersDir = new File(tmpDir, "QtJambi" + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch + dirinfix + "_" + RetroHelper.processName());
 					        	try{
 						        	Preferences preferences = Preferences.userNodeForPackage(LibraryUtility.class);
-						        	Preferences pids = preferences.node("qtjambi.pids");
+						        	Preferences pids = preferences.node(LibraryUtility.TEMP_DEPLOYMENTS_NODE);
 						        	pids.put(RetroHelper.processName(), jambiDeploymentDir.getAbsolutePath());
 						        	pids.sync();
 						        	preferences.sync();
@@ -820,31 +798,9 @@ final class LibraryUtility {
 			        		&& !"tmp".equalsIgnoreCase(sourcesdir)
 			        		&& !"temp".equalsIgnoreCase(sourcesdir)) {
 			        	if("user".equalsIgnoreCase(sourcesdir)) {
-			        		switch (operatingSystem) {
-			                case Windows:
-			                	tmpDir = new File(System.getProperty("user.home"), "AppData\\Local\\QtJambi");
-			                	break;
-							case MacOS:
-								tmpDir = new File(System.getProperty("user.home"), "Library/Application Support/QtJambi");
-								break;
-							default:
-								if(operatingSystem.isUnixLike())
-									tmpDir = new File(System.getProperty("user.home"), ".local/share/QtJambi");
-								break;
-			        		}
+			        		tmpDir = userCacheDirectory(tmpDir);
 			        	}else if("common".equalsIgnoreCase(sourcesdir)) {
-			        		switch (operatingSystem) {
-			                case Windows:
-			                	tmpDir = new File("C:\\ProgramData\\QtJambi");
-			                	break;
-							case MacOS:
-								tmpDir = new File("/Library/Application Support/QtJambi");
-								break;
-							default:
-								if(operatingSystem.isUnixLike())
-									tmpDir = new File("/usr/local/share/QtJambi");
-								break;
-			        		}
+			        		tmpDir = commonCacheDirectory(tmpDir);
 			        	}else {
 				        	File deploymentDir = new File(sourcesdir);
 				        	if(!deploymentDir.isAbsolute()) {
@@ -874,7 +830,7 @@ final class LibraryUtility {
 				        		jambiSourcesDir = new File(tmpDir, "QtJambi" + QtJambi_LibraryUtilities.qtMajorVersion + "." + QtJambi_LibraryUtilities.qtMinorVersion + "." + QtJambi_LibraryUtilities.qtJambiPatch + dirinfix + "_" + RetroHelper.processName());
 					        	try{
 						        	Preferences preferences = Preferences.userNodeForPackage(LibraryUtility.class);
-						        	Preferences pids = preferences.node("qtjambi.pids");
+						        	Preferences pids = preferences.node(LibraryUtility.TEMP_DEPLOYMENTS_NODE);
 						        	pids.put(RetroHelper.processName(), jambiDeploymentDir.getAbsolutePath());
 						        	pids.sync();
 						        	preferences.sync();
@@ -1290,7 +1246,8 @@ final class LibraryUtility {
 		        		}
 		        		if(_isGradleCache) {
 		        			try {
-			        			for(File dir : jambiJarDir.getParentFile().getParentFile().getParentFile().getParentFile().listFiles()) {
+			        			// Gradle cache layout: <group>/<artifact>/<version>/<hash>/<artifact>-<version>.jar
+			        			for(File dir : jambiJarDir.getParentFile().getParentFile().getParentFile().listFiles()) {
 			        				if(dir.isDirectory() && dir.getName().startsWith("qtjambi-plugin-") && dir.getName().endsWith(suffix)) {
 			        					dir = new File(dir, version);
 			        					for(File subdir : dir.listFiles()) {
@@ -1453,6 +1410,7 @@ final class LibraryUtility {
 		            	}catch(Throwable t) {
 	            			t.printStackTrace();
 	            		}
+	            		markTempDeployment(jambiDeploymentDir);
 	            	}
 	            	for(LibraryBundle spec : nativeDeployments) {
 	            		if(spec.compiler()!=null && qtjambiSpec.compiler()!=null && !spec.compiler().equals(qtjambiSpec.compiler())) {
@@ -1498,21 +1456,942 @@ final class LibraryUtility {
         }
     }
     
+    /**
+     * Longest library path that System.load/LoadLibrary accepts on Windows. java.exe is not long-path aware,
+     * so LongPathsEnabled has no effect, and \\?\ or 8.3 names do not help because Java canonicalizes the path.
+     * Measured with JDK 25 on Windows 11: 251 characters load, 252 fail with ERROR_FILENAME_EXCED_RANGE.
+     */
+    private static final int WINDOWS_MAX_LOADABLE_PATH = 251;
+    /**
+     * Characters needed below the version directory of a deployment: separator plus the longest library path
+     * of the native bundles (QML plugins, e.g. Qt6.12.0-&lt;hash&gt;\qml\QtQuick\Controls\FluentWinUI3\impl\...plugin.dll,
+     * 112 characters) and a small margin.
+     */
+    private static final int WINDOWS_DEPLOYMENT_PATH_RESERVE = 116;
+
+    private static boolean isWindowsDeploymentPathTooLong(File versionDir) {
+    	return versionDir.getAbsolutePath().length() + WINDOWS_DEPLOYMENT_PATH_RESERVE > WINDOWS_MAX_LOADABLE_PATH;
+    }
+
+    /**
+     * Per-user cache location (io.qt.deploymentdir/headersdir/sourcesdir=user).
+     * Extracted files can be recreated at any time, so they belong into the platform's cache location.
+     * Returns fallback for unknown platforms.
+     */
+    private static File userCacheDirectory(File fallback) {
+    	switch (operatingSystem) {
+        case Windows: {
+        	// %LOCALAPPDATA% (non-roaming); may be redirected, so prefer the environment.
+        	String localAppData = System.getenv("LOCALAPPDATA");
+        	if(localAppData!=null && !localAppData.isEmpty() && new File(localAppData).isAbsolute())
+        		return new File(localAppData, "QtJambi");
+        	return new File(System.getProperty("user.home"), "AppData\\Local\\QtJambi");
+        }
+		case MacOS:
+			// ~/Library/Caches is excluded from Time Machine backups.
+			return restrictToOwner(new File(System.getProperty("user.home"), "Library/Caches/QtJambi"));
+		default:
+			if(operatingSystem.isUnixLike()) {
+				// XDG Base Directory Specification: $XDG_CACHE_HOME, default ~/.cache;
+				// relative values are invalid and must be ignored.
+				String xdgCacheHome = System.getenv("XDG_CACHE_HOME");
+				if(xdgCacheHome!=null && !xdgCacheHome.isEmpty() && new File(xdgCacheHome).isAbsolute())
+					return restrictToOwner(new File(xdgCacheHome, "qtjambi"));
+				return restrictToOwner(new File(System.getProperty("user.home"), ".cache/qtjambi"));
+			}
+			return fallback;
+    	}
+    }
+
+    /**
+     * Unix only: makes sure that the per-user cache directory is accessible by its owner only (0700),
+     * so that no other user can place libraries loaded by this user.
+     * A missing directory is created with these permissions; an existing one owned by the current user
+     * is restricted if group or others may write to it. If it belongs to another user, a warning is logged.
+     */
+    private static File restrictToOwner(File dir) {
+    	synchronized(restrictedDirs) {
+    		if(!restrictedDirs.add(dir))
+    			return dir;
+    	}
+    	try {
+    		java.nio.file.Path path = dir.toPath();
+    		if(Files.getFileAttributeView(path.getParent()!=null ? path.getParent() : path, java.nio.file.attribute.PosixFileAttributeView.class)==null)
+    			return dir;
+    		Set<java.nio.file.attribute.PosixFilePermission> ownerOnly = java.nio.file.attribute.PosixFilePermissions.fromString("rwx------");
+    		if(!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+    			if(path.getParent()!=null)
+    				Files.createDirectories(path.getParent());
+    			try {
+    				Files.createDirectory(path, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(ownerOnly));
+    			}catch(FileAlreadyExistsException e) {
+    				// created concurrently by another process, checked below
+    			}
+    		}
+    		java.nio.file.attribute.PosixFileAttributes attributes = Files.readAttributes(path, java.nio.file.attribute.PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+    		java.nio.file.attribute.UserPrincipal currentUser = path.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(System.getProperty("user.name"));
+    		if(attributes.isSymbolicLink()) {
+    			logger.warning(String.format("Library cache %1$s is a symbolic link. Make sure its target is accessible by the current user only.", dir.getAbsolutePath()));
+    		}else if(!attributes.owner().equals(currentUser)) {
+    			logger.warning(String.format("Library cache %1$s does not belong to the current user (owner: %2$s). Other users may modify the libraries loaded from there.",
+    					dir.getAbsolutePath(), attributes.owner().getName()));
+    		}else if(!attributes.permissions().equals(ownerOnly)) {
+    			Set<java.nio.file.attribute.PosixFilePermission> permissions = attributes.permissions();
+    			if(permissions.contains(java.nio.file.attribute.PosixFilePermission.GROUP_WRITE)
+    					|| permissions.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE)
+    					|| permissions.contains(java.nio.file.attribute.PosixFilePermission.GROUP_READ)
+    					|| permissions.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_READ)
+    					|| permissions.contains(java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE)
+    					|| permissions.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE)) {
+    				Files.setPosixFilePermissions(path, ownerOnly);
+    			}
+    		}
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to restrict permissions of "+dir, t);
+    	}
+    	return dir;
+    }
+
+    /**
+     * Machine-wide cache location (io.qt.deploymentdir/headersdir/sourcesdir=common).
+     * Except on Windows it is writable by administrators only, i.e. it has to be
+     * populated in advance (e.g. by an installer). Returns fallback for unknown platforms.
+     */
+    private static File commonCacheDirectory(File fallback) {
+    	switch (operatingSystem) {
+        case Windows: {
+        	// %ProgramData% may be located on another drive, so prefer the environment.
+        	String programData = System.getenv("ProgramData");
+        	if(programData!=null && !programData.isEmpty() && new File(programData).isAbsolute())
+        		return new File(programData, "QtJambi");
+        	return new File("C:\\ProgramData\\QtJambi");
+        }
+		case MacOS:
+			return new File("/Library/Caches/QtJambi");
+		default:
+			if(operatingSystem.isUnixLike())
+				// FHS: /var/cache holds regenerable application data.
+				return new File("/var/cache/qtjambi");
+			return fallback;
+    	}
+    }
+
+    /**
+     * Unix only (io.qt.deploymentdir=common): checks whether the machine-wide deployment directory can be used safely.
+     * Returns null if it can be used, otherwise the reason why not.
+     * <ul>
+     * <li>The cache directory and the version directory must belong to root or to the current user
+     * and must not be writable by group or others. Otherwise another user could place libraries loaded by this user.
+     * (On macOS, /Library/Caches is writable by everyone: the first user creating /Library/Caches/QtJambi owns it.)</li>
+     * <li>If the version directory does not exist, it must be possible to create it.
+     * A directory populated in advance by an administrator is used even if it is not writable.</li>
+     * </ul>
+     */
+    private static String checkCommonDeploymentDirectory(File cacheDir, File versionDir) {
+    	try {
+    		java.nio.file.attribute.UserPrincipal currentUser = null;
+    		for(File dir : new File[] {cacheDir, versionDir}) {
+    			java.nio.file.Path path = dir.toPath();
+    			if(!Files.exists(path, LinkOption.NOFOLLOW_LINKS))
+    				continue;
+    			java.nio.file.attribute.PosixFileAttributes attributes;
+    			try {
+    				attributes = Files.readAttributes(path, java.nio.file.attribute.PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+    			}catch(UnsupportedOperationException e) {
+    				return null;
+    			}
+    			if(attributes.isSymbolicLink())
+    				return String.format("%1$s is a symbolic link", dir.getAbsolutePath());
+    			if(!attributes.isDirectory())
+    				return String.format("%1$s is not a directory", dir.getAbsolutePath());
+    			if(currentUser==null)
+    				currentUser = path.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(System.getProperty("user.name"));
+    			String owner = attributes.owner().getName();
+    			if(!"root".equals(owner) && !attributes.owner().equals(currentUser))
+    				return String.format("%1$s belongs to user %2$s", dir.getAbsolutePath(), owner);
+    			Set<java.nio.file.attribute.PosixFilePermission> permissions = attributes.permissions();
+    			if(permissions.contains(java.nio.file.attribute.PosixFilePermission.GROUP_WRITE)
+    					|| permissions.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE))
+    				return String.format("%1$s is writable by other users (%2$s)", dir.getAbsolutePath(), java.nio.file.attribute.PosixFilePermissions.toString(permissions));
+    		}
+    		if(!versionDir.isDirectory() && !versionDir.mkdirs())
+    			return String.format("%1$s does not exist and cannot be created", versionDir.getAbsolutePath());
+    		return null;
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to check "+versionDir, t);
+    		return null;
+    	}
+    }
+
+    /**
+     * Hint for extraction failures: names the deployment directory if the current user cannot write to it.
+     */
+    private static String notWritableHint() {
+    	try {
+    		File dir = jambiDeploymentDir;
+    		if(dir!=null && contentAddressedDeployment) {
+    			// a missing version directory that cannot be created: check its nearest existing ancestor
+    			File existing = dir;
+    			while(existing!=null && !existing.isDirectory())
+    				existing = existing.getParentFile();
+    			if(existing!=null && !Files.isWritable(existing.toPath())) {
+    				return String.format(" (deployment directory %1$s is not writable for the current user: populate it in advance with sufficient rights or specify another io.qt.deploymentdir)", dir.getAbsolutePath());
+    			}
+    		}
+    	}catch(Throwable t) {}
+    	return "";
+    }
+
+    /**
+     * Content key of a native bundle: hash over name, size and CRC32 of all entries of its jar file,
+     * read from the zip directory without inflating. Path and timestamp of the jar do not contribute,
+     * so the same jar at another location shares the key while a rebuilt jar of the same version gets a new one.
+     * Returns null if the bundle is not a jar file.
+     */
+    private static String contentKey(URL deploymentSpec) {
+    	if(deploymentSpec==null || !"jar".equals(deploymentSpec.getProtocol()))
+    		return null;
+    	try {
+    		URLConnection connection = deploymentSpec.openConnection();
+    		if(!(connection instanceof JarURLConnection))
+    			return null;
+    		java.util.jar.JarFile jarFile = ((JarURLConnection) connection).getJarFile();
+    		List<java.util.zip.ZipEntry> entries = new ArrayList<>();
+    		for(Enumeration<? extends java.util.zip.ZipEntry> en = jarFile.entries(); en.hasMoreElements();) {
+    			entries.add(en.nextElement());
+    		}
+    		entries.sort((e1, e2) -> e1.getName().compareTo(e2.getName()));
+    		java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+    		for(java.util.zip.ZipEntry entry : entries) {
+    			digest.update(entry.getName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    			digest.update((byte)0);
+    			digest.update(java.nio.ByteBuffer.allocate(16).putLong(entry.getSize()).putLong(entry.getCrc()).array());
+    		}
+    		byte[] hash = digest.digest();
+    		StringBuilder result = new StringBuilder();
+    		for(int i=0; i<8; ++i)
+    			result.append(String.format("%02x", hash[i]));
+    		return result.toString();
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to compute content key of "+deploymentSpec, t);
+    		return null;
+    	}
+    }
+
+    /**
+     * Content-addressed extraction directory of a native bundle, or null if no content key is available.
+     * QtJambi bundles get a directory of their own. All Qt bundles share one directory below the deployment directory
+     * (Qt expects libraries, plugins and qml below a common prefix, see qt.conf); it is named after the content key
+     * of the qt-lib-core jar next to the bundle's jar, or of the first Qt bundle if there is none.
+     */
+    private static File contentAddressedDirectory(LibraryBundle spec, URL deploymentSpec, boolean isQtBundle) {
+    	if(isQtBundle) {
+    		synchronized(usedContentDirs) {
+    			if(contentAddressedQtDir==null) {
+    				URL keyURL = deploymentSpec;
+    				try {
+	    				String url = deploymentSpec.toString();
+	    				int idx = url.indexOf("!/");
+	    				String jarPath = idx>0 ? url.substring(0, idx) : url;
+	    				String jarName = jarPath.substring(jarPath.lastIndexOf('/')+1);
+	    				int native_ = jarName.indexOf("-native-");
+	    				if(native_>0 && !jarName.startsWith("qt-lib-core-native-")) {
+	    					String artifact = jarName.substring(0, native_+8);
+	    					URL coreURL = CoreUtility.createURL(url.replace(artifact, "qt-lib-core-native-"));
+	    					String coreJar = coreURL.toString();
+	    					idx = coreJar.indexOf("!/");
+	    					if(idx>0 && new File(CoreUtility.createURL(coreJar.substring(4, idx)).toURI()).isFile())
+	    						keyURL = coreURL;
+	    				}
+    				}catch(Throwable t) {}
+    				String key = contentKey(keyURL);
+    				if(key==null)
+    					return null;
+    				contentAddressedQtDir = new File(jambiDeploymentDir, "Qt"+spec.version()+"-"+key);
+    			}
+    			markContentDirUsed(contentAddressedQtDir);
+    			ensureCurrentQtBundle(spec, deploymentSpec, contentAddressedQtDir);
+    			return contentAddressedQtDir;
+    		}
+    	}else {
+    		String key = contentKey(deploymentSpec);
+    		if(key==null)
+    			return null;
+    		String module = spec.module()==null ? "bundle" : spec.module().replaceAll("[^A-Za-z0-9._-]", "_");
+    		File dir = new File(jambiDeploymentDir, module+"-"+key);
+    		synchronized(usedContentDirs) {
+    			markContentDirUsed(dir);
+    		}
+    		return dir;
+    	}
+    }
+
+    /**
+     * Updates the access marker .used of a content-addressed directory once per process.
+     * Must be called while holding the usedContentDirs monitor.
+     */
+    private static void markContentDirUsed(File dir) {
+    	if(usedContentDirs.add(dir)) {
+    		try {
+    			dir.mkdirs();
+    			File marker = new File(dir, ".used");
+    			if(!marker.createNewFile())
+    				marker.setLastModified(System.currentTimeMillis());
+    		}catch(Throwable t) {
+    			logger.log(Level.FINEST, "Unable to mark "+dir+" as used", t);
+    		}
+    	}
+    }
+
+    /**
+     * The shared Qt directory is named after the qt-lib-core jar only. To detect a changed jar of another
+     * Qt bundle (e.g. qt-lib-qml repackaged for the same Qt version), every Qt bundle keeps a marker
+     * .bundle-&lt;module&gt;-&lt;content key of its jar&gt; in the directory. If the marker of the current jar is missing,
+     * the files this bundle lists are deleted (they may stem from another jar) and get extracted again on demand.
+     * Only regular files strictly inside the directory are deleted; files in use (Windows) remain.
+     * Must be called while holding the usedContentDirs monitor, before any file of the bundle is extracted.
+     */
+    private static void ensureCurrentQtBundle(LibraryBundle spec, URL deploymentSpec, File qtDir) {
+    	try {
+    		String key = contentKey(deploymentSpec);
+    		if(key==null)
+    			return;
+    		String module = spec.module()==null ? "bundle" : spec.module().replaceAll("[^A-Za-z0-9._-]", "_");
+    		String prefix = ".bundle-" + module + "-";
+    		File marker = new File(qtDir, prefix + key);
+    		if(marker.isFile())
+    			return;
+    		qtDir.mkdirs();
+    		File canonicalDir = qtDir.getCanonicalFile();
+    		String canonicalPrefix = canonicalDir.getPath() + File.separator;
+    		List<String> names = new ArrayList<>();
+    		for(Map.Entry<String,Boolean> pair : spec.files())
+    			names.add(pair.getKey());
+    		for(Library library : spec.libraries())
+    			names.add(library.getName());
+    		int deleted = 0;
+    		for(String name : names) {
+    			if(name==null || name.isEmpty() || name.startsWith("/") || name.contains(".."))
+    				continue;
+    			File file = new File(qtDir, name.replace('/', File.separatorChar));
+    			if(!file.isFile() || Files.isSymbolicLink(file.toPath()))
+    				continue;
+    			if(!file.getCanonicalPath().startsWith(canonicalPrefix))
+    				continue;
+    			if(file.delete())
+    				++deleted;
+    		}
+    		String[] others = qtDir.list((dir, n) -> n.startsWith(prefix));
+    		if(others!=null) {
+    			for(String other : others)
+    				new File(qtDir, other).delete();
+    		}
+    		marker.createNewFile();
+    		if(deleted>0) {
+    			final int count = deleted;
+    			logger.log(Level.FINEST, ()->String.format("Removed %1$s outdated files of %2$s from %3$s", count, module, qtDir.getAbsolutePath()));
+    		}
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to check Qt bundle "+deploymentSpec, t);
+    	}
+    }
+
+    /**
+     * Entries extracted only on demand to the headers directory (io.qt.provide-headers): header files and,
+     * on Windows, the import libraries (lib/*.lib) bundled with the generator to link generated code against QtJambi.
+     */
+    private static boolean isHeaderEntry(String name) {
+    	return name.startsWith("include/")
+    			|| (operatingSystem==OperatingSystem.MacOS && name.contains("/Headers/"))
+    			// framework symlink Foo.framework/Headers -> Versions/Current/Headers: dangling without headers
+    			|| (operatingSystem==OperatingSystem.MacOS && name.endsWith(".framework/Headers"))
+    			|| (operatingSystem==OperatingSystem.Windows && name.startsWith("lib/") && name.endsWith(".lib"));
+    }
+    private static boolean isContentAddressedName(String name) {
+    	return name.matches(".+-[0-9a-f]{16}");
+    }
+
+    /**
+     * Background cleanup of a persistent deployment (io.qt.deploymentdir=user, common or a path):
+     * <ul>
+     * <li>content-addressed directories (of all QtJambi versions below root) whose .used marker is older than
+     * io.qt.deployment-cleanup-days (default 30, 0 disables), unless they belong to this process,</li>
+     * <li>temporary files of interrupted extractions (*.tmp-*) older than one day,</li>
+     * <li>library directories of the former, not content-addressed layout of this version.</li>
+     * </ul>
+     * Failures (permissions, libraries in use on Windows) are ignored and retried at the next start.
+     */
+    private static void cleanupContentAddressedDeployments(File root, File deploymentDir) {
+    	int days;
+    	try {
+    		days = Integer.parseInt(System.getProperty("io.qt.deployment-cleanup-days", "30"));
+    	}catch(NumberFormatException e) {
+    		days = 30;
+    	}
+    	if(days<=0)
+    		return;
+    	final long maxAge = days * 24L * 3600L * 1000L;
+    	Thread thread = new Thread(()->{
+    		try {
+	    		long now = System.currentTimeMillis();
+	    		File[] versionDirs = root.listFiles();
+	    		if(versionDirs!=null) {
+		    		for(File versionDir : versionDirs) {
+		    			if(!versionDir.isDirectory() || Files.isSymbolicLink(versionDir.toPath()))
+		    				continue;
+		    			String vname = versionDir.getName();
+		    			if(!vname.matches("(v|QtJambi)\\d+\\.\\d+\\.\\d+(-.*)?")) // only QtJambi version directories, e.g. v6.12.1-windows-x64
+		    				continue;
+		    			File[] contentDirs = versionDir.listFiles();
+		    			if(contentDirs==null)
+		    				continue;
+		    			int remaining = 0;
+	    			boolean deleted = false;
+		    			for(File contentDir : contentDirs) {
+		    				if(!contentDir.isDirectory() || Files.isSymbolicLink(contentDir.toPath()) || !isContentAddressedName(contentDir.getName())) {
+		    					++remaining;
+		    					continue;
+		    				}
+		    				boolean inUse;
+		    				synchronized(usedContentDirs) {
+		    					inUse = usedContentDirs.contains(contentDir);
+		    				}
+		    				File marker = new File(contentDir, ".used");
+		    				if(!inUse && marker.isFile() && now - marker.lastModified() > maxAge) {
+		    					deleteDeploymentDirectory(contentDir, "unused deployment directory");
+		    					if(contentDir.exists())
+		    						++remaining;
+		    					else
+		    						deleted = true;
+		    				}else {
+		    					deleteStaleTemporaryFiles(contentDir, now);
+		    					++remaining;
+		    				}
+		    			}
+		    			if(deleted && remaining==0 && !versionDir.equals(deploymentDir))
+		    				versionDir.delete();
+		    		}
+	    		}
+	    		// former layout of this version: libraries directly below the deployment directory
+	    		File[] entries = deploymentDir.listFiles();
+	    		if(entries!=null) {
+	    			for(File entry : entries) {
+	    				String name = entry.getName();
+	    				if(Files.isSymbolicLink(entry.toPath()))
+	    					continue;
+	    				if(entry.isDirectory()) {
+	    					if(name.equals("bin") || name.equals("lib") || name.equals("libexec") || name.equals("plugins") || name.equals("qml") || name.equals("translations")
+	    							|| (name.matches("Qt\\d+\\.\\d+\\.\\d+") )) {
+	    						deleteDeploymentDirectory(entry, "former deployment directory");
+	    					}
+	    				}else if(name.equals(".dummy") || (name.startsWith(".") && name.endsWith(".dummy"))) {
+	    					entry.delete();
+	    				}
+	    			}
+	    		}
+    		}catch(Throwable t) {
+    			logger.log(Level.FINEST, "Unable to clean up deployment directories", t);
+    		}
+    	}, "QtJambi_DeploymentCleanup");
+    	thread.setDaemon(true);
+    	thread.start();
+    }
+
+    /**
+     * Writes the stream to a temporary file next to outFile and renames it atomically.
+     * If another process published the same file meanwhile (identical content in a content-addressed directory)
+     * and it cannot be replaced, e.g. because it is loaded on Windows, the existing file is kept.
+     */
+    private static void copyAtomically(InputStream in, File outFile, boolean executable) throws IOException {
+    	String pid = RetroHelper.processName();
+    	File tmpFile = new File(outFile.getParentFile(), outFile.getName() + ".tmp-" + (pid==null ? "" : pid + "-") + Long.toHexString(new Random().nextLong()));
+    	try {
+	    	Files.copy(in, tmpFile.toPath());
+	    	if(executable)
+	    		tmpFile.setExecutable(true);
+	    	try {
+	    		Files.move(tmpFile.toPath(), outFile.toPath(), StandardCopyOption.ATOMIC_MOVE);
+	    	}catch(IOException e) {
+	    		if(!outFile.isFile())
+	    			throw e;
+	    	}
+    	}finally {
+    		Files.deleteIfExists(tmpFile.toPath());
+    	}
+    }
+
+    /**
+     * Deletes a directory of a persistent deployment in a cleanup thread and logs the outcome.
+     * Directories the current user cannot modify (e.g. populated in advance by an administrator)
+     * are not touched at all instead of failing file by file.
+     * Returns true if the directory is gone afterwards.
+     */
+    private static boolean deleteDeploymentDirectory(File dir, String kind) {
+    	try {
+    		File parent = dir.getParentFile();
+    		if(!Files.isWritable(dir.toPath()) || (parent!=null && !Files.isWritable(parent.toPath()))) {
+    			logger.log(Level.FINE, ()->String.format("Not deleting %1$s %2$s: not writable for the current user.", kind, dir.getAbsolutePath()));
+    			return false;
+    		}
+    	}catch(Throwable t) {}
+    	logger.log(Level.FINEST, ()->String.format("Deleting %1$s %2$s.", kind, dir.getAbsolutePath()));
+    	clearAndDelete(dir);
+    	if(dir.exists()) {
+    		logger.log(Level.FINE, ()->String.format("Unable to delete %1$s %2$s completely (files in use or missing permissions).", kind, dir.getAbsolutePath()));
+    		return false;
+    	}
+    	return true;
+    }
+
+    private static void deleteStaleTemporaryFiles(File dir, long now) {
+    	File[] files = dir.listFiles();
+    	if(files==null)
+    		return;
+    	for(File file : files) {
+    		if(Files.isSymbolicLink(file.toPath()))
+    			continue;
+    		if(file.isDirectory()) {
+    			deleteStaleTemporaryFiles(file, now);
+    		}else if(file.getName().contains(".tmp-") && now - file.lastModified() > 24L * 3600L * 1000L) {
+    			file.delete();
+    		}
+    	}
+    }
+
+    /**
+     * Until QtJambi 6.12.1, io.qt.deploymentdir/headersdir/sourcesdir=user|common used other locations
+     * (Application Support, ~/.local/share, /usr/local/share, hard-coded Windows paths).
+     * Deletes the directory of this QtJambi version and architecture at the legacy location in a background thread.
+     * Directories of other versions are kept because older QtJambi versions still use them.
+     * Failures (missing permissions, libraries in use on Windows) do not abort the start, they are logged on level FINE.
+     */
+    private static void deleteLegacyDeployment(boolean common, File deploymentDir) {
+    	try {
+	    	File legacyBase;
+	    	switch (operatingSystem) {
+	        case Windows:
+	        	legacyBase = common ? new File("C:\\ProgramData\\QtJambi") : new File(System.getProperty("user.home"), "AppData\\Local\\QtJambi");
+	        	break;
+			case MacOS:
+				legacyBase = common ? new File("/Library/Application Support/QtJambi") : new File(System.getProperty("user.home"), "Library/Application Support/QtJambi");
+				break;
+			default:
+				if(!operatingSystem.isUnixLike())
+					return;
+				legacyBase = common ? new File("/usr/local/share/QtJambi") : new File(System.getProperty("user.home"), ".local/share/QtJambi");
+				break;
+	    	}
+	    	File legacyDir = new File(legacyBase, deploymentDir.getName());
+	    	if(!legacyDir.isDirectory() || Files.isSymbolicLink(legacyDir.toPath()))
+	    		return;
+	    	// on Windows, the legacy location usually equals the new one
+	    	if(legacyDir.getCanonicalFile().equals(deploymentDir.getCanonicalFile()))
+	    		return;
+	    	Thread thread = new Thread(()->{
+	    		deleteDeploymentDirectory(legacyDir, "legacy deployment directory");
+	    		String[] remaining = legacyBase.list();
+	    		if(remaining!=null && remaining.length==0)
+	    			legacyBase.delete();
+	    	}, "QtJambi_LegacyDeploymentCleanup");
+	    	thread.setDaemon(true);
+	    	thread.start();
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to delete legacy deployment directory", t);
+    	}
+    }
+
+    /**
+     * Logs a warning if principals other than the current user, SYSTEM, TrustedInstaller
+     * and full-control holders (administrators, owners) may add files to the given
+     * deployment directory (Windows only). If the directory does not exist yet,
+     * the ACL entries its nearest existing ancestor passes on to new subdirectories are checked.
+     * Group names are localized and Java cannot look up principals by SID, therefore
+     * administrators are recognized by holding WRITE_ACL and WRITE_OWNER.
+     * Limitation: write access of untrusted principals with full control is not detected.
+     */
+    private static void warnIfWritableByOthers(File directory) {
+    	try {
+    		File dir = directory;
+    		boolean inherited = false;
+    		while(dir!=null && !dir.exists()) {
+    			dir = dir.getParentFile();
+    			inherited = true;
+    		}
+    		if(dir==null)
+    			return;
+    		java.nio.file.attribute.AclFileAttributeView view = Files.getFileAttributeView(dir.toPath(), java.nio.file.attribute.AclFileAttributeView.class);
+    		if(view==null)
+    			return;
+    		java.nio.file.attribute.UserPrincipalLookupService lookupService = dir.toPath().getFileSystem().getUserPrincipalLookupService();
+    		List<java.nio.file.attribute.UserPrincipal> trusted = new ArrayList<>();
+    		for(String name : new String[]{System.getProperty("user.name"), "SYSTEM", "NT SERVICE\\TrustedInstaller"}) {
+    			try {
+    				trusted.add(lookupService.lookupPrincipalByName(name));
+    			}catch(Throwable t) {}
+    		}
+    		Set<String> untrusted = new TreeSet<>();
+    		for(java.nio.file.attribute.AclEntry entry : view.getAcl()) {
+    			if(entry.type()!=java.nio.file.attribute.AclEntryType.ALLOW)
+    				continue;
+    			Set<java.nio.file.attribute.AclEntryFlag> flags = entry.flags();
+    			if(inherited) {
+    				// only entries inherited by new subdirectories are relevant
+    				if(!flags.contains(java.nio.file.attribute.AclEntryFlag.DIRECTORY_INHERIT))
+    					continue;
+    			}else if(flags.contains(java.nio.file.attribute.AclEntryFlag.INHERIT_ONLY)) {
+    				continue;
+    			}
+    			Set<java.nio.file.attribute.AclEntryPermission> permissions = entry.permissions();
+    			if(!permissions.contains(java.nio.file.attribute.AclEntryPermission.ADD_FILE)
+    					&& !permissions.contains(java.nio.file.attribute.AclEntryPermission.ADD_SUBDIRECTORY))
+    				continue;
+    			if(permissions.contains(java.nio.file.attribute.AclEntryPermission.WRITE_ACL)
+    					&& permissions.contains(java.nio.file.attribute.AclEntryPermission.WRITE_OWNER))
+    				continue;
+    			if(trusted.contains(entry.principal()))
+    				continue;
+    			untrusted.add(entry.principal().getName());
+    		}
+    		if(!untrusted.isEmpty()) {
+    			logger.warning(String.format("Libraries in %1$s can be modified by other users (%2$s). "
+    					+ "Restrict the write permissions of this directory or use -Dio.qt.deploymentdir=user.",
+    					directory.getAbsolutePath(), String.join(", ", untrusted)));
+    		}
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to check permissions of deployment directory", t);
+    	}
+    }
+
+    /**
+     * Makes sure the software OpenGL library (opengl32sw.dll) is extracted before Qt may need it,
+     * i.e. before QtOpenGL is loaded. Waits for the background extraction (async mode)
+     * or extracts in the current thread (lazy mode, or when the background thread has not started yet).
+     */
+    private static void awaitSoftwareOpenGL() {
+    	FutureTask<Void> task = softwareOpenGLExtraction;
+    	if(task!=null) {
+    		task.run();
+    		try {
+    			task.get();
+    		} catch (ExecutionException e) {
+    			logger.log(Level.WARNING, "Unable to extract software OpenGL library", e.getCause());
+    		} catch (InterruptedException e) {
+    			Thread.currentThread().interrupt();
+    		}
+    	}
+    }
+
+    /**
+     * Extracts a file via a temporary file and an atomic rename, so that an aborted extraction
+     * (e.g. program termination while extracting in background) never leaves a truncated file.
+     */
+    private static void extractAtomically(URL source, File outFile) throws IOException {
+    	if(outFile.exists())
+    		return;
+    	File outFileDir = outFile.getParentFile();
+    	if (!outFileDir.exists())
+    		outFileDir.mkdirs();
+    	File tmpFile = new File(outFileDir, outFile.getName() + ".tmp-" + RetroHelper.processName());
+    	logger.log(Level.FINEST, ()->String.format(" - copying '%1$s' to %2$s", source, outFile.getAbsolutePath()));
+    	try(InputStream in = source.openStream()){
+    		Files.copy(in, tmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    	}
+    	try {
+    		Files.move(tmpFile.toPath(), outFile.toPath(), StandardCopyOption.ATOMIC_MOVE);
+    	}catch(IOException e) {
+    		tmpFile.delete();
+    		// another process may have extracted the same file in the meantime
+    		if(!outFile.exists())
+    			throw e;
+    	}
+    }
+
+    /**
+     * Recursively deletes a directory created by QtJambi's library deployment.
+     * The directory may stem from shared preferences written by other processes, therefore
+     * it is checked by {@link #isDeletableDeploymentDirectory(File)} first and left untouched otherwise.
+     */
     private static void clearAndDelete(File directory) {
-    	if(directory!=null) {
-    		if(directory.isDirectory()) {
-		    	for(File file : directory.listFiles()) {
+    	if(directory==null)
+    		return;
+    	if(!isDeletableDeploymentDirectory(directory)) {
+    		logger.log(Level.WARNING, ()->"Refusing to delete "+directory+": not a QtJambi deployment directory.");
+    		return;
+    	}
+    	clearAndDeleteRecursively(directory);
+    }
+
+    private static void clearAndDeleteRecursively(File directory) {
+    	java.nio.file.Path root;
+    	try {
+    		root = directory.toPath().toRealPath();
+    	}catch(Throwable t) {
+    		return;
+    	}
+    	clearAndDeleteRecursively(directory, root, 0);
+    }
+
+    /** Maximum nesting depth below a deployment directory that is deleted recursively. */
+    private static final int MAX_DELETE_DEPTH = 32;
+
+    private static void clearAndDeleteRecursively(File directory, java.nio.file.Path root, int depth) {
+		if(directory.isDirectory()) {
+			File[] files = directory.listFiles();
+			if(files!=null) {
+		    	for(File file : files) {
 		    		if(file.getName().equals(".") || file.getName().equals(".."))
 		    			continue;
-		    		if(file.isDirectory() && !Files.isSymbolicLink(file.toPath())) {
-		    			clearAndDelete(file);
+		    		if(file.isDirectory() && !Files.isSymbolicLink(file.toPath()) && !isRedirected(directory, file)) {
+		    			// never leave the root, never descend unboundedly
+		    			if(depth+1<MAX_DELETE_DEPTH && isInside(root, file))
+		    				clearAndDeleteRecursively(file, root, depth+1);
 		    		}else {
+		    			// files, symbolic links and junctions: delete the entry itself, never the target
 		    			file.delete();
 		    		}
 		    	}
-    		}
-	    	directory.delete();
+			}
+		}
+    	directory.delete();
+    }
+
+    private static boolean isInside(java.nio.file.Path root, File file) {
+    	try {
+    		java.nio.file.Path real = file.toPath().toRealPath();
+    		return !real.equals(root) && real.startsWith(root);
+    	}catch(Throwable t) {
+    		return false;
     	}
+    }
+
+    /** Marker file in process-specific temporary deployment directories, required for their deletion via shared preferences. */
+    private static final String TEMP_DEPLOYMENT_MARKER = ".qtjambi-deployment";
+
+    private static void markTempDeployment(File directory) {
+    	try {
+    		directory.mkdirs();
+    		new File(directory, TEMP_DEPLOYMENT_MARKER).createNewFile();
+    	}catch(Throwable t) {
+    		logger.log(Level.FINEST, "Unable to mark temporary deployment directory "+directory, t);
+    	}
+    }
+
+    private enum RegisteredTempDeployment { DELETE, KEEP, DISCARD }
+
+    /**
+     * Preferences node in which this QtJambi version registers its process-specific temporary deployment directories.
+     * Older QtJambi versions only read qtjambi.pids and qtjambi.previous.pids and delete every directory registered
+     * there without further checks; using a node of its own keeps them away from this version's directories.
+     */
+    private static final String TEMP_DEPLOYMENTS_NODE = "qtjambi.tmp-deployments";
+
+    /**
+     * Decides about a temporary deployment directory registered in the shared preferences by a terminated process.
+     * The entries are shared by all QtJambi versions and processes of the user, so they are treated as untrusted.
+     * Deleted is only a directory that
+     * <ul>
+     * <li>is given by an absolute path without . and .. elements,</li>
+     * <li>is named QtJambi&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;[-&lt;arch&gt;]_&lt;pid&gt; with pid being the entry's key,</li>
+     * <li>is located directly in this process' java.io.tmpdir (compared by real paths) and is not a link or junction,</li>
+     * <li>contains the marker written by {@link #markTempDeployment(File)} (entries of this version) or, for entries of
+     * older versions which do not write the marker, contains nothing but typical deployment entries
+     * (see {@link #hasTempDeploymentContent(File)}), and</li>
+     * <li>passes {@link #isDeletableDeploymentDirectory(File)}.</li>
+     * </ul>
+     * Well-formed entries of another tmpdir are kept for a process using that tmpdir, all other entries are discarded.
+     */
+    private static RegisteredTempDeployment checkRegisteredTempDeployment(String pid, String value, java.nio.file.Path tmpReal, boolean legacy) {
+    	try {
+    		if(pid==null || !pid.matches("\\d+") || value==null || value.isEmpty())
+    			return RegisteredTempDeployment.DISCARD;
+    		File dir = new File(value);
+    		if(!dir.isAbsolute())
+    			return RegisteredTempDeployment.DISCARD;
+    		for(java.nio.file.Path element : dir.toPath()) {
+    			String e = element.toString();
+    			if(e.equals(".") || e.equals(".."))
+    				return RegisteredTempDeployment.DISCARD;
+    		}
+    		String name = dir.getName();
+    		if(!name.matches("QtJambi\\d+\\.\\d+\\.\\d+(-[A-Za-z0-9_.-]+)?_"+pid))
+    			return RegisteredTempDeployment.DISCARD;
+    		if(!dir.exists())
+    			return RegisteredTempDeployment.DISCARD;
+    		java.nio.file.Path parent = dir.toPath().getParent();
+    		if(parent==null)
+    			return RegisteredTempDeployment.DISCARD;
+    		java.nio.file.Path parentReal = parent.toRealPath();
+    		if(!parentReal.equals(tmpReal))
+    			return RegisteredTempDeployment.KEEP;
+    		if(!dir.isDirectory() || Files.isSymbolicLink(dir.toPath())
+    				|| !dir.toPath().toRealPath().equals(parentReal.resolve(name)))
+    			return RegisteredTempDeployment.DISCARD;
+    		if(legacy ? !hasTempDeploymentContent(dir) : !new File(dir, TEMP_DEPLOYMENT_MARKER).isFile())
+    			return RegisteredTempDeployment.DISCARD;
+    		if(!isDeletableDeploymentDirectory(dir))
+    			return RegisteredTempDeployment.DISCARD;
+    		return RegisteredTempDeployment.DELETE;
+    	}catch(Throwable t) {
+    		return RegisteredTempDeployment.DISCARD;
+    	}
+    }
+
+    /**
+     * true if the directory contains nothing but entries of a temporary library deployment:
+     * the directories bin, lib, libexec, plugins, qml, translations, include, sources and Qt&lt;version&gt;,
+     * and the files qt.conf, .dummy, .&lt;module&gt;.dummy and the marker. Links and junctions are not accepted.
+     */
+    private static boolean hasTempDeploymentContent(File directory) {
+    	File[] entries = directory.listFiles();
+    	if(entries==null)
+    		return false;
+    	for(File entry : entries) {
+    		String name = entry.getName();
+    		if(Files.isSymbolicLink(entry.toPath()) || isRedirected(directory, entry))
+    			return false;
+    		if(entry.isDirectory()) {
+    			if(!Arrays.asList("bin", "lib", "libexec", "plugins", "qml", "translations", "include", "sources").contains(name)
+    					&& !name.matches("Qt\\d+\\.\\d+\\.\\d+"))
+    				return false;
+    		}else if(!name.equals("qt.conf") && !name.equals(TEMP_DEPLOYMENT_MARKER)
+    				&& !(name.startsWith(".") && name.endsWith(".dummy"))) {
+    			return false;
+    		}
+    	}
+    	return true;
+    }
+
+    /**
+     * Deletes temporary deployment directories of terminated processes registered in the shared preferences,
+     * see {@link #checkRegisteredTempDeployment(String, String, java.nio.file.Path, boolean)}. Rejected entries are removed
+     * from the preferences without touching their path.
+     */
+    private static void cleanupRegisteredTempDeployments(Preferences preferences) {
+    	java.nio.file.Path tmpReal = null;
+    	try {
+    		tmpReal = new File(System.getProperty("java.io.tmpdir")).getAbsoluteFile().toPath().toRealPath();
+    	}catch(Throwable t) {}
+    	List<String> nodeNames = new ArrayList<>();
+    	nodeNames.add(TEMP_DEPLOYMENTS_NODE);
+    	// nodes of older QtJambi versions, still evaluated to remove their temporary deployment directories
+    	// (literals: this method runs in the static initializer before non-constant static fields are set)
+    	nodeNames.add("qtjambi.pids");
+    	nodeNames.add("qtjambi.previous.pids");
+    	for(String nodeName : nodeNames) {
+    		boolean legacy = !TEMP_DEPLOYMENTS_NODE.equals(nodeName);
+    		try {
+    			if(!preferences.nodeExists(nodeName))
+    				continue;
+    			Preferences node = preferences.node(nodeName);
+    			for(String pid : node.keys()) {
+    				String value = node.get(pid, "");
+    				if(pid.matches("\\d+") && RetroHelper.isProcessAlive(pid))
+    					continue;
+    				RegisteredTempDeployment decision = tmpReal==null ? RegisteredTempDeployment.KEEP : checkRegisteredTempDeployment(pid, value, tmpReal, legacy);
+    				switch(decision) {
+    				case DELETE:
+    					File dir = new File(value);
+    					clearAndDelete(dir);
+    					if(!dir.exists())
+    						node.remove(pid);
+    					break;
+    				case DISCARD:
+    					if(value!=null && !value.isEmpty() && new File(value).exists())
+    						logger.log(Level.WARNING, ()->"Ignoring registered temporary deployment directory "+value+" of process "+pid+": not a QtJambi temporary deployment directory.");
+    					node.remove(pid);
+    					break;
+    				default:
+    					break;
+    				}
+    			}
+    			if(node.keys().length==0)
+    				node.removeNode();
+    		}catch(Throwable t) {
+    			logger.log(Level.FINEST, "Unable to clean up "+nodeName, t);
+    		}
+    	}
+    	try {
+    		// no longer written; entries of former versions are forgotten without being evaluated
+    		if(preferences.get("qtjambi.previous.deployment.dir", null)!=null)
+    			preferences.remove("qtjambi.previous.deployment.dir");
+    	}catch(Throwable t) {}
+    	try {
+    		preferences.sync();
+    	}catch(Throwable t) {}
+    }
+
+    /**
+     * true if the subdirectory resolves to a location outside of its parent,
+     * e.g. an NTFS junction (not reported as symbolic link by Files.isSymbolicLink).
+     */
+    private static boolean isRedirected(File parent, File subdir) {
+    	try {
+    		return !subdir.toPath().toRealPath().startsWith(parent.toPath().toRealPath());
+    	}catch(Throwable t) {
+    		return true;
+    	}
+    }
+
+    /**
+     * Safety check before recursively deleting a directory.
+     * Accepted are absolute paths of directories that look like QtJambi deployment directories
+     * (QtJambi&lt;version&gt;-&lt;arch&gt;*, v&lt;version&gt;-&lt;arch&gt;*, or directly inside one of them a content-addressed
+     * &lt;name&gt;-&lt;hash&gt;, Qt&lt;version&gt;[-&lt;hash&gt;] or a directory of the former layout such as bin, lib, plugins or qml)
+     * and that are neither a file system root, the working directory, the user's home, the Java installation
+     * nor an ancestor of them, and that contain no version control or source tree markers.
+     */
+    static boolean isDeletableDeploymentDirectory(File directory) {
+    	try {
+    		if(!directory.isAbsolute() || !directory.isDirectory() || Files.isSymbolicLink(directory.toPath()))
+    			return false;
+    		java.nio.file.Path real = directory.toPath().toRealPath();
+    		if(real.getParent()==null || real.getNameCount()<2)
+    			return false;
+    		for(String property : new String[]{"user.dir", "user.home", "java.home"}) {
+    			String value = System.getProperty(property);
+    			if(value!=null && !value.isEmpty()) {
+    				try {
+    					java.nio.file.Path protectedPath = new File(value).toPath().toRealPath();
+    					if(protectedPath.startsWith(real))
+    						return false;
+    				}catch(IOException e) {}
+    			}
+    		}
+    		String name = real.getFileName().toString();
+    		String parentName = real.getParent().getFileName()==null ? "" : real.getParent().getFileName().toString();
+    		boolean accepted;
+    		if(isVersionDirectoryName(name)) {
+    			// QtJambi<version>-<arch>..., v<version>-<arch>...
+    			accepted = true;
+    		}else if(isVersionDirectoryName(parentName)) {
+    			// content-addressed <module>-<hash>, Qt<version>[-<hash>] and the former layout, directly in a version directory
+    			accepted = isContentAddressedName(name)
+    					|| name.matches("Qt\\d+\\.\\d+\\.\\d+(-.*)?")
+    					|| Arrays.asList("bin", "lib", "libexec", "plugins", "qml", "translations", "include", "sources").contains(name);
+    		}else {
+    			accepted = false;
+    		}
+    		if(!accepted)
+    			return false;
+    		for(String marker : new String[]{".svn", ".git", ".hg", "src", "build.xml", "pom.xml", "build.gradle"}) {
+    			if(new File(directory, marker).exists())
+    				return false;
+    		}
+    		return true;
+    	}catch(Throwable t) {
+    		return false;
+    	}
+    }
+
+    /**
+     * QtJambi&lt;version&gt;-&lt;arch&gt;... (case-insensitive) or v&lt;version&gt;-&lt;arch&gt;..., as created for the deployment.
+     * The architecture suffix excludes source trees or installations named like QtJambi6.12.0.
+     */
+    private static boolean isVersionDirectoryName(String name) {
+    	return name.matches("(?i)QtJambi\\d+\\.\\d+\\.\\d+-.+")
+    			// temporary directories of former versions without architecture suffix: QtJambi<version>_<pid>
+    			|| name.matches("(?i)QtJambi\\d+\\.\\d+\\.\\d+_\\d+")
+    			|| name.matches("v\\d+\\.\\d+\\.\\d+-.+");
     }
     
     private static List<String> resolveSystemLibraries(List<String> tmpSystemLibrariesList) {
@@ -1597,51 +2476,6 @@ final class LibraryUtility {
     
     @NativeAccess
 	@QtUninvokable
-    private static void extractContainerAccessLib(String library) {
-    	if(!noNativeDeployment && !useStaticLibs) {
-	    	String libraryPlatformName;
-	    	switch (operatingSystem) {
-	        case Windows: 
-	        	libraryPlatformName = "plugins/containeraccess/" + (configuration == LibraryBundle.Configuration.Debug && !isMinGWBuilt()
-		                ? library + "d.dll"  // "QtFood4.dll"
-		                : library + ".dll");
-	        	break;
-	        case IOS: 
-	        case MacOS: 
-				libraryPlatformName = "plugins/containeraccess/lib" + library + ".dylib";
-	        	break;
-	        case Android:
-	        	switch (architecture) {
-				case arm:
-					libraryPlatformName = "libplugins_containeraccess_" + library + "_armeabi-v7a.so";
-					break;
-				case arm64:
-					libraryPlatformName = "libplugins_containeraccess_" + library + "_arm64-v8a.so";
-					break;
-				case x86:
-					libraryPlatformName = "libplugins_containeraccess_" + library + "_x86.so";
-					break;
-				case x86_64:
-					libraryPlatformName = "libplugins_containeraccess_" + library + "_x86_64.so";
-					break;
-				default:
-					libraryPlatformName = "libplugins_containeraccess_" + library;
-					break;
-				}
-	        	return; // never extract on android
-			default:
-				if(operatingSystem.isUnixLike()) {
-					libraryPlatformName = "plugins/containeraccess/lib" + library + ".so";
-					break;
-				}
-				return;
-	        }
-	    	LibraryBundle.deploy(libraryPlatformName);
-    	}
-    }
-
-    @NativeAccess
-	@QtUninvokable
 	static void clear() {
     	synchronized(loadedNativeDeploymentUrls) {
     		nativeDeployments.clear();
@@ -1653,27 +2487,68 @@ final class LibraryUtility {
 	        	clearAndDelete(jambiDeploymentDir);
 	        	if(jambiDeploymentDir.exists() && jambiDeploymentDir.isDirectory()) {
 	        		logger.log(Level.FINEST, "Preparing pending deletion...");
-	        		Preferences ppids = preferences.node("qtjambi.previous.pids");
-	        		ppids.put(RetroHelper.processName(), jambiDeploymentDir.getAbsolutePath());
-	        		try {
-	        			ppids.sync();
-	        		}catch(Throwable t) {}
+	        		// files in use (e.g. loaded libraries on Windows) remain; restore the marker
+	        		// so that the next start accepts the directory for deletion
+	        		markTempDeployment(jambiDeploymentDir);
 	        	}
 	    	}else {
 	    		logger.log(Level.FINEST, ()->"Tmp deployment directory "+jambiDeploymentDir.getAbsolutePath()+" does not exist.");
 	    	}
         	try{
-	        	Preferences pids = preferences.node("qtjambi.pids");
-	        	pids.remove(RetroHelper.processName());
-	        	if(pids.keys().length==0) {
-	        		preferences.remove("qtjambi.pids");
+        		// the entry registered at startup stays as long as the directory exists (pending deletion by the next start)
+	        	Preferences pids = preferences.node(TEMP_DEPLOYMENTS_NODE);
+	        	if(!jambiDeploymentDir.exists()) {
+	        		pids.remove(RetroHelper.processName());
+	        		if(pids.keys().length==0)
+	        			pids.removeNode();
 	        	}
-	        	pids.sync();
+	        	preferences.flush();
 	        }catch(Throwable t) {}
         	try {
 	        	preferences.sync();
         	}catch(Throwable t) {}
         }
+    }
+
+    /**
+     * Extracts all libraries, utility files, qml files and plugins of all native bundles found on the class path
+     * into the deployment directory, without loading any library and without initializing QtJambi modules.
+     * Used by {@link LibraryExtractor} to populate a deployment directory in advance.
+     * @param out receives one line per bundle
+     * @return descriptions of all failures, empty on success
+     */
+    static List<String> extractAll(java.io.PrintStream out) {
+    	List<LibraryBundle> bundles;
+    	synchronized(loadedNativeDeploymentUrls) {
+    		bundles = new ArrayList<>(nativeDeployments);
+    	}
+    	List<String> failures = new ArrayList<>();
+    	for(LibraryBundle bundle : bundles) {
+    		if(out!=null)
+    			out.println(String.format("Extracting %1$s to %2$s", bundle.module(), bundle.extractionDir()));
+    		for(Library library : bundle.libraries()) {
+    			try {
+    				if(library.isExtracting())
+    					library.extract();
+    			}catch(Throwable t) {
+    				failures.add(String.format("%1$s (%2$s): %3$s", library.getName(), bundle.module(), t));
+    			}
+    			try {
+    				if(library.isQmlExtracting())
+    					library.extractQml();
+    			}catch(Throwable t) {
+    				failures.add(String.format("%1$s (%2$s, qml): %3$s", library.getName(), bundle.module(), t));
+    			}
+    			// extraction functions log copy errors instead of throwing them
+    			// (headers and sources are extracted on demand only, see io.qt.provide-headers and io.qt.sourcesdir)
+    			File file = library.extractionPath();
+    			if(file!=null && !(library instanceof LibraryBundle.Symlink) && !library.getName().endsWith("/")
+    					&& !isHeaderEntry(library.getName()) && !library.getName().startsWith("sources/")
+    					&& !Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+    				failures.add(String.format("%1$s (%2$s): not extracted to %3$s", library.getName(), bundle.module(), file.getAbsolutePath()));
+    		}
+    	}
+    	return failures;
     }
 
     @NativeAccess
@@ -1828,12 +2703,7 @@ final class LibraryUtility {
 				}
     		}
     		if(qtlibpath.isEmpty()) {
-	    		String exeName = "qmake";
-	    		if(Integer.compare(QtJambi_LibraryUtilities.qtMajorVersion, 5)==0) {
-	    			exeName += "-qt5";
-	    		}else {
-	    			exeName += QtJambi_LibraryUtilities.qtMajorVersion;
-	    		}
+	    		String exeName = "qmake" + QtJambi_LibraryUtilities.qtMajorVersion;
 	    		try {
 					Process process = Runtime.getRuntime().exec(new String[]{exeName, "-query", "QT_INSTALL_LIBS"});
 					byte[] data;
@@ -1911,6 +2781,10 @@ final class LibraryUtility {
     	java.io.File qtjambiLib;
         try{
             qtjambiLib = loadQtJambiLibrary(LibraryUtility.class, null, "QtJambi", qtjambiOrigin, QtJambi_LibraryUtilities.qtMajorVersion, QtJambi_LibraryUtilities.qtMinorVersion, QtJambi_LibraryUtilities.qtJambiPatch);
+            if(dontLoadLibraries) {
+            	// LibraryExtractor: libraries are only extracted, nothing native may be called
+            	return;
+            }
             if(LibraryUtility.operatingSystem!=OperatingSystem.Android) {
                 List<String> paths = new ArrayList<>();
                 String path;
@@ -2278,6 +3152,10 @@ final class LibraryUtility {
 				isQmlLoaded.set(true);
 				LibraryBundle.deployQml();
 				break;
+    		case "OpenGL":
+    			// QtOpenGL is loaded by all modules using OpenGL (OpenGL, Quick, 3D, WebEngine, ...).
+    			awaitSoftwareOpenGL();
+    			break;
     		}
 			loadNativeLibrary(Object.class, availability, libVersion.qtMajorVersion, libVersion.qtMinorVersion);
 		} catch (RuntimeException | Error e) {
@@ -2308,6 +3186,13 @@ final class LibraryUtility {
 			if(skip)
 				return;
 		}
+    	if(libraryRequirementMode==LibraryRequirementMode.ProvideOnly
+    			&& "opengl32sw".equals(library)
+    			&& !"eager".equals(softwareOpenGLMode)
+    			&& softwareOpenGLExtraction!=null) {
+    		// extracted in background or when QtOpenGL is loaded, see awaitSoftwareOpenGL()
+    		return;
+    	}
     	Availability availability = getLibraryAvailability(null, library, LIBINFIX, version, configuration, null);
     	switch(libraryRequirementMode) {
 		case ProvideOnly:
@@ -2340,7 +3225,9 @@ final class LibraryUtility {
     
     private static LibVersion getLibVersion(Class<?> callerClass) {
     	return qtJambiVersionsByClass.computeIfAbsent(callerClass, cls -> {
-    		if(callerClass.getSimpleName().equals("QtJambi_LibraryUtilities")) {
+    		// the initializers of a package's additional native libraries are subclasses of QtJambi_LibraryUtilities
+    		if(callerClass.getSimpleName().equals("QtJambi_LibraryUtilities")
+    				|| (callerClass.getSuperclass()!=null && callerClass.getSuperclass().getSimpleName().equals("QtJambi_LibraryUtilities"))) {
     			io.qt.ModuleVersion moduleVersion = callerClass.getAnnotation(io.qt.ModuleVersion.class);
     			if(moduleVersion!=null) {
     				return new LibVersion(moduleVersion.major(), moduleVersion.minor(), moduleVersion.patch());
@@ -2463,7 +3350,7 @@ final class LibraryUtility {
 				try {
         			entry.extract();
 				} catch (Throwable e1) {
-					throw new QLibraryNotLoadedError("Unable to extract library "+entry.getName(), e1);
+					throw new QLibraryNotLoadedError("Unable to extract library "+entry.getName()+notWritableHint(), e1);
 				}
 			}
 		}
@@ -2684,14 +3571,14 @@ final class LibraryUtility {
     	        		try {
     	        			availability.entry.extract();
     					} catch (Throwable e1) {
-    						throw new QLibraryNotLoadedError("Unable to extract library "+availability.entry.getName(), e1);
+    						throw new QLibraryNotLoadedError("Unable to extract library "+availability.entry.getName()+notWritableHint(), e1);
     					}
     	        	}
     	        	if(qmlLoaded && availability.entry.isQmlExtracting()) {
     	        		try {
     	        			availability.entry.extractQml();
     					} catch (Throwable e1) {
-    						throw new QLibraryNotLoadedError("Unable to extract library "+availability.entry.getName(), e1);
+    						throw new QLibraryNotLoadedError("Unable to extract library "+availability.entry.getName()+notWritableHint(), e1);
     					}
     	        	}
     	        }
@@ -2699,12 +3586,23 @@ final class LibraryUtility {
     	    		File _libFile = libFile;
     	    		logger.log(Level.FINEST, ()->String.format("Loading library: '%1$s' from location: %2$s", availability.libraryRawName, _libFile.getAbsolutePath()));
     	            if(!dontLoadLibraries) {
-	    	    		if(callerClassLoader==LibraryUtility.class.getClassLoader()
-	    	            		|| callerClassLoader==Object.class.getClassLoader()) {
-	    	            	Runtime.getRuntime().load(availability.file.getAbsolutePath());
-	    	            }else {
-	    	            	libraryLoader.accept(callerClass, availability.file.getAbsolutePath());
-	    	            }
+	    	    		try {
+		    	    		if(callerClassLoader==LibraryUtility.class.getClassLoader()
+		    	            		|| callerClassLoader==Object.class.getClassLoader()) {
+		    	            	Runtime.getRuntime().load(availability.file.getAbsolutePath());
+		    	            }else {
+		    	            	libraryLoader.accept(callerClass, availability.file.getAbsolutePath());
+		    	            }
+	    	    		}catch(UnsatisfiedLinkError e) {
+	    	    			int length = availability.file.getAbsolutePath().length();
+	    	    			if(operatingSystem==OperatingSystem.Windows && length > WINDOWS_MAX_LOADABLE_PATH) {
+	    	    				UnsatisfiedLinkError error = new UnsatisfiedLinkError(String.format("%1$s (the path has %2$s characters, Windows loads libraries only up to %3$s characters; specify a shorter io.qt.deploymentdir)",
+	    	    						e.getMessage(), length, WINDOWS_MAX_LOADABLE_PATH));
+	    	    				error.initCause(e);
+	    	    				throw error;
+	    	    			}
+	    	    			throw e;
+	    	    		}
     	            }
     	            loadedLibraries.add(availability.libFormat);
     	            File result = libFile;
@@ -2901,19 +3799,43 @@ final class LibraryUtility {
     	}
 		List<Dependency> dependencies = qtLibName==null ? Collections.emptyList() : QtJambi_LibraryUtilities.dependencies.getOrDefault("Qt"+qtLibName, Collections.emptyList());
 		
-    	return ()->{
-	    	URL entryURL = CoreUtility.createURL(urlBase+libName);
-	        try(InputStream in = entryURL.openStream()){
-	        	File outFileDir = outFile.getParentFile();
-	        	logger.log(Level.FINEST, ()->String.format(" - copying '%1$s' to %2$s", libName, outFile.getAbsolutePath()));
-	            if (!outFileDir.exists()) {
-	            	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
-	                outFileDir.mkdirs();
-	            }
-	            Files.copy(in, outFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                if(executable)
-                	outFile.setExecutable(true);
-                
+    	// the same extractor may be registered for several libraries and invoked by several threads
+    	return new Library.OnceExtraction(()->{
+    		boolean writing = false;
+	        try{
+		    	URL entryURL = CoreUtility.createURL(urlBase+libName);
+	        	try(InputStream in = entryURL.openStream()){
+		        	File outFileDir = outFile.getParentFile();
+		        	logger.log(Level.FINEST, ()->String.format(" - copying '%1$s' to %2$s", libName, outFile.getAbsolutePath()));
+		            if (!outFileDir.exists()) {
+		            	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
+		                outFileDir.mkdirs();
+		            }
+		            if(contentAddressedDeployment) {
+		            	// Persistent deployment: write to a temporary file and publish it atomically,
+		            	// so other processes and later starts never see an incomplete file.
+		            	copyAtomically(in, outFile, executable);
+		            }else {
+			            writing = true;
+			            Files.copy(in, outFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			            writing = false;
+		                if(executable)
+		                	outFile.setExecutable(true);
+		            }
+	        	}
+			} catch (Exception e1) {
+				logger.log(Level.WARNING, String.format("Unable to extract %1$s to %2$s", libName, outFile.getAbsolutePath()), e1);
+				if(writing) {
+					// don't leave a truncated file behind, a persistent deployment would reuse it
+					try {
+						Files.deleteIfExists(outFile.toPath());
+					} catch (Exception e2) {
+						logger.log(Level.WARNING, String.format("Unable to delete possibly incomplete file %1$s", outFile.getAbsolutePath()), e2);
+					}
+				}
+				return;
+			}
+	        try{
         		if(!dependencies.isEmpty()) {
         			boolean qmlExtract = isQmlLoaded.get();
         			for(Dependency dep : dependencies) {
@@ -2941,9 +3863,9 @@ final class LibraryUtility {
         			}
     			}
 			} catch (Exception e1) {
-				return;
+				logger.log(Level.WARNING, String.format("Unable to extract dependencies of %1$s", libName), e1);
 			}
-		};
+		});
     }
     
     private static LibraryBundle prepareNativeDeployment(URL deploymentSpec, URL debuginfoFileURL, String jarName, Boolean shouldUnpack) throws ParserConfigurationException, SAXException, IOException{
@@ -2979,7 +3901,14 @@ final class LibraryUtility {
         boolean isQtJambiPlugin = spec.module()!=null && spec.module().startsWith("qtjambi.plugin.");
         
         final File tmpDir;
-        if((isQtLib || isQtQml || isQtPlugin) && !deleteTmpDeployment) {
+        if(contentAddressedDeployment && shouldUnpack!=Boolean.FALSE && "jar".equals(deploymentSpec.getProtocol())) {
+        	File dir = contentAddressedDirectory(spec, deploymentSpec, isQtLib || isQtQml || isQtPlugin);
+        	if(dir==null) {
+        		// no content key available: use a separate directory which is never cleaned up automatically
+        		dir = new File(jambiDeploymentDir, (isQtLib || isQtQml || isQtPlugin) ? "Qt"+spec.version()+"-unhashed" : (spec.module()==null ? "bundle" : spec.module().replaceAll("[^A-Za-z0-9._-]", "_"))+"-unhashed");
+        	}
+        	tmpDir = dir;
+        }else if((isQtLib || isQtQml || isQtPlugin) && !deleteTmpDeployment) {
     		tmpDir = new File(jambiDeploymentDir, "Qt"+spec.version());
         }else {
         	tmpDir = jambiDeploymentDir;
@@ -3032,8 +3961,7 @@ final class LibraryUtility {
 	            		}else {
 	            			continue;
 	            		}
-                	}else if(pair.getKey().startsWith("include/")
-                			|| (operatingSystem==OperatingSystem.MacOS && pair.getKey().contains("/Headers/"))) {
+                	}else if(isHeaderEntry(pair.getKey())) {
 	            		if(jambiHeadersDir!=null) {
 	            			outFile = new File(jambiHeadersDir, pair.getKey().replace('/', File.separatorChar));
 	            		}else {
@@ -3067,8 +3995,7 @@ final class LibraryUtility {
 	            		}else {
 	            			continue;
 	            		}
-                	}else if(pair.getKey().startsWith("include/")
-                			|| (operatingSystem==OperatingSystem.MacOS && pair.getKey().contains("/Headers/"))) {
+                	}else if(isHeaderEntry(pair.getKey())) {
 	            		if(jambiHeadersDir!=null) {
 	            			outFile = new File(jambiHeadersDir, pair.getKey().replace('/', File.separatorChar));
 	            		}else {
@@ -3108,11 +4035,15 @@ final class LibraryUtility {
             				File confFile = new File(binFolder, "qt.conf");
             				if(!confFile.exists()) {
 	            				try {
-		            				try(PrintStream out = new PrintStream(new FileOutputStream(confFile), false, "UTF-8")){
-				            			out.println("[Paths]");
-				            			out.println("Prefix=..");
-				            			out.flush();
-		            				}
+	            					if(contentAddressedDeployment) {
+	            						copyAtomically(new ByteArrayInputStream(String.format("[Paths]%nPrefix=..%n").getBytes("UTF-8")), confFile, false);
+	            					}else {
+			            				try(PrintStream out = new PrintStream(new FileOutputStream(confFile), false, "UTF-8")){
+					            			out.println("[Paths]");
+					            			out.println("Prefix=..");
+					            			out.flush();
+			            				}
+	            					}
 	        					}catch(Throwable t){
 	        						confFile.delete();
 	        					}
@@ -3260,8 +4191,7 @@ final class LibraryUtility {
 		            		}else {
 		            			continue;
 		            		}
-	                	}else if(libName.startsWith("include/")
-	                			|| (operatingSystem==OperatingSystem.MacOS && libName.contains("/Headers/"))) {
+	                	}else if(isHeaderEntry(libName)) {
 		            		if(jambiHeadersDir!=null) {
 		            			outFile = new File(jambiHeadersDir, libName.replace('/', File.separatorChar));
 		            		}else {
@@ -3285,7 +4215,31 @@ final class LibraryUtility {
 	                				|| (libName.startsWith("lib/Qt") && !libName.startsWith("lib/QtJambi"))
 	                				|| libName.startsWith("bin/Qt"+QtJambi_LibraryUtilities.qtMajorVersion), 
 	                				specVersion.qtMajorVersion, specVersion.qtMinorVersion, specVersion.qtJambiPatch);
-	                		if(library!=null) {
+	                		if(library!=null && isQtLib && libName.equals("bin/opengl32sw.dll") && !"eager".equals(softwareOpenGLMode)) {
+	                			// Software OpenGL is only needed on systems without a usable OpenGL driver:
+	                			// don't extract it together with Qt6Gui but in the background (async)
+	                			// or when QtOpenGL is loaded (lazy), see awaitSoftwareOpenGL().
+	                			final String sourceUrl = urlBase+libName;
+	                			FutureTask<Void> task = new FutureTask<>(()->{
+	                				extractAtomically(CoreUtility.createURL(sourceUrl), outFile);
+	                				return null;
+	                			});
+	                			softwareOpenGLExtraction = task;
+	                			e.addExtractionFunction(()->{
+	                				task.run();
+	                				try {
+	                					task.get();
+	                				}catch(ExecutionException exn) {
+	                					throw exn.getCause();
+	                				}
+	                			});
+	                			if("async".equals(softwareOpenGLMode)) {
+	                				Thread thread = new Thread(task, "QtJambi_SoftwareOpenGLExtractor");
+	                				thread.setDaemon(true);
+	                				thread.setPriority(Thread.MIN_PRIORITY);
+	                				thread.start();
+	                			}
+	                		}else if(library!=null) {
 	                			logger.log(Level.FINEST, ()->String.format(" - adding extractor for %1$s", e.getName()));
 	                			if(libName.startsWith("qml/")) {
 	                				library.addQmlExtractionFunction(extractLibrary);
@@ -3297,8 +4251,7 @@ final class LibraryUtility {
 	                		}else if(executor!=null
 	                    			&& ((!libName.contains("QtJambiGui")
 	                            			&& !libName.contains("QtJambiWidgets")
-	                            			&& !(libName.startsWith("include/")
-	        	                        			|| (operatingSystem==OperatingSystem.MacOS && libName.contains("/Headers/"))))
+	                            			&& !(isHeaderEntry(libName)))
 	                            			|| isQtJambiPlugin)) {
 	                    		CompletableFuture<Throwable> future = CompletableFuture.supplyAsync(()->{
 	        	                    try {
@@ -3347,8 +4300,7 @@ final class LibraryUtility {
 		            		}else {
 		            			continue;
 		            		}
-	                	}else if(e.getName().startsWith("include/")
-	                			|| (operatingSystem==OperatingSystem.MacOS && e.getName().contains("/Headers/"))) {
+	                	}else if(isHeaderEntry(e.getName())) {
 		            		if(jambiHeadersDir!=null) {
 		            			outFile = new File(jambiHeadersDir, e.getName().replace('/', File.separatorChar));
 		            		}else {
@@ -3357,10 +4309,11 @@ final class LibraryUtility {
 	                	}else {
 	                		outFile = new File(tmpDir, e.getName().replace('/', File.separatorChar));
 	                	}
-		        		if(!outFile.exists()) {
+		        		if(!Files.exists(outFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
 		            		Symlink s = (Symlink)e;
 		                    File outFileDir = outFile.getParentFile();
-		                    File target = new File(tmpDir, s.getTarget().replace('/', File.separatorChar));
+		                    // links in the headers directory point to targets in the headers directory
+		                    File target = new File(isHeaderEntry(e.getName()) && jambiHeadersDir!=null ? jambiHeadersDir : tmpDir, s.getTarget().replace('/', File.separatorChar));
 		                    if(target.exists()) {
 			                    if (!outFileDir.exists()) {
 			                    	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
@@ -3370,7 +4323,7 @@ final class LibraryUtility {
 		                    	Files.createSymbolicLink(outFile.toPath(), outFile.getParentFile().toPath().relativize(target.toPath()));
 		                    }else {
 		                    	Library.ExtractionFunction linker = ()->{
-	                    			if(!outFile.exists()) {
+	                    			if(!Files.exists(outFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
 		    		                    if (!outFileDir.exists()) {
 		    		                    	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
 		    		                        outFileDir.mkdirs();
@@ -3447,8 +4400,7 @@ final class LibraryUtility {
 			            		}else {
 			            			continue;
 			            		}
-		                	}else if(s.getName().startsWith("include/")
-		                			|| (operatingSystem==OperatingSystem.MacOS && s.getName().contains("/Headers/"))) {
+		                	}else if(isHeaderEntry(s.getName())) {
 			            		if(jambiHeadersDir!=null) {
 			            			outFile = new File(jambiHeadersDir, s.getName().replace('/', File.separatorChar));
 			            		}else {
@@ -3457,9 +4409,10 @@ final class LibraryUtility {
 		                	}else {
 		                		outFile = new File(tmpDir, s.getName().replace('/', File.separatorChar));
 		                	}
-	                		if(!outFile.exists()) {
+	                		if(!Files.exists(outFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
 		                        File outFileDir = outFile.getParentFile();
-		                        File target = new File(tmpDir, s.getTarget().replace('/', File.separatorChar));
+		                        // links in the headers directory point to targets in the headers directory
+		                        File target = new File(isHeaderEntry(s.getName()) && jambiHeadersDir!=null ? jambiHeadersDir : tmpDir, s.getTarget().replace('/', File.separatorChar));
 		                        if(target.exists()) {
 			                        if (!outFileDir.exists()) {
 			                        	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
@@ -3496,7 +4449,7 @@ final class LibraryUtility {
 		                			}
 			                    	if(linkedEntry!=null) {
 			                    		Library.ExtractionFunction linker = ()->{
-			                    			if(!outFile.exists()) {
+			                    			if(!Files.exists(outFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
 						                        if (!outFileDir.exists()) {
 						                        	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
 						                            outFileDir.mkdirs();
@@ -3518,7 +4471,7 @@ final class LibraryUtility {
 			                    	}else {
 			                    		if(library!=null) {
 			                    			Library.ExtractionFunction linker = ()->{
-				                    			if(!outFile.exists()) {
+				                    			if(!Files.exists(outFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
 							                        if (!outFileDir.exists()) {
 							                        	logger.log(Level.FINEST, ()->String.format(" - creating directory: %1$s", outFileDir.getAbsolutePath()));
 							                            outFileDir.mkdirs();
@@ -3925,7 +4878,8 @@ final class LibraryUtility {
 		final List<String> qtLibraryBuilds = new ArrayList<>();
 		final Set<Integer> indexes = new HashSet<>();
 		final byte[] buildBy = "build; by".getBytes(StandardCharsets.US_ASCII);
-		if(file.isFile()) try {
+		// no file e.g. on Android, where the libraries are loaded by name: no version (the original error is reported)
+		if(file!=null && file.isFile()) try {
 			byte[] data = Files.readAllBytes(file.toPath());
 			int idx = 0;
 			while(true) {

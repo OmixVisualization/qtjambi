@@ -29,9 +29,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.lang.ref.PhantomReference;
 import java.lang.ref.Reference;
@@ -43,10 +44,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtObject;
 import io.qt.autotests.generated.General;
@@ -75,28 +78,28 @@ public abstract class MemoryManagement extends ApplicationInitializer{
     private List<Integer> aliveAndUnderTest = new ArrayList<Integer>();
     private int counter = 0;
     
-    @Before
+    @BeforeEach
     public void beforeTest() {
     	DebugTools.enableCounters();
     }
     
-    @After
+    @AfterEach
     public void afterTest() {
     	DebugTools.disableCounters();
     }
 
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-    	org.junit.Assume.assumeTrue("These tests can only run in debug mode or when \"QtJambi\" is compiled with DEFINES += QTJAMBI_DEBUG_TOOLS", TestUtility.hasDebugTools() || TestUtility.isDebugBuild());
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+    	Assumptions.assumeTrue(TestUtility.hasDebugTools() || TestUtility.isDebugBuild(), "These tests can only run in debug mode or when \"QtJambi\" is compiled with DEFINES += QTJAMBI_DEBUG_TOOLS");
         ApplicationInitializer.testInitialize();
     }
 
-    @Before
+    @BeforeEach
     public void setUp() {
         initialize();
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         uninitialize();
     }
@@ -212,52 +215,52 @@ public abstract class MemoryManagement extends ApplicationInitializer{
             int userDataDestroyedCount,
             int shellDestroyedCount) {
     	if(isFinalized) {
-    		assertEquals("isFinalized", null, ref.get());
+    		assertNull(ref.get(), "isFinalized");
     	}
 
     	List<AssertionError> errors = new ArrayList<>();
         try {
-			assertEquals("cleanCallerCount",                cleanCallerCount,                                    DebugTools.cleanCallerCount(className));
+			assertEquals(cleanCallerCount,                DebugTools.cleanCallerCount(className),                                    "cleanCallerCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("destructorFunctionCalledCount", destructorFunctionCalledCount,      					 DebugTools.destructorFunctionCalledCount(className));
+        	assertEquals(destructorFunctionCalledCount, DebugTools.destructorFunctionCalledCount(className),      					 "destructorFunctionCalledCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("disposeCalledCount",            disposeCalledCount,                                    DebugTools.disposeCalledCount(className));
+        	assertEquals(disposeCalledCount,            DebugTools.disposeCalledCount(className),                                    "disposeCalledCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("linkConstructedCount",          linkConstructedCount,                                  DebugTools.linkConstructedCount(className));
+        	assertEquals(linkConstructedCount,          DebugTools.linkConstructedCount(className),                                  "linkConstructedCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("linkDestroyedCount",            linkDestroyedCount,                                    DebugTools.linkDestroyedCount(className));
+        	assertEquals(linkDestroyedCount,            DebugTools.linkDestroyedCount(className),                                    "linkDestroyedCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("objectInvalidatedCount",        objectInvalidatedCount,                                DebugTools.objectInvalidatedCount(className));
+        	assertEquals(objectInvalidatedCount,        DebugTools.objectInvalidatedCount(className),                                "objectInvalidatedCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("shellDestructorCalledCount",    shellDestructorCalledCount, 							 DebugTools.shellDestructorCalledCount(className));
+        	assertEquals(shellDestructorCalledCount,    DebugTools.shellDestructorCalledCount(className), 							 "shellDestructorCalledCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("userDataDestroyedCount",        userDataDestroyedCount,				                DebugTools.userDataDestroyedCount(className));
+        	assertEquals(userDataDestroyedCount,        DebugTools.userDataDestroyedCount(className),				                "userDataDestroyedCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}
         try {
-        	assertEquals("shellDestroyedCount",        shellDestroyedCount,              						DebugTools.shellDestroyedCount(className));
+        	assertEquals(shellDestroyedCount,        DebugTools.shellDestroyedCount(className),              						"shellDestroyedCount");
 		} catch (AssertionError e) {
 			errors.add(e);
 		}

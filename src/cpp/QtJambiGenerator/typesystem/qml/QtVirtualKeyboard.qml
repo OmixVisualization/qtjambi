@@ -45,6 +45,7 @@ TypeSystem{
     
     ObjectType{
         name: "QVirtualKeyboardExtensionPlugin"
+        until: [6, 3]
     }
     
     ObjectType{

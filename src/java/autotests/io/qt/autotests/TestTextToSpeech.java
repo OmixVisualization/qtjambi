@@ -31,71 +31,106 @@ package io.qt.autotests;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.core.*;
 import io.qt.texttospeech.*;
 
+@QtApplication(AppType.QApplication)
 public class TestTextToSpeech extends ApplicationInitializer {
 	
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
-    @Test
+    /** Time an engine gets to start speaking or to report an error. */
+    private static final int ENGINE_TIMEOUT = 10000;
+
+    @org.junit.jupiter.api.Test
     public void test() throws Throwable {
     	AtomicBoolean said = new AtomicBoolean(false);
     	List<QThread> threads = new ArrayList<>();
-    	List<Throwable> throwables = new ArrayList<>();
-    	for(String engine : QTextToSpeech.availableEngines()) {
+    	List<String> engines = new ArrayList<>();
+    	List<Throwable> throwables = Collections.synchronizedList(new ArrayList<>());
+    	AtomicInteger finished = new AtomicInteger();
+    	List<String> availableEngines = new ArrayList<>(QTextToSpeech.availableEngines());
+    	System.out.println("TestTextToSpeech: available engines " + availableEngines);
+    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
+    			&& "arm64".equals(QSysInfo.currentCpuArchitecture())
+    			&& availableEngines.remove("sapi")) {
+    		// On Windows ARM64 (Parallels VM) sapi.dll raises an unhandled exception inside Speak()
+    		// (0xe0000002 / SPERR_UNSUPPORTED_FORMAT for the audio device) which terminates the process.
+    		System.out.println("TestTextToSpeech: skipping engine sapi on windows-arm64");
+    	}
+    	for(String engine : availableEngines) {
 	    	QThread thread = QThread.create(()->{
+	    		long start = System.currentTimeMillis();
 	    		QEventLoop loop = new QEventLoop();
+	    		System.out.println("TestTextToSpeech[" + engine + "]: creating engine");
 	    		QTextToSpeech tts = new QTextToSpeech(engine);
 	    		try {
-		        	Assert.assertEquals(tts.errorString(), QTextToSpeech.ErrorReason.NoError, tts.errorReason());
+	    			System.out.println("TestTextToSpeech[" + engine + "]: created, state " + tts.state() + ", error " + tts.errorReason() + " " + tts.errorString());
+		        	Assertions.assertEquals(QTextToSpeech.ErrorReason.NoError, tts.errorReason(), engine + ": " + tts.errorString());
 		        	tts.setLocale(QLocale.Language.English);
 		        	tts.stateChanged.connect(state->{
+		        		System.out.println("TestTextToSpeech[" + engine + "]: state " + state + " after " + (System.currentTimeMillis()-start) + " ms"
+		        				+ (state==QTextToSpeech.State.Error ? ": " + tts.errorReason() + " " + tts.errorString() : ""));
 		        		switch(state) {
 		    			case Error:
 		    	    		QTimer.singleShot(3000, loop::quit);
-		    				break;
-		    			case Paused:
-		    				break;
-		    			case Ready:
 		    				break;
 		    			case Speaking:
 		    	    		said.set(true);
 		    	    		QTimer.singleShot(3000, loop::quit);
 		    				break;
-		    			case Synthesizing:
-		    				break;
 		    			default:
 		    				break;
 		        		}
 		        	});
+		        	// an engine reaching neither Speaking nor Error (e.g. no audio device) must not block the thread forever
+		        	QTimer.singleShot(ENGINE_TIMEOUT, ()->{
+		        		System.out.println("TestTextToSpeech[" + engine + "]: no speech within " + ENGINE_TIMEOUT + " ms, state " + tts.state());
+		        		loop.quit();
+		        	});
+		        	System.out.println("TestTextToSpeech[" + engine + "]: say()");
 		        	tts.say("Text to speech test");
+		        	System.out.println("TestTextToSpeech[" + engine + "]: say() returned after " + (System.currentTimeMillis()-start) + " ms, state " + tts.state());
 		        	loop.exec();
 	    		}catch(Throwable t){
 	    			throwables.add(t);
 	    		}finally {
 		        	loop.dispose();
-		        	tts.dispose();	    			
+		        	tts.dispose();
+		        	System.out.println("TestTextToSpeech[" + engine + "]: done after " + (System.currentTimeMillis()-start) + " ms");
 	    		}
 	    	});
 	    	thread.setDaemon(true);
-	    	thread.finished.connect(QCoreApplication::quit);
-	    	thread.start();
+	    	// the test ends when all engines are done (or at the overall timeout below)
+	    	thread.finished.connect(()->{
+	    		if(finished.incrementAndGet()==availableEngines.size())
+	    			QCoreApplication.quit();
+	    	});
 	    	threads.add(thread);
+	    	engines.add(engine);
+	    	thread.start();
 	    	Thread.sleep(1000);
-//	    	if(said.get())
-//	    		break;
     	}
-    	QTimer.singleShot(15000, QCoreApplication::quit);
-    	QCoreApplication.exec();
-    	for(QThread thread : threads) {
-	    	if(thread.isRunning())
-	    		thread.requestInterruption();
+    	// quit() before exec() is lost: only wait if engines are still running
+    	if(finished.get()<threads.size()) {
+	    	QTimer.singleShot(ENGINE_TIMEOUT + 5000, QCoreApplication::quit);
+	    	QCoreApplication.exec();
+    	}
+    	List<String> blocked = new ArrayList<>();
+    	for(int i=0; i<threads.size(); ++i) {
+    		QThread thread = threads.get(i);
+	    	if(thread.isRunning()) {
+	    		// quit() also ends the QEventLoop running in the thread (requestInterruption() does not)
+	    		thread.quit();
+	    		if(!thread.join(5000))
+	    			blocked.add(engines.get(i));
+	    	}
+    	}
+    	if(!blocked.isEmpty()) {
+    		// e.g. say() not returning: the thread cannot be ended, but the test does not wait for it any longer
+    		System.out.println("TestTextToSpeech: engines blocking their thread: " + blocked);
+    		if(!said.get())
+    			Assertions.fail("Text to speech engines blocking: " + blocked);
     	}
     	if(!throwables.isEmpty()) {
 			if(said.get()) {
@@ -118,10 +153,6 @@ public class TestTextToSpeech extends ApplicationInitializer {
 				throw error;
 			}
     	}
-    	Assert.assertTrue("Text to speech test did not run", said.get());
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestTextToSpeech.class.getName());
+    	Assertions.assertTrue(said.get(), "Text to speech test did not run");
     }
 }

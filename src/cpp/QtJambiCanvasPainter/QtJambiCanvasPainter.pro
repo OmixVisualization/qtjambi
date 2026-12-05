@@ -30,11 +30,13 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
+LIBS += $$libraryName(QtJambiWidgets)
 
 QT = core gui gui-private canvaspainter quick
 
 CONFIG+=no_private_qt_headers_warning
 
-macx : greaterThan(QT_MAJOR_VERSION, 5) : {
+macx : {
     INCLUDEPATH += $(QTDIR)/include
 }

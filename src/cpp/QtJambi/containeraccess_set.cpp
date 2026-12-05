@@ -36,6 +36,7 @@
 #include "containeraccess_export_bytearraylist.h"
 #include "containeraccess_export_stringlist.h"
 #include "containeraccess_export_objectlist.h"
+#include "cast_p.h"
 
 QT_WARNING_DISABLE_GCC("-Winaccessible-base")
 QT_WARNING_DISABLE_CLANG("-Winaccessible-base")
@@ -147,7 +148,7 @@ QMetaType AutoSetAccess::registerContainer(QByteArrayView typeName)
             insertHashFunctionByMetaType(newMetaType.iface(),
                                             [access]
                                             (const void* ptr, size_t seed)->size_t{
-                                                if(ptr){
+                                                if(ptr && *reinterpret_cast<QHashData *const*>(ptr)){
                                                     size_t hashCode = seed;
                                                     QHashData *const* map = reinterpret_cast<QHashData *const*>(ptr);
                                                     QHashData* d = *map;
@@ -240,8 +241,8 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSetAccess::createMetaSequenc
                             break;
                         }
                         return new iterator(*access);
-                    }
-                ), access->m_keyMetaType.id();
+                    }, size_t(newMetaType.iface())
+                );
     metaSequenceInterface->destroyIteratorFn = [](const void *i) {
                     delete static_cast<const iterator *>(i);
                 };
@@ -295,8 +296,8 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSetAccess::createMetaSequenc
                 }
             }
             return new iterator(*access);
-        }
-        ), access->m_keyMetaType.id();
+        }, size_t(newMetaType.iface())
+        );
     metaSequenceInterface->destroyConstIteratorFn = metaSequenceInterface->destroyIteratorFn;
     metaSequenceInterface->compareConstIteratorFn = metaSequenceInterface->compareIteratorFn;
     metaSequenceInterface->copyConstIteratorFn = metaSequenceInterface->copyIteratorFn;
@@ -311,7 +312,8 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSetAccess::createMetaSequenc
                     QSharedPointer<class AutoHashAccess> access = getHashAccess(newMetaType.iface());
                     if(!access)
                         return;
-                    access->emplace(container, e, nullptr);
+                    // insert detaches (and allocates) before emplacing
+                    access->insert(container, e, nullptr);
                 }, size_t(newMetaType.iface()));
     metaSequenceInterface->removeValueFn = qtjambi_function_pointer<16,void(void *, QMetaSequenceInterface::Position)>([newMetaType](void *c, QMetaSequenceInterface::Position position) {
         if(!c)
@@ -321,6 +323,8 @@ QtMetaContainerPrivate::QMetaSequenceInterface* AutoSetAccess::createMetaSequenc
             return;
         QHashData ** map = reinterpret_cast<QHashData **>(c);
         QHashData*& d = *map;
+        if(!d || d->size==0)
+            return;
         QHashData::iterator it = d->begin(*access);
         if (!it.isUnused()){
             if(position==QMetaSequenceInterface::AtEnd){
@@ -445,38 +449,36 @@ void AutoSetAccess::intersect(JNIEnv * env, const ContainerInfo& container, Cont
         }
         hashAccess->dispose();
     }
+    // like QSet::intersect: the copies keep the iterated data alive and unchanged
+    // while this set detaches on removal (other may be this set)
     QHashData ** map = reinterpret_cast<QHashData **>(container.container);
-    m_hashAccess->detach(map);
-    QHashData*& d = *map;
-    QHashData ** map2 = reinterpret_cast<QHashData **>(ptr);
-    QHashData*& d2 = *map2;
+    QHashData* d = *map;
+    QHashData* d2 = *reinterpret_cast<QHashData **>(ptr);
     void* copy1;
     void* copy2;
     if ((d ? d->size : 0) <= (d2 ? d2->size : 0)) {
         copy1 = m_hashAccess->createContainer(reinterpret_cast<const void *>(container.container));
         copy2 = m_hashAccess->createContainer(reinterpret_cast<const void *>(ptr));
-        m_hashAccess->detach(reinterpret_cast<QHashData **>(copy1));
-        m_hashAccess->detach(reinterpret_cast<QHashData **>(copy2));
     }else{
         copy1 = m_hashAccess->createContainer(reinterpret_cast<const void *>(ptr));
         copy2 = m_hashAccess->createContainer(reinterpret_cast<const void *>(container.container));
-        m_hashAccess->detach(reinterpret_cast<QHashData **>(copy1));
-        m_hashAccess->detach(reinterpret_cast<QHashData **>(copy2));
         m_hashAccess->assign(container.container, copy1);
     }
     QHashData* copy1D = *reinterpret_cast<QHashData **>(copy1);
     QHashData* copy2D = *reinterpret_cast<QHashData **>(copy2);
-    QHashData::iterator i = copy1D ? copy1D->begin(*m_hashAccess) : QHashData::iterator(*m_hashAccess);
-    QHashData::iterator e = copy1D ? copy1D->end(*m_hashAccess) : QHashData::iterator(*m_hashAccess);
-
-    while (i != e) {
-        auto it = copy2D->find(*m_hashAccess, i.key());
-        if (it.isUnused()){
-            auto rm = d->find(*m_hashAccess, i.key());
-            if(!rm.isUnused())
-                d->erase(*m_hashAccess, rm);
+    if(copy1D && copy1D->size>0){
+        QHashData::iterator i = copy1D->begin(*m_hashAccess);
+        QHashData::iterator e = copy1D->end(*m_hashAccess);
+        while (i != e) {
+            if (!copy2D || copy2D->findNode(*m_hashAccess, i.key())==nullptr){
+                m_hashAccess->detach(map);
+                QHashData* detached = *map;
+                auto rm = detached->find(*m_hashAccess, i.key());
+                if(!rm.isUnused())
+                    detached->erase(*m_hashAccess, rm);
+            }
+            ++i;
         }
-        ++i;
     }
     m_hashAccess->deleteContainer(copy1);
     m_hashAccess->deleteContainer(copy2);
@@ -504,18 +506,20 @@ jboolean AutoSetAccess::intersects(JNIEnv * env, const void* container, jobject 
     QHashData *const* map2 = reinterpret_cast<QHashData *const*>(ptr);
     QHashData* d2 = *map2;
 
-    const bool otherIsBigger = d2->size > d->size;
-    QHashData*smallestSet = otherIsBigger ? d : d2;
-    QHashData*biggestSet = otherIsBigger ? d2 : d;
-
     bool result = false;
-    QHashData::iterator i = smallestSet ? smallestSet->begin(*m_hashAccess) : QHashData::iterator(*m_hashAccess);
-    QHashData::iterator e = smallestSet ? smallestSet->end(*m_hashAccess) : QHashData::iterator(*m_hashAccess);
-
-    while (i != e) {
-        if (biggestSet->findNode(*m_hashAccess, i.key())!=nullptr)
-            return true;
-        ++i;
+    if(d && d2 && d->size>0 && d2->size>0){
+        const bool otherIsBigger = d2->size > d->size;
+        QHashData*smallestSet = otherIsBigger ? d : d2;
+        QHashData*biggestSet = otherIsBigger ? d2 : d;
+        QHashData::iterator i = smallestSet->begin(*m_hashAccess);
+        QHashData::iterator e = smallestSet->end(*m_hashAccess);
+        while (i != e) {
+            if (biggestSet->findNode(*m_hashAccess, i.key())!=nullptr){
+                result = true;
+                break;
+            }
+            ++i;
+        }
     }
     if(deleteSet)
         m_hashAccess->deleteContainer(ptr);
@@ -718,9 +722,8 @@ void PointerRCAutoSetAccess::updateRC(JNIEnv * env, const ContainerInfo& contain
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -857,37 +860,8 @@ void NestedPointersRCAutoSetAccess::unite(JNIEnv * env, const ContainerInfo& con
     updateRC(env, container);
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QSetAccess<bool>;
-template class QTJAMBI_EXPORT QSetAccess<qint8>;
-template class QTJAMBI_EXPORT QSetAccess<qint16>;
-template class QTJAMBI_EXPORT QSetAccess<qint32>;
-template class QTJAMBI_EXPORT QSetAccess<qint64>;
-template class QTJAMBI_EXPORT QSetAccess<double>;
-template class QTJAMBI_EXPORT QSetAccess<float>;
-template class QTJAMBI_EXPORT QSetAccess<QChar>;
-template class QTJAMBI_EXPORT QSetAccess<char16_t>;
-template class QTJAMBI_EXPORT QSetAccess<char32_t>;
-template class QTJAMBI_EXPORT QSetAccess<QString>;
-template class QTJAMBI_EXPORT QSetAccess<QByteArray>;
-template class QTJAMBI_EXPORT QSetAccess<QObject*>;
-#endif
-
-#if defined(__GLIBCXX__) && defined(Q_OS_WIN)
-extern template QSetAccess<bool>* QSetAccess<bool>::newInstance();
-extern template QSetAccess<qint8>* QSetAccess<qint8>::newInstance();
-extern template QSetAccess<qint16>* QSetAccess<qint16>::newInstance();
-extern template QSetAccess<qint32>* QSetAccess<qint32>::newInstance();
-extern template QSetAccess<qint64>* QSetAccess<qint64>::newInstance();
-extern template QSetAccess<double>* QSetAccess<double>::newInstance();
-extern template QSetAccess<float>* QSetAccess<float>::newInstance();
-extern template QSetAccess<QChar>* QSetAccess<QChar>::newInstance();
-extern template QSetAccess<char16_t>* QSetAccess<char16_t>::newInstance();
-extern template QSetAccess<char32_t>* QSetAccess<char32_t>::newInstance();
-extern template QSetAccess<QString>* QSetAccess<QString>::newInstance();
-extern template QSetAccess<QByteArray>* QSetAccess<QByteArray>::newInstance();
-extern template QSetAccess<QObject*>* QSetAccess<QObject*>::newInstance();
-#endif
+template QTJAMBI_EXPORT QSetAccess<QString>* QSetAccess<QString>::newInstance();
+template QTJAMBI_EXPORT QSetAccess<QByteArray>* QSetAccess<QByteArray>::newInstance();
 
 AbstractSetAccess* createSetAccess(const QMetaType& memberMetaType){
     switch(memberMetaType.id()){

@@ -56,194 +56,6 @@ QVariant VariantUtility::createVariant(const QMetaType& type, const void *data){
 }
 
 
-struct InternalToExternalConverterPrivate : QSharedData{
-    void* data = nullptr;
-    QtJambiUtils::InternalToExternalConverter::Invoker invoker;
-    QtJambiUtils::InternalToExternalConverter::Deleter deleter;
-    InternalToExternalConverterPrivate(void* _data, QtJambiUtils::InternalToExternalConverter::Invoker _invoker, QtJambiUtils::InternalToExternalConverter::Deleter _deleter = nullptr)
-        : QSharedData(), data(_data), invoker(_invoker), deleter(_deleter){
-        Q_ASSERT(_data);
-        Q_ASSERT(_invoker);
-    }
-    ~InternalToExternalConverterPrivate(){ if(deleter) deleter(data); }
-};
-
-namespace QtJambiUtils{
-
-InternalToExternalConverter::InternalToExternalConverter(FunctionPointer functor) noexcept
-    : d(!functor ? nullptr : new InternalToExternalConverterPrivate(
-            reinterpret_cast<void*>(functor),
-            [](void* data, JNIEnv* env, QtJambiScope* scope, const void* in, jvalue& out, bool forceBoxedType) -> bool {
-                FunctionPointer task = reinterpret_cast<FunctionPointer>(data);
-                return (*task)(env, scope, in, out, forceBoxedType);
-            })){}
-
-InternalToExternalConverter::InternalToExternalConverter() noexcept : d(){}
-InternalToExternalConverter::~InternalToExternalConverter() noexcept {}
-InternalToExternalConverter::InternalToExternalConverter(const InternalToExternalConverter& other) noexcept : d(other.d) {}
-InternalToExternalConverter::InternalToExternalConverter(InternalToExternalConverter&& other) noexcept : d(std::move(other.d)) {}
-InternalToExternalConverter::InternalToExternalConverter(void* data, Invoker invoker, Deleter deleter) noexcept
-    : d(!data ? nullptr : new InternalToExternalConverterPrivate(data, invoker, deleter)) {}
-InternalToExternalConverter& InternalToExternalConverter::operator=(const InternalToExternalConverter& other) noexcept { d = other.d; return *this; }
-InternalToExternalConverter& InternalToExternalConverter::operator=(InternalToExternalConverter&& other) noexcept { d = std::move(other.d); return *this; }
-bool InternalToExternalConverter::operator==(const InternalToExternalConverter& other) const noexcept { return d == other.d; }
-
-InternalToExternalConverter::operator bool() const noexcept{
-    return d;
-}
-
-bool InternalToExternalConverter::operator !() const noexcept{
-    return !d;
-}
-
-bool InternalToExternalConverter::operator()(JNIEnv* env, QtJambiScope* scope, const void* in, jvalue& out, bool forceBoxedType) const{
-    Q_ASSERT(d);
-    return d->invoker(d->data, env, scope, in, out, forceBoxedType);
-}
-
-} // namespace QtJambiPrivate
-
-struct ExternalToInternalConverterPrivate : QSharedData{
-    void* data = nullptr;
-    QtJambiUtils::ExternalToInternalConverter::Invoker invoker;
-    QtJambiUtils::ExternalToInternalConverter::Deleter deleter;
-    ExternalToInternalConverterPrivate(void* _data, QtJambiUtils::ExternalToInternalConverter::Invoker _invoker, QtJambiUtils::ExternalToInternalConverter::Deleter _deleter = nullptr)
-        : QSharedData(), data(_data), invoker(_invoker), deleter(_deleter){
-        Q_ASSERT(_data);
-        Q_ASSERT(_invoker);
-    }
-    ~ExternalToInternalConverterPrivate(){ if(deleter) deleter(data); }
-};
-
-namespace QtJambiUtils{
-
-ExternalToInternalConverter::ExternalToInternalConverter(FunctionPointer functor) noexcept
-    : d(!functor ? nullptr : new ExternalToInternalConverterPrivate(
-            reinterpret_cast<void*>(functor),
-            [](void* data, JNIEnv* env, QtJambiScope* scope, jvalue in, void*& out, jValueType type) -> bool {
-                FunctionPointer task = reinterpret_cast<FunctionPointer>(data);
-                return (*task)(env, scope, in, out, type);
-            })){}
-
-ExternalToInternalConverter::ExternalToInternalConverter() noexcept : d(){}
-ExternalToInternalConverter::~ExternalToInternalConverter() noexcept {}
-ExternalToInternalConverter::ExternalToInternalConverter(const ExternalToInternalConverter& other) noexcept : d(other.d) {}
-ExternalToInternalConverter::ExternalToInternalConverter(ExternalToInternalConverter&& other) noexcept : d(std::move(other.d)) {}
-ExternalToInternalConverter::ExternalToInternalConverter(void* data, Invoker invoker, Deleter deleter) noexcept
-    : d(!data ? nullptr : new ExternalToInternalConverterPrivate(data, invoker, deleter)) {}
-ExternalToInternalConverter& ExternalToInternalConverter::operator=(const ExternalToInternalConverter& other) noexcept { d = other.d; return *this; }
-ExternalToInternalConverter& ExternalToInternalConverter::operator=(ExternalToInternalConverter&& other) noexcept { d = std::move(other.d); return *this; }
-bool ExternalToInternalConverter::operator==(const ExternalToInternalConverter& other) const noexcept { return d == other.d; }
-
-ExternalToInternalConverter::operator bool() const noexcept{
-    return d;
-}
-
-bool ExternalToInternalConverter::operator !() const noexcept{
-    return !d;
-}
-
-bool ExternalToInternalConverter::operator()(JNIEnv* env, QtJambiScope* scope, jvalue val, void* &out, jValueType valueType) const{
-    Q_ASSERT(d);
-    return d->invoker(d->data, env, scope, val, out, valueType);
-}
-
-} // namespace QtJambiPrivate
-
-struct QHashFunctionPrivate : QSharedData{
-    void* data = nullptr;
-    QtJambiUtils::QHashFunction::Invoker invoker;
-    QtJambiUtils::QHashFunction::Deleter deleter;
-    QHashFunctionPrivate(void* _data, QtJambiUtils::QHashFunction::Invoker _invoker, QtJambiUtils::QHashFunction::Deleter _deleter = nullptr)
-        : QSharedData(), data(_data), invoker(_invoker), deleter(_deleter){
-        Q_ASSERT(_data);
-        Q_ASSERT(_invoker);
-    }
-    ~QHashFunctionPrivate(){ if(deleter) deleter(data); }
-};
-
-namespace QtJambiUtils{
-
-QHashFunction::QHashFunction(FunctionPointer functor) noexcept
-    : d(!functor ? nullptr : new QHashFunctionPrivate(
-            reinterpret_cast<void*>(functor),
-            [](void* data, const void* ptr, size_t seed) -> size_t{
-                FunctionPointer task = reinterpret_cast<FunctionPointer>(data);
-                return (*task)(ptr, seed);
-            })){}
-
-QHashFunction::QHashFunction() noexcept : d(){}
-QHashFunction::~QHashFunction() noexcept {}
-QHashFunction::QHashFunction(const QHashFunction& other) noexcept : d(other.d) {}
-QHashFunction::QHashFunction(QHashFunction&& other) noexcept : d(std::move(other.d)) {}
-QHashFunction::QHashFunction(void* data, Invoker invoker, Deleter deleter) noexcept
-    : d(!data ? nullptr : new QHashFunctionPrivate(data, invoker, deleter)) {}
-QHashFunction& QHashFunction::operator=(const QHashFunction& other) noexcept { d = other.d; return *this; }
-QHashFunction& QHashFunction::operator=(QHashFunction&& other) noexcept { d = std::move(other.d); return *this; }
-bool QHashFunction::operator==(const QHashFunction& other) const noexcept { return d == other.d; }
-
-QHashFunction::operator bool() const noexcept{
-    return d;
-}
-
-bool QHashFunction::operator !() const noexcept{
-    return !d;
-}
-
-size_t QHashFunction::operator()(const void* ptr, size_t seed) const{
-    Q_ASSERT(d);
-    return d->invoker(d->data, ptr, seed);
-}
-
-} // namespace QtJambiPrivate
-
-struct RunnablePrivate : QSharedData{
-    void* data = nullptr;
-    QtJambiUtils::Runnable::Invoker invoker;
-    QtJambiUtils::Runnable::Deleter deleter;
-    RunnablePrivate(void* _data, QtJambiUtils::Runnable::Invoker _invoker, QtJambiUtils::Runnable::Deleter _deleter = nullptr)
-        : QSharedData(), data(_data), invoker(_invoker), deleter(_deleter){
-        Q_ASSERT(_data);
-        Q_ASSERT(_invoker);
-    }
-    ~RunnablePrivate(){ if(deleter) deleter(data); }
-};
-
-namespace QtJambiUtils{
-
-Runnable::Runnable(FunctionPointer functor) noexcept
-    : d(!functor ? nullptr : new RunnablePrivate(
-            reinterpret_cast<void*>(functor),
-            [](void* data){
-                FunctionPointer task = reinterpret_cast<FunctionPointer>(data);
-                (*task)();
-            })){}
-
-Runnable::Runnable() noexcept : d(){}
-Runnable::~Runnable() noexcept {}
-Runnable::Runnable(const Runnable& other) noexcept : d(other.d) {}
-Runnable::Runnable(Runnable&& other) noexcept : d(std::move(other.d)) {}
-Runnable::Runnable(void* data, Invoker invoker, Deleter deleter) noexcept
-    : d(!data ? nullptr : new RunnablePrivate(data, invoker, deleter)) {}
-Runnable& Runnable::operator=(const Runnable& other) noexcept { d = other.d; return *this; }
-Runnable& Runnable::operator=(Runnable&& other) noexcept { d = std::move(other.d); return *this; }
-bool Runnable::operator==(const Runnable& other) const noexcept { return d == other.d; }
-
-Runnable::operator bool() const noexcept{
-    return d;
-}
-
-bool Runnable::operator !() const noexcept{
-    return !d;
-}
-
-void Runnable::operator()() const{
-    if(d)
-        d->invoker(d->data);
-}
-
-} // namespace QtJambiUtils
-
 struct JObjectValueWrapperPrivate : QSharedData{
     jclass clazz = nullptr;
     jmethodID constructor = 0;
@@ -416,7 +228,7 @@ JObjectValueWrapper::JObjectValueWrapper(const JObjectValueWrapper& other)
     : JObjectWrapper(qtjambiCopyObjectData(other.p.data(), other)),
     p(other.p){}
 
-JObjectValueWrapper::JObjectValueWrapper(JObjectValueWrapper&& other)
+JObjectValueWrapper::JObjectValueWrapper(JObjectValueWrapper&& other) noexcept
     : JObjectWrapper(std::move(other)),
     p(std::move(other.p)){}
 
@@ -495,10 +307,9 @@ bool JObjectValueWrapper::operator<(const JObjectValueWrapper &other) const{
 bool JObjectValueWrapper::isNull()const{return !p;}
 
 void JObjectValueWrapper::writeTo(QDataStream &d)const{
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         try{
-            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &d);
-            QTJAMBI_INVALIDATE_AFTER_USE(env, _d);
+            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &d);
             env->CallVoidMethod(object(env), p->writeTo, _d);
             JavaException::check(env QTJAMBI_STACKTRACEINFO );
         }catch(const JavaException& exn){
@@ -507,10 +318,9 @@ void JObjectValueWrapper::writeTo(QDataStream &d)const{
     }
 }
 void JObjectValueWrapper::readFrom(QDataStream &d){
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         try{
-            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &d);
-            QTJAMBI_INVALIDATE_AFTER_USE(env, _d);
+            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &d);
             env->CallVoidMethod(object(env), p->readFrom, _d);
             JavaException::check(env QTJAMBI_STACKTRACEINFO );
         }catch(const JavaException& exn){
@@ -520,10 +330,9 @@ void JObjectValueWrapper::readFrom(QDataStream &d){
 }
 
 void JObjectValueWrapper::serializeTo(QDataStream &d)const{
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         try{
-            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &d);
-            QTJAMBI_INVALIDATE_AFTER_USE(env, _d);
+            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &d);
             Java::QtJambi::MetaTypeUtility::writeSerializableJavaObject(env, _d, object(env));
         }catch(const JavaException& exn){
             exn.report(env);
@@ -531,10 +340,9 @@ void JObjectValueWrapper::serializeTo(QDataStream &d)const{
     }
 }
 void JObjectValueWrapper::serializeFrom(QDataStream &d){
-    if(JniEnvironment env{200}){
+    if(JniEnvironmentScope env{nullptr, 200}){
         try{
-            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapper(env, &d);
-            QTJAMBI_INVALIDATE_AFTER_USE(env, _d);
+            jobject _d = QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(env, env.scope(), &d);
             jobject newValue = Java::QtJambi::MetaTypeUtility::readSerializableJavaObject(env, _d);
             *this = JObjectValueWrapper(env, newValue, p);
         }catch(const JavaException& exn){
@@ -925,6 +733,8 @@ const Type& QtJambiStorage::variable() const {return m_##variable;}
 
 CACHE_MEMBER_DECL(QtJambiStorage::BindableInterfacesHash, bindableInterfacesHash);
 CACHE_MEMBER_DECL(QtJambiStorage::MetaTypesByPointerHash, metaTypesByPointer);
+CACHE_MEMBER_DECL(QtJambiStorage::DeletionReportingObjectSet, deletionReportingObjects);
+CACHE_MEMBER_DECL(QtJambiStorage::AtomicCounter, deletionReportingObjectCount);
 CACHE_MEMBER_DECL(QtJambiStorage::CreatorFunctionMetaDataHash, creatorFunctionMetaDataHash);
 CACHE_MEMBER_DECL(QtJambiStorage::EnumClassValuesHash, enumClassValuesFields);
 CACHE_MEMBER_DECL(QtJambiStorage::EnumClassExtensibleHash, enumClassExtensible);
@@ -951,7 +761,6 @@ CACHE_MEMBER_DECL(QtJambiStorage::DependencyHash, dependencies);
 CACHE_MEMBER_DECL(QtJambiStorage::DependencyHash, conDestroyedDependencies);
 CACHE_MEMBER_DECL(QtJambiStorage::FinalizationDataHash, finalizationData);
 CACHE_MEMBER_DECL(QtJambiStorage::FinalizationHash, finalizations);
-CACHE_MEMBER_DECL(QtJambiStorage::UserObjectHash, userObjectCache);
 CACHE_MEMBER_DECL(QtJambiStorage::QObjectHash, qObjectCache);
 CACHE_MEMBER_DECL(QtJambiStorage::TypeStringHash, typeQtNameHash)
 CACHE_MEMBER_DECL(QtJambiStorage::TypeEntryTypesHash, entryTypesHash)
@@ -1022,6 +831,11 @@ CACHE_MEMBER_DECL(QtJambiStorage::PersistentByteArraySet, persistentByteArrays)
 CACHE_MEMBER_DECL(QtJambiStorage::MetaTypeInterfacesHash, metaTypeInterfaces)
 CACHE_MEMBER_DECL(QtJambiStorage::MetaTypeEnumClassesHash, metaTypeEnumClasses)
 CACHE_MEMBER_DECL(QtJambiStorage::GlobalClassPointers, globalClassPointers)
+CACHE_MEMBER_DECL(QtJambiStorage::PendingDetailsByUidHash, pendingDetailsByUid)
+CACHE_MEMBER_DECL(QtJambiStorage::PendingDetailsByMetaObjectHash, pendingDetailsByMetaObject)
+CACHE_MEMBER_DECL(QtJambiStorage::StaticTypeEntryList, pendingTypeAliases)
+CACHE_MEMBER_DECL(QtJambiStorage::StaticDetailStateList, staticDetailStates)
+CACHE_MEMBER_DECL(QtJambiStorage::AtomicFlag, hasPendingTypeAliases)
 #if !defined(QTJAMBI_NO_GLOBALREFS)
 CACHE_MEMBER_DECL(QtJambiStorage::JavaMetaObjectHash, javaMetaObjects);
 #endif
@@ -1038,12 +852,21 @@ CACHE_MEMBER_DECL(QtJambiStorage::ClassNameHash, classNameHash)
 QReadWriteLock* QtJambiStorage::lock() const{return m_lock;}
 QReadWriteLock* QtJambiStorage::registryLock() const{return m_registryLock;}
 QReadWriteLock* QtJambiStorage::linkLock() const{return m_linkLock;}
+QReadWriteLock* QtJambiStorage::deletionReportingLock() const{return m_deletionReportingLock;}
 
-QtJambiStorage::QtJambiStorage(bool init)
-  : m_lock(init ? new QReadWriteLock() : nullptr),
-    m_linkLock(init ? new QReadWriteLock() : nullptr),
-    m_registryLock(init ? new QReadWriteLock() : nullptr)
-{}
+void QtJambiStorage::setupLocks(){
+    if(!m_lock){
+        m_lock = new QReadWriteLock();
+        m_linkLock = new QReadWriteLock();
+        m_registryLock = new QReadWriteLock();
+        m_deletionReportingLock = new QReadWriteLock();
+        m_pointerShardLocks = new PointerShardLock[PointerShardCount];
+        for(int i=0; i<PointerShardCount; ++i){
+            m_pointerShards[i].lock = &m_pointerShardLocks[i].lock;
+        }
+        m_linkPointerLocks = new LinkPointerLock[LinkPointerLockCount];
+    }
+}
 
 bool QtJambiStorage::ref(){
     return Q_LIKELY(hash==QtJambiPrivate::CACHE_HASH) && c.ref();
@@ -1075,6 +898,7 @@ void QtJambiStorage::cleanup(GlobalClassPointers& globalClassPointers,
     CACHE_DESTRUCTOR_VAR(PolymorphicIdHash, polymorphicIDs);
     CACHE_DESTRUCTOR_VAR(BindableInterfacesHash, bindableInterfacesHash);
     CACHE_DESTRUCTOR_VAR(MetaTypesByPointerHash, metaTypesByPointer);
+    CACHE_DESTRUCTOR_VAR(DeletionReportingObjectSet, deletionReportingObjects);
     CACHE_DESTRUCTOR_VAR(CreatorFunctionMetaDataHash, creatorFunctionMetaDataHash);
     CACHE_DESTRUCTOR_VAR(EnumClassValuesHash, enumClassValuesFields);
     CACHE_DESTRUCTOR_VAR(EnumClassExtensibleHash, enumClassExtensible);
@@ -1094,7 +918,7 @@ void QtJambiStorage::cleanup(GlobalClassPointers& globalClassPointers,
     CACHE_DESTRUCTOR_VAR(DependencyHash, conDestroyedDependencies);
     CACHE_DESTRUCTOR_VAR(FinalizationHash, finalizations);
     CACHE_DESTRUCTOR_VAR(FinalizationDataHash, finalizationData);
-    CACHE_DESTRUCTOR_VAR(UserObjectHash, userObjectCache);
+    UserObjectHash userObjectCache[PointerShardCount];
     CACHE_DESTRUCTOR_VAR(QObjectHash, qObjectCache);
     CACHE_DESTRUCTOR_VAR(TypeStringHash, typeQtNameHash)
     CACHE_DESTRUCTOR_VAR(TypeEntryTypesHash, entryTypesHash)
@@ -1231,8 +1055,18 @@ void QtJambiStorage::cleanup(GlobalClassPointers& globalClassPointers,
     {
         QWriteLocker locker(m_linkLock);
         // qtjambilink linkLock()
-        CACHE_DESTRUCTOR_SWAP(userObjectCache);
         CACHE_DESTRUCTOR_SWAP(qObjectCache);
+    }
+    {
+        QWriteLocker locker(m_deletionReportingLock);
+        // qtjambilink deletionReportingLock()
+        CACHE_DESTRUCTOR_SWAP(deletionReportingObjects);
+        m_deletionReportingObjectCount.storeRelaxed(0);
+    }
+    for(int i=0; i<PointerShardCount; ++i){
+        // qtjambilink pointer shards
+        QWriteLocker locker(m_pointerShards[i].lock);
+        m_pointerShards[i].cache.swap(userObjectCache[i]);
     }
     {
         QWriteLocker locker(m_registryLock);
@@ -1315,6 +1149,8 @@ void QtJambiStorage::cleanup(GlobalClassPointers& globalClassPointers,
     }
 }
 
+QtJambiStorage::QtJambiStorage() = default;
+
 QtJambiStorage::~QtJambiStorage(){
     hash = 0;
     CACHE_DESTRUCTOR_VAR(ClassIdHash, classHash)
@@ -1346,9 +1182,17 @@ QtJambiStorage::~QtJambiStorage(){
             objectsByFunctionPointers,
             superTypeInfos);
     delete m_lock;
+    delete m_linkLock;
+    delete m_registryLock;
+    delete m_deletionReportingLock;
+    for(int i=0; i<PointerShardCount; ++i){
+        m_pointerShards[i].lock = nullptr;
+    }
+    delete[] m_pointerShardLocks;
+    delete[] m_linkPointerLocks;
 }
 
-QtJambiStorage* QtJambiStorage::INSTANCE = new QtJambiStorage(true);
+QtJambiStorage* QtJambiStorage::INSTANCE = new QtJambiStorage();
 
 QtJambiStorage* getQtJambiStorage(){
     static thread_local QtJambiStorageRef cache;

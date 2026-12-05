@@ -134,6 +134,7 @@ public:
         Clone,
         CommentIntro,
         Comment,
+        BaseCall,
         End = 1024
     };
     Q_ENUM(Entries)

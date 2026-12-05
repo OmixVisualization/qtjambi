@@ -28,12 +28,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
@@ -41,16 +42,12 @@ import io.qt.core.QByteArray;
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
 import io.qt.core.QEventLoop;
-import io.qt.core.QLibraryInfo;
 import io.qt.core.QMetaObject;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QThread;
 import io.qt.core.QTimer;
 import io.qt.core.QUrl;
 import io.qt.core.Qt;
-import io.qt.gui.QGuiApplication;
-import io.qt.gui.QWindow;
 import io.qt.qml.QJSEngine;
 import io.qt.qml.QJSValue;
 import io.qt.qml.QQmlComponent;
@@ -64,28 +61,18 @@ import io.qt.quick.QQuickWindow;
 
 public class TestQmlThreadAffinity extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithGui();
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
     }
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+    	ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
 	}
 	
@@ -114,10 +101,7 @@ public class TestQmlThreadAffinity extends ApplicationInitializer{
 		QEventLoop loop = new QEventLoop();
 		QObject[] objects = new QObject[3];
 		QThread thread = QThread.create(()->{
-			try{
-				new QQmlContext(engine);
-				fail("QThreadAffinityException expected to be thrown.");
-			}catch(QThreadAffinityException e) {}
+			assertThrows(QThreadAffinityException.class, () -> new QQmlContext(engine));
 			component.setData(new QByteArray("import QtQuick 2.0\n Item {}"), (QUrl)null);
 //			try{
 			objects[0] = component2.create();
@@ -144,25 +128,13 @@ public class TestQmlThreadAffinity extends ApplicationInitializer{
 		if(throwable!=null)
 			throw throwable;
 		thread.join(5000);
-		Assert.assertTrue(objects[0] instanceof QObject);
-		Assert.assertTrue(objects[1] instanceof QQuickItem);
-		Assert.assertTrue(objects[2] instanceof QQuickItem);
-		try{
-			QCoreApplication.sendPostedEvents(objects[0]);
-			fail("QThreadAffinityException expected to be thrown.");
-		}catch(QThreadAffinityException e) {}
-		try{
-			QCoreApplication.sendPostedEvents(objects[1]);
-			fail("QThreadAffinityException expected to be thrown.");
-		}catch(QThreadAffinityException e) {}
-		try{
-			QCoreApplication.sendPostedEvents(objects[2]);
-			fail("QThreadAffinityException expected to be thrown.");
-		}catch(QThreadAffinityException e) {}
-		try{
-			QCoreApplication.sendEvent(objects[1], new QEvent(QEvent.Type.AcceptDropsChange));
-			fail("QThreadAffinityException expected to be thrown.");
-		}catch(QThreadAffinityException e) {}
+		Assertions.assertInstanceOf(QObject.class, objects[0]);
+		Assertions.assertInstanceOf(QQuickItem.class, objects[1]);
+		Assertions.assertInstanceOf(QQuickItem.class, objects[2]);
+		assertThrows(QThreadAffinityException.class, () -> QCoreApplication.sendPostedEvents(objects[0]));
+		assertThrows(QThreadAffinityException.class, () -> QCoreApplication.sendPostedEvents(objects[1]));
+		assertThrows(QThreadAffinityException.class, () -> QCoreApplication.sendPostedEvents(objects[2]));
+		assertThrows(QThreadAffinityException.class, () -> QCoreApplication.sendEvent(objects[1], new QEvent(QEvent.Type.AcceptDropsChange)));
 		thread.dispose();
 		engine.dispose();
 	}
@@ -178,72 +150,20 @@ public class TestQmlThreadAffinity extends ApplicationInitializer{
 			QObject object = component.create();
 			Runnable r = ()->{
 				try {
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.evaluate(""));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.fromScriptValue(new QJSValue(), null));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.installExtensions(QJSEngine.Extension.ConsoleExtension.asFlags()));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.newArray());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.newErrorObject(QJSValue.ErrorType.EvalError));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.newObject());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.newQMetaObject(QObject.staticMetaObject));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.newQObject(object));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.toScriptValue(object));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.throwError(""));
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.clearComponentCache());
+					Assertions.assertThrows(QThreadAffinityException.class, () -> engine.singletonInstance(0));
 					try {
-						engine.evaluate("");
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.fromScriptValue(new QJSValue(), null);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.installExtensions(QJSEngine.Extension.ConsoleExtension.asFlags());
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.newArray();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.newErrorObject(QJSValue.ErrorType.EvalError);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.newObject();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.newQMetaObject(QObject.staticMetaObject);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.newQObject(object);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.toScriptValue(object);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.throwError("");
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.clearComponentCache();
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						engine.singletonInstance(0);
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
-					try {
-						try {
-							engine.importModule("");
-							Assert.fail("QThreadAffinityException expected to be thrown");
-						} catch (QThreadAffinityException e) {
-						}
+						Assertions.assertThrows(QThreadAffinityException.class, () -> engine.importModule(""));
 					}catch(Throwable e){
 						exn[0] = e;
 					}
@@ -272,16 +192,12 @@ public class TestQmlThreadAffinity extends ApplicationInitializer{
 			component.setData(new QByteArray("import QtQuick 2.0\n Item {property var array: [1,2,3,4,5]}"), (QUrl)null);
 			QObject object = component.create();
 			Object array = object.property("array");
-			Assert.assertTrue(array instanceof QJSValue);
+			Assertions.assertInstanceOf(QJSValue.class, array);
 			QJSValue myObject = (QJSValue)array;
-			Assert.assertTrue(myObject.isArray());
+			Assertions.assertTrue(myObject.isArray());
 			Runnable r = ()->{
 				try {
-					try {
-						object.property("array");
-						Assert.fail("QThreadAffinityException expected to be thrown");
-					} catch (QThreadAffinityException e) {
-					}
+					Assertions.assertThrows(QThreadAffinityException.class, () -> object.property("array"));
 				}catch(Throwable e){
 					exn[0] = e;
 				}
@@ -330,7 +246,7 @@ public class TestQmlThreadAffinity extends ApplicationInitializer{
 		engine.rootContext().setContextProperty("propertyCarrier", propertyCarrier);
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(new QByteArray("import QtQml 2.15\nimport QtQuick 2.15\nimport QtQuick.Window 2.15\n Window { Text { id: txt; text: \"\" + propertyCarrier.count } }"), (QUrl)null);
-		Assert.assertFalse(component.errorString(), component.isError());
+		Assertions.assertFalse(component.isError(), component.errorString());
 		QQuickWindow object = component.create(QQuickWindow.class);
 		object.show();
 		QEventLoop loop = new QEventLoop();
@@ -340,8 +256,4 @@ public class TestQmlThreadAffinity extends ApplicationInitializer{
 		timer = null;
 		thread.quit();
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQmlThreadAffinity.class.getName());
-    }
 }

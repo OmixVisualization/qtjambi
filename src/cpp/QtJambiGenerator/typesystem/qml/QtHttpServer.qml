@@ -35,6 +35,11 @@ TypeSystem{
     qtLibrary: "QtHttpServer"
     module: "qtjambi.httpserver"
     description: "Qt HTTP Server supports building an HTTP server into an application."
+    // only QWebSocket in one class
+    RequiredPackage{
+        name: "io.qt.websockets"
+        mode: RequiredPackage.Static
+    }
     
     Rejection{
         className: "QHttpServerAfterRequestViewTraits"
@@ -143,64 +148,16 @@ TypeSystem{
             since: 6.8
         }
         ModifyFunction{
-            signature: "missingHandler(QHttpServerRequest,QTcpSocket*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-            until: [6,4]
-        }
-        ModifyFunction{
-            signature: "handleRequest(QHttpServerRequest,QTcpSocket*)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
-            until: [6,4]
-        }
-        ModifyFunction{
             signature: "missingHandler(QHttpServerRequest,QHttpServerResponder&&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
             since: [6,5]
             until: 6.7
         }
         ModifyFunction{
             signature: "missingHandler(QHttpServerRequest,QHttpServerResponder&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
             since: 6.8
         }
         ModifyFunction{
             signature: "handleRequest(QHttpServerRequest,QHttpServerResponder&)"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
             since: [6,5]
         }
         FunctionalType{
@@ -229,9 +186,16 @@ TypeSystem{
                         Text{content: String.raw`
 auto %out = [functor = JObjectWrapper(%env, %in)](const QHttpServerRequest& request) -> QHttpServerWebSocketUpgradeResponse {
         QHttpServerWebSocketUpgradeResponse response = QHttpServerWebSocketUpgradeResponse::deny();
-        if(JniEnvironment env{200}){
+        if(JniEnvironmentScope env{nullptr, 200}){
             QTJAMBI_TRY{
-                jobject result = Java::QtCore::QMetaObject$Method1::invoke(env, functor.object(env), qtjambi_cast<jobject>(env, request));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+                // request is a value type since Qt 6.10: Java gets a copy, no invalidation needed
+                jobject _request = qtjambi_cast<jobject>(env, request);
+#else
+                // request is borrowed until Qt 6.9 (not copyable): the cast with scope invalidates it
+                jobject _request = qtjambi_cast<jobject>(env, env.scope(), &request);
+#endif
+                jobject result = Java::QtCore::QMetaObject$Method1::invoke(env, functor.object(env), _request);
                 response = qtjambi_cast<QHttpServerWebSocketUpgradeResponse>(env, result);
             }QTJAMBI_CATCH(const JavaException& exn){
                 exn.report(env);
@@ -310,14 +274,6 @@ auto %out = [functor = JObjectWrapper(%env, %in)](const QHttpServerRequest& requ
         }
         FunctionalType{
             name: "MissingHandler"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
             until: 6.7
         }
         ModifyFunction{
@@ -374,8 +330,15 @@ auto %out = [slot = JObjectWrapper(%env, %in)](const QHttpServerRequest & reques
 auto %out = [slot = JObjectWrapper(%env, %in)](const QHttpServerRequest & request, QHttpServerResponse & response){
                 if(JniEnvironmentScope env{nullptr, 200}){
                             QTJAMBI_TRY{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+                                // request is a value type since Qt 6.10: Java gets a copy, no invalidation needed
+                                jobject _request = qtjambi_cast<jobject>(env, request);
+#else
+                                // request is borrowed until Qt 6.9 (not copyable): the cast with scope invalidates it
+                                jobject _request = qtjambi_cast<jobject>(env, env.scope(), &request);
+#endif
                                 Java::QtCore::QMetaObject$Slot2::invoke(env, slot.object(env),
-                                                    qtjambi_cast<jobject>(env, request),
+                                                    _request,
                                                     qtjambi_cast<jobject>(env, env.scope(), response));
                             }QTJAMBI_CATCH(const JavaException& exn){
                                 exn.report(env);
@@ -507,36 +470,38 @@ auto %out = [slot = JObjectWrapper(%env, %in)](const QHttpServerRequest & reques
         }
     }
     
-    ObjectType{
-        name: "QHttpServerRequest"
-
-        EnumType{
-            name: "Method"
-            RejectEnumValue{
-                name: "GET"
-            }
-            RejectEnumValue{
-                name: "PUT"
-            }
-            RejectEnumValue{
-                name: "DELETE"
-            }
-            RejectEnumValue{
-                name: "POST"
-            }
-            RejectEnumValue{
-                name: "HEAD"
-            }
-            RejectEnumValue{
-                name: "OPTIONS"
-            }
-            RejectEnumValue{
-                name: "PATCH"
-            }
-            RejectEnumValue{
-                name: "CONNECT"
-            }
+    // shared by the object type (until Qt 6.9) and the value type (since Qt 6.10) below
+    EnumType{
+        name: "QHttpServerRequest::Method"
+        RejectEnumValue{
+            name: "GET"
         }
+        RejectEnumValue{
+            name: "PUT"
+        }
+        RejectEnumValue{
+            name: "DELETE"
+        }
+        RejectEnumValue{
+            name: "POST"
+        }
+        RejectEnumValue{
+            name: "HEAD"
+        }
+        RejectEnumValue{
+            name: "OPTIONS"
+        }
+        RejectEnumValue{
+            name: "PATCH"
+        }
+        RejectEnumValue{
+            name: "CONNECT"
+        }
+    }
+
+    // modifications shared by the object type (until Qt 6.9) and the value type (since Qt 6.10) below
+    TypeTemplate{
+        name: "QHttpServerRequest"
         ModifyFunction{
             signature: "value(QByteArray)const"
             ModifyArgument{
@@ -554,7 +519,26 @@ auto %out = [slot = JObjectWrapper(%env, %in)](const QHttpServerRequest & reques
             }
         }
     }
-    
+
+    ObjectType{
+        name: "QHttpServerRequest"
+        Import{
+            template: "QHttpServerRequest"
+        }
+        until: 6.9
+    }
+
+    // Since Qt 6.10 QHttpServerRequest is copyable and implicitly shared (QExplicitlySharedDataPointer;
+    // until Qt 6.9 Q_DISABLE_COPY with a std::unique_ptr). As value type Java receives cheap copies that stay
+    // valid after the handler returned, instead of borrowed wrappers that have to be invalidated after use.
+    ValueType{
+        name: "QHttpServerRequest"
+        Import{
+            template: "QHttpServerRequest"
+        }
+        since: 6.10
+    }
+
     
     ObjectType{
         name: "QHttpServerResponse"
@@ -1143,14 +1127,6 @@ private native static <Receiver> void initialize_native4(QHttpServerRouterRule i
         }
         ModifyFunction{
             signature: "matches(QHttpServerRequest,QRegularExpressionMatch *) const"
-            ModifyArgument{
-                index: 1
-                invalidateAfterUse: true
-            }
-            ModifyArgument{
-                index: 2
-                invalidateAfterUse: true
-            }
         }
     }
     

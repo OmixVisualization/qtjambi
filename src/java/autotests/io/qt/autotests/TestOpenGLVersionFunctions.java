@@ -32,10 +32,12 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
-import org.junit.Test;
 import io.qt.opengl.*;
+
+import org.junit.jupiter.api.Test;
 
 public class TestOpenGLVersionFunctions extends ApplicationInitializer {
 
@@ -77,7 +79,7 @@ public class TestOpenGLVersionFunctions extends ApplicationInitializer {
 			if(cls!=null) {
 				QAbstractOpenGLFunctions versionFunctions = QOpenGLVersionFunctionsFactory.get(cls);
 				System.out.println(cls.getName()+": "+versionFunctions);
-				assertTrue("Expected "+cls.getName()+" but was "+(versionFunctions==null ? "null" : versionFunctions.getClass().getName()), versionFunctions==null || versionFunctions.getClass()==cls);
+				assertTrue(versionFunctions==null || versionFunctions.getClass()==cls, "Expected "+cls.getName()+" but was "+(versionFunctions==null ? "null" : versionFunctions.getClass().getName()));
 			}
 		}
 	}

@@ -29,12 +29,13 @@
 package io.qt.autotests;
 
 import static io.qt.QtUtilities.loadQtLibrary;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtEnumerator;
 import io.qt.QtUtilities.LibraryRequirementMode;
@@ -57,26 +58,29 @@ import io.qt.webview.QtWebView;
 import io.qt.widgets.QApplication;
 
 public class TestWebView extends ApplicationInitializer {
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
     			&& "x86_64".equals(System.getProperty("os.arch").toLowerCase())
     			&& QLibraryInfo.version().compareTo(new QVersionNumber(6,5,4))>=0) {
-    		Assert.assertFalse("env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64", "10.16".equals(General.stringSysctlByName("kern.osproductversion")));
+			Assertions.assertNotEquals("10.16", General.stringSysctlByName("kern.osproductversion"), "env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64");
     	}
-        Assume.assumeFalse("Cannot run on Windows MINGW", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && !QLibraryInfo.build().contains("MSVC"));
+        Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && !QLibraryInfo.build().contains("MSVC"), "QtWebEngine is not available for MinGW");
 		QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_UseSoftwareOpenGL);
     	General.canVulkan();// making sure it initializes
 		QtWebView.initialize();
 		if(QLibraryInfo.version().compareTo(new QVersionNumber(6,7,0))>=0)
 			loadQtLibrary("WebViewQuick", LibraryRequirementMode.Mandatory);
+		// a hanging initialization ends the process; generous, since a debug build or a busy machine (parallel test
+		// JVMs) needs many seconds. Killed hard: std::terminate() could hang in the cleanup of a debug process.
 		Thread timeoutThread = new Thread(()->{
 			try {
 				synchronized(TestWebView.class) {
-					TestWebView.class.wait(5000);
+					TestWebView.class.wait(60000);
 				}
 				System.err.println("TestWebView does not initialize. Forced termination...");
-				General.std_terminate();
+				System.err.flush();
+				General.c_kill();
 			} catch (InterruptedException e) {
 			}
 		});
@@ -84,7 +88,7 @@ public class TestWebView extends ApplicationInitializer {
 		timeoutThread.start();
         ApplicationInitializer.testInitializeWithGui();
         timeoutThread.interrupt();
-        assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+        assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 
     @Test
@@ -104,17 +108,17 @@ public class TestWebView extends ApplicationInitializer {
 	                + "}"
 	                + "}",
 	                new QUrl());
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QQuickWindow window = component.create(QQuickWindow.class);
-	    Assert.assertTrue(window!=null);
+	    Assertions.assertNotNull(window);
 	    try {
 		    QQuickItem rootItem = window.contentItem();
 		    QQuickItem applicationWindow = rootItem.findChild(QQuickItem.class, "ApplicationWindow");
 		    QQuickItem webview = applicationWindow.childItems().first();
-		    Assert.assertTrue(webview!=null);
+		    Assertions.assertNotNull(webview);
 		    QMetaObject.AbstractPrivateSignal1<QObject> signal = QMetaObject.findSignal(webview, "loadingChanged", QObject.class);
-		    Assert.assertTrue(signal!=null);
+		    Assertions.assertNotNull(signal);
 		    Object[] status = {null, null};
 		    signal.connect(request -> {
 		    	status[0] = request.property("errorString");
@@ -124,19 +128,11 @@ public class TestWebView extends ApplicationInitializer {
 		    });
 		    QTimer.singleShot(30000, QApplication::exit);
 		    QApplication.exec();
-		    Assert.assertTrue(status[0]==null ? "no website loaded" : status[0].getClass().getName(), status[0] instanceof String);
-		    if(QLibraryInfo.version().majorVersion()>=6) {
-		    	Assert.assertTrue(status[1]==null ? "null" : status[1].getClass().getName(), status[1] instanceof QtEnumerator);
-		    }else {
-		    	Assert.assertTrue(status[1]==null ? "null" : status[1].getClass().getName(), status[1] instanceof Integer);
-		    }
+		    Assertions.assertInstanceOf(String.class, status[0], status[0]==null ? "no website loaded" : status[0].getClass().getName());
+		    Assertions.assertInstanceOf(QtEnumerator.class, status[1], status[1]==null ? "null" : status[1].getClass().getName());
 	    }finally {
 	    	window.dispose();
 	    	engine.dispose();
 	    }
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestWebView.class.getName());
     }
 }

@@ -1,11 +1,9 @@
 package io.qt.autotests;
 
-import java.lang.reflect.Method;
-
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.*;
 import io.qt.designer.*;
@@ -15,14 +13,10 @@ import io.qt.widgets.*;
 
 public class TestDesignerQuick extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("is debug or is Qt5 or is Windows", !QLibraryInfo.isDebugBuild() 
-				|| QLibraryInfo.version().majorVersion()>5 
-				|| !QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
-		Method mtd = QQuickWindow.class.getMethod(QLibraryInfo.version().majorVersion()>5 ? "setGraphicsApi" : "setSceneGraphBackend", QSGRendererInterface.GraphicsApi.class);
-		mtd.invoke(null, QSGRendererInterface.GraphicsApi.OpenGLRhi);
+		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGLRhi);
 		ApplicationInitializer.testInitializeWithWidgets();
 		QQuickWidget.staticMetaObject.hashCode();
 	}
@@ -42,13 +36,13 @@ public class TestDesignerQuick extends ApplicationInitializer {
 	    	device.close();
     	}
     	ApplicationInitializer.runGC();
-    	Assert.assertTrue("QFormBuilder did not load widget", widget != null);
-    	Assert.assertEquals(QQuickWidget.staticMetaObject, widget.metaObject());
+    	Assertions.assertNotNull(widget, "QFormBuilder did not load widget");
+    	Assertions.assertEquals(QQuickWidget.staticMetaObject, widget.metaObject());
 		if(!(widget instanceof QQuickWidget)) {
 			QQuickWidget quickWidget = widget.qt_metacast(QQuickWidget.class);
-			Assert.assertTrue(widget.isDisposed());
-			Assert.assertTrue(quickWidget != null);
-			Assert.assertFalse(quickWidget.isDisposed());
+			Assertions.assertTrue(widget.isDisposed());
+			Assertions.assertNotNull(quickWidget);
+			Assertions.assertFalse(quickWidget.isDisposed());
 		}
     }
     
@@ -64,23 +58,23 @@ public class TestDesignerQuick extends ApplicationInitializer {
     		lib = "plugins/"+lib;
     	QPluginLoader pluginLoader = new QPluginLoader(lib);
     	if(!pluginLoader.load())
-    		Assert.assertTrue(pluginLoader.errorString()+" "+lib, false);
+    		Assertions.fail(pluginLoader.errorString()+" "+lib);
     	else{
     		QObject servicePlugin = pluginLoader.instance();
-    		Assert.assertTrue(servicePlugin != null);
+    		Assertions.assertNotNull(servicePlugin);
     		QDesignerCustomWidgetInterface wdg = servicePlugin.qt_metacast(QDesignerCustomWidgetInterface.class);
-    		Assert.assertTrue(wdg != null);
-    		Assert.assertEquals("QQuickWidget", wdg.name());
+    		Assertions.assertNotNull(wdg);
+    		Assertions.assertEquals("QQuickWidget", wdg.name());
     		QWidget widget = wdg.createWidget(null);
-    		Assert.assertTrue("QDesignerCustomWidgetInterface did not create widget", widget != null);
-    		Assert.assertEquals(QQuickWidget.staticMetaObject, widget.metaObject());
+    		Assertions.assertNotNull(widget, "QDesignerCustomWidgetInterface did not create widget");
+    		Assertions.assertEquals(QQuickWidget.staticMetaObject, widget.metaObject());
     		if(!(widget instanceof QQuickWidget)) {
     			QQuickWidget quickWidget = widget.qt_metacast(QQuickWidget.class);
-    			Assert.assertTrue(widget.isDisposed());
-    			Assert.assertTrue(quickWidget != null);
-    			Assert.assertFalse(quickWidget.isDisposed());
+    			Assertions.assertTrue(widget.isDisposed());
+    			Assertions.assertNotNull(quickWidget);
+    			Assertions.assertFalse(quickWidget.isDisposed());
     			widget = wdg.createWidget(null);
-    			Assert.assertTrue(widget instanceof QQuickWidget);
+    			Assertions.assertInstanceOf(QQuickWidget.class, widget);
     		}
     	}
     }

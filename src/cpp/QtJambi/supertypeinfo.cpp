@@ -145,37 +145,39 @@ SuperTypeInfo& SuperTypeInfo::operator=(  const SuperTypeInfo& other )
       return *this;
 }
 
-SuperTypeInfo& SuperTypeInfo::operator=(  SuperTypeInfo&& other )
+SuperTypeInfo& SuperTypeInfo::operator=(  SuperTypeInfo&& other ) noexcept
 {
-      m_qtName = std::move(other.m_qtName);
-      m_javaClass = std::move(other.m_javaClass);
+    if(this!=&other){
+      m_qtName = std::exchange(other.m_qtName, nullptr);
+      m_javaClass = std::exchange(other.m_javaClass, nullptr);
       m_size = std::move(other.m_size);
       m_alignment = std::move(other.m_alignment);
       m_hasShell = std::move(other.m_hasShell);
       m_offset = std::move(other.m_offset);
       m_constructorInfos = std::move(other.m_constructorInfos);
-      m_destructor = std::move(other.m_destructor);
-      m_ownerFunction = std::move(other.m_ownerFunction);
-      m_typeId = std::move(other.m_typeId);
-      m_iid = std::move(other.m_iid);
-      return *this;
+      m_destructor = std::exchange(other.m_destructor, nullptr);
+      m_ownerFunction = std::exchange(other.m_ownerFunction, nullptr);
+      m_typeId = std::exchange(other.m_typeId, nullptr);
+      m_iid = std::exchange(other.m_iid, nullptr);
+    }
+    return *this;
 }
 
-SuperTypeInfo::SuperTypeInfo(  SuperTypeInfo&& other )
-    : m_qtName(std::move(other.m_qtName)),
-      m_javaClass(std::move(other.m_javaClass)),
+SuperTypeInfo::SuperTypeInfo(  SuperTypeInfo&& other ) noexcept
+    : m_qtName(std::exchange(other.m_qtName, nullptr)),
+      m_javaClass(std::exchange(other.m_javaClass, nullptr)),
       m_size(std::move(other.m_size)),
       m_alignment(std::move(other.m_alignment)),
       m_hasShell(std::move(other.m_hasShell)),
       m_offset(std::move(other.m_offset)),
       m_constructorInfos(std::move(other.m_constructorInfos)),
-      m_destructor(std::move(other.m_destructor)),
-      m_ownerFunction(std::move(other.m_ownerFunction)),
-      m_typeId(std::move(other.m_typeId)),
-      m_iid(std::move(other.m_iid))
+      m_destructor(std::exchange(other.m_destructor, nullptr)),
+      m_ownerFunction(std::exchange(other.m_ownerFunction, nullptr)),
+      m_typeId(std::exchange(other.m_typeId, nullptr)),
+      m_iid(std::exchange(other.m_iid, nullptr))
 {}
 
-void SuperTypeInfo::swap(SuperTypeInfo& other){
+void SuperTypeInfo::swap(SuperTypeInfo& other) noexcept {
     qSwap(m_qtName, other.m_qtName);
     qSwap(m_javaClass, other.m_javaClass);
     qSwap(m_size, other.m_size);
@@ -243,7 +245,7 @@ SuperTypeInfos::SuperTypeInfos(JNIEnv *env, jobject interfaceInfos) : QVector<Su
 SuperTypeInfos::SuperTypeInfos(const SuperTypeInfos& other) : QVector<SuperTypeInfo>(other), m_interfaceInfos(other.m_interfaceInfos){
 }
 
-SuperTypeInfos::SuperTypeInfos(SuperTypeInfos&& other) : QVector<SuperTypeInfo>(std::move(other)), m_interfaceInfos(std::move(other.m_interfaceInfos)){
+SuperTypeInfos::SuperTypeInfos(SuperTypeInfos&& other) noexcept : QVector<SuperTypeInfo>(std::move(other)), m_interfaceInfos(std::move(other.m_interfaceInfos)){
 }
 
 SuperTypeInfos& SuperTypeInfos::operator=(const SuperTypeInfos& other){
@@ -255,7 +257,7 @@ SuperTypeInfos& SuperTypeInfos::operator=(const SuperTypeInfos& other){
     return *this;
 }
 
-SuperTypeInfos& SuperTypeInfos::operator=(SuperTypeInfos&& other){
+SuperTypeInfos& SuperTypeInfos::operator=(SuperTypeInfos&& other) noexcept {
     if(this!=&other){
         QVector<SuperTypeInfo>& _this = *this;
         _this = std::move(other);

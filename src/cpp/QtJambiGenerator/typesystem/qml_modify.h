@@ -119,6 +119,9 @@ public:
     bool getNoImplicitCalls() const;
     void setNoImplicitCalls(bool newNoImplicitCalls);
 
+    bool getAutoType() const;
+    void setAutoType(bool newAutoType);
+
     QString getComment() const;
     void setComment(const QString &newComment);
 
@@ -142,6 +145,8 @@ signals:
 
     void noImplicitCallsChanged();
 
+    void autoTypeChanged();
+
     void commentChanged();
 
     void resolvedTypeChanged();
@@ -156,6 +161,7 @@ private:
     bool invalidateAfterUse = false;
     bool valueAsPointer = false;
     bool noImplicitCalls = false;
+    bool autoType = false;
     QString comment;
     Q_PROPERTY(QVariant index READ getIndex WRITE setIndex NOTIFY indexChanged)
     Q_PROPERTY(QString replaceValue READ getReplaceValue WRITE setReplaceValue NOTIFY replaceValueChanged)
@@ -165,6 +171,7 @@ private:
     Q_PROPERTY(bool invalidateAfterUse READ getInvalidateAfterUse WRITE setInvalidateAfterUse NOTIFY invalidateAfterUseChanged)
     Q_PROPERTY(bool valueAsPointer READ getValueAsPointer WRITE setValueAsPointer NOTIFY valueAsPointerChanged)
     Q_PROPERTY(bool noImplicitCalls READ getNoImplicitCalls WRITE setNoImplicitCalls NOTIFY noImplicitCallsChanged FINAL)
+    Q_PROPERTY(bool autoType READ getAutoType WRITE setAutoType NOTIFY autoTypeChanged FINAL)
     Q_PROPERTY(QString comment READ getComment WRITE setComment NOTIFY commentChanged FINAL)
     Q_PROPERTY(QString resolvedType READ getResolvedType WRITE setResolvedType NOTIFY resolvedTypeChanged FINAL)
 };
@@ -207,9 +214,10 @@ public:
         Take        = 0x04,
         Set         = 0x08,
         Ignore      = 0x10,
-        ClearAdd    = 0x20,
-        ClearAddAll = 0x40,
-        Put         = 0x80,
+        Clear       = 0x20, // clears the variable; counterpart of Add/AddAll
+        Put         = 0x40,
+        ClearAdd    = Clear | Add,
+        ClearAddAll = Clear | AddAll,
 
         ActionsMask = 0xff,
 

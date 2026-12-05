@@ -50,7 +50,8 @@
 #define qAsConst std::as_const
 #endif
 
-static Indentor INDENT;
+// one indentation state per thread: generator instances run in parallel (see GeneratorApplication::generate)
+static thread_local Indentor INDENT;
 
 QString encodeHtml(QString comment){
     return comment  .replace(QStringLiteral(u"&"), QStringLiteral(u"&amp;"))
@@ -82,7 +83,7 @@ void JavaGenerator::printExtraCode(QStringList& lines, QTextStream &s, bool addF
     int sp = -1;
     QString spaces;
     if(!lines.isEmpty() && addFreeLine)
-        s << INDENT << Qt::endl;
+        s << INDENT << '\n';
     for(QString line : lines) {
         if(!line.isEmpty() && line[0]==QLatin1Char('\r')){
             line = line.mid(1);
@@ -111,7 +112,7 @@ void JavaGenerator::printExtraCode(QStringList& lines, QTextStream &s, bool addF
         if(line.startsWith(spaces))
             line = line.mid(sp);
         line = line.replace("@docRoot/", docsUrl);
-        s << INDENT << line << Qt::endl;
+        s << INDENT << line << '\n';
     }
 };
 
@@ -256,7 +257,10 @@ void JavaGenerator::writeFieldAccessors(QTextStream &s, const MetaField *field, 
             writeFunction(s, getter, 0, 0, functionOptions);
             if(overloadedFunctions)
                 overloadedFunctions->append(getter);
-            if(((field->isStatic() && field->type()->isConstant() && field->type()->indirections().isEmpty()) || field->attributes() & MetaAttributes::ConstExpr)
+            // no constant for fields of a sub type system's native library (NativeLibrary):
+            // its initialization would load the library when the class is loaded
+            if(field->nativeTypeSystem().isEmpty()
+                    && ((field->isStatic() && field->type()->isConstant() && field->type()->indirections().isEmpty()) || field->attributes() & MetaAttributes::ConstExpr)
                     && (
                         field->type()->isPrimitive()
                         || field->type()->isPrimitiveChar()
@@ -271,7 +275,7 @@ void JavaGenerator::writeFieldAccessors(QTextStream &s, const MetaField *field, 
                 QString comment;
                 QTextStream commentStream(&comment);
                 if(!field->brief().isEmpty()){
-                    commentStream << "<p>" << encodeHtml(field->brief()) << "</p>" << Qt::endl;
+                    commentStream << "<p>" << encodeHtml(field->brief()) << "</p>" << '\n';
                 }
                 commentStream << "<p>See ";
                 if(!field->href().isEmpty())
@@ -287,22 +291,22 @@ void JavaGenerator::writeFieldAccessors(QTextStream &s, const MetaField *field, 
                 commentStream << encodeHtml(field->name()) << "</code>";
                 if(!field->href().isEmpty())
                     commentStream << "</a>";
-                commentStream << "</p>" << Qt::endl;
+                commentStream << "</p>" << '\n';
                 if(!field->since().isEmpty()){
-                    commentStream << "@since This field was introduced in Qt " << field->since() << "." << Qt::endl;
+                    commentStream << "@since This field was introduced in Qt " << field->since() << "." << '\n';
                 }
                 if(field->getter()->isDeprecated() && !field->getter()->deprecatedComment().isEmpty()){
                     if(!comment.isEmpty())
-                        commentStream << Qt::endl;
+                        commentStream << '\n';
                     writeDeprecatedComment(commentStream, field->getter());
                 }
                 if(!comment.trimmed().isEmpty()){
-                    s << INDENT << "/**" << Qt::endl;
+                    s << INDENT << "/**" << '\n';
                     commentStream.seek(0);
                     while(!commentStream.atEnd()){
-                        s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+                        s << INDENT << " * " << commentStream.readLine() << '\n';
                     }
-                    s << INDENT << " */" << Qt::endl;
+                    s << INDENT << " */" << '\n';
                 }
                 s << INDENT;
                 if(field->isPublic()){
@@ -314,7 +318,7 @@ void JavaGenerator::writeFieldAccessors(QTextStream &s, const MetaField *field, 
                     s << "static ";
                 }
                 s << "final " << qualifiedJavaType(field->type(), declaringClass, Option(VarArgsAsArray))
-                  << " " << field->getter()->name() << " = " << field->getter()->name() << "();" << Qt::endl << Qt::endl;
+                  << " " << field->getter()->name() << " = " << field->getter()->name() << "();" << '\n' << '\n';
             }
         }
     }
@@ -1373,7 +1377,7 @@ void JavaGenerator::writeIntegerEnum(QTextStream &s, const uint size, const Meta
     const MetaEnumValueList &values = java_enum->values();
 
     if (java_enum->isDeclDeprecated()) {
-        s << INDENT << "@Deprecated" << Qt::endl;
+        s << INDENT << "@Deprecated" << '\n';
     }
     s  << INDENT;
     if(java_enum->isProtected() && (java_enum->enclosingClass() && !java_enum->enclosingClass()->typeEntry()->designatedInterface()) && !java_enum->enclosingClass()->typeEntry()->isInterface()){
@@ -1384,10 +1388,10 @@ void JavaGenerator::writeIntegerEnum(QTextStream &s, const uint size, const Meta
     const QMap<QString,QString>& renamedEnumValues = java_enum->typeEntry()->renamedEnumValues();
     if(java_enum->enclosingClass() && !java_enum->enclosingClass()->isFake())
         s << "static ";
-    s << "class " << java_enum->name() << "{" << Qt::endl
-      << INDENT << "    static {" << Qt::endl
-      << INDENT << "        QtJambi_LibraryUtilities.initialize();" << Qt::endl
-      << INDENT << "    }" << Qt::endl << Qt::endl;
+    s << "class " << java_enum->name() << "{" << '\n'
+      << INDENT << "    static {" << '\n'
+      << INDENT << "        " << libraryInitialization(java_enum->targetTypeSystem()) << '\n'
+      << INDENT << "    }" << '\n' << '\n';
     for (int i = 0; i < values.size(); ++i) {
         MetaEnumValue *value = values.at(i);
 
@@ -1396,11 +1400,11 @@ void JavaGenerator::writeIntegerEnum(QTextStream &s, const uint size, const Meta
 
         if(value->deprecated()){
             if(!value->deprecatedComment().isEmpty()){
-                s << INDENT << "    /**" << Qt::endl
-                  << INDENT << "     * @deprecated " << encodeHtml(value->deprecatedComment()) << Qt::endl
-                  << INDENT << "     */" << Qt::endl;
+                s << INDENT << "    /**" << '\n'
+                  << INDENT << "     * @deprecated " << encodeHtml(value->deprecatedComment()) << '\n'
+                  << INDENT << "     */" << '\n';
             }
-            s << INDENT << "    @Deprecated" << Qt::endl;
+            s << INDENT << "    @Deprecated" << '\n';
         }
 
         QString name = renamedEnumValues.value(value->name(), value->name());
@@ -1442,10 +1446,10 @@ void JavaGenerator::writeIntegerEnum(QTextStream &s, const uint size, const Meta
             }
         }
         s << ";";
-        s << Qt::endl;
+        s << '\n';
     }
 
-    s << INDENT << "}" << Qt::endl;
+    s << INDENT << "}" << '\n';
 }
 
 void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_functional) {
@@ -1474,10 +1478,10 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
             commentStream << encodeHtml(java_functional->typeEntry()->qualifiedCppName()) << "</code>";
             if(!java_functional->href().isEmpty())
                 commentStream << "</a>";
-            commentStream << "</p>" << Qt::endl;
+            commentStream << "</p>" << '\n';
         }
         if(!java_functional->since().isEmpty()){
-            commentStream << "@since This type was introduced in Qt " << java_functional->since() << "." << Qt::endl;
+            commentStream << "@since This type was introduced in Qt " << java_functional->since() << "." << '\n';
         }
         {
             Indentor indentor;
@@ -1491,21 +1495,21 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
 
     int returnArrayLengthIndex = java_functional->utilArgumentIndex(0);
     QString replacedReturnType = java_functional->typeReplaced(0);
-    s << Qt::endl;
+    s << '\n';
     if(!comment.trimmed().isEmpty()){
-        s << INDENT << "/**" << Qt::endl;
+        s << INDENT << "/**" << '\n';
         QTextStream commentStream(&comment, QIODevice::ReadOnly);
         while(!commentStream.atEnd()){
-            s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+            s << INDENT << " * " << commentStream.readLine() << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
+        s << INDENT << " */" << '\n';
     }
     if(java_functional->typeEntry()->codeGeneration() & TypeEntry::GenerateNoShell){
         s << INDENT << "public final class " << java_functional->name() << " extends QtObject";
         if(!java_functional->javaFunctionalInterface().isEmpty())
             s << " implements ";
     }else{
-        s << INDENT << "@FunctionalInterface" << Qt::endl
+        s << INDENT << "@FunctionalInterface" << '\n'
           << INDENT << "public interface " << java_functional->name() << " extends QtObjectInterface";
         if(!java_functional->javaFunctionalInterface().isEmpty())
             s << ", ";
@@ -1549,18 +1553,18 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
             s << ">";
         }
     }
-    s << " {" << Qt::endl << Qt::endl;
+    s << " {" << '\n' << '\n';
     {
         INDENTATION(INDENT);
         if(java_functional->typeEntry()->codeGeneration() & TypeEntry::GenerateNoShell){
-            s << INDENT << "static {" << Qt::endl
-              << INDENT << "    QtJambi_LibraryUtilities.initialize();" << Qt::endl
-              << INDENT << "}" << Qt::endl << Qt::endl;
+            s << INDENT << "static {" << '\n'
+              << INDENT << "    " << libraryInitialization(java_functional->targetTypeSystem()) << '\n'
+              << INDENT << "}" << '\n' << '\n';
         }
         if(java_functional->typeEntry()->codeGeneration() & TypeEntry::GenerateNoShell){
-            s << INDENT << "private " << java_functional->name() << "(QPrivateConstructor c){" << Qt::endl
-              << INDENT << "    super(c);" << Qt::endl
-              << INDENT << "}" << Qt::endl << Qt::endl;
+            s << INDENT << "private " << java_functional->name() << "(QPrivateConstructor c){" << '\n'
+              << INDENT << "    super(c);" << '\n'
+              << INDENT << "}" << '\n' << '\n';
             writeExtraFunctions(s, java_functional, false);
         }else{
             writeExtraFunctions(s, java_functional, true);
@@ -1571,7 +1575,7 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
            || (java_functional->typeEntry()->codeGeneration() & TypeEntry::GenerateNoShell)) // we definitely need method declaration
         {
             if(!java_functional->javaFunctionalInterface().isEmpty())
-                s << INDENT << "@Override" << Qt::endl;
+                s << INDENT << "@Override" << '\n';
 
             QString functionSignature;
             bool needsSuppressExportsWarning = false;
@@ -1632,11 +1636,11 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
                 }
             }
             if (needsSuppressExportsWarning)
-                s << INDENT << "@SuppressWarnings(\"exports\")" << Qt::endl;
+                s << INDENT << "@SuppressWarnings(\"exports\")" << '\n';
             s << functionSignature;
             if(java_functional->typeEntry()->codeGeneration() & TypeEntry::GenerateNoShell){
                 if(needsCallThrough){
-                    s << "){" << Qt::endl;
+                    s << "){" << '\n';
                     {
                         INDENTATION(INDENT);
                         s << INDENT;
@@ -1686,9 +1690,9 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
                         if(closeParen)
                             s << ")";
                         s << ")";
-                        s << ";" << Qt::endl;
+                        s << ";" << '\n';
                     }
-                    s << INDENT << "}" << Qt::endl << Qt::endl
+                    s << INDENT << "}" << '\n' << '\n'
                       << INDENT << "private native ";
                     if(returnArrayLengthIndex>=0){
                         s << qualifiedJavaType(java_functional->type(), nullptr, Option(NoNullness | VarArgsAsArray | EnumAsInts | NoQCollectionContainers)) << "[]";
@@ -1735,37 +1739,37 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
                     }
                 }
             }
-            s << ");" << Qt::endl << Qt::endl;
+            s << ");" << '\n' << '\n';
         }
 
         if(!(java_functional->typeEntry()->codeGeneration() & TypeEntry::GenerateNoShell)){
-            s << INDENT << "/**" << Qt::endl
-              << INDENT << " * @hidden" << Qt::endl
-              << INDENT << " * <p>Implementor class for interface {@link " << java_functional->name().replace("$", ".") << "}</p>" << Qt::endl
-              << INDENT << " */" << Qt::endl
-              << INDENT << "public static abstract class Impl extends QtObject implements " << java_functional->name() << "{" << Qt::endl;
+            s << INDENT << "/**" << '\n'
+              << INDENT << " * @hidden" << '\n'
+              << INDENT << " * <p>Implementor class for interface {@link " << java_functional->name().replace("$", ".") << "}</p>" << '\n'
+              << INDENT << " */" << '\n'
+              << INDENT << "public static abstract class Impl extends QtObject implements " << java_functional->name() << "{" << '\n';
             {
                 INDENTATION(INDENT);
-                s << INDENT << "static {" << Qt::endl
-                  << INDENT << "    QtJambi_LibraryUtilities.initialize();" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "static {" << '\n'
+                  << INDENT << "    " << libraryInitialization(java_functional->targetTypeSystem()) << '\n'
+                  << INDENT << "}" << '\n' << '\n';
                 writeExtraFunctions(s, java_functional, false);
-                s << INDENT << "public Impl(){" << Qt::endl
-                  << INDENT << "    super((QPrivateConstructor)null);" << Qt::endl
-                  << INDENT << "    initialize_native(this);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "protected Impl(QPrivateConstructor p){" << Qt::endl
-                  << INDENT << "    super(p);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "private static native void initialize_native(" << java_functional->name() << " instance);" << Qt::endl << Qt::endl
-                  << INDENT << "@NativeAccess" << Qt::endl
-                  << INDENT << "private final static class ConcreteWrapper extends Impl {" << Qt::endl;
+                s << INDENT << "public Impl(){" << '\n'
+                  << INDENT << "    super((QPrivateConstructor)null);" << '\n'
+                  << INDENT << "    initialize_native(this);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "protected Impl(QPrivateConstructor p){" << '\n'
+                  << INDENT << "    super(p);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "private static native void initialize_native(" << java_functional->name() << " instance);" << '\n' << '\n'
+                  << INDENT << "@NativeAccess" << '\n'
+                  << INDENT << "private final static class ConcreteWrapper extends Impl {" << '\n';
                 {
                     INDENTATION(INDENT);
-                    s << INDENT << "private ConcreteWrapper(QPrivateConstructor c){" << Qt::endl
-                      << INDENT << "    super(c);" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "@Override" << Qt::endl
+                    s << INDENT << "private ConcreteWrapper(QPrivateConstructor c){" << '\n'
+                      << INDENT << "    super(c);" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "@Override" << '\n'
                       << INDENT << "public ";
                     if(!needsCallThrough)
                         s << "native ";
@@ -1804,7 +1808,7 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
                         ++counter;
                     }
                     if(needsCallThrough){
-                        s << "){" << Qt::endl;
+                        s << "){" << '\n';
                         {
                             INDENTATION(INDENT);
                             s << INDENT;
@@ -1854,9 +1858,9 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
                             if(closeParen)
                                 s << ")";
                             s << ")";
-                            s << ";" << Qt::endl;
+                            s << ";" << '\n';
                         }
-                        s << INDENT << "}" << Qt::endl << Qt::endl
+                        s << INDENT << "}" << '\n' << '\n'
                           << INDENT << "private native ";
                         if(returnArrayLengthIndex>=0){
                             s << qualifiedJavaType(java_functional->type(), nullptr, Option(NoNullness | VarArgsAsArray | EnumAsInts | NoQCollectionContainers)) << "[]";
@@ -1902,14 +1906,14 @@ void JavaGenerator::writeFunctional(QTextStream &s, const MetaFunctional *java_f
                             hasArg = true;
                         }
                     }
-                    s << ");" << Qt::endl;
+                    s << ");" << '\n';
                 }
-                s << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "}" << '\n' << '\n';
             }
-            s << INDENT << "}" << Qt::endl;
+            s << INDENT << "}" << '\n';
         }
     }
-    s << INDENT << "}" << Qt::endl << Qt::endl;
+    s << INDENT << "}" << '\n' << '\n';
 }
 
 void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
@@ -1931,7 +1935,7 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
     }
     if(!hasIntro || !java_enum->href().isEmpty() || !java_enum->brief().isEmpty()){
         if(!java_enum->brief().isEmpty()){
-            commentStream << "<p>" << encodeHtml(java_enum->brief()) << "</p>" << Qt::endl;
+            commentStream << "<p>" << encodeHtml(java_enum->brief()) << "</p>" << '\n';
         }
         commentStream << "<p>Java wrapper for Qt enum ";
         if(!java_enum->href().isEmpty())
@@ -1939,17 +1943,17 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
         commentStream << "<code>" << encodeHtml(java_enum->typeEntry()->qualifiedCppName().startsWith(QStringLiteral(u"QtJambi")) ? java_enum->name().replace(QStringLiteral(u"$"), QStringLiteral(u"::<wbr/>")) : java_enum->typeEntry()->qualifiedCppName() ) << "</code>";
         if(!java_enum->href().isEmpty())
             commentStream << "</a>";
-        commentStream << "</p>" << Qt::endl;
+        commentStream << "</p>" << '\n';
     }
     if(!java_enum->since().isEmpty()){
-        commentStream << "@since This enum was introduced in Qt " << java_enum->since() << "." << Qt::endl;
+        commentStream << "@since This enum was introduced in Qt " << java_enum->since() << "." << '\n';
     }
     if (java_enum->isDeclDeprecated()) {
         if(!java_enum->deprecatedComment().isEmpty()){
             if(!comment.isEmpty())
-                commentStream << Qt::endl;
+                commentStream << '\n';
             commentStream << "@deprecated " << encodeHtml(java_enum->deprecatedComment())
-                          << Qt::endl;
+                          << '\n';
         }
     }
 
@@ -1964,18 +1968,18 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
         // Write out the QFlags if present...
         FlagsTypeEntry *flags_entry = java_enum->typeEntry()->flags();
         if (flags_entry) {
-            commentStream << Qt::endl << "@see " << flags_entry->targetLangName()<< Qt::endl;
+            commentStream << '\n' << "@see " << flags_entry->targetLangName()<< '\n';
         }
     }
 
     comment = comment.trimmed();
     if(!comment.isEmpty()){
-        s << INDENT << "/**" << Qt::endl;
+        s << INDENT << "/**" << '\n';
         commentStream.seek(0);
         while(!commentStream.atEnd()){
-            s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+            s << INDENT << " * " << commentStream.readLine() << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
+        s << INDENT << " */" << '\n';
     }
 
     uint size = java_enum->typeEntry()->size();
@@ -2019,13 +2023,13 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
     // Check if enums in QObjects are declared in the meta object. If not
     if ((java_enum->enclosingClass()->isQObject() || java_enum->enclosingClass()->isQtNamespace())
             && !java_enum->isMetaEnum()) {
-        s << INDENT << "@QtUnlistedEnum" << Qt::endl;
+        s << INDENT << "@QtUnlistedEnum" << '\n';
     }
     if (entry->isExtensible()) {
-        s << INDENT << "@QtExtensibleEnum" << Qt::endl;
+        s << INDENT << "@QtExtensibleEnum" << '\n';
     }
     if (java_enum->isDeclDeprecated()) {
-        s << INDENT << "@Deprecated" << Qt::endl;
+        s << INDENT << "@Deprecated" << '\n';
     }
     QStringList rejected;
     for (int i = 0; i < values.size(); ++i) {
@@ -2035,7 +2039,7 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
         }
     }
     if(!rejected.isEmpty()){
-        s << INDENT << "@QtRejectedEntries({" << rejected.join(", ") << "})" << Qt::endl;
+        s << INDENT << "@QtRejectedEntries({" << rejected.join(", ") << "})" << '\n';
     }
 
     bool force_friendly = false;
@@ -2100,7 +2104,7 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
     if (!java_enum->typeEntry()->implements().isEmpty()) {
         s << ", " << java_enum->typeEntry()->implements();
     }
-    s << " {" << Qt::endl;
+    s << " {" << '\n';
 
     {
         INDENTATION(INDENT);
@@ -2140,10 +2144,10 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
                     commentStream << "<code>" << (QStringList(enumScope) << enum_value->name()).join(QStringLiteral(u"::<wbr/>")) << "</code>";
                     if(!java_enum->href().isEmpty())
                         commentStream << "</a>";
-                    commentStream << "</p>" << Qt::endl
-                                  << "@deprecated " << encodeHtml(enum_value->deprecatedComment()) << Qt::endl;
+                    commentStream << "</p>" << '\n'
+                                  << "@deprecated " << encodeHtml(enum_value->deprecatedComment()) << '\n';
                 }
-                s << INDENT << "@Deprecated" << Qt::endl;
+                s << INDENT << "@Deprecated" << '\n';
             }
             if(!hasComment){
                 commentStream << "<p>Representing ";
@@ -2156,12 +2160,12 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             }
             comment = comment.trimmed();
             if(!comment.isEmpty()){
-                s << INDENT << "/**" << Qt::endl;
+                s << INDENT << "/**" << '\n';
                 commentStream.seek(0);
                 while(!commentStream.atEnd()){
-                    s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+                    s << INDENT << " * " << commentStream.readLine() << '\n';
                 }
-                s << INDENT << " */" << Qt::endl;
+                s << INDENT << " */" << '\n';
             }
             s << INDENT << renamedEnumValues.value(enum_value->name(), enum_value->name()) << "(";
             if(enum_value->value().userType()==QMetaType::QString){
@@ -2188,7 +2192,7 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             s << ")";
 
             if (i != values.size() - 1) {
-                s << "," << Qt::endl;
+                s << "," << '\n';
             }
         }
 
@@ -2198,63 +2202,63 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             printExtraCode(linesPos2, s);
         }
 
-        s << adds.trimmed() << ";" << Qt::endl << Qt::endl;
-        s << INDENT << "static {" << Qt::endl
-          << INDENT << "    QtJambi_LibraryUtilities.initialize();" << Qt::endl
-          << INDENT << "}" << Qt::endl;
+        s << adds.trimmed() << ";" << '\n' << '\n';
+        s << INDENT << "static {" << '\n'
+          << INDENT << "    " << libraryInitialization(java_enum->targetTypeSystem()) << '\n'
+          << INDENT << "}" << '\n';
 
         printExtraCode(linesBegin, s, true);
 
-        s << Qt::endl
-          << INDENT << "private " << java_enum->name() << "(" << type << " value) {" << Qt::endl
-          << INDENT << "    this.value = value;" << Qt::endl
-          << INDENT << "}" << Qt::endl << Qt::endl
-          << INDENT << "/**" << Qt::endl
-          << INDENT << " * {@inheritDoc}" << Qt::endl
-          << INDENT << " */" << Qt::endl
-          << INDENT << "@Override" << Qt::endl
-          << INDENT << "public " << type << " value() {" << Qt::endl
-          << INDENT << "    return value;" << Qt::endl
-          << INDENT << "}" << Qt::endl << Qt::endl;
+        s << '\n'
+          << INDENT << "private " << java_enum->name() << "(" << type << " value) {" << '\n'
+          << INDENT << "    this.value = value;" << '\n'
+          << INDENT << "}" << '\n' << '\n'
+          << INDENT << "/**" << '\n'
+          << INDENT << " * {@inheritDoc}" << '\n'
+          << INDENT << " */" << '\n'
+          << INDENT << "@Override" << '\n'
+          << INDENT << "public " << type << " value() {" << '\n'
+          << INDENT << "    return value;" << '\n'
+          << INDENT << "}" << '\n' << '\n';
 
         // Write out the create flags function if its a QFlags enum
         if (entry->flags()) {
             FlagsTypeEntry *flags_entry = entry->flags();
-            s << INDENT << "/**" << Qt::endl
-              << INDENT << " * Create a " << flags_entry->targetLangName() << " of the enum entry." << Qt::endl
-              << INDENT << " * @return " << flags_entry->targetLangName() << "" << Qt::endl
-              << INDENT << " */" << Qt::endl
-              << INDENT << "@Override" << Qt::endl
-              << INDENT << "public @NonNull " << flags_entry->targetLangName() << " asFlags() {" << Qt::endl
-              << INDENT << "    return new " << flags_entry->targetLangName() << "(value);" << Qt::endl
-              << INDENT << "}" << Qt::endl << Qt::endl
-              << INDENT << "/**" << Qt::endl
-              << INDENT << " * Combines this entry with other enum entry." << Qt::endl
-              << INDENT << " * @param e enum entry" << Qt::endl
-              << INDENT << " * @return new flag" << Qt::endl
-              << INDENT << " */" << Qt::endl
+            s << INDENT << "/**" << '\n'
+              << INDENT << " * Create a " << flags_entry->targetLangName() << " of the enum entry." << '\n'
+              << INDENT << " * @return " << flags_entry->targetLangName() << "" << '\n'
+              << INDENT << " */" << '\n'
+              << INDENT << "@Override" << '\n'
+              << INDENT << "public @NonNull " << flags_entry->targetLangName() << " asFlags() {" << '\n'
+              << INDENT << "    return new " << flags_entry->targetLangName() << "(value);" << '\n'
+              << INDENT << "}" << '\n' << '\n'
+              << INDENT << "/**" << '\n'
+              << INDENT << " * Combines this entry with other enum entry." << '\n'
+              << INDENT << " * @param e enum entry" << '\n'
+              << INDENT << " * @return new flag" << '\n'
+              << INDENT << " */" << '\n'
               << INDENT << "public @NonNull " << flags_entry->targetLangName() << " combined(@NonNull "
-              << entry->targetLangName().replace("$",".") << " e) {" << Qt::endl
-              << INDENT << "    return asFlags().setFlag(e, true);" << Qt::endl
-              << INDENT << "}" << Qt::endl << Qt::endl
-              << INDENT << "/**" << Qt::endl
-              << INDENT << " * Excludes other enum entry from a flag of this entry." << Qt::endl
-              << INDENT << " * @param e enum entry" << Qt::endl
-              << INDENT << " * @return new flag" << Qt::endl
-              << INDENT << " */" << Qt::endl
+              << entry->targetLangName().replace("$",".") << " e) {" << '\n'
+              << INDENT << "    return asFlags().setFlag(e, true);" << '\n'
+              << INDENT << "}" << '\n' << '\n'
+              << INDENT << "/**" << '\n'
+              << INDENT << " * Excludes other enum entry from a flag of this entry." << '\n'
+              << INDENT << " * @param e enum entry" << '\n'
+              << INDENT << " * @return new flag" << '\n'
+              << INDENT << " */" << '\n'
               << INDENT << "public @NonNull " << flags_entry->targetLangName() << " cleared(@NonNull "
-              << entry->targetLangName().replace("$",".") << " e) {" << Qt::endl
-              << INDENT << "    return asFlags().setFlag(e, false);" << Qt::endl
-              << INDENT << "}" << Qt::endl << Qt::endl
-              << INDENT << "/**" << Qt::endl
-              << INDENT << " * Creates a new {@link " << flags_entry->targetLangName() << "} from the entries."  << Qt::endl
-              << INDENT << " * @param values entries"  << Qt::endl
-              << INDENT << " * @return new flag"  << Qt::endl
-              << INDENT << " */" << Qt::endl
+              << entry->targetLangName().replace("$",".") << " e) {" << '\n'
+              << INDENT << "    return asFlags().setFlag(e, false);" << '\n'
+              << INDENT << "}" << '\n' << '\n'
+              << INDENT << "/**" << '\n'
+              << INDENT << " * Creates a new {@link " << flags_entry->targetLangName() << "} from the entries."  << '\n'
+              << INDENT << " * @param values entries"  << '\n'
+              << INDENT << " * @return new flag"  << '\n'
+              << INDENT << " */" << '\n'
               << INDENT << "public static @NonNull " << flags_entry->targetLangName() << " flags(@Nullable "
-              << entry->targetLangName().replace("$",".") << " @NonNull... values) {" << Qt::endl
-              << INDENT << "    return new " << flags_entry->targetLangName() << "(values);" << Qt::endl
-              << INDENT << "}" << Qt::endl << Qt::endl;
+              << entry->targetLangName().replace("$",".") << " @NonNull... values) {" << '\n'
+              << INDENT << "    return new " << flags_entry->targetLangName() << "(values);" << '\n'
+              << INDENT << "}" << '\n' << '\n';
         }
 
 
@@ -2280,15 +2284,15 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             }
         }
 
-        s << INDENT << "/**" << Qt::endl;
-        s << INDENT << " * Returns the corresponding enum entry for the given value." << Qt::endl;
-        s << INDENT << " * @param value" << Qt::endl;
-        s << INDENT << " * @return enum entry" << Qt::endl;
+        s << INDENT << "/**" << '\n';
+        s << INDENT << " * Returns the corresponding enum entry for the given value." << '\n';
+        s << INDENT << " * @param value" << '\n';
+        s << INDENT << " * @return enum entry" << '\n';
         if (entry->isExtensible()) {
-            s << INDENT << " * @throws QNoSuchEnumValueException if value not existent in the enum" << Qt::endl;
+            s << INDENT << " * @throws QNoSuchEnumValueException if value not existent in the enum" << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
-        s << INDENT << "public static @NonNull " << java_enum->name() << " resolve(" << type << " value) {" << Qt::endl;
+        s << INDENT << " */" << '\n';
+        s << INDENT << "public static @NonNull " << java_enum->name() << " resolve(" << type << " value) {" << '\n';
         {
             INDENTATION(INDENT);
             if(size==64 || hasStringValue){
@@ -2301,7 +2305,7 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
                     }
                     s << "if(value==";
                     if(e->value().userType()==QMetaType::QString){
-                        s << e->name() << ".value){" << Qt::endl;
+                        s << e->name() << ".value){" << '\n';
                     }else{
                         switch(size){
                         case 8:
@@ -2320,17 +2324,17 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
                             s << e->value().value<qint32>();
                             break;
                         }
-                        s << "){" << Qt::endl;
+                        s << "){" << '\n';
                     }
-                    s << INDENT << "    return " << renamedEnumValues.value(e->name(), e->name()) << ";" << Qt::endl;
+                    s << INDENT << "    return " << renamedEnumValues.value(e->name(), e->name()) << ";" << '\n';
                 }
                 if(switchValues.size()>0){
-                    s << INDENT << "} else {" << Qt::endl << INDENT << "    ";
+                    s << INDENT << "} else {" << '\n' << INDENT << "    ";
                 }else{
-                    s << INDENT << "{" << Qt::endl << INDENT << "    ";
+                    s << INDENT << "{" << '\n' << INDENT << "    ";
                 }
             }else{
-                s << INDENT << "switch (value) {" << Qt::endl;
+                s << INDENT << "switch (value) {" << '\n';
 
                 QSet<qint32> usedCases;
                 for (int i = 0; i < switchValues.size(); ++i) {
@@ -2353,36 +2357,36 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
                             s << e->value().value<qint32>();
                             break;
                         }
-                        s << ": return " << renamedEnumValues.value(e->name(), e->name()) << ";" << Qt::endl;
+                        s << ": return " << renamedEnumValues.value(e->name(), e->name()) << ";" << '\n';
                     }
                 }
                 s << INDENT << "default: ";
             }
             if (entry->isExtensible()) {
-                s << "return QtJambi_LibraryUtilities.internal.resolveEnum(" << java_enum->name() << ".class, value, null);" << Qt::endl;
+                s << "return QtJambi_LibraryUtilities.internal.resolveEnum(" << java_enum->name() << ".class, value, null);" << '\n';
             } else {
-                s << "throw new QNoSuchEnumValueException(value);" << Qt::endl;
+                s << "throw new QNoSuchEnumValueException(value);" << '\n';
             }
-            s << INDENT << "}" << Qt::endl;
+            s << INDENT << "}" << '\n';
         }
-        s << INDENT << "}" << Qt::endl << Qt::endl;
+        s << INDENT << "}" << '\n' << '\n';
         if (entry->isExtensible()) {
-            s << INDENT << "/**" << Qt::endl
-              << INDENT << " * Returns the corresponding enum entry for the given value and name." << Qt::endl
-              << INDENT << " * @param value" << Qt::endl
-              << INDENT << " * @param name" << Qt::endl
-              << INDENT << " * @return enum entry" << Qt::endl
-              << INDENT << " * @throws QNoSuchEnumValueException if value not existent in the enum or name does not match." << Qt::endl
-              << INDENT << " */" << Qt::endl
-              << INDENT << "public static @NonNull " << java_enum->name() << " resolve(" << type << " value, @Nullable String name) {" << Qt::endl;
+            s << INDENT << "/**" << '\n'
+              << INDENT << " * Returns the corresponding enum entry for the given value and name." << '\n'
+              << INDENT << " * @param value" << '\n'
+              << INDENT << " * @param name" << '\n'
+              << INDENT << " * @return enum entry" << '\n'
+              << INDENT << " * @throws QNoSuchEnumValueException if value not existent in the enum or name does not match." << '\n'
+              << INDENT << " */" << '\n'
+              << INDENT << "public static @NonNull " << java_enum->name() << " resolve(" << type << " value, @Nullable String name) {" << '\n';
             {
                 INDENTATION(INDENT);
-                s << INDENT << "if(name==null || name.isEmpty())" << Qt::endl
-                  << INDENT << "    return resolve(value);" << Qt::endl
-                  << INDENT << "else" << Qt::endl
-                  << INDENT << "    return QtJambi_LibraryUtilities.internal.resolveEnum(" << java_enum->name() << ".class, value, name);" << Qt::endl;
+                s << INDENT << "if(name==null || name.isEmpty())" << '\n'
+                  << INDENT << "    return resolve(value);" << '\n'
+                  << INDENT << "else" << '\n'
+                  << INDENT << "    return QtJambi_LibraryUtilities.internal.resolveEnum(" << java_enum->name() << ".class, value, name);" << '\n';
             }
-            s << INDENT << "}" << Qt::endl;
+            s << INDENT << "}" << '\n';
         }
 
         bool wendl = false;
@@ -2391,7 +2395,7 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             if (java_enum->typeEntry()->isEnumValueRemoveRejected(enum_value->name()))
                 continue;
             if(enum_value->value().userType()==QMetaType::QString){
-                s << Qt::endl
+                s << '\n'
                   << INDENT << "private static native ";
                 switch(size){
                 case 8:
@@ -2412,12 +2416,12 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             }
         }
         if(wendl)
-            s << Qt::endl;
-        s << Qt::endl << INDENT << "private final " << type << " value;" << Qt::endl;
+            s << '\n';
+        s << '\n' << INDENT << "private final " << type << " value;" << '\n';
         printExtraCode(linesEnd, s, true);
     }
-    s << INDENT << "}" << Qt::endl
-      << INDENT << Qt::endl;
+    s << INDENT << "}" << '\n'
+      << INDENT << '\n';
 
     if(!java_enum->enclosingClass() || !java_enum->enclosingClass()->isFake()){
         // Write out the QFlags if present...
@@ -2428,9 +2432,9 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
             const char* valueType = is64 ? "long" : "int";
             const char* valueBoxedType = is64 ? "Long" : "Integer";
             const char* javaType = is64 ? "QLongFlags" : "QFlags";
-            s << INDENT << "/**" << Qt::endl
-              << INDENT << " * {@link " << javaType << "} type for enum {@link " << java_enum->name().replace("$",".") << "}" << Qt::endl
-              << INDENT << " */" << Qt::endl
+            s << INDENT << "/**" << '\n'
+              << INDENT << " * {@link " << javaType << "} type for enum {@link " << java_enum->name().replace("$",".") << "}" << '\n'
+              << INDENT << " */" << '\n'
               << INDENT;
             if(!force_friendly){
                 if(java_enum->isProtected() && (java_enum->enclosingClass() && !java_enum->enclosingClass()->typeEntry()->designatedInterface()) && !java_enum->enclosingClass()->typeEntry()->isInterface()){
@@ -2439,107 +2443,107 @@ void JavaGenerator::writeEnum(QTextStream &s, const MetaEnum *java_enum) {
                     s << "public ";
                 }
             }
-            s << "static final class " << flagsName << " extends " << javaType << "<" << java_enum->name().replace("$",".") << "> implements Comparable<" << flagsName << "> {" << Qt::endl;
+            s << "static final class " << flagsName << " extends " << javaType << "<" << java_enum->name().replace("$",".") << "> implements Comparable<" << flagsName << "> {" << '\n';
             {
                 INDENTATION(INDENT);
                 printExtraCode(linesPos1, s, true);
-                s << INDENT << "static {" << Qt::endl
-                  << INDENT << "    QtJambi_LibraryUtilities.initialize();" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Creates a new " << flagsName << "." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public " << flagsName << "(){" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Creates a new " << flagsName << " where the flags in <code>args</code> are set." << Qt::endl
-                  << INDENT << " * @param args enum entries" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public " << flagsName << "(@Nullable " << java_enum->name().replace("$",".") << " @NonNull... args){" << Qt::endl
-                  << INDENT << "    super(args);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Creates a new " << flagsName << " with given <code>value</code>." << Qt::endl
-                  << INDENT << " * @param value" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public " << flagsName << "(" << valueType << " value) {" << Qt::endl
-                  << INDENT << "    super(value);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Combines this flags with enum entry." << Qt::endl
-                  << INDENT << " * @param e enum entry" << Qt::endl
-                  << INDENT << " * @return new " << flagsName << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public final @NonNull " << flagsName << " combined(@StrictNonNull " << java_enum->name().replace("$",".") << " e){" << Qt::endl
-                  << INDENT << "    return new " << flagsName << "(value() | e.value());" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Sets the flag <code>e</code>" << Qt::endl
-                  << INDENT << " * @param e enum entry" << Qt::endl
-                  << INDENT << " * @return this" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << java_enum->name().replace("$",".") << " e){" << Qt::endl
-                  << INDENT << "    return setFlag(e, true);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Sets or clears the flag <code>flag</code>" << Qt::endl
-                  << INDENT << " * @param e enum entry" << Qt::endl
-                  << INDENT << " * @param on set (true) or clear (false)" << Qt::endl
-                  << INDENT << " * @return this" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << java_enum->name().replace("$",".") << " e, boolean on){" << Qt::endl
-                  << INDENT << "    if (on) {" << Qt::endl
-                  << INDENT << "    	setValue(value() | e.value());" << Qt::endl
-                  << INDENT << "    }else {" << Qt::endl
-                  << INDENT << "    	setValue(value() & ~e.value());" << Qt::endl
-                  << INDENT << "    }" << Qt::endl
-                  << INDENT << "    return this;" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Returns an array of flag objects represented by this " << flagsName << "." << Qt::endl
-                  << INDENT << " * @return array of enum entries" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public final @NonNull " << java_enum->name().replace("$",".") << " @NonNull[] flags(){" << Qt::endl
-                  << INDENT << "    return super.flags(" << java_enum->name().replace("$",".") << ".values());" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * {@inheritDoc}" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public final @NonNull " << flagsName << " clone(){" << Qt::endl
-                  << INDENT << "        return new " << flagsName << "(value());" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * {@inheritDoc}" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public final int compareTo(@StrictNonNull " << flagsName << " other){" << Qt::endl
-                  << INDENT << "    return " << valueBoxedType << ".compare(value(), other.value());" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "static {" << '\n'
+                  << INDENT << "    " << libraryInitialization(java_enum->targetTypeSystem()) << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Creates a new " << flagsName << "." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public " << flagsName << "(){" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Creates a new " << flagsName << " where the flags in <code>args</code> are set." << '\n'
+                  << INDENT << " * @param args enum entries" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public " << flagsName << "(@Nullable " << java_enum->name().replace("$",".") << " @NonNull... args){" << '\n'
+                  << INDENT << "    super(args);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Creates a new " << flagsName << " with given <code>value</code>." << '\n'
+                  << INDENT << " * @param value" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public " << flagsName << "(" << valueType << " value) {" << '\n'
+                  << INDENT << "    super(value);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Combines this flags with enum entry." << '\n'
+                  << INDENT << " * @param e enum entry" << '\n'
+                  << INDENT << " * @return new " << flagsName << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public final @NonNull " << flagsName << " combined(@StrictNonNull " << java_enum->name().replace("$",".") << " e){" << '\n'
+                  << INDENT << "    return new " << flagsName << "(value() | e.value());" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Sets the flag <code>e</code>" << '\n'
+                  << INDENT << " * @param e enum entry" << '\n'
+                  << INDENT << " * @return this" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << java_enum->name().replace("$",".") << " e){" << '\n'
+                  << INDENT << "    return setFlag(e, true);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Sets or clears the flag <code>flag</code>" << '\n'
+                  << INDENT << " * @param e enum entry" << '\n'
+                  << INDENT << " * @param on set (true) or clear (false)" << '\n'
+                  << INDENT << " * @return this" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << java_enum->name().replace("$",".") << " e, boolean on){" << '\n'
+                  << INDENT << "    if (on) {" << '\n'
+                  << INDENT << "    	setValue(value() | e.value());" << '\n'
+                  << INDENT << "    }else {" << '\n'
+                  << INDENT << "    	setValue(value() & ~e.value());" << '\n'
+                  << INDENT << "    }" << '\n'
+                  << INDENT << "    return this;" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Returns an array of flag objects represented by this " << flagsName << "." << '\n'
+                  << INDENT << " * @return array of enum entries" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public final @NonNull " << java_enum->name().replace("$",".") << " @NonNull[] flags(){" << '\n'
+                  << INDENT << "    return super.flags(" << java_enum->name().replace("$",".") << ".values());" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * {@inheritDoc}" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public final @NonNull " << flagsName << " clone(){" << '\n'
+                  << INDENT << "        return new " << flagsName << "(value());" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * {@inheritDoc}" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public final int compareTo(@StrictNonNull " << flagsName << " other){" << '\n'
+                  << INDENT << "    return " << valueBoxedType << ".compare(value(), other.value());" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
                 if(!is64){
-                    s << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Returns the value of this QFlags." << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public final " << valueType << " value(){" << Qt::endl
-                      << INDENT << "    return super.toInt();" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Sets the value of this QFlags." << Qt::endl
-                      << INDENT << " * @param value new value" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public final void setValue(" << valueType << " value){" << Qt::endl
-                      << INDENT << "    super.setValue(value);" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl;
+                    s << INDENT << "/**" << '\n'
+                      << INDENT << " * Returns the value of this QFlags." << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public final " << valueType << " value(){" << '\n'
+                      << INDENT << "    return super.toInt();" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Sets the value of this QFlags." << '\n'
+                      << INDENT << " * @param value new value" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public final void setValue(" << valueType << " value){" << '\n'
+                      << INDENT << "    super.setValue(value);" << '\n'
+                      << INDENT << "}" << '\n' << '\n';
                 }
                 printExtraCode(linesPos4, s, true);
                 printExtraCode(linesPos5, s, true);
             }
-            s << INDENT << "}" << Qt::endl
-              << INDENT << Qt::endl;
+            s << INDENT << "}" << '\n'
+              << INDENT << '\n';
         }
     }
 }
@@ -2724,19 +2728,19 @@ void JavaGenerator::writePrivateNativeFunction(QTextStream &s, const MetaFunctio
     if(!throws.isEmpty()){
         s << " throws " << throws << " ";
     }
-    s << ";" << Qt::endl
-      << INDENT << Qt::endl;
+    s << ";" << '\n'
+      << INDENT << '\n';
 }
 
 void JavaGenerator::writeFunctionCallForOwnership(QTextStream &s, const MetaFunction *, TS::Ownership owner, const QString& variable) {
     if (owner == TS::CppOwnership) {
-        s << INDENT<< "QtJambi_LibraryUtilities.internal.setCppOwnership(" << variable << ");" << Qt::endl;
+        s << INDENT<< "QtJambi_LibraryUtilities.internal.setCppOwnership(" << variable << ");" << '\n';
     } else if (owner == TS::TargetLangOwnership) {
-        s << INDENT<< "QtJambi_LibraryUtilities.internal.setJavaOwnership(" << variable << ");" << Qt::endl;
+        s << INDENT<< "QtJambi_LibraryUtilities.internal.setJavaOwnership(" << variable << ");" << '\n';
     } else if (owner == TS::DefaultOwnership) {
-        s << INDENT<< "QtJambi_LibraryUtilities.internal.setDefaultOwnership(" << variable << ");" << Qt::endl;
+        s << INDENT<< "QtJambi_LibraryUtilities.internal.setDefaultOwnership(" << variable << ");" << '\n';
     } else if (owner == TS::Invalidate) {
-        s << INDENT<< "QtJambi_LibraryUtilities.internal.invalidateObject(" << variable << ");" << Qt::endl;
+        s << INDENT<< "QtJambi_LibraryUtilities.internal.invalidateObject(" << variable << ");" << '\n';
     }
 }
 
@@ -2745,7 +2749,7 @@ void JavaGenerator::writeOwnershipForContainer(QTextStream &s, const MetaFunctio
 
     if(owner!=TS::IgnoreOwnership && owner!=TS::InvalidOwnership){
         s << INDENT << "for (" << type->instantiations().at(0)->fullName() << " i : "
-          << arg_name << ")" << Qt::endl
+          << arg_name << ")" << '\n'
           << "    ";
         writeFunctionCallForOwnership(s, java_function, owner, "i");
     }
@@ -2840,6 +2844,9 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
         {
             QTextStream s(&lines);
             QTextStream s2(&setArgumentOwnership);
+            // the native binding is located in the library of a sub type system (NativeLibrary)
+            if(!java_function->nativeTypeSystem().isEmpty())
+                s << INDENT << libraryInitialization(java_function->nativeTypeSystem()) << '\n';
             writeInjectedCode(s, java_function, CodeSnip::Beginning);
 
             for (int i = 0; i < arguments.count(); ++i) {
@@ -2849,7 +2856,7 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                 if (java_function->argumentRemoved(arg->argumentIndex() + 1)==ArgumentRemove_No && !arg->type()->typeEntry()->isJNIEnv()) {
                     bool nonNull = false;
                     if (arg->isNullPointerDisabled(java_function)){
-                        s << INDENT << "java.util.Objects.requireNonNull(" << arg->modifiedArgumentName() << ", \"Argument '" << arg->modifiedArgumentName() << "': null not expected.\");" << Qt::endl;
+                        s << INDENT << "java.util.Objects.requireNonNull(" << arg->modifiedArgumentName() << ", \"Argument '" << arg->modifiedArgumentName() << "': null not expected.\");" << '\n';
                         nonNull = true;
                     }
 
@@ -2869,37 +2876,37 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                                 if(!ownershipRule.condition.isEmpty()){
                                     s2 << ownershipRule.condition.replace("%arg", arg->modifiedArgumentName());
                                 }
-                                s2 << ") {" << Qt::endl;
+                                s2 << ") {" << '\n';
                                 {
                                     INDENTATION(INDENT);
                                     writeOwnershipForContainer(s2, java_function, ownershipRule.ownership, arg->type(), arg->modifiedArgumentName());
                                 }
-                                s2 << INDENT << "}" << Qt::endl;
+                                s2 << INDENT << "}" << '\n';
                             }
                         }else{
                             if(ownershipRule.condition.isEmpty()){
                                 writeFunctionCallForOwnership(s2, java_function, ownershipRule.ownership, arg->modifiedArgumentName());
                             }else{
-                                s2 << INDENT << "if (" << ownershipRule.condition.replace("%arg", arg->modifiedArgumentName()) << ") {" << Qt::endl;
+                                s2 << INDENT << "if (" << ownershipRule.condition.replace("%arg", arg->modifiedArgumentName()) << ") {" << '\n';
                                 {
                                     INDENTATION(INDENT);
                                     writeFunctionCallForOwnership(s2, java_function, ownershipRule.ownership, arg->modifiedArgumentName());
                                 }
-                                s2 << INDENT << "}" << Qt::endl;
+                                s2 << INDENT << "}" << '\n';
                             }
                         }
                     }
 
                     if (type->isArray() && type->arrayElementCounts().size()>0) {
                         if(java_function->typeReplaced(arg->argumentIndex() + 1).isEmpty()){
-                            s << INDENT << "java.util.Objects.requireNonNull(" << arg->modifiedArgumentName() << ", \"Argument '" << arg->modifiedArgumentName() << "': null not expected.\");" << Qt::endl;
+                            s << INDENT << "java.util.Objects.requireNonNull(" << arg->modifiedArgumentName() << ", \"Argument '" << arg->modifiedArgumentName() << "': null not expected.\");" << '\n';
                             nonNull = true;
                         }
                     }
 
                     if (type->isContainer() && static_cast<const ContainerTypeEntry *>(type->typeEntry())->type()==ContainerTypeEntry::std_array) {
                         if(java_function->typeReplaced(arg->argumentIndex() + 1).isEmpty()){
-                            s << INDENT << "java.util.Objects.requireNonNull(" << arg->modifiedArgumentName() << ", \"Argument '" << arg->modifiedArgumentName() << "': null not expected.\");" << Qt::endl;
+                            s << INDENT << "java.util.Objects.requireNonNull(" << arg->modifiedArgumentName() << ", \"Argument '" << arg->modifiedArgumentName() << "': null not expected.\");" << '\n';
                             nonNull = true;
                         }
                     }
@@ -2908,14 +2915,14 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                         const EnumTypeEntry *et = static_cast<const EnumTypeEntry *>(type->typeEntry());
                         if (et->forceInteger()) {
                             if (!et->lowerBound().isEmpty()) {
-                                s << INDENT << "if (" << arg->modifiedArgumentName() << " < " << et->lowerBound() << ")" << Qt::endl
+                                s << INDENT << "if (" << arg->modifiedArgumentName() << " < " << et->lowerBound() << ")" << '\n'
                                   << INDENT << "    throw new IllegalArgumentException(\"Argument " << arg->modifiedArgumentName()
-                                  << " is less than lowerbound " << et->lowerBound() << "\");" << Qt::endl;
+                                  << " is less than lowerbound " << et->lowerBound() << "\");" << '\n';
                             }
                             if (!et->upperBound().isEmpty()) {
-                                s << INDENT << "if (" << arg->modifiedArgumentName() << " > " << et->upperBound() << ")" << Qt::endl
+                                s << INDENT << "if (" << arg->modifiedArgumentName() << " > " << et->upperBound() << ")" << '\n'
                                   << INDENT << "    throw new IllegalArgumentException(\"Argument " << arg->modifiedArgumentName()
-                                  << " is greated than upperbound " << et->upperBound() << "\");" << Qt::endl;
+                                  << " is greated than upperbound " << et->upperBound() << "\");" << '\n';
                             }
                         }
                     }
@@ -2929,8 +2936,8 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                                 if(!nonNull){
                                     s << arg->modifiedArgumentName() << "!=null && ";
                                 }
-                                s << arg->modifiedArgumentName() << ".capacity() != " << minArrayLength << ")" << Qt::endl;
-                                s << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': buffer of capacity " << minArrayLength << " expected.\");" << Qt::endl;
+                                s << arg->modifiedArgumentName() << ".capacity() != " << minArrayLength << ")" << '\n';
+                                s << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': buffer of capacity " << minArrayLength << " expected.\");" << '\n';
                             }else if(maxArrayLength>minArrayLength){
                                 s << INDENT << "if(";
                                 if(!nonNull){
@@ -2940,15 +2947,15 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                                 if(!nonNull){
                                     s << ")";
                                 }
-                                s << ")" << Qt::endl
-                                  << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': buffer of capacity between " << minArrayLength << " and " << maxArrayLength << " expected.\");" << Qt::endl;
+                                s << ")" << '\n'
+                                  << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': buffer of capacity between " << minArrayLength << " and " << maxArrayLength << " expected.\");" << '\n';
                             }else{
                                 s << INDENT << "if(";
                                 if(!nonNull){
                                     s << arg->modifiedArgumentName() << "!=null && ";
                                 }
-                                s << arg->modifiedArgumentName() << ".capacity() < " << minArrayLength << ")" << Qt::endl;
-                                s << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': buffer minimum of capacity " << minArrayLength << " expected.\");" << Qt::endl;
+                                s << arg->modifiedArgumentName() << ".capacity() < " << minArrayLength << ")" << '\n';
+                                s << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': buffer minimum of capacity " << minArrayLength << " expected.\");" << '\n';
                             }
                         }
                     }else if(java_function->useArgumentAsArray(arg->argumentIndex()+1)){
@@ -2960,8 +2967,8 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                                 if(!nonNull){
                                     s << arg->modifiedArgumentName() << "!=null && ";
                                 }
-                                s << arg->modifiedArgumentName() << ".length != " << minArrayLength << ")" << Qt::endl;
-                                s << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': array of length " << minArrayLength << " expected.\");" << Qt::endl;
+                                s << arg->modifiedArgumentName() << ".length != " << minArrayLength << ")" << '\n';
+                                s << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': array of length " << minArrayLength << " expected.\");" << '\n';
                             }else if(maxArrayLength>minArrayLength){
                                 s << INDENT << "if(";
                                 if(!nonNull){
@@ -2971,17 +2978,17 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                                 if(!nonNull){
                                     s << ")";
                                 }
-                                s << ")" << Qt::endl
-                                  << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': array of length between " << minArrayLength << " and " << maxArrayLength << " expected.\");" << Qt::endl;
+                                s << ")" << '\n'
+                                  << INDENT << "    throw new IllegalArgumentException(\"Argument '" << arg->modifiedArgumentName() << "': array of length between " << minArrayLength << " and " << maxArrayLength << " expected.\");" << '\n';
                             }else{
                                 s << INDENT << "if(";
                                 if(!nonNull){
                                     s << arg->modifiedArgumentName() << "!=null && ";
                                 }
-                                s << arg->modifiedArgumentName() << ".length < " << minArrayLength << ")" << Qt::endl
+                                s << arg->modifiedArgumentName() << ".length < " << minArrayLength << ")" << '\n'
                                   << INDENT << "    throw new IllegalArgumentException(\"Argument '"
                                   << arg->modifiedArgumentName() << "': Wrong number of elements in array. Found: \" + "
-                                  << arg->modifiedArgumentName() << ".length + \", expected: " << minArrayLength << "\");" << Qt::endl;
+                                  << arg->modifiedArgumentName() << ".length + \", expected: " << minArrayLength << "\");" << '\n';
                             }
                         }
                         if(java_function->insertUtilArgument(arg->argumentIndex() + 1)){
@@ -3049,7 +3056,7 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                     }else if (type->hasNativeId() || java_function->useArgumentAsSlotContext(argument->argumentIndex()+1)) {
                         if(!availableNativeIDs.contains(argument)){
                             QString idVar = QStringLiteral(u"__%1__NativeIdInfo").arg(argument->modifiedArgumentName());
-                            s << INDENT << "InternalAccess.NativeIdInfo " << idVar << " = QtJambi_LibraryUtilities.internal.checkedNativeIdInfo(" << argument->modifiedArgumentName() << ");" << Qt::endl;
+                            s << INDENT << "InternalAccess.NativeIdInfo " << idVar << " = QtJambi_LibraryUtilities.internal.checkedNativeIdInfo(" << argument->modifiedArgumentName() << ");" << '\n';
                             availableNativeIDs[argument] = idVar;
                         }
                     }
@@ -3068,7 +3075,7 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
                                 }else if (type->hasNativeId() || java_function->useArgumentAsSlotContext(argument->argumentIndex()+1)) {
                                     if(!availableNativeIDs.contains(argument)){
                                         QString idVar = QStringLiteral(u"__%1__NativeIdInfo").arg(argument->modifiedArgumentName());
-                                        s << INDENT << "InternalAccess.NativeIdInfo " << idVar << " = QtJambi_LibraryUtilities.internal.checkedNativeIdInfo(" << argument->modifiedArgumentName() << ");" << Qt::endl;
+                                        s << INDENT << "InternalAccess.NativeIdInfo " << idVar << " = QtJambi_LibraryUtilities.internal.checkedNativeIdInfo(" << argument->modifiedArgumentName() << ");" << '\n';
                                         availableNativeIDs[argument] = idVar;
                                     }
                                 }
@@ -3226,7 +3233,7 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
         if (return_type && new_return_type.isEmpty() && (return_type->isTargetLangEnum() || return_type->isTargetLangFlags()))
             s << ")";
 
-        s << ";" << Qt::endl;
+        s << ";" << '\n';
 
         if (thisOwnership != TS::InvalidOwnership && thisOwnership != TS::IgnoreOwnership){
             writeFunctionCallForOwnership(s, java_function, thisOwnership, "this");
@@ -3261,20 +3268,20 @@ void JavaGenerator::writeJavaCallThroughContents(QTextStream &s, const MetaFunct
         if (needs_return_variable) {
             if (returnValueOwnership != TS::InvalidOwnership && returnValueOwnership != TS::IgnoreOwnership) {
                 if (return_type->isContainer()){
-                    s << INDENT << "if (__qt_return_value != null) {" << Qt::endl;
+                    s << INDENT << "if (__qt_return_value != null) {" << '\n';
                     writeOwnershipForContainer(s, java_function, returnValueOwnership, return_type, "__qt_return_value");
-                    s << INDENT << "}" << Qt::endl;
+                    s << INDENT << "}" << '\n';
                 }else{
                     writeFunctionCallForOwnership(s, java_function, returnValueOwnership, "__qt_return_value");
                 }
             }
             if (!java_function->replacedArgument().isEmpty() && java_function->replacedArgument()!="this") {
-                s << INDENT << "return " << java_function->replacedArgument() << ";" << Qt::endl;
+                s << INDENT << "return " << java_function->replacedArgument() << ";" << '\n';
             }else{
-                s << INDENT << "return __qt_return_value;" << Qt::endl;
+                s << INDENT << "return __qt_return_value;" << '\n';
             }
         }else if (!java_function->replacedArgument().isEmpty() && java_function->replacedArgument()!="this") {
-            s << INDENT << "return " << java_function->replacedArgument() << ";" << Qt::endl;
+            s << INDENT << "return " << java_function->replacedArgument() << ";" << '\n';
         }
     }
 }
@@ -3331,14 +3338,14 @@ void JavaGenerator::writeSignal(QTextStream &s, const MetaFunction *java_functio
         signalTypeName += QString::number(dsz);
         for (int i = 0; i < dsz; ++i) {
             if (i > 0)
-                extraArgumentStream << ", " << Qt::endl;
+                extraArgumentStream << ", " << '\n';
             extraArgumentStream << "()->" << defaultValueExpressions.at(i);
         }
     }
     if(hasCodeInjections(java_function, {CodeSnip::Beginning})){
         INDENTATIONRESET(INDENT);
         if(!extraArguments.isEmpty()){
-            extraArgumentStream << ", " << Qt::endl;
+            extraArgumentStream << ", " << '\n';
         }
         extraArgumentStream << "(";
         for (decltype(arguments.length()) l = arguments.length(), a{0}; a < l; ++a) {
@@ -3347,7 +3354,7 @@ void JavaGenerator::writeSignal(QTextStream &s, const MetaFunction *java_functio
                 extraArgumentStream << ", ";
             extraArgumentStream << argument->argumentName();
         }
-        extraArgumentStream << ")->{" << Qt::endl;
+        extraArgumentStream << ")->{" << '\n';
         {
             INDENTATION(INDENT);
             writeInjectedCode(extraArgumentStream, java_function, CodeSnip::Beginning);
@@ -3429,7 +3436,7 @@ void JavaGenerator::writeSignal(QTextStream &s, const MetaFunction *java_functio
         }
     }
 
-    s << Qt::endl;
+    s << '\n';
     // Insert Javadoc
     QString comment;
     QTextStream commentStream(&comment);
@@ -3439,7 +3446,7 @@ void JavaGenerator::writeSignal(QTextStream &s, const MetaFunction *java_functio
     }
     if(!hasIntro || !java_function->href().isEmpty() || !java_function->brief().isEmpty()){
         if(!java_function->brief().isEmpty()){
-            commentStream << "<p>" << encodeHtml(java_function->brief()) << "</p>" << Qt::endl;
+            commentStream << "<p>" << encodeHtml(java_function->brief()) << "</p>" << '\n';
         }
         commentStream << "<p>See ";
         if(!java_function->href().isEmpty())
@@ -3454,26 +3461,26 @@ void JavaGenerator::writeSignal(QTextStream &s, const MetaFunction *java_functio
         commentStream << encodeHtml(java_function->originalSignature()).replace(",", ",<wbr/>") << "</code>";
         if(!java_function->href().isEmpty())
             commentStream << "</a>";
-        commentStream << "</p>" << Qt::endl;
+        commentStream << "</p>" << '\n';
     }
     if(!java_function->since().isEmpty()){
-        commentStream << "@since This signal was introduced in Qt " << java_function->since() << "." << Qt::endl;
+        commentStream << "@since This signal was introduced in Qt " << java_function->since() << "." << '\n';
     }
     if(hasCodeInjections(java_function, {CodeSnip::Comment})){
         writeInjectedCode(commentStream, java_function, CodeSnip::Comment);
     }
     if(java_function->isDeprecated() && !java_function->deprecatedComment().isEmpty()){
         if(!comment.isEmpty())
-            commentStream << Qt::endl;
+            commentStream << '\n';
         writeDeprecatedComment(commentStream, java_function);
     }
     if(!comment.trimmed().isEmpty()){
-        s << INDENT << "/**" << Qt::endl;
+        s << INDENT << "/**" << '\n';
         commentStream.seek(0);
         while(!commentStream.atEnd()){
-            s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+            s << INDENT << " * " << commentStream.readLine() << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
+        s << INDENT << " */" << '\n';
     }
 
     QString ident;
@@ -3501,11 +3508,11 @@ void JavaGenerator::writeSignal(QTextStream &s, const MetaFunction *java_functio
                 s << extraArgumentStream.readLine();
                 firstLine = false;
             }else{
-                s << Qt::endl << ident << extraArgumentStream.readLine();
+                s << '\n' << ident << extraArgumentStream.readLine();
             }
         }
     }
-    s << ");" << Qt::endl;
+    s << ");" << '\n';
 }
 
 void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& signalList){
@@ -3514,21 +3521,21 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
     QHash<MetaFunction*,QString> signalTypes;
     QMap<qint64,QList<QString>> signalParameterClassesList;
     QMap<qint64,int> argumentCountMap;
-    s << Qt::endl
-      << INDENT << "/**" << Qt::endl
-      << INDENT << " * <p>Wrapper class for overloaded signals:</p>" << Qt::endl
-      << INDENT << " * <ul>" << Qt::endl;
+    s << '\n'
+      << INDENT << "/**" << '\n'
+      << INDENT << " * <p>Wrapper class for overloaded signals:</p>" << '\n'
+      << INDENT << " * <ul>" << '\n';
     for(MetaFunction* java_function : signalList){
-        s << INDENT << " * <li><code>" << encodeHtml(java_function->signature()) << "</code></li>" << Qt::endl;
+        s << INDENT << " * <li><code>" << encodeHtml(java_function->signature()) << "</code></li>" << '\n';
     }
-    s << INDENT << " * </ul>" << Qt::endl
-      << INDENT << " */" << Qt::endl
-      << INDENT << "public final class MultiSignal_" << signalName << " extends MultiSignal{" << Qt::endl;
+    s << INDENT << " * </ul>" << '\n'
+      << INDENT << " */" << '\n'
+      << INDENT << "public final class MultiSignal_" << signalName << " extends MultiSignal{" << '\n';
     {
         INDENTATION(INDENT);
         QHash<QString,const MetaFunction *> previousMethodSignatures;
         m_currentMethodSignatures.swap(previousMethodSignatures);
-        s << INDENT << "private MultiSignal_" << signalName << "(){" << Qt::endl;
+        s << INDENT << "private MultiSignal_" << signalName << "(){" << '\n';
         {
             INDENTATION(INDENT);
             QString configurations;
@@ -3637,9 +3644,9 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
                     first = false;
                 }
             }
-            s << INDENT << "super();" << Qt::endl;
+            s << INDENT << "super();" << '\n';
         }
-        s << INDENT << "}" << Qt::endl << Qt::endl;
+        s << INDENT << "}" << '\n' << '\n';
         QSet<qint64> writtenConnects;
         for(QMap<qint64,int>::const_iterator it=argumentCountMap.cbegin(); it!=argumentCountMap.cend(); it++){
             QString parameters;
@@ -3650,7 +3657,7 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
             {
                 QTextStream s2(&annotations);
                 for(const QString& signalParameterClasses : qAsConst(signalParameterClassesList[it.key()])){
-                    s2 << "@QtAllowedTypeSet({" << signalParameterClasses << "})" << Qt::endl << INDENT;
+                    s2 << "@QtAllowedTypeSet({" << signalParameterClasses << "})" << '\n' << INDENT;
                 }
             }
             QStringList params;
@@ -3667,45 +3674,45 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
             params.prepend(QStringLiteral(u"Receiver"));
             QString rparameters = QString(QLatin1String("<%1>")).arg(params.join(","));
 
-            s << INDENT << "/**" << Qt::endl;
+            s << INDENT << "/**" << '\n';
             if(it.key()==0){
-                s << INDENT << " * <p>Provides an overloaded parameterless signal.</p>" << Qt::endl
-                  << INDENT << " * @return overloaded signal" << Qt::endl;
+                s << INDENT << " * <p>Provides an overloaded parameterless signal.</p>" << '\n'
+                  << INDENT << " * @return overloaded signal" << '\n';
             }else{
                 if(it.key()==1){
-                    s << INDENT << " * <p>Provides an overloaded signal by parameter type.</p>" << Qt::endl;
+                    s << INDENT << " * <p>Provides an overloaded signal by parameter type.</p>" << '\n';
                 }else{
-                    s << INDENT << " * <p>Provides an overloaded signal by parameter types.</p>" << Qt::endl;
+                    s << INDENT << " * <p>Provides an overloaded signal by parameter types.</p>" << '\n';
                 }
                 if(signalParameterClassesList[it.key()].size()==1){
-                    s << INDENT << " * <p>The only valid call is <code>" << signalName << ".overload(" << signalParameterClassesList[it.key()].first() << ")</code></p>" << Qt::endl;
+                    s << INDENT << " * <p>The only valid call is <code>" << signalName << ".overload(" << signalParameterClassesList[it.key()].first() << ")</code></p>" << '\n';
                 }else{
-                    s << INDENT << " * <p>The only valid calls are:</p><ul>" << Qt::endl;
+                    s << INDENT << " * <p>The only valid calls are:</p><ul>" << '\n';
                     for(const QString& signalParameterClasses : qAsConst(signalParameterClassesList[it.key()])){
-                        s << INDENT << " * <li><code>" << signalName << ".overload(" << signalParameterClasses << ")</code></li>" << Qt::endl;
+                        s << INDENT << " * <li><code>" << signalName << ".overload(" << signalParameterClasses << ")</code></li>" << '\n';
                     }
-                    s << INDENT << " * </ul>" << Qt::endl;
+                    s << INDENT << " * </ul>" << '\n';
                 }
-                s << INDENT << " * <p>{@link QNoSuchSignalException} is thrown otherwise.</p>" << Qt::endl << Qt::endl;
+                s << INDENT << " * <p>{@link QNoSuchSignalException} is thrown otherwise.</p>" << '\n' << '\n';
                 for(int j=0; j<it.key(); j++){
-                    s << INDENT << " * @param <" << QChar('A'+j) << "> signal parameter type"<< Qt::endl;
+                    s << INDENT << " * @param <" << QChar('A'+j) << "> signal parameter type"<< '\n';
                 }
                 for(int j=0; j<it.key(); j++){
-                    s << INDENT << " * @param type" << QString::number(j+1) << " value of type " << QChar('A'+j) << Qt::endl;
+                    s << INDENT << " * @param type" << QString::number(j+1) << " value of type " << QChar('A'+j) << '\n';
                 }
-                s << INDENT << " * @return overloaded signal" << Qt::endl
-                  << INDENT << " * @throws QNoSuchSignalException if signal is not available" << Qt::endl;
+                s << INDENT << " * @return overloaded signal" << '\n'
+                  << INDENT << " * @throws QNoSuchSignalException if signal is not available" << '\n';
             }
-            s << INDENT << " */" << Qt::endl;
+            s << INDENT << " */" << '\n';
 
             if(signalTypesByArgs[it.key()].size()==1){
-                s << INDENT << annotations << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << signalTypesByArgs[it.key()].begin().operator *() << parameters << " overload(" << classes.join(", ") << ") throws QNoSuchSignalException{" << Qt::endl
-                  << INDENT << "    return (" << signalTypesByArgs[it.key()].begin().operator *() << parameters << ")super.overload(" << vars.join(", ") << ");" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << annotations << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << signalTypesByArgs[it.key()].begin().operator *() << parameters << " overload(" << classes.join(", ") << ") throws QNoSuchSignalException{" << '\n'
+                  << INDENT << "    return (" << signalTypesByArgs[it.key()].begin().operator *() << parameters << ")super.overload(" << vars.join(", ") << ");" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
             }else{
-                s << INDENT << annotations << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject.AbstractPrivateSignal" << it.key() << parameters << " overload(" << classes.join(", ") << ") throws QNoSuchSignalException{" << Qt::endl
-                  << INDENT << "    return super.overload(" << vars.join(", ") << ");" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << annotations << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject.AbstractPrivateSignal" << it.key() << parameters << " overload(" << classes.join(", ") << ") throws QNoSuchSignalException{" << '\n'
+                  << INDENT << "    return super.overload(" << vars.join(", ") << ");" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
             }
 
             QString nonNull = m_nullness ? QStringLiteral(u"@NonNull ") : QString{};
@@ -3713,94 +3720,94 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
             QString arrayNonNull = m_nullness ? QStringLiteral(" @NonNull") : QString{};
             if(it.key()>0)
             {
-                s << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Initializes a connection to the <i>slot</i>." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param slot the slot to be connected" << Qt::endl
-                  << INDENT << " * @param connectionType type of connection" << Qt::endl
-                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject." << snonNull << "Slot" << it.key() << parameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                  << INDENT << "    return super.connect(slot, connectionType);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Removes the connection to the given <i>slot</i>." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param slot the slot to be disconnected" << Qt::endl
-                  << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject." << snonNull << "Slot" << it.key() << parameters << " slot) {" << Qt::endl
-                  << INDENT << "    return super.disconnect(slot);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Initializes a connection to the <i>slot</i> of <i>receiver</i>." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param <Receiver> The type of the receiver" << Qt::endl
-                  << INDENT << " * @param receiver the target receiver" << Qt::endl
-                  << INDENT << " * @param slot the slot to be connected" << Qt::endl
-                  << INDENT << " * @param connectionType type of connection" << Qt::endl
-                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                  << INDENT << "    return super.connect(slot, connectionType);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Removes the connection to the given <i>slot</i> of <i>receiver</i>." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param <Receiver> The type of the receiver" << Qt::endl
-                  << INDENT << " * @param receiver the target receiver" << Qt::endl
-                  << INDENT << " * @param slot the slot to be disconnected" << Qt::endl
-                  << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "boolean disconnect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot) {" << Qt::endl
-                  << INDENT << "    return super.disconnect(slot);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Creates a connection from this signal to another. Whenever this signal is emitted, it will cause the second" << Qt::endl
-                  << INDENT << " * signal to be emitted as well." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param signal The second signal. This will be emitted whenever this signal is emitted." << Qt::endl
-                  << INDENT << " * @param connectionType One of the connection types defined in the Qt interface." << Qt::endl
-                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject." << snonNull << "Connectable" << it.key() << parameters << " signal, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                  << INDENT << "    return super.connect((io.qt.core.QMetaObject.AbstractSignal)signal, connectionType);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Disconnects a signal from another signal if the two were previously connected by a call to connect." << Qt::endl
-                  << INDENT << " * A call to this function will assure that the emission of the first signal will not cause the emission of the second." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param signal The second signal." << Qt::endl
-                  << INDENT << " * @return <code>true</code> if the two signals were successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject." << snonNull << "Connectable" << it.key() << parameters << " signal) {" << Qt::endl
-                  << INDENT << "    return super.disconnect((io.qt.core.QMetaObject.AbstractSignal)signal);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Creates a connection from this signal to another. Whenever this signal is emitted, it will cause the second" << Qt::endl
-                  << INDENT << " * signal to be emitted as well." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param signal The second signal. This will be emitted whenever this signal is emitted." << Qt::endl
-                  << INDENT << " * @param connectionType One of the connection types defined in the Qt interface." << Qt::endl
-                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject." << snonNull << "AbstractPublicSignal" << it.key() << parameters << " signal, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                  << INDENT << "    return super.connect((io.qt.core.QMetaObject.AbstractSignal)signal, connectionType);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Disconnects a signal from another signal if the two were previously connected by a call to connect." << Qt::endl
-                  << INDENT << " * A call to this function will assure that the emission of the first signal will not cause the emission of the second." << Qt::endl
-                  << INDENT << " * " << Qt::endl
-                  << INDENT << " * @param signal The second signal." << Qt::endl
-                  << INDENT << " * @return <code>true</code> if the two signals were successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject." << snonNull << "AbstractPublicSignal" << it.key() << parameters << " signal) {" << Qt::endl
-                  << INDENT << "    return super.disconnect((io.qt.core.QMetaObject.AbstractSignal)signal);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "/**" << '\n'
+                  << INDENT << " * Initializes a connection to the <i>slot</i>." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param slot the slot to be connected" << '\n'
+                  << INDENT << " * @param connectionType type of connection" << '\n'
+                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject." << snonNull << "Slot" << it.key() << parameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                  << INDENT << "    return super.connect(slot, connectionType);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Removes the connection to the given <i>slot</i>." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param slot the slot to be disconnected" << '\n'
+                  << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject." << snonNull << "Slot" << it.key() << parameters << " slot) {" << '\n'
+                  << INDENT << "    return super.disconnect(slot);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Initializes a connection to the <i>slot</i> of <i>receiver</i>." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param <Receiver> The type of the receiver" << '\n'
+                  << INDENT << " * @param receiver the target receiver" << '\n'
+                  << INDENT << " * @param slot the slot to be connected" << '\n'
+                  << INDENT << " * @param connectionType type of connection" << '\n'
+                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                  << INDENT << "    return super.connect(slot, connectionType);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Removes the connection to the given <i>slot</i> of <i>receiver</i>." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param <Receiver> The type of the receiver" << '\n'
+                  << INDENT << " * @param receiver the target receiver" << '\n'
+                  << INDENT << " * @param slot the slot to be disconnected" << '\n'
+                  << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "boolean disconnect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot) {" << '\n'
+                  << INDENT << "    return super.disconnect(slot);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Creates a connection from this signal to another. Whenever this signal is emitted, it will cause the second" << '\n'
+                  << INDENT << " * signal to be emitted as well." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param signal The second signal. This will be emitted whenever this signal is emitted." << '\n'
+                  << INDENT << " * @param connectionType One of the connection types defined in the Qt interface." << '\n'
+                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject." << snonNull << "Connectable" << it.key() << parameters << " signal, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                  << INDENT << "    return super.connect((io.qt.core.QMetaObject.AbstractSignal)signal, connectionType);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Disconnects a signal from another signal if the two were previously connected by a call to connect." << '\n'
+                  << INDENT << " * A call to this function will assure that the emission of the first signal will not cause the emission of the second." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param signal The second signal." << '\n'
+                  << INDENT << " * @return <code>true</code> if the two signals were successfully disconnected, or <code>false</code> otherwise." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject." << snonNull << "Connectable" << it.key() << parameters << " signal) {" << '\n'
+                  << INDENT << "    return super.disconnect((io.qt.core.QMetaObject.AbstractSignal)signal);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Creates a connection from this signal to another. Whenever this signal is emitted, it will cause the second" << '\n'
+                  << INDENT << " * signal to be emitted as well." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param signal The second signal. This will be emitted whenever this signal is emitted." << '\n'
+                  << INDENT << " * @param connectionType One of the connection types defined in the Qt interface." << '\n'
+                  << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                  << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject." << snonNull << "AbstractPublicSignal" << it.key() << parameters << " signal, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                  << INDENT << "    return super.connect((io.qt.core.QMetaObject.AbstractSignal)signal, connectionType);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Disconnects a signal from another signal if the two were previously connected by a call to connect." << '\n'
+                  << INDENT << " * A call to this function will assure that the emission of the first signal will not cause the emission of the second." << '\n'
+                  << INDENT << " * " << '\n'
+                  << INDENT << " * @param signal The second signal." << '\n'
+                  << INDENT << " * @return <code>true</code> if the two signals were successfully disconnected, or <code>false</code> otherwise." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject." << snonNull << "AbstractPublicSignal" << it.key() << parameters << " signal) {" << '\n'
+                  << INDENT << "    return super.disconnect((io.qt.core.QMetaObject.AbstractSignal)signal);" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
                 for(qint64 i = it.key()-1; i>0; --i){
                     if(!argumentCountMap.contains(i) && !writtenConnects.contains(i)){
                         writtenConnects.insert(i);
@@ -3821,72 +3828,72 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
                         }
                         params.prepend(QStringLiteral(u"Receiver"));
                         QString rparameters = QString(QLatin1String("<%1>")).arg(params.join(","));
-                        s << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Initializes a connection to the <i>slot</i>." << Qt::endl
-                          << INDENT << " * " << Qt::endl
-                          << INDENT << " * @param slot the slot to be connected" << Qt::endl
-                          << INDENT << " * @param connectionType type of connection" << Qt::endl
-                          << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                          << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject.Slot" << i << parameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                          << INDENT << "    return super.connect(slot, connectionType);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Removes the connection to the given <i>slot</i>." << Qt::endl
-                          << INDENT << " * " << Qt::endl
-                          << INDENT << " * @param slot the slot to be disconnected" << Qt::endl
-                          << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject.Slot" << i << parameters << " slot) {" << Qt::endl
-                          << INDENT << "    return super.disconnect(slot);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Initializes a connection to the <i>slot</i> of <i>receiver</i>." << Qt::endl
-                          << INDENT << " * " << Qt::endl
-                          << INDENT << " * @param <Receiver> The type of the receiver" << Qt::endl
-                          << INDENT << " * @param receiver the target receiver" << Qt::endl
-                          << INDENT << " * @param slot the slot to be connected" << Qt::endl
-                          << INDENT << " * @param connectionType type of connection" << Qt::endl
-                          << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                          << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                          << INDENT << "    return super.connect(slot, connectionType);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Removes the connection to the given <i>slot</i> of <i>receiver</i>." << Qt::endl
-                          << INDENT << " * " << Qt::endl
-                          << INDENT << " * @param <Receiver> The type of the receiver" << Qt::endl
-                          << INDENT << " * @param receiver the target receiver" << Qt::endl
-                          << INDENT << " * @param slot the slot to be disconnected" << Qt::endl
-                          << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "boolean disconnect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot) {" << Qt::endl
-                          << INDENT << "    return super.disconnect(slot);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Creates a connection from this signal to another. Whenever this signal is emitted, it will cause the second" << Qt::endl
-                          << INDENT << " * signal to be emitted as well." << Qt::endl
-                          << INDENT << " * " << Qt::endl
-                          << INDENT << " * @param signal The second signal. This will be emitted whenever this signal is emitted." << Qt::endl
-                          << INDENT << " * @param connectionType One of the connection types defined in the Qt interface." << Qt::endl
-                          << INDENT << " * @return connection if successful or <code>null</code> otherwise" << Qt::endl
-                          << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject.AbstractPublicSignal" << i << parameters << " signal, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << Qt::endl
-                          << INDENT << "    return super.connect((io.qt.core.QMetaObject.AbstractSignal)signal, connectionType);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Disconnects a signal from another signal if the two were previously connected by a call to connect." << Qt::endl
-                          << INDENT << " * A call to this function will assure that the emission of the first signal will not cause the emission of the second." << Qt::endl
-                          << INDENT << " * " << Qt::endl
-                          << INDENT << " * @param signal The second signal." << Qt::endl
-                          << INDENT << " * @return <code>true</code> if the two signals were successfully disconnected, or <code>false</code> otherwise." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject.AbstractPublicSignal" << i << parameters << " signal) {" << Qt::endl
-                          << INDENT << "    return super.disconnect((io.qt.core.QMetaObject.AbstractSignal)signal);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl;
+                        s << INDENT << "/**" << '\n'
+                          << INDENT << " * Initializes a connection to the <i>slot</i>." << '\n'
+                          << INDENT << " * " << '\n'
+                          << INDENT << " * @param slot the slot to be connected" << '\n'
+                          << INDENT << " * @param connectionType type of connection" << '\n'
+                          << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                          << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject.Slot" << i << parameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                          << INDENT << "    return super.connect(slot, connectionType);" << '\n'
+                          << INDENT << "}" << '\n' << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * Removes the connection to the given <i>slot</i>." << '\n'
+                          << INDENT << " * " << '\n'
+                          << INDENT << " * @param slot the slot to be disconnected" << '\n'
+                          << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject.Slot" << i << parameters << " slot) {" << '\n'
+                          << INDENT << "    return super.disconnect(slot);" << '\n'
+                          << INDENT << "}" << '\n' << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * Initializes a connection to the <i>slot</i> of <i>receiver</i>." << '\n'
+                          << INDENT << " * " << '\n'
+                          << INDENT << " * @param <Receiver> The type of the receiver" << '\n'
+                          << INDENT << " * @param receiver the target receiver" << '\n'
+                          << INDENT << " * @param slot the slot to be connected" << '\n'
+                          << INDENT << " * @param connectionType type of connection" << '\n'
+                          << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                          << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                          << INDENT << "    return super.connect(slot, connectionType);" << '\n'
+                          << INDENT << "}" << '\n' << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * Removes the connection to the given <i>slot</i> of <i>receiver</i>." << '\n'
+                          << INDENT << " * " << '\n'
+                          << INDENT << " * @param <Receiver> The type of the receiver" << '\n'
+                          << INDENT << " * @param receiver the target receiver" << '\n'
+                          << INDENT << " * @param slot the slot to be disconnected" << '\n'
+                          << INDENT << " * @return <code>true</code> if successfully disconnected, or <code>false</code> otherwise." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << rparameters << (rparameters.isEmpty() ? "" : " ") << "boolean disconnect(@StrictNonNull Receiver receiver, io.qt.core.QMetaObject." << snonNull << "Slot" << params.size() << rparameters << " slot) {" << '\n'
+                          << INDENT << "    return super.disconnect(slot);" << '\n'
+                          << INDENT << "}" << '\n' << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * Creates a connection from this signal to another. Whenever this signal is emitted, it will cause the second" << '\n'
+                          << INDENT << " * signal to be emitted as well." << '\n'
+                          << INDENT << " * " << '\n'
+                          << INDENT << " * @param signal The second signal. This will be emitted whenever this signal is emitted." << '\n'
+                          << INDENT << " * @param connectionType One of the connection types defined in the Qt interface." << '\n'
+                          << INDENT << " * @return connection if successful or <code>null</code> otherwise" << '\n'
+                          << INDENT << " * @throws QMisfittingSignatureException Raised if their signatures are incompatible." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "io.qt.core.QMetaObject." << nonNull << "Connection connect(io.qt.core.QMetaObject.AbstractPublicSignal" << i << parameters << " signal, io.qt.core.Qt." << nonNull << "ConnectionType" << arrayNonNull << "... connectionType) throws QNoSuchSignalException{" << '\n'
+                          << INDENT << "    return super.connect((io.qt.core.QMetaObject.AbstractSignal)signal, connectionType);" << '\n'
+                          << INDENT << "}" << '\n' << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * Disconnects a signal from another signal if the two were previously connected by a call to connect." << '\n'
+                          << INDENT << " * A call to this function will assure that the emission of the first signal will not cause the emission of the second." << '\n'
+                          << INDENT << " * " << '\n'
+                          << INDENT << " * @param signal The second signal." << '\n'
+                          << INDENT << " * @return <code>true</code> if the two signals were successfully disconnected, or <code>false</code> otherwise." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << parameters << (parameters.isEmpty() ? "" : " ") << "boolean disconnect(io.qt.core.QMetaObject.AbstractPublicSignal" << i << parameters << " signal) {" << '\n'
+                          << INDENT << "    return super.disconnect((io.qt.core.QMetaObject.AbstractSignal)signal);" << '\n'
+                          << INDENT << "}" << '\n' << '\n';
                     }
                 }
             }
@@ -3901,7 +3908,7 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
             }
             if(!hasIntro || !java_function->href().isEmpty() || !java_function->brief().isEmpty()){
                 if(!java_function->brief().isEmpty()){
-                    commentStream << "<p>" << encodeHtml(java_function->brief()) << "</p>" << Qt::endl;
+                    commentStream << "<p>" << encodeHtml(java_function->brief()) << "</p>" << '\n';
                 }
                 commentStream << "<p>See ";
                 if(!java_function->href().isEmpty())
@@ -3916,13 +3923,13 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
                 commentStream << encodeHtml(java_function->originalSignature()).replace(",", ",<wbr/>") << "</code>";
                 if(!java_function->href().isEmpty())
                     commentStream << "</a>";
-                commentStream << "</p>" << Qt::endl;
+                commentStream << "</p>" << '\n';
             }
             if(!java_function->since().isEmpty()){
-                commentStream << "@since This function was introduced in Qt " << java_function->since() << "." << Qt::endl;
+                commentStream << "@since This function was introduced in Qt " << java_function->since() << "." << '\n';
             }
             if(!comment.isEmpty())
-                commentStream << Qt::endl;
+                commentStream << '\n';
             if(hasCodeInjections(java_function, {CodeSnip::Comment})){
                 writeInjectedCode(commentStream, java_function, CodeSnip::Comment);
             }
@@ -3930,12 +3937,12 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
                 writeDeprecatedComment(commentStream, java_function);
             }
             if(!java_function->isPrivateSignal() && !comment.trimmed().isEmpty()){
-                s << INDENT << "/**" << Qt::endl;
+                s << INDENT << "/**" << '\n';
                 commentStream.seek(0);
                 while(!commentStream.atEnd()){
-                    s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+                    s << INDENT << " * " << commentStream.readLine() << '\n';
                 }
-                s << INDENT << " */" << Qt::endl;
+                s << INDENT << " */" << '\n';
             }
             QStringList classes;
             bool hasInstantiations = false;
@@ -3976,21 +3983,21 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
             if(exp){
                 if(hasInstantiations){
                     if(java_function->isPrivateSignal())
-                        s << INDENT << "@SuppressWarnings({\"exports\", \"unchecked\", \"rawtypes\", \"unused\" })" << Qt::endl;
+                        s << INDENT << "@SuppressWarnings({\"exports\", \"unchecked\", \"rawtypes\", \"unused\" })" << '\n';
                     else
-                        s << INDENT << "@SuppressWarnings({\"exports\", \"unchecked\", \"rawtypes\" })" << Qt::endl;
+                        s << INDENT << "@SuppressWarnings({\"exports\", \"unchecked\", \"rawtypes\" })" << '\n';
                 }
             }else if(hasInstantiations){
                 if(java_function->isPrivateSignal())
-                    s << INDENT << "@SuppressWarnings({ \"unchecked\", \"rawtypes\", \"unused\" })" << Qt::endl;
+                    s << INDENT << "@SuppressWarnings({ \"unchecked\", \"rawtypes\", \"unused\" })" << '\n';
                 else
-                    s << INDENT << "@SuppressWarnings({ \"unchecked\", \"rawtypes\" })" << Qt::endl;
+                    s << INDENT << "@SuppressWarnings({ \"unchecked\", \"rawtypes\" })" << '\n';
             }
             //else if(java_function->isPrivateSignal())
-            //    s << INDENT << "@SuppressWarnings(\"unused\")" << Qt::endl;
+            //    s << INDENT << "@SuppressWarnings(\"unused\")" << '\n';
 
             s << sig;
-            s << " {" << Qt::endl;
+            s << " {" << '\n';
             if (java_function->isPrivateSignal()){
                 s << INDENT << "    io.qt.core.QObject.emit((";
                 if(hasInstantiations){
@@ -4010,7 +4017,7 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
                         s << ", ";
                     s << java_function->arguments().at(i)->modifiedArgumentName();
                 }
-                s << ");" << Qt::endl;
+                s << ");" << '\n';
             }else{
                 s << INDENT << "    ((";
                 if(hasInstantiations){
@@ -4030,9 +4037,9 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
                         s << ", ";
                     s << java_function->arguments().at(i)->modifiedArgumentName();
                 }
-                s << ");" << Qt::endl;
+                s << ");" << '\n';
             }
-            s << INDENT << "}" << Qt::endl << Qt::endl;
+            s << INDENT << "}" << '\n' << '\n';
             {
                 QString javaSignature;
                 QTextStream s2(&javaSignature);
@@ -4054,20 +4061,20 @@ void JavaGenerator::writeMultiSignal(QTextStream &s, const MetaFunctionList& sig
         }
         m_currentMethodSignatures.swap(previousMethodSignatures);
     }
-    s << INDENT << "};" << Qt::endl << Qt::endl;
-    s << Qt::endl
-      << INDENT << "/**" << Qt::endl
-      << INDENT << " * <p>Overloaded signals:</p>" << Qt::endl
-      << INDENT << " * <ul>" << Qt::endl;
+    s << INDENT << "};" << '\n' << '\n';
+    s << '\n'
+      << INDENT << "/**" << '\n'
+      << INDENT << " * <p>Overloaded signals:</p>" << '\n'
+      << INDENT << " * <ul>" << '\n';
     for(MetaFunction* java_function : signalList){
-        s << INDENT << " * <li><code>" << encodeHtml(java_function->originalSignature()).replace(",", ",<wbr/>") << "</code></li>" << Qt::endl;
+        s << INDENT << " * <li><code>" << encodeHtml(java_function->originalSignature()).replace(",", ",<wbr/>") << "</code></li>" << '\n';
     }
-    s << INDENT << " * </ul>" << Qt::endl
-      << INDENT << " */" << Qt::endl
+    s << INDENT << " * </ul>" << '\n'
+      << INDENT << " */" << '\n'
       << INDENT << "public final ";
     if(m_nullness)
         s << "@NonNull ";
-    s << "MultiSignal_" << signalName << " " << signalName << " = new MultiSignal_" << signalName << "();" << Qt::endl << Qt::endl;
+    s << "MultiSignal_" << signalName << " " << signalName << " = new MultiSignal_" << signalName << "();" << '\n' << '\n';
 }
 
 void JavaGenerator::retrieveModifications(const MetaFunction *java_function,
@@ -4236,16 +4243,16 @@ void JavaGenerator::writeReferenceCount(QTextStream &s, const ReferenceCount &re
             s << ")";
         if (!condition.isEmpty())
             s << ")";
-        s << ") {" << Qt::endl;
+        s << ") {" << '\n';
         indentation.reset(new Indentation(INDENT));
     }else if (!condition.isEmpty()){
         s << INDENT << "if (";
-        if(refCount.action != ReferenceCount::Set && !nullPointersDisabled)
+        if(refCount.action != ReferenceCount::Set && refCount.action != ReferenceCount::Clear && !nullPointersDisabled)
             s << argumentName << " != null && ";
-        s << condition << ") {" << Qt::endl;
+        s << condition << ") {" << '\n';
         indentation.reset(new Indentation(INDENT));
-    }else if(refCount.action != ReferenceCount::Set && !nullPointersDisabled){
-        s << INDENT << "if (" << argumentName << " != null) {" << Qt::endl;
+    }else if(refCount.action != ReferenceCount::Set && refCount.action != ReferenceCount::Clear && !nullPointersDisabled){
+        s << INDENT << "if (" << argumentName << " != null) {" << '\n';
         indentation.reset(new Indentation(INDENT));
     }
     bool isStatic = java_function->isStatic();
@@ -4281,105 +4288,128 @@ void JavaGenerator::writeReferenceCount(QTextStream &s, const ReferenceCount &re
                         }
                     }
                     if (declareVariable.isEmpty()) {
-                        s << INDENT << "if(" << refCount.variableName << "==null)" << Qt::endl;
+                        s << INDENT << "if(" << refCount.variableName << "==null)" << '\n';
                         if (refCount.threadSafe)
-                            s << INDENT << "    " << refCount.variableName << " = java.util.Collections.synchronizedMap(QtJambi_LibraryUtilities.internal.newRCMap());" << Qt::endl;
+                            s << INDENT << "    " << refCount.variableName << " = java.util.Collections.synchronizedMap(QtJambi_LibraryUtilities.internal.newRCMap());" << '\n';
                         else
-                            s << INDENT << "    " << refCount.variableName << " = QtJambi_LibraryUtilities.internal.newRCMap();" << Qt::endl;
+                            s << INDENT << "    " << refCount.variableName << " = QtJambi_LibraryUtilities.internal.newRCMap();" << '\n';
                         if(keyArgumentName.isEmpty()){
-                            s << INDENT << refCount.variableName << ".put(" << argumentName << ", null);" << Qt::endl;
+                            s << INDENT << refCount.variableName << ".put(" << argumentName << ", null);" << '\n';
                         }else{
-                            s << INDENT << refCount.variableName << ".put(" << keyArgumentName << ", " << argumentName << ");" << Qt::endl;
+                            s << INDENT << refCount.variableName << ".put(" << keyArgumentName << ", " << argumentName << ");" << '\n';
                         }
                     }else{
                         if(keyArgumentName.isEmpty()){
-                            s << INDENT << "QtJambi_LibraryUtilities.internal.putReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ", null);" << Qt::endl;
+                            s << INDENT << "QtJambi_LibraryUtilities.internal.putReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ", null);" << '\n';
                         }else{
-                            s << INDENT << "QtJambi_LibraryUtilities.internal.putReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << keyArgumentName << ", " << argumentName << ");" << Qt::endl;
+                            s << INDENT << "QtJambi_LibraryUtilities.internal.putReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << keyArgumentName << ", " << argumentName << ");" << '\n';
                         }
+                    }
+                }
+                break;
+            case ReferenceCount::Clear:
+                // empties the variable without adding (counterpart of Add/AddAll/Put; Set variables become null)
+                if (declareVariable.isEmpty()) {
+                    switch(referenceCountContainer(java_function->implementingClass()->fullName(), refCount.variableName)){
+                    case ReferenceCount::Set:
+                        s << INDENT << refCount.variableName << " = null;" << '\n';
+                        break;
+                    default:
+                        s << INDENT << "if(" << refCount.variableName << "!=null)" << '\n'
+                          << INDENT << "    " << refCount.variableName << ".clear();" << '\n';
+                        break;
+                    }
+                }else{
+                    switch(referenceCountContainer(declareVariable, refCount.variableName)){
+                    case ReferenceCount::Set:
+                        s << INDENT << "QtJambi_LibraryUtilities.internal.setReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", null);" << '\n';
+                        break;
+                    default:
+                        s << INDENT << "QtJambi_LibraryUtilities.internal.clearReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ");" << '\n';
+                        break;
                     }
                 }
                 break;
             case ReferenceCount::ClearAdd:
                 if (declareVariable.isEmpty()) {
-                    s << INDENT << "if(" << refCount.variableName << "!=null)" << Qt::endl
-                      << INDENT << "    " << refCount.variableName << ".clear();" << Qt::endl;
+                    s << INDENT << "if(" << refCount.variableName << "!=null)" << '\n'
+                      << INDENT << "    " << refCount.variableName << ".clear();" << '\n';
                 }else{
-                    s << INDENT << "QtJambi_LibraryUtilities.internal.clearReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ");" << Qt::endl;
+                    s << INDENT << "QtJambi_LibraryUtilities.internal.clearReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ");" << '\n';
                 }
                 Q_FALLTHROUGH();
             case ReferenceCount::Add:
                 if (declareVariable.isEmpty()) {
-                    s << INDENT << "if(" << refCount.variableName << "==null)" << Qt::endl;
+                    s << INDENT << "if(" << refCount.variableName << "==null)" << '\n';
                     if (refCount.threadSafe)
-                        s << INDENT << "    " << refCount.variableName << " = java.util.Collections.synchronizedList(new QtJambi_LibraryUtilities.internal.RCList());" << Qt::endl;
+                        s << INDENT << "    " << refCount.variableName << " = java.util.Collections.synchronizedList(new QtJambi_LibraryUtilities.internal.RCList());" << '\n';
                     else
-                        s << INDENT << "    " << refCount.variableName << " = QtJambi_LibraryUtilities.internal.newRCList();" << Qt::endl;
-                    s << INDENT << refCount.variableName << ".add(" << argumentName << ");" << Qt::endl;
+                        s << INDENT << "    " << refCount.variableName << " = QtJambi_LibraryUtilities.internal.newRCList();" << '\n';
+                    s << INDENT << refCount.variableName << ".add(" << argumentName << ");" << '\n';
                 }else{
-                    s << INDENT << "QtJambi_LibraryUtilities.internal.addReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << Qt::endl;
+                    s << INDENT << "QtJambi_LibraryUtilities.internal.addReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << '\n';
                 }
                 break;
             case ReferenceCount::ClearAddAll:
                 if (declareVariable.isEmpty()) {
-                    s << INDENT << "if(" << refCount.variableName << "!=null)" << Qt::endl
-                      << INDENT << "    " << refCount.variableName << ".clear();" << Qt::endl;
+                    s << INDENT << "if(" << refCount.variableName << "!=null)" << '\n'
+                      << INDENT << "    " << refCount.variableName << ".clear();" << '\n';
                 }else{
-                    s << INDENT << "QtJambi_LibraryUtilities.internal.clearReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ");" << Qt::endl;
+                    s << INDENT << "QtJambi_LibraryUtilities.internal.clearReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ");" << '\n';
                 }
                 Q_FALLTHROUGH();
             case ReferenceCount::AddAll:
                 if (declareVariable.isEmpty()) {
-                    s << INDENT << "if(" << refCount.variableName << "==null)" << Qt::endl;
+                    s << INDENT << "if(" << refCount.variableName << "==null)" << '\n';
                     if (refCount.threadSafe)
-                        s << INDENT << "    " << refCount.variableName << " = java.util.Collections.synchronizedList(QtJambi_LibraryUtilities.internal.newRCList());" << Qt::endl;
+                        s << INDENT << "    " << refCount.variableName << " = java.util.Collections.synchronizedList(QtJambi_LibraryUtilities.internal.newRCList());" << '\n';
                     else
-                        s << INDENT << "    " << refCount.variableName << " = QtJambi_LibraryUtilities.internal.newRCList();" << Qt::endl;
+                        s << INDENT << "    " << refCount.variableName << " = QtJambi_LibraryUtilities.internal.newRCList();" << '\n';
                     if(argument
                             && argument->type()->instantiations().size()==1
                             && argument->type()->instantiations()[0]->isObject()){
                         s << INDENT << "for(" << qualifiedJavaType(argument->type()->instantiations()[0], java_function->implementingClass(), Option(BoxedPrimitive | VarArgsAsArray | NoNullness))
-                          << " " << argumentName << "_element : " << argumentName << "){" << Qt::endl
-                          << INDENT << "    if(QtJambi_LibraryUtilities.internal.needsReferenceCounting(" << argumentName << "_element))" << Qt::endl
-                          << INDENT << "        " << refCount.variableName << ".add(" << argumentName << "_element);" << Qt::endl
-                          << INDENT << "}" << Qt::endl;
+                          << " " << argumentName << "_element : " << argumentName << "){" << '\n'
+                          << INDENT << "    if(QtJambi_LibraryUtilities.internal.needsReferenceCounting(" << argumentName << "_element))" << '\n'
+                          << INDENT << "        " << refCount.variableName << ".add(" << argumentName << "_element);" << '\n'
+                          << INDENT << "}" << '\n';
                     }else{
-                        s << INDENT << refCount.variableName << ".addAll(" << argumentName << ");" << Qt::endl;
+                        s << INDENT << refCount.variableName << ".addAll(" << argumentName << ");" << '\n';
                     }
                 }else{
                     if(argument
                             && argument->type()->instantiations().size()==1
                             && argument->type()->instantiations()[0]->isObject()){
                         s << INDENT << "for(" << qualifiedJavaType(argument->type()->instantiations()[0], java_function->implementingClass(), Option(BoxedPrimitive | VarArgsAsArray | NoNullness))
-                          << " " << argumentName << "_element : " << argumentName << "){" << Qt::endl
-                          << INDENT << "    if(QtJambi_LibraryUtilities.internal.needsReferenceCounting(" << argumentName << "_element))" << Qt::endl
-                          << INDENT << "        QtJambi_LibraryUtilities.internal.addReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << "_element);" << Qt::endl
-                          << INDENT << "}" << Qt::endl;
+                          << " " << argumentName << "_element : " << argumentName << "){" << '\n'
+                          << INDENT << "    if(QtJambi_LibraryUtilities.internal.needsReferenceCounting(" << argumentName << "_element))" << '\n'
+                          << INDENT << "        QtJambi_LibraryUtilities.internal.addReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << "_element);" << '\n'
+                          << INDENT << "}" << '\n';
                     }else{
-                        s << INDENT << "QtJambi_LibraryUtilities.internal.addAllReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << Qt::endl;
+                        s << INDENT << "QtJambi_LibraryUtilities.internal.addAllReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << '\n';
                     }
                 }
                 break;
             case ReferenceCount::Remove:
                 if (declareVariable.isEmpty()) {
-                    switch(m_referenceCountContainer[java_function->implementingClass()->fullName()][refCount.variableName]){
+                    switch(referenceCountContainer(java_function->implementingClass()->fullName(), refCount.variableName)){
                     case ReferenceCount::Put:
-                        s << INDENT << "while (" << refCount.variableName << " != null && " << refCount.variableName << ".containsKey(" << argumentName << "))" << Qt::endl
-                          << INDENT << "    " << refCount.variableName << ".remove(" << argumentName << ");" << Qt::endl;
+                        s << INDENT << "while (" << refCount.variableName << " != null && " << refCount.variableName << ".containsKey(" << argumentName << "))" << '\n'
+                          << INDENT << "    " << refCount.variableName << ".remove(" << argumentName << ");" << '\n';
                         break;
                     case ReferenceCount::Add:
-                        s << INDENT << "while (" << refCount.variableName << " != null && " << refCount.variableName << ".remove(" << argumentName << "));" << Qt::endl;
+                        s << INDENT << "while (" << refCount.variableName << " != null && " << refCount.variableName << ".remove(" << argumentName << "));" << '\n';
                         break;
                     default:
                         break;
                     }
                 }else{
-                    switch(m_referenceCountContainer[declareVariable][refCount.variableName]){
+                    switch(referenceCountContainer(declareVariable, refCount.variableName)){
                     case ReferenceCount::Put:
-                        s << INDENT << "QtJambi_LibraryUtilities.internal.removeFromMapReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << Qt::endl;
+                        s << INDENT << "QtJambi_LibraryUtilities.internal.removeFromMapReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << '\n';
                         break;
                     case ReferenceCount::Add:
-                        s << INDENT << "QtJambi_LibraryUtilities.internal.removeFromCollectionReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << Qt::endl;
+                        s << INDENT << "QtJambi_LibraryUtilities.internal.removeFromCollectionReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << '\n';
                         break;
                     default:
                         break;
@@ -4388,9 +4418,9 @@ void JavaGenerator::writeReferenceCount(QTextStream &s, const ReferenceCount &re
                 break;
             case ReferenceCount::Set: {
                 if (declareVariable.isEmpty())
-                    s << INDENT << refCount.variableName << " = " << argumentName << ";" << Qt::endl;
+                    s << INDENT << refCount.variableName << " = " << argumentName << ";" << '\n';
                 else{
-                    s << INDENT << "QtJambi_LibraryUtilities.internal.setReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << Qt::endl;
+                    s << INDENT << "QtJambi_LibraryUtilities.internal.setReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", " << argumentName << ");" << '\n';
                 }
             }
                 break;
@@ -4402,32 +4432,32 @@ void JavaGenerator::writeReferenceCount(QTextStream &s, const ReferenceCount &re
         indentation.reset();
         switch (refCount.action) {
         case ReferenceCount::Set: {
-            s << INDENT << "}else{" << Qt::endl;
+            s << INDENT << "}else{" << '\n';
             if (declareVariable.isEmpty())
-                s << INDENT << "    " << refCount.variableName << " = null;" << Qt::endl;
+                s << INDENT << "    " << refCount.variableName << " = null;" << '\n';
             else{
-                s << INDENT << "    QtJambi_LibraryUtilities.internal.setReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", null);" << Qt::endl;
+                s << INDENT << "    QtJambi_LibraryUtilities.internal.setReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( refCount.threadSafe ? "true" : "false") << ", " << ( isStatic ? "true" : "false") << ", null);" << '\n';
             }
         }
             break;
         default:
             break;
         }
-        s << INDENT << "}" << Qt::endl;
+        s << INDENT << "}" << '\n';
     }
     if (refCount.action == ReferenceCount::Put) {
-        s << INDENT << "else{" << Qt::endl;
+        s << INDENT << "else{" << '\n';
         {
             INDENTATION(INDENT);
             QString keyArgumentName = MetaFunction::argumentByIndex(arguments, int(refCount.keyArgument) - 1)->modifiedArgumentName();
             if (declareVariable.isEmpty()) {
-                s << INDENT << "if(" << refCount.variableName << "!=null)" << Qt::endl
-                  << INDENT << "    " << refCount.variableName << ".remove(" << keyArgumentName << ");" << Qt::endl;
+                s << INDENT << "if(" << refCount.variableName << "!=null)" << '\n'
+                  << INDENT << "    " << refCount.variableName << ".remove(" << keyArgumentName << ");" << '\n';
             }else{
-                s << INDENT << "removeFromMapReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ", " << keyArgumentName << ");" << Qt::endl;
+                s << INDENT << "removeFromMapReferenceCount(" << thisName << ", " << declareVariable << ".class, \"" << refCount.variableName << "\", " << ( isStatic ? "true" : "false") << ", " << keyArgumentName << ");" << '\n';
             }
         }
-        s << INDENT << "}" << Qt::endl;
+        s << INDENT << "}" << '\n';
     }
 }
 
@@ -4493,9 +4523,9 @@ void JavaGenerator::writeDeprecatedComment(QTextStream& commentStream, const Met
         commentStream << ")}";
         if(hasNull)
             commentStream << " with <code>null</code>";
-        commentStream << " instead" << Qt::endl;
+        commentStream << " instead" << '\n';
     }else{
-        commentStream << "@deprecated " << encodeHtml(java_function->deprecatedComment()) << Qt::endl;
+        commentStream << "@deprecated " << encodeHtml(java_function->deprecatedComment()) << '\n';
     }
 }
 
@@ -4652,7 +4682,7 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
         if(!hasIntro || !java_function->href().isEmpty() || !java_function->brief().isEmpty()){
             if (!java_function->isEmptyFunction()) {
                 if(!java_function->brief().isEmpty()){
-                    commentStream << "<p>" << encodeHtml(java_function->brief()) << "</p>" << Qt::endl;
+                    commentStream << "<p>" << encodeHtml(java_function->brief()) << "</p>" << '\n';
                 }
                 commentStream << "<p>See ";
                 if(!java_function->href().isEmpty())
@@ -4684,12 +4714,12 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                 commentStream << "</code>";
                 if(!java_function->href().isEmpty())
                     commentStream << "</a>";
-                commentStream << "</p>" << Qt::endl;
+                commentStream << "</p>" << '\n';
                 if(java_function->isSelfReturningFunction()){
-                    commentStream << "<p>This member function returns the object itself.</p>" << Qt::endl;
+                    commentStream << "<p>This member function returns the object itself.</p>" << '\n';
                 }
                 if(!java_function->since().isEmpty()){
-                    commentStream << "@since This function was introduced in Qt " << java_function->since() << "." << Qt::endl;
+                    commentStream << "@since This function was introduced in Qt " << java_function->since() << "." << '\n';
                 }
             }
         }
@@ -4698,14 +4728,14 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
         }
         if(java_function->isDeprecated() && !java_function->deprecatedComment().isEmpty()){
             if(!comment.isEmpty())
-                commentStream << Qt::endl;
+                commentStream << '\n';
             writeDeprecatedComment(commentStream, java_function);
         }
         if (java_function->isEmptyFunction() && comment.isEmpty()) {
             if(java_function->wasPrivate()){
-                commentStream << "Function has no implementation because its native counterpart is private." << Qt::endl;
+                commentStream << "Function has no implementation because its native counterpart is private." << '\n';
             }else{
-                commentStream << "Function has no implementation." << Qt::endl;
+                commentStream << "Function has no implementation." << '\n';
             }
         }else{
             const QPair<QMap<int,ArgumentModification>,QList<ArgumentModification>> addedArguments = java_function->addedArguments();
@@ -4715,7 +4745,7 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                 commentStream << "@param " << mod.modified_name;
                 if(!mod.comment.isEmpty())
                     commentStream << " " << mod.comment;
-                commentStream << Qt::endl;
+                commentStream << '\n';
                 ++argumentCounter;
             }
             for (const MetaArgument *arg : arguments){
@@ -4723,7 +4753,7 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                     commentStream << "@param " << arg->modifiedArgumentName();
                     if(!arg->comment().isEmpty())
                         commentStream << " " << arg->comment();
-                    commentStream << Qt::endl;
+                    commentStream << '\n';
                 }
                 ++argumentCounter;
                 while(addedArguments.first.contains(argumentCounter)){
@@ -4731,7 +4761,7 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                     commentStream << "@param " << mod.modified_name;
                     if(!mod.comment.isEmpty())
                         commentStream << " " << mod.comment;
-                    commentStream << Qt::endl;
+                    commentStream << '\n';
                     ++argumentCounter;
                 }
             }
@@ -4739,73 +4769,73 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                 commentStream << "@param " << mod.modified_name;
                 if(!mod.comment.isEmpty())
                     commentStream << " " << mod.comment;
-                commentStream << Qt::endl;
+                commentStream << '\n';
             }
             if(java_function->isSelfReturningFunction()){
-                commentStream << "@return the object itself" << Qt::endl;
+                commentStream << "@return the object itself" << '\n';
             }else{
                 QString typeReplaced = java_function->typeReplaced(0);
                 if(java_function->type() && typeReplaced!=u"void"){
                     commentStream << "@return";
                     if(!java_function->returnValueComment().isEmpty())
                         commentStream << " " << java_function->returnValueComment();
-                    commentStream << Qt::endl;
+                    commentStream << '\n';
                 }
             }
         }
         if(!comment.trimmed().isEmpty() && (option & InFunctionComment)==0){
-            s << INDENT << "/**" << Qt::endl;
+            s << INDENT << "/**" << '\n';
             commentStream.seek(0);
             while(!commentStream.atEnd()){
-                s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+                s << INDENT << " * " << commentStream.readLine() << '\n';
             }
-            s << INDENT << " */" << Qt::endl;
+            s << INDENT << " */" << '\n';
         }
     }
 
     const QPropertySpec *spec = java_function->propertySpec();
     if (spec) {
         if (java_function->isPropertyReader()) {
-            s << INDENT << "@QtPropertyReader(name=\"" << spec->name() << "\")" << Qt::endl;
+            s << INDENT << "@QtPropertyReader(name=\"" << spec->name() << "\")" << '\n';
             if (!spec->designable().isEmpty()){
                 s << INDENT << "@QtPropertyDesignable";
                 if(spec->designable()!="true")
                     s << "(\"" << spec->designable() << "\")";
-                s << Qt::endl;
+                s << '\n';
             }
             if (!spec->scriptable().isEmpty()){
                 s << INDENT << "@QtPropertyScriptable";
                 if(spec->scriptable()!="true")
                     s << "(\"" << spec->scriptable() << "\")";
-                s << Qt::endl;
+                s << '\n';
             }
             if (!spec->stored().isEmpty()){
                 s << INDENT << "@QtPropertyStored";
                 if(spec->stored()!="true")
                     s << "(\"" << spec->stored() << "\")";
-                s << Qt::endl;
+                s << '\n';
             }
 //   This seams to be unnecessary in QtJambi
 //            if (!spec->revision().isEmpty())
-//                s << INDENT << "@QtPropertyRevision(\"" << spec->revision() << "\")" << Qt::endl;
+//                s << INDENT << "@QtPropertyRevision(\"" << spec->revision() << "\")" << '\n';
             if (!spec->user().isEmpty()){
                 s << INDENT << "@QtPropertyUser";
                 if(spec->user()!="true")
                     s << "(\"" << spec->user() << "\")";
-                s << Qt::endl;
+                s << '\n';
             }
             if (spec->required())
-                s << INDENT << "@QtPropertyRequired" << Qt::endl;
+                s << INDENT << "@QtPropertyRequired" << '\n';
             if (spec->constant())
-                s << INDENT << "@QtPropertyConstant" << Qt::endl;
+                s << INDENT << "@QtPropertyConstant" << '\n';
             //if (spec->isVirtual())
-            //    s << INDENT << "@QtPropertyVirtual" << Qt::endl;
+            //    s << INDENT << "@QtPropertyVirtual" << '\n';
         } else if (java_function->isPropertyWriter()) {
-            s << INDENT << "@QtPropertyWriter(name=\"" << spec->name() << "\")" << Qt::endl;
+            s << INDENT << "@QtPropertyWriter(name=\"" << spec->name() << "\")" << '\n';
         } else if (java_function->isPropertyResetter()) {
-            s << INDENT << "@QtPropertyResetter(name=\"" << spec->name() << "\")" << Qt::endl;
+            s << INDENT << "@QtPropertyResetter(name=\"" << spec->name() << "\")" << '\n';
         } else if (java_function->isPropertyBindable()) {
-            s << INDENT << "@QtPropertyBindable(name=\"" << spec->name() << "\")" << Qt::endl;
+            s << INDENT << "@QtPropertyBindable(name=\"" << spec->name() << "\")" << '\n';
         }
     }
 
@@ -4869,17 +4899,17 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
     }
 
     if(java_function->isEmptyFunction() && !java_function->isAbstract()){
-        s << " throws QNoImplementationException {" << Qt::endl
-          << INDENT << "    throw new QNoImplementationException();" << Qt::endl
-          << INDENT << "}" << Qt::endl
-          << INDENT << Qt::endl;
+        s << " throws QNoImplementationException {" << '\n'
+          << INDENT << "    throw new QNoImplementationException();" << '\n'
+          << INDENT << "}" << '\n'
+          << INDENT << '\n';
     }else if(!interfaceDefaultImpl.isEmpty()){
-        s << "{" << Qt::endl
+        s << "{" << '\n'
           << interfaceDefaultImpl
-          << INDENT << "}" << Qt::endl
-          << INDENT << Qt::endl;
+          << INDENT << "}" << '\n'
+          << INDENT << '\n';
     }else if(java_function->ownerClass()->isInterface() && !java_function->isAbstract()){
-        s << "{" << Qt::endl;
+        s << "{" << '\n';
         if(!java_function->isStatic() && java_function->isPublic()){
             INDENTATION(INDENT);
             bool has_argument_referenceCounts = false;
@@ -5002,7 +5032,7 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
             if (return_type && new_return_type.isEmpty() && (return_type->isTargetLangEnum() || return_type->isTargetLangFlags()))
                 s << ")";
 
-            s << ";" << Qt::endl;
+            s << ";" << '\n';
 
             for(ReferenceCount refCount : qAsConst(referenceCounts[-1])){
                 refCount.declareVariable = java_function->declaringClass()->fullName().replace("/", ".").replace(u'$', u'.');
@@ -5021,7 +5051,7 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
             }
 
             if (!java_function->replacedArgument().isEmpty() && java_function->replacedArgument()!=QStringLiteral(u"this")) {
-                s << INDENT << "return " << java_function->replacedArgument() << ";" << Qt::endl;
+                s << INDENT << "return " << java_function->replacedArgument() << ";" << '\n';
             }else{
                 // Then the return value
                 for(ReferenceCount referenceCount : qAsConst(referenceCounts[0])) {
@@ -5040,24 +5070,24 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                             if(!ownershipRule.condition.isEmpty()){
                                 s << " && " << ownershipRule.condition.replace("%arg", "__qt_return_value");
                             }
-                            s << ") {" << Qt::endl;
+                            s << ") {" << '\n';
                             {
                                 INDENTATION(INDENT);
                                 writeFunctionCallForOwnership(s, java_function, ownershipRule.ownership, QStringLiteral(u"__qt_return_value"));
                             }
-                            s << INDENT << "}" << Qt::endl;
+                            s << INDENT << "}" << '\n';
                         }else if(!ownershipRule.condition.isEmpty()){
-                            s << INDENT << "if (" << ownershipRule.condition.replace("%arg", "__qt_return_value") << ") {" << Qt::endl;
+                            s << INDENT << "if (" << ownershipRule.condition.replace("%arg", "__qt_return_value") << ") {" << '\n';
                             {
                                 INDENTATION(INDENT);
                                 writeFunctionCallForOwnership(s, java_function, ownershipRule.ownership, QStringLiteral(u"__qt_return_value"));
                             }
-                            s << INDENT << "}" << Qt::endl;
+                            s << INDENT << "}" << '\n';
                         }else{
                             writeFunctionCallForOwnership(s, java_function, ownershipRule.ownership, QStringLiteral(u"__qt_return_value"));
                         }
                     }
-                    s << INDENT << "return __qt_return_value;" << Qt::endl;
+                    s << INDENT << "return __qt_return_value;" << '\n';
                 }
             }
         }else{
@@ -5112,18 +5142,18 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                     }
                 }
             }
-            s << ");" << Qt::endl;
+            s << ");" << '\n';
         }
-        s << INDENT << "}" << Qt::endl
-          << INDENT << Qt::endl;
+        s << INDENT << "}" << '\n'
+          << INDENT << '\n';
     }else if (java_function->isConstructor()) {
         writeConstructorContents(s, java_function);
     } else if (java_function->needsCallThrough()) {
         if (java_function->isAbstract()) {
-            s << ";" << Qt::endl
-              << INDENT << Qt::endl;
+            s << ";" << '\n'
+              << INDENT << '\n';
         } else {
-            s << "{" << Qt::endl;
+            s << "{" << '\n';
             if(!(java_function->originalAttributes() & MetaAttributes::Public) && !java_function->implementingClass()->generateShellClass()){
                 INDENTATION(INDENT);
                 s << INDENT;
@@ -5161,14 +5191,14 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
                         }
                     }
                 }
-                s << ");" << Qt::endl
-                  << INDENT << Qt::endl;
+                s << ");" << '\n'
+                  << INDENT << '\n';
             } else {
                 INDENTATION(INDENT);
                 writeJavaCallThroughContents(s, java_function);
             }
-            s << INDENT << "}" << Qt::endl
-              << INDENT << Qt::endl;
+            s << INDENT << "}" << '\n'
+              << INDENT << '\n';
         }
 
         if((java_function->isAbstract() || !(java_function->originalAttributes() & MetaAttributes::Public)) && !java_function->implementingClass()->generateShellClass()){
@@ -5181,8 +5211,8 @@ void JavaGenerator::writeFunction(QTextStream &s, const MetaFunction *java_funct
             writePrivateNativeFunction(s, java_function);
         }
     } else {
-        s << ";" << Qt::endl
-          << INDENT << Qt::endl;
+        s << ";" << '\n'
+          << INDENT << '\n';
     }
 }
 
@@ -5280,20 +5310,20 @@ void JavaGenerator::write_equals_parts(QTextStream &s, const MetaFunctionList &l
         if(type==QStringLiteral(u"java.lang.Void")){
             wroteNull = true;
             javaTypesByFunction.append({f, "<code>null</code>"});
-            s << INDENT << (first ? "if" : "else if") << " (other==null) {" << Qt::endl;
+            s << INDENT << (first ? "if" : "else if") << " (other==null) {" << '\n';
             first = false;
             s << INDENT << "    return ";
             if (prefix != 0) s << prefix;
-            s << f->name() << "((java.lang.Void)null);" << Qt::endl;
+            s << f->name() << "((java.lang.Void)null);" << '\n';
         }else if(type==QStringLiteral(u"null")){
             wroteNull = true;
             javaTypesByFunction.append({f, "<code>null</code>"});
             s << INDENT << (first ? "if" : "else if") << " (other==" << type;
             first = false;
-            s << ") {" << Qt::endl;
+            s << ") {" << '\n';
             s << INDENT << "    return ";
             if (prefix != 0) s << prefix;
-            s << f->name() << "();" << Qt::endl;
+            s << f->name() << "();" << '\n';
         }else{
             if(boxedType.endsWith(QStringLiteral(u"[]")))
                 javaTypesByFunction.append({f, "<code>"+boxedType+"</code>"});
@@ -5319,10 +5349,10 @@ void JavaGenerator::write_equals_parts(QTextStream &s, const MetaFunctionList &l
                 if(closeParen)
                     s << ")";
             }
-            s << ") {" << Qt::endl;
+            s << ") {" << '\n';
             s << INDENT << "    return ";
             if (prefix != 0) s << prefix;
-            s << f->name() << "((" << type << ") other);" << Qt::endl;
+            s << f->name() << "((" << type << ") other);" << '\n';
             QStringList implicitCalls = f->implicitCalls(arg->argumentIndex()+1);
             if(arg->type()->typeEntry()->isComplex()){
                 implicitCalls << static_cast<const ComplexTypeEntry *>(arg->type()->typeEntry())->implicitCasts();
@@ -5356,15 +5386,15 @@ void JavaGenerator::write_equals_parts(QTextStream &s, const MetaFunctionList &l
                     javaTypesByFunction.append({f, "<code>"+boxedType+"</code>"});
                 else
                     javaTypesByFunction.append({f, "<code>{@link "+boxedType+"}</code>"});
-                s << INDENT << "}" << Qt::endl
-                  << INDENT << (first ? "if" : "else if") << " (other instanceof " << boxedType << ") {" << Qt::endl
+                s << INDENT << "}" << '\n'
+                  << INDENT << (first ? "if" : "else if") << " (other instanceof " << boxedType << ") {" << '\n'
                   << INDENT << "    return ";
                 first = false;
                 if (prefix != 0) s << prefix;
-                s << f->name() << "((" << jarg << ") other);" << Qt::endl;
+                s << f->name() << "((" << jarg << ") other);" << '\n';
             }
         }
-        s << INDENT << "}" << Qt::endl;
+        s << INDENT << "}" << '\n';
     }
 }
 
@@ -5483,9 +5513,9 @@ void JavaGenerator::write_compareto_parts(QTextStream &s, const MetaFunctionList
                 if(closeParen)
                     s << ")";
             }
-            s << ") {" << Qt::endl
-              << INDENT << "    return " << f->name() << "((" << type << ") other);" << Qt::endl
-              << INDENT << "}" << Qt::endl;
+            s << ") {" << '\n'
+              << INDENT << "    return " << f->name() << "((" << type << ") other);" << '\n'
+              << INDENT << "}" << '\n';
             QSet<QString> usedImplicitCalls;
             for(QString jarg : qAsConst(implicitCalls)){
                 jarg = annotationFreeTypeName(jarg);
@@ -5515,28 +5545,28 @@ void JavaGenerator::write_compareto_parts(QTextStream &s, const MetaFunctionList
                     javaTypesByFunction.append({f, "<code>"+boxedType+"</code>"});
                 else
                     javaTypesByFunction.append({f, "<code>{@link "+boxedType+"}</code>"});
-                s << INDENT << (first ? "if" : "else if") << " (other instanceof " << boxedType << ") {" << Qt::endl
-                  << INDENT << "    return " << f->name() << "((" << jarg << ") other);" << Qt::endl
-                  << INDENT << "}" << Qt::endl;
+                s << INDENT << (first ? "if" : "else if") << " (other instanceof " << boxedType << ") {" << '\n'
+                  << INDENT << "    return " << f->name() << "((" << jarg << ") other);" << '\n'
+                  << INDENT << "}" << '\n';
                 first = false;
             }
         }else{
             if(type==QStringLiteral(u"java.lang.Void")){
                 javaTypesByFunction.append({f, QStringLiteral(u"<code>null</code>")});
                 wroteNull = true;
-                s << INDENT << (first ? "if" : "else if") << " (other==null) {" << Qt::endl;
-                s << INDENT << "    if (" << f->name() << "((java.lang.Void)null)) return " << value << ";" << Qt::endl
-                  << INDENT << "    else return " << -value << ";" << Qt::endl
-                  << INDENT << "}" << Qt::endl;
+                s << INDENT << (first ? "if" : "else if") << " (other==null) {" << '\n';
+                s << INDENT << "    if (" << f->name() << "((java.lang.Void)null)) return " << value << ";" << '\n'
+                  << INDENT << "    else return " << -value << ";" << '\n'
+                  << INDENT << "}" << '\n';
                 first = false;
             }else if(type==QStringLiteral(u"null")){
                 javaTypesByFunction.append({f, QStringLiteral(u"<code>null</code>")});
                 wroteNull = true;
                 s << INDENT << (first ? "if" : "else if") << " (other==" << type;
-                s << ") {" << Qt::endl;
-                s << INDENT << "    if (" << f->name() << "()) return " << value << ";" << Qt::endl
-                  << INDENT << "    else return " << -value << ";" << Qt::endl
-                  << INDENT << "}" << Qt::endl;
+                s << ") {" << '\n';
+                s << INDENT << "    if (" << f->name() << "()) return " << value << ";" << '\n'
+                  << INDENT << "    else return " << -value << ";" << '\n'
+                  << INDENT << "}" << '\n';
                 first = false;
             }else{
                 if(boxedType.endsWith(QStringLiteral(u"[]")))
@@ -5563,10 +5593,10 @@ void JavaGenerator::write_compareto_parts(QTextStream &s, const MetaFunctionList
                     if(closeParen)
                         s << ")";
                 }
-                s << ") {" << Qt::endl;
-                s << INDENT << "    if (" << f->name() << "((" << type << ") other)) return " << value << ";" << Qt::endl
-                  << INDENT << "    else return " << -value << ";" << Qt::endl
-                  << INDENT << "}" << Qt::endl;
+                s << ") {" << '\n';
+                s << INDENT << "    if (" << f->name() << "((" << type << ") other)) return " << value << ";" << '\n'
+                  << INDENT << "    else return " << -value << ";" << '\n'
+                  << INDENT << "}" << '\n';
                 QSet<QString> usedImplicitCalls;
                 for(QString jarg : qAsConst(implicitCalls)){
                     jarg = annotationFreeTypeName(jarg);
@@ -5596,10 +5626,10 @@ void JavaGenerator::write_compareto_parts(QTextStream &s, const MetaFunctionList
                         javaTypesByFunction.append({f, "<code>"+boxedType+"</code>"});
                     else
                         javaTypesByFunction.append({f, "<code>{@link "+boxedType+"}</code>"});
-                    s << INDENT << (first ? "if" : "else if") << " (other instanceof " << boxedType << ") {" << Qt::endl
-                      << INDENT << "    if (" << f->name() << "((" << jarg << ") other)) return " << value << ";" << Qt::endl
-                      << INDENT << "    else return " << -value << ";" << Qt::endl
-                      << INDENT << "}" << Qt::endl;
+                    s << INDENT << (first ? "if" : "else if") << " (other instanceof " << boxedType << ") {" << '\n'
+                      << INDENT << "    if (" << f->name() << "((" << jarg << ") other)) return " << value << ";" << '\n'
+                      << INDENT << "    else return " << -value << ";" << '\n'
+                      << INDENT << "}" << '\n';
                     first = false;
                 }
             }
@@ -5721,8 +5751,8 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
             write_equals_parts(_s, eq_functions,  char(0), first, suppressUnchecked, suppressRaw, wroteNull, javaTypesByFunction);
             write_equals_parts(_s, neq_functions, '!', first, suppressUnchecked, suppressRaw, wroteNull, javaTypesByFunction);
         }
-        s << Qt::endl;
-        s << INDENT << "/**" << Qt::endl;
+        s << '\n';
+        s << INDENT << "/**" << '\n';
         if(javaTypesByFunction.size()==1){
             auto f = javaTypesByFunction[0].first;
             s << INDENT << " * <p>See ";
@@ -5744,9 +5774,9 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
             s << "</code>";
             if(!f->href().isEmpty())
                 s << "</a>";
-            s << "</p>" << Qt::endl;
+            s << "</p>" << '\n';
         }else{
-            s << INDENT << " * <p>Checks for equality depending on the type of given object.</p><ul>" << Qt::endl;
+            s << INDENT << " * <p>Checks for equality depending on the type of given object.</p><ul>" << '\n';
             for(const QPair<const MetaFunction*,QString>& pair : qAsConst(javaTypesByFunction)){
                 auto f = pair.first;
                 if(f){
@@ -5769,21 +5799,21 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                     s << "</code>";
                     if(!f->href().isEmpty())
                         s << "</a>";
-                    s << "</li>" << Qt::endl;
+                    s << "</li>" << '\n';
                 }
             }
-            s << INDENT << " * </ul>" << Qt::endl;
+            s << INDENT << " * </ul>" << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
-        s << INDENT << "@Override" << Qt::endl;
-        s << INDENT << "@QtUninvokable" << Qt::endl;
+        s << INDENT << " */" << '\n';
+        s << INDENT << "@Override" << '\n';
+        s << INDENT << "@QtUninvokable" << '\n';
         if(suppressRaw && suppressUnchecked)
-            s << INDENT << "@SuppressWarnings({\"rawtypes\", \"unchecked\"})" << Qt::endl;
+            s << INDENT << "@SuppressWarnings({\"rawtypes\", \"unchecked\"})" << '\n';
         else if(suppressRaw)
-            s << INDENT << "@SuppressWarnings({\"rawtypes\"})" << Qt::endl;
+            s << INDENT << "@SuppressWarnings({\"rawtypes\"})" << '\n';
         else if(suppressUnchecked)
-            s << INDENT << "@SuppressWarnings({\"unchecked\"})" << Qt::endl;
-        s << INDENT << "public boolean equals(Object other) {" << Qt::endl;
+            s << INDENT << "@SuppressWarnings({\"unchecked\"})" << '\n';
+        s << INDENT << "public boolean equals(Object other) {" << '\n';
         {
             INDENTATION(INDENT);
             QStringList lines;
@@ -5794,28 +5824,28 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
             }
             if(!lines.isEmpty())
                 printExtraCode(lines, s);
-            s << eq << Qt::endl;
-            s << INDENT << "return false;" << Qt::endl;
+            s << eq << '\n';
+            s << INDENT << "return false;" << '\n';
         }
-        s << INDENT << "}" << Qt::endl << Qt::endl;
+        s << INDENT << "}" << '\n' << '\n';
         writeHashEquals = false;
     }else if(cls->typeEntry()->isDirectLink()){
         QString nullable = m_nullness ? QStringLiteral(u"@Nullable ") : QString{};
-        s << Qt::endl
-          << INDENT << "/**" << Qt::endl
-          << INDENT << " * Checks for equality depending on the type of given object." << Qt::endl
-          << INDENT << " */" << Qt::endl
-          << INDENT << "@QtUninvokable" << Qt::endl
-          << INDENT << "public boolean equals(" << nullable << cls->typeEntry()->targetLangName() << " other) {" << Qt::endl
-          << INDENT << "    return other!=null && other.__qt_directLink==__qt_directLink;" << Qt::endl
-          << INDENT << "}" << Qt::endl;
-        s << Qt::endl
-          << INDENT << "/**" << Qt::endl
-          << INDENT << " * Checks for equality depending on the type of given object." << Qt::endl
-          << INDENT << " */" << Qt::endl
-          << INDENT << "@QtUninvokable" << Qt::endl
-          << INDENT << "@Override" << Qt::endl
-          << INDENT << "public boolean equals(Object other) {" << Qt::endl;
+        s << '\n'
+          << INDENT << "/**" << '\n'
+          << INDENT << " * Checks for equality depending on the type of given object." << '\n'
+          << INDENT << " */" << '\n'
+          << INDENT << "@QtUninvokable" << '\n'
+          << INDENT << "public boolean equals(" << nullable << cls->typeEntry()->targetLangName() << " other) {" << '\n'
+          << INDENT << "    return other!=null && other.__qt_directLink==__qt_directLink;" << '\n'
+          << INDENT << "}" << '\n';
+        s << '\n'
+          << INDENT << "/**" << '\n'
+          << INDENT << " * Checks for equality depending on the type of given object." << '\n'
+          << INDENT << " */" << '\n'
+          << INDENT << "@QtUninvokable" << '\n'
+          << INDENT << "@Override" << '\n'
+          << INDENT << "public boolean equals(Object other) {" << '\n';
         QStringList lines;
         for(const CodeSnip& codeSnip : cls->typeEntry()->codeSnips()){
             if(codeSnip.language==TS::TargetLangCode && codeSnip.position==CodeSnip::Equals){
@@ -5828,11 +5858,11 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
         }
         if(lines.isEmpty() || !lines.last().contains("return ")){
             INDENTATION(INDENT);
-            s << INDENT << "if (this instanceof " << cls->typeEntry()->targetLangName() << ")" << Qt::endl
-              << INDENT << "    return equals((" << cls->typeEntry()->targetLangName() << ") other);" << Qt::endl
-              << INDENT << "return false;" << Qt::endl;
+            s << INDENT << "if (this instanceof " << cls->typeEntry()->targetLangName() << ")" << '\n'
+              << INDENT << "    return equals((" << cls->typeEntry()->targetLangName() << ") other);" << '\n'
+              << INDENT << "return false;" << '\n';
         }
-        s << INDENT << "}" << Qt::endl;
+        s << INDENT << "}" << '\n';
         writeHashEquals = false;
     }else{
         MetaClass* baseClass = cls->baseClass();
@@ -5853,13 +5883,13 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
 
     if(writeHashEquals){
         if (cls->hasHashFunction()) {
-            s << Qt::endl;
-            s << INDENT << "/**" << Qt::endl;
-            s << INDENT << " * Checks for equality by checking object's hash code." << Qt::endl;
-            s << INDENT << " */" << Qt::endl;
-            s << INDENT << "@Override" << Qt::endl;
-            s << INDENT << "@QtUninvokable" << Qt::endl;
-            s << INDENT << "public boolean equals(Object other) {" << Qt::endl;
+            s << '\n';
+            s << INDENT << "/**" << '\n';
+            s << INDENT << " * Checks for equality by checking object's hash code." << '\n';
+            s << INDENT << " */" << '\n';
+            s << INDENT << "@Override" << '\n';
+            s << INDENT << "@QtUninvokable" << '\n';
+            s << INDENT << "public boolean equals(Object other) {" << '\n';
             {
                 INDENTATION(INDENT);
                 QStringList lines;
@@ -5892,11 +5922,11 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                     nonGenericType = QStringLiteral(u"java.lang.Boolean");
                 else if(nonGenericType==QStringLiteral(u"char"))
                     nonGenericType = QStringLiteral(u"java.lang.Character");
-                s << INDENT << "if(other instanceof " << nonGenericType << ")" << Qt::endl
-                  << INDENT << "    return hashCode()==other.hashCode();" << Qt::endl
-                  << INDENT << "else return super.equals(other);" << Qt::endl;
+                s << INDENT << "if(other instanceof " << nonGenericType << ")" << '\n'
+                  << INDENT << "    return hashCode()==other.hashCode();" << '\n'
+                  << INDENT << "else return super.equals(other);" << '\n';
             }
-            s << INDENT << "}" << Qt::endl << Qt::endl;
+            s << INDENT << "}" << '\n' << '\n';
         }else if(cls->typeEntry()->isValue()){
             if(!cls->baseClass())
                 ReportHandler::warning(QStringLiteral(u"No ==/!= operator found for value type %1.").arg(cls->qualifiedCppName()));
@@ -5923,8 +5953,8 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
         QString comparableFunctionCode;
         {
             QTextStream s(&comparableFunctionCode);
-            s << INDENT << "@QtUninvokable" << Qt::endl
-              << INDENT << "public int compareTo(" << comparableType << " other) {" << Qt::endl;
+            s << INDENT << "@QtUninvokable" << '\n'
+              << INDENT << "public int compareTo(" << comparableType << " other) {" << '\n';
             {
                 INDENTATION(INDENT);
                 QStringList lines;
@@ -5940,9 +5970,9 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                 if(compare_functions.size()){
                     isWritten = true;
                     write_compareto_parts(s, compare_functions, 0, first, suppressUnchecked, suppressRaw, wroteNull, javaTypesByFunction);
-                    s << INDENT << "else throw new ClassCastException();" << Qt::endl;
+                    s << INDENT << "else throw new ClassCastException();" << '\n';
                 }else if (hasEquals) {
-                    s << INDENT << "if (equals(other)) return 0;" << Qt::endl;
+                    s << INDENT << "if (equals(other)) return 0;" << '\n';
                     first = false;
                     if (lt_functions.size() == 1
                             && gt_functions.size() == 0
@@ -5950,8 +5980,8 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                             && geq_functions.size() == 0
                             && !hasImplicitCalls(lt_functions[0])) {
                         javaTypesByFunction.append({lt_functions[0], ""});
-                        s << INDENT << "else if (" << lt_functions[0]->name() << "(other)) return -1;" << Qt::endl
-                          << INDENT << "else return 1;" << Qt::endl;
+                        s << INDENT << "else if (" << lt_functions[0]->name() << "(other)) return -1;" << '\n'
+                          << INDENT << "else return 1;" << '\n';
                         isWritten = true;
                     }else if (gt_functions.size() == 1
                               && lt_functions.size() == 0
@@ -5959,8 +5989,8 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                               && geq_functions.size() == 0
                               && !hasImplicitCalls(gt_functions[0])) {
                         javaTypesByFunction.append({gt_functions[0], ""});
-                          s << INDENT << "else if (" << gt_functions[0]->name() << "(other)) return -1;" << Qt::endl
-                            << INDENT << "else return 1;" << Qt::endl;
+                          s << INDENT << "else if (" << gt_functions[0]->name() << "(other)) return -1;" << '\n'
+                            << INDENT << "else return 1;" << '\n';
                           isWritten = true;
                     }
                 } else if (lt_functions.size() == 1 && !hasImplicitCalls(lt_functions[0])) {
@@ -5994,9 +6024,9 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                         }
                     }
                     isWritten = true;
-                    s << INDENT << "if (" << lt_functions[0]->name() << "((" << className << ") other)) return -1;" << Qt::endl
-                      << INDENT << "else if (((" << className << ") other)." << lt_functions[0]->name() << "(this)) return 1;" << Qt::endl
-                      << INDENT << "else return 0;" << Qt::endl;
+                    s << INDENT << "if (" << lt_functions[0]->name() << "((" << className << ") other)) return -1;" << '\n'
+                      << INDENT << "else if (((" << className << ") other)." << lt_functions[0]->name() << "(this)) return 1;" << '\n'
+                      << INDENT << "else return 0;" << '\n';
 
                 } else if (gt_functions.size() == 1 && !hasImplicitCalls(gt_functions[0])) {
                     javaTypesByFunction.append({gt_functions[0], ""});
@@ -6029,9 +6059,9 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                         }
                     }
                     isWritten = true;
-                    s << INDENT << "if (" << gt_functions[0]->name() << "((" << className << ") other)) return 1;" << Qt::endl
-                      << INDENT << "else if (((" << className << ") other)." << gt_functions[0]->name() << "(this)) return -1;" << Qt::endl
-                      << INDENT << "else return 0;" << Qt::endl;
+                    s << INDENT << "if (" << gt_functions[0]->name() << "((" << className << ") other)) return 1;" << '\n'
+                      << INDENT << "else if (((" << className << ") other)." << gt_functions[0]->name() << "(this)) return -1;" << '\n'
+                      << INDENT << "else return 0;" << '\n';
 
                 } else if (geq_functions.size() == 1 && leq_functions.size() && !hasImplicitCalls(geq_functions[0]) && !hasImplicitCalls(leq_functions[0])) {
                     javaTypesByFunction.append({geq_functions[0], ""});
@@ -6089,11 +6119,11 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                         }
                     }
                     isWritten = true;
-                    s << INDENT << "boolean less = operator_less_or_equal((" << className << ") other);" << Qt::endl
-                      << INDENT << "boolean greater = operator_greater_or_equal((" << className << ") other);" << Qt::endl
-                      << INDENT << "if (less && greater) return 0;" << Qt::endl
-                      << INDENT << "else if (less) return -1;" << Qt::endl
-                      << INDENT << "else return 1;" << Qt::endl;
+                    s << INDENT << "boolean less = operator_less_or_equal((" << className << ") other);" << '\n'
+                      << INDENT << "boolean greater = operator_greater_or_equal((" << className << ") other);" << '\n'
+                      << INDENT << "if (less && greater) return 0;" << '\n'
+                      << INDENT << "else if (less) return -1;" << '\n'
+                      << INDENT << "else return 1;" << '\n';
                 }
                 if(!isWritten){
                     if (lt_functions.size()) {
@@ -6105,13 +6135,13 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                     } else if (geq_functions.size()) {
                         write_compareto_parts(s, geq_functions, 1, first, suppressUnchecked, suppressRaw, wroteNull, javaTypesByFunction);
                     }
-                    s << INDENT << "else throw new ClassCastException();" << Qt::endl;
+                    s << INDENT << "else throw new ClassCastException();" << '\n';
                 }
             }
 
-            s << INDENT << "}" << Qt::endl;
+            s << INDENT << "}" << '\n';
         }
-        s << INDENT << "/**" << Qt::endl;
+        s << INDENT << "/**" << '\n';
         if(javaTypesByFunction.size()==1){
             auto f = javaTypesByFunction[0].first;
             s << INDENT << " * <p>See ";
@@ -6133,9 +6163,9 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
             s << "</code>";
             if(!f->href().isEmpty())
                 s << "</a>";
-            s << "</p>" << Qt::endl;
+            s << "</p>" << '\n';
         }else{
-            s << INDENT << " * <p>Compares to other object depending on its type.</p><ul>" << Qt::endl;
+            s << INDENT << " * <p>Compares to other object depending on its type.</p><ul>" << '\n';
             for(const QPair<const MetaFunction*,QString>& pair : qAsConst(javaTypesByFunction)){
                 auto f = pair.first;
                 if(f){
@@ -6158,19 +6188,19 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                     s << "</code>";
                     if(!f->href().isEmpty())
                         s << "</a>";
-                    s << "</li>" << Qt::endl;
+                    s << "</li>" << '\n';
                 }
             }
-            s << INDENT << " * </ul>" << Qt::endl;
+            s << INDENT << " * </ul>" << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
+        s << INDENT << " */" << '\n';
         if(suppressRaw && suppressUnchecked)
-            s << INDENT << "@SuppressWarnings({\"rawtypes\", \"unchecked\"})" << Qt::endl;
+            s << INDENT << "@SuppressWarnings({\"rawtypes\", \"unchecked\"})" << '\n';
         else if(suppressRaw)
-            s << INDENT << "@SuppressWarnings({\"rawtypes\"})" << Qt::endl;
+            s << INDENT << "@SuppressWarnings({\"rawtypes\"})" << '\n';
         else if(suppressUnchecked)
-            s << INDENT << "@SuppressWarnings({\"unchecked\"})" << Qt::endl;
-        s << comparableFunctionCode << Qt::endl;
+            s << INDENT << "@SuppressWarnings({\"unchecked\"})" << '\n';
+        s << comparableFunctionCode << '\n';
     }
 
     if (!cls->isNamespace() && (cls->hasHashFunction() || eq_functions.size()+neq_functions.size() > 0
@@ -6193,29 +6223,29 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                 }
             }
             if(lines.isEmpty() && cls->hasHashFunction() && !cls->typeEntry()->isNativeIdBased() && !cls->typeEntry()->designatedInterface()){
-                s << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Returns the objects's hash code computed by <code>qHash(" << encodeHtml(cls->qualifiedCppName()).replace(",", ",<wbr/>") << ")</code>." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public native int hashCode();" << Qt::endl;
+                s << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Returns the objects's hash code computed by <code>qHash(" << encodeHtml(cls->qualifiedCppName()).replace(",", ",<wbr/>") << ")</code>." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public native int hashCode();" << '\n';
             }else if(cls->hasHashFunction()
                      || cls->typeEntry()->isValue()
                      || (cls->typeEntry()->hasPublicDefaultConstructor()
                          && cls->typeEntry()->hasPublicCopyConstructor()
                          && cls->typeEntry()->isDestructorPublic()
                          && !cls->typeEntry()->skipMetaTypeRegistration())){
-                s << Qt::endl
-                  << INDENT << "/**" << Qt::endl
+                s << '\n'
+                  << INDENT << "/**" << '\n'
                   << INDENT << " * Returns the objects's hash code";
                 if(cls->hasHashFunction())
                     s << " computed by <code>qHash(" << encodeHtml(cls->qualifiedCppName()).replace(",", ",<wbr/>") << ")</code>";
-                s << "." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public int hashCode() {" << Qt::endl;
+                s << "." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public int hashCode() {" << '\n';
                 if(!lines.isEmpty()){
                     INDENTATION(INDENT);
                     printExtraCode(lines, s);
@@ -6231,43 +6261,43 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                     }else if(cls->typeEntry()->designatedInterface()){
                         s << "this";
                     }
-                    s << ");" << Qt::endl
-                      << INDENT << "}" << Qt::endl;
+                    s << ");" << '\n'
+                      << INDENT << "}" << '\n';
                     if(cls->typeEntry()->isNativeIdBased()){
-                        s << INDENT << "@QtUninvokable" << Qt::endl
-                          << INDENT << "private native static int hashCode_native(long __this_nativeId);" << Qt::endl;
+                        s << INDENT << "@QtUninvokable" << '\n'
+                          << INDENT << "private native static int hashCode_native(long __this_nativeId);" << '\n';
                     }else if(cls->typeEntry()->designatedInterface()){
-                        s << INDENT << "@QtUninvokable" << Qt::endl
-                          << INDENT << "private native static int hashCode_native(" << cls->simpleName() << " __this);" << Qt::endl;
+                        s << INDENT << "@QtUninvokable" << '\n'
+                          << INDENT << "private native static int hashCode_native(" << cls->simpleName() << " __this);" << '\n';
                     }else{
-                        s << INDENT << "@QtUninvokable" << Qt::endl
-                          << INDENT << "private native int hashCode_native();" << Qt::endl;
+                        s << INDENT << "@QtUninvokable" << '\n'
+                          << INDENT << "private native int hashCode_native();" << '\n';
                     }
                 } else{ // We have equals() but no qHash(), we return 0 from hashCode() to respect
                     // contract of java.lang.Object
                     if(lines.isEmpty() || !lines.last().contains("return ")){
-                        s << INDENT << "    return 0;" << Qt::endl;
+                        s << INDENT << "    return 0;" << '\n';
                     }
-                    s << INDENT << "}" << Qt::endl;
+                    s << INDENT << "}" << '\n';
                 }
             }else if(cls->typeEntry()->isQMetaObjectType()
                      //|| cls->typeEntry()->isQMessageLogContextType()
                      ){
-                s << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Returns the objects's hash code." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public int hashCode() {" << Qt::endl;
+                s << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Returns the objects's hash code." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public int hashCode() {" << '\n';
                 if(!lines.isEmpty()){
                     INDENTATION(INDENT);
                     printExtraCode(lines, s);
                 }
                 if(lines.isEmpty() || !lines.last().contains("return ")){
-                    s << INDENT << "    return Long.hashCode(__qt_directLink);" << Qt::endl;
+                    s << INDENT << "    return Long.hashCode(__qt_directLink);" << '\n';
                 }
-                s << INDENT << "}" << Qt::endl;
+                s << INDENT << "}" << '\n';
             }
         }
     }
@@ -6297,21 +6327,21 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
         }
         if (!found) {
             if(lines.isEmpty() && !cls->typeEntry()->isNativeIdBased() && !cls->typeEntry()->designatedInterface()){
-                s << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Returns the string representation of the object given by <code>QVariant(this).toString()</code>." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public native "  << nonNull << "String toString();" << Qt::endl;
+                s << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Returns the string representation of the object given by <code>QVariant(this).toString()</code>." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public native "  << nonNull << "String toString();" << '\n';
             }else{
-                s << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Returns the string representation of the object given by <code>QVariant(this).toString()</code>." << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public "  << nonNull << "String toString() {" << Qt::endl;
+                s << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Returns the string representation of the object given by <code>QVariant(this).toString()</code>." << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public "  << nonNull << "String toString() {" << '\n';
                 if(!lines.isEmpty()){
                     INDENTATION(INDENT);
                     printExtraCode(lines, s);
@@ -6322,58 +6352,58 @@ void JavaGenerator::writeJavaLangObjectOverrideFunctions(QTextStream &s,
                 }else if(cls->typeEntry()->designatedInterface()){
                     s << "this";
                 }
-                s << ");" << Qt::endl
-                  << INDENT << "}" << Qt::endl;
+                s << ");" << '\n'
+                  << INDENT << "}" << '\n';
                 if(cls->typeEntry()->isNativeIdBased()){
-                    s << INDENT << "@QtUninvokable" << Qt::endl
-                      << INDENT << "private native static String toString_native(long __this_nativeId);" << Qt::endl;
+                    s << INDENT << "@QtUninvokable" << '\n'
+                      << INDENT << "private native static String toString_native(long __this_nativeId);" << '\n';
                 }else if(cls->typeEntry()->designatedInterface()){
-                    s << INDENT << "@QtUninvokable" << Qt::endl
-                      << INDENT << "private native static String toString_native(" << cls->simpleName() << " __this);" << Qt::endl;
+                    s << INDENT << "@QtUninvokable" << '\n'
+                      << INDENT << "private native static String toString_native(" << cls->simpleName() << " __this);" << '\n';
                 }else{
-                    s << INDENT << "@QtUninvokable" << Qt::endl
-                      << INDENT << "private native String toString_native();" << Qt::endl;
+                    s << INDENT << "@QtUninvokable" << '\n'
+                      << INDENT << "private native String toString_native();" << '\n';
                 }
             }
         }else if(!lines.isEmpty()){
-            s << Qt::endl
-              << INDENT << "/**" << Qt::endl
-              << INDENT << " * {@inheritDoc}" << Qt::endl
-              << INDENT << " */" << Qt::endl
-              << INDENT << "@QtUninvokable" << Qt::endl
-              << INDENT << "@Override" << Qt::endl
-              << INDENT << "public "  << nonNull << "String toString() {" << Qt::endl;
+            s << '\n'
+              << INDENT << "/**" << '\n'
+              << INDENT << " * {@inheritDoc}" << '\n'
+              << INDENT << " */" << '\n'
+              << INDENT << "@QtUninvokable" << '\n'
+              << INDENT << "@Override" << '\n'
+              << INDENT << "public "  << nonNull << "String toString() {" << '\n';
             {
                 INDENTATION(INDENT);
                 printExtraCode(lines, s);
                 if(lines.isEmpty() || !lines.last().contains("return ")){
-                    s << INDENT << "return super.toString();" << Qt::endl;
+                    s << INDENT << "return super.toString();" << '\n';
                 }
             }
-            s << INDENT << "}" << Qt::endl;
+            s << INDENT << "}" << '\n';
         }
     }else if(cls->typeEntry()->isQMetaObjectType()
              //|| cls->typeEntry()->isQMessageLogContextType()
              || !lines.isEmpty()){
-        s << Qt::endl
-          << INDENT << "/**" << Qt::endl
-          << INDENT << " * {@inheritDoc}" << Qt::endl
-          << INDENT << " */" << Qt::endl
-          << INDENT << "@QtUninvokable" << Qt::endl
-          << INDENT << "@Override" << Qt::endl
-          << INDENT << "public "  << nonNull << "String toString() {" << Qt::endl;
+        s << '\n'
+          << INDENT << "/**" << '\n'
+          << INDENT << " * {@inheritDoc}" << '\n'
+          << INDENT << " */" << '\n'
+          << INDENT << "@QtUninvokable" << '\n'
+          << INDENT << "@Override" << '\n'
+          << INDENT << "public "  << nonNull << "String toString() {" << '\n';
         {
             INDENTATION(INDENT);
             printExtraCode(lines, s);
             if(lines.isEmpty() || !lines.last().contains("return ")){
                 if(lines.isEmpty()){
-                    s << INDENT << "if(__qt_directLink!=0)" << Qt::endl
-                      << INDENT << "    return \"QMetaObject(\" + className() + \")\";" << Qt::endl;
+                    s << INDENT << "if(__qt_directLink!=0)" << '\n'
+                      << INDENT << "    return \"QMetaObject(\" + className() + \")\";" << '\n';
                 }
-                s << INDENT << "return super.toString();" << Qt::endl;
+                s << INDENT << "return super.toString();" << '\n';
             }
         }
-        s << INDENT << "}" << Qt::endl;
+        s << INDENT << "}" << '\n';
     }
 }
 
@@ -6969,7 +6999,7 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                         }else if(used_arguments==-1){
                             if(java_function->attributes() & MetaAttributes::GetterFunction
                                     || java_function->isPropertyReader()){
-                                commentStream << "@hidden" << Qt::endl
+                                commentStream << "@hidden" << '\n'
                                               << "<p>Kotlin property getter. In Java use {@link #";
                             }else{
                                 commentStream << "<p>Delegate for {@link #";
@@ -6986,9 +7016,9 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                     if(used_arguments>=0){
                         bool useList = arguments.size()-used_arguments>1;
                         if(useList)
-                            commentStream << "</p>" << Qt::endl << "<p>with: </p><ul>" << Qt::endl;
+                            commentStream << "</p>" << '\n' << "<p>with: </p><ul>" << '\n';
                         else
-                            commentStream << Qt::endl << " with ";
+                            commentStream << '\n' << " with ";
                         for (int j = used_arguments; j < arguments.size(); ++j) {
                             auto arg = arguments.at(j);
                             if(java_function->argumentRemoved(arg->argumentIndex() + 1)!=ArgumentRemove_No)
@@ -7020,55 +7050,55 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                             commentStream << encodeHtml(defaultExpr)
                                           << "</code>";
                             if(useList)
-                                commentStream << "</li>" << Qt::endl;
+                                commentStream << "</li>" << '\n';
                         }
                         if(useList)
-                            commentStream << "</ul>" << Qt::endl;
+                            commentStream << "</ul>" << '\n';
                         else
-                            commentStream << ".</p>" << Qt::endl;
+                            commentStream << ".</p>" << '\n';
                     }else{
                         if(java_function->attributes() & MetaAttributes::GetterFunction
                                 || java_function->isPropertyReader()){
                             commentStream << " instead";
                         }
-                        commentStream << ".</p>" << Qt::endl;
+                        commentStream << ".</p>" << '\n';
                     }
                 }
 
                 if(delegate.isDeprecated){
                     if(!comment.isEmpty())
-                        commentStream << Qt::endl;
+                        commentStream << '\n';
                     commentStream << "@deprecated";
                     if(!java_function->isDeprecated()){
                         commentStream << " Use {@link #" << java_function->name() << "(";
                         writeFunctionArguments(commentStream, java_function, replacedArguments, int(arguments.size()), Option((option & ~StrictNonNull) | NoNullness | NoSuppressExports | SkipName | SkipTemplateParameters | VarArgsAsArray | NoGeneric));
-                        commentStream << ")} instead." << Qt::endl;
+                        commentStream << ")} instead." << '\n';
                     }
                 }else if(java_function->isDeprecated() && !java_function->deprecatedComment().isEmpty()){
                     if(!comment.isEmpty())
-                        commentStream << Qt::endl;
+                        commentStream << '\n';
                     writeDeprecatedComment(commentStream, java_function);
                 }
 
-                s << INDENT << Qt::endl;
+                s << INDENT << '\n';
                 if(!comment.trimmed().isEmpty()
                         && (_option & InFunctionComment)==0
                         && !java_function->isPrivateSignal()
                         && !(_included_attributes & MetaAttributes::Private)){
-                    s << INDENT << "/**" << Qt::endl;
+                    s << INDENT << "/**" << '\n';
                     commentStream.seek(0);
                     while(!commentStream.atEnd()){
-                        s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+                        s << INDENT << " * " << commentStream.readLine() << '\n';
                     }
-                    s << INDENT << " */" << Qt::endl;
+                    s << INDENT << " */" << '\n';
                 }
                 if(java_function->isPropertyReader() && !signature.contains("@QtPropertyReader(")){
-                    s << INDENT << "@QtPropertyReader(enabled=false)" << Qt::endl;
+                    s << INDENT << "@QtPropertyReader(enabled=false)" << '\n';
                 }
                 if(delegate.isDeprecated && !signature.contains("@Deprecated")){
-                    s << INDENT << "@Deprecated" << Qt::endl;
+                    s << INDENT << "@Deprecated" << '\n';
                 }
-                s << signature << " {" << Qt::endl;
+                s << signature << " {" << '\n';
                 {
                     QString precontent;
                     QString content;
@@ -7208,24 +7238,24 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                                                 QString varName = arg->modifiedArgumentName();
                                                 if(!annotationFreeAlternativeType.startsWith(QStringLiteral(u"io.qt.core."))){
                                                     if(isMutableSpan){
-                                                        pre << "Runnable " << arg->modifiedArgumentName() << "_finalizer = null;" << Qt::endl;
-                                                        post << "if(" << arg->modifiedArgumentName() << "_finalizer!=null)" << Qt::endl
-                                                             << "    " << arg->modifiedArgumentName() << "_finalizer.run();" << Qt::endl;
+                                                        pre << "Runnable " << arg->modifiedArgumentName() << "_finalizer = null;" << '\n';
+                                                        post << "if(" << arg->modifiedArgumentName() << "_finalizer!=null)" << '\n'
+                                                             << "    " << arg->modifiedArgumentName() << "_finalizer.run();" << '\n';
                                                     }
                                                     pre << javaBufferType << " " << arg->modifiedArgumentName() << "_buffer;";
                                                     QString listName = varName + QStringLiteral(u"_list");
                                                     varName += QStringLiteral(u"_value");
-                                                    pre << "io.qt.QtObject " << varName << ";" << Qt::endl;
+                                                    pre << "io.qt.QtObject " << varName << ";" << '\n';
                                                     if(isMutableSpan){
-                                                        pre << "if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QSpan){" << Qt::endl
-                                                            << "    io.qt.core.QSpan<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_span = (io.qt.core.QSpan<" << javaBoxedType << ">) " << arg->modifiedArgumentName() << ";" << Qt::endl
-                                                            << "    " << arg->modifiedArgumentName() << "_buffer = io.qt.core.QSpan.as" << javaPrimitiveType << "Buffer(" << arg->modifiedArgumentName() << "_span);" << Qt::endl
-                                                            << "    " << varName << " = " << arg->modifiedArgumentName() << "_span;" << Qt::endl;
+                                                        pre << "if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QSpan){" << '\n'
+                                                            << "    io.qt.core.QSpan<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_span = (io.qt.core.QSpan<" << javaBoxedType << ">) " << arg->modifiedArgumentName() << ";" << '\n'
+                                                            << "    " << arg->modifiedArgumentName() << "_buffer = io.qt.core.QSpan.as" << javaPrimitiveType << "Buffer(" << arg->modifiedArgumentName() << "_span);" << '\n'
+                                                            << "    " << varName << " = " << arg->modifiedArgumentName() << "_span;" << '\n';
                                                     }else{
-                                                        pre << "if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QConstSpan){" << Qt::endl
-                                                            << "    io.qt.core.QConstSpan<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_span = (io.qt.core.QConstSpan<" << javaBoxedType << ">) " << arg->modifiedArgumentName() << ";" << Qt::endl
-                                                            << "    " << arg->modifiedArgumentName() << "_buffer = io.qt.core.QConstSpan.as" << javaPrimitiveType << "Buffer(" << arg->modifiedArgumentName() << "_span);" << Qt::endl
-                                                            << "    " << varName << " = " << arg->modifiedArgumentName() << "_span;" << Qt::endl;
+                                                        pre << "if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QConstSpan){" << '\n'
+                                                            << "    io.qt.core.QConstSpan<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_span = (io.qt.core.QConstSpan<" << javaBoxedType << ">) " << arg->modifiedArgumentName() << ";" << '\n'
+                                                            << "    " << arg->modifiedArgumentName() << "_buffer = io.qt.core.QConstSpan.as" << javaPrimitiveType << "Buffer(" << arg->modifiedArgumentName() << "_span);" << '\n'
+                                                            << "    " << varName << " = " << arg->modifiedArgumentName() << "_span;" << '\n';
                                                     }
                                                     QString elementArray = QStringLiteral(u"io.qt.core.QByteArray");
                                                     switch(c){
@@ -7233,88 +7263,88 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                                                         elementArray = QStringLiteral(u"io.qt.core.QString");
                                                         Q_FALLTHROUGH();
                                                     case 'B':
-                                                        pre << "}else if(" << arg->modifiedArgumentName() << " instanceof " << elementArray << "){" << Qt::endl
-                                                            << "    " << elementArray << " " << arg->modifiedArgumentName() << "_container = (" << elementArray << ") " << arg->modifiedArgumentName() << ";" << Qt::endl;
+                                                        pre << "}else if(" << arg->modifiedArgumentName() << " instanceof " << elementArray << "){" << '\n'
+                                                            << "    " << elementArray << " " << arg->modifiedArgumentName() << "_container = (" << elementArray << ") " << arg->modifiedArgumentName() << ";" << '\n';
                                                         if(!isMutableSpan){
-                                                            pre << "    " << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << "_container.data();" << Qt::endl;
+                                                            pre << "    " << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << "_container.data();" << '\n';
                                                         }else{
-                                                            pre << "    " << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData(" << arg->modifiedArgumentName() << "_container);" << Qt::endl;
+                                                            pre << "    " << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData(" << arg->modifiedArgumentName() << "_container);" << '\n';
                                                         }
-                                                        pre << "    " << varName << " = " << arg->modifiedArgumentName() << "_container;" << Qt::endl
-                                                            << "}else if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QByteArrayView){" << Qt::endl;
+                                                        pre << "    " << varName << " = " << arg->modifiedArgumentName() << "_container;" << '\n'
+                                                            << "}else if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QByteArrayView){" << '\n';
                                                         if(!isMutableSpan){
-                                                            pre << "    io.qt.core.QByteArrayView " << arg->modifiedArgumentName() << "_ba = (io.qt.core.QByteArrayView) " << arg->modifiedArgumentName() << ";" << Qt::endl
-                                                                << "    " << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << "_ba.data();" << Qt::endl
-                                                                << "    " << varName << " = " << arg->modifiedArgumentName() << "_ba;" << Qt::endl;
+                                                            pre << "    io.qt.core.QByteArrayView " << arg->modifiedArgumentName() << "_ba = (io.qt.core.QByteArrayView) " << arg->modifiedArgumentName() << ";" << '\n'
+                                                                << "    " << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << "_ba.data();" << '\n'
+                                                                << "    " << varName << " = " << arg->modifiedArgumentName() << "_ba;" << '\n';
                                                         }else{
-                                                            pre << "    throw new IllegalArgumentException(\"Cannot cast QByteArrayView to QSpan<" << javaPrimitiveType << ">\");" << Qt::endl;
+                                                            pre << "    throw new IllegalArgumentException(\"Cannot cast QByteArrayView to QSpan<" << javaPrimitiveType << ">\");" << '\n';
                                                         }
                                                         break;
                                                     }
-                                                    pre << "}else{" << Qt::endl
-                                                        << "    io.qt.core.QList<" << javaBoxedType << "> " << listName << ";" << Qt::endl
-                                                        << "    if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QList){" << Qt::endl
-                                                        << "        " << listName << " = (io.qt.core.QList<" << javaBoxedType << ">) " << arg->modifiedArgumentName() << ";" << Qt::endl
-                                                        << "    }else{" << Qt::endl
-                                                        << "        " << listName << " = new io.qt.core.QList<>(" << javaPrimitiveType << ".class);" << Qt::endl;
+                                                    pre << "}else{" << '\n'
+                                                        << "    io.qt.core.QList<" << javaBoxedType << "> " << listName << ";" << '\n'
+                                                        << "    if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QList){" << '\n'
+                                                        << "        " << listName << " = (io.qt.core.QList<" << javaBoxedType << ">) " << arg->modifiedArgumentName() << ";" << '\n'
+                                                        << "    }else{" << '\n'
+                                                        << "        " << listName << " = new io.qt.core.QList<>(" << javaPrimitiveType << ".class);" << '\n';
                                                     if(isMutableSpan){
-                                                        pre << "        if(" << arg->modifiedArgumentName() << " instanceof java.util.List){" << Qt::endl
-                                                            << "            java.util.List<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_jlist = (java.util.List<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << ";" << Qt::endl
-                                                            << "            " << listName << ".addAll(" << arg->modifiedArgumentName() << "_jlist);" << Qt::endl
-                                                            << "            " << arg->modifiedArgumentName() << "_finalizer = ()->{" << Qt::endl
+                                                        pre << "        if(" << arg->modifiedArgumentName() << " instanceof java.util.List){" << '\n'
+                                                            << "            java.util.List<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_jlist = (java.util.List<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << ";" << '\n'
+                                                            << "            " << listName << ".addAll(" << arg->modifiedArgumentName() << "_jlist);" << '\n'
+                                                            << "            " << arg->modifiedArgumentName() << "_finalizer = ()->{" << '\n'
                                                             << "                    for(int " << arg->modifiedArgumentName() << "_i=0, "
                                                             << arg->modifiedArgumentName() << "_l1=" << listName << ".size(), "
                                                             << arg->modifiedArgumentName() << "_l2=" << arg->modifiedArgumentName() << "_jlist.size(); "
                                                             << arg->modifiedArgumentName() << "_i<" << arg->modifiedArgumentName() << "_l1 && " <<
-                                                               arg->modifiedArgumentName() << "_i<" << arg->modifiedArgumentName() << "_l2; ++" << arg->modifiedArgumentName() << "_i){" << Qt::endl
-                                                            << "                        " << arg->modifiedArgumentName() << "_jlist.set(" << arg->modifiedArgumentName() << "_i, " << listName << ".get(" << arg->modifiedArgumentName() << "_i));" << Qt::endl
-                                                            << "                    }" << Qt::endl
-                                                            << "                };" << Qt::endl
+                                                               arg->modifiedArgumentName() << "_i<" << arg->modifiedArgumentName() << "_l2; ++" << arg->modifiedArgumentName() << "_i){" << '\n'
+                                                            << "                        " << arg->modifiedArgumentName() << "_jlist.set(" << arg->modifiedArgumentName() << "_i, " << listName << ".get(" << arg->modifiedArgumentName() << "_i));" << '\n'
+                                                            << "                    }" << '\n'
+                                                            << "                };" << '\n'
                                                             << "        }else";
                                                         if(annotationFreeAlternativeType.startsWith(QStringLiteral(u"java.lang.Iterable<"))){
-                                                            pre << " if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QSequentialIterator){" << Qt::endl
-                                                                << "            java.util.Iterator<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_iter = ((io.qt.core.QSequentialIterator<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << ").iterator();" << Qt::endl
-                                                                << "            if(!(" << arg->modifiedArgumentName() << "_iter instanceof java.util.ListIterator))" << Qt::endl
-                                                                << "                throw new IllegalArgumentException(\"Cannot cast immutable Iterable to QSpan<" << javaPrimitiveType << ">\");" << Qt::endl
-                                                                << "            java.util.ListIterator<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_mutable_iter = (java.util.ListIterator<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << "_iter;" << Qt::endl
-                                                                << "            while(" << arg->modifiedArgumentName() << "_mutable_iter.hasNext()) {" << Qt::endl
-                                                                << "                " << arg->modifiedArgumentName() << "_list.add(" << arg->modifiedArgumentName() << "_mutable_iter.next());" << Qt::endl
-                                                                << "            }" << Qt::endl
-                                                                << "            " << arg->modifiedArgumentName() << "_finalizer = ()->{" << Qt::endl
-                                                                << "                    int " << arg->modifiedArgumentName() << "_i=" << listName << ".size();" << Qt::endl
-                                                                << "                    while(" << arg->modifiedArgumentName() << "_mutable_iter.hasPrevious() && " << arg->modifiedArgumentName() << "_i>0){" << Qt::endl
-                                                                << "                        " << arg->modifiedArgumentName() << "_mutable_iter.set(" << listName << ".get(--" << arg->modifiedArgumentName() << "_i));" << Qt::endl
-                                                                << "                    }" << Qt::endl
-                                                                << "                };" << Qt::endl
+                                                            pre << " if(" << arg->modifiedArgumentName() << " instanceof io.qt.core.QSequentialIterator){" << '\n'
+                                                                << "            java.util.Iterator<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_iter = ((io.qt.core.QSequentialIterator<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << ").iterator();" << '\n'
+                                                                << "            if(!(" << arg->modifiedArgumentName() << "_iter instanceof java.util.ListIterator))" << '\n'
+                                                                << "                throw new IllegalArgumentException(\"Cannot cast immutable Iterable to QSpan<" << javaPrimitiveType << ">\");" << '\n'
+                                                                << "            java.util.ListIterator<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_mutable_iter = (java.util.ListIterator<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << "_iter;" << '\n'
+                                                                << "            while(" << arg->modifiedArgumentName() << "_mutable_iter.hasNext()) {" << '\n'
+                                                                << "                " << arg->modifiedArgumentName() << "_list.add(" << arg->modifiedArgumentName() << "_mutable_iter.next());" << '\n'
+                                                                << "            }" << '\n'
+                                                                << "            " << arg->modifiedArgumentName() << "_finalizer = ()->{" << '\n'
+                                                                << "                    int " << arg->modifiedArgumentName() << "_i=" << listName << ".size();" << '\n'
+                                                                << "                    while(" << arg->modifiedArgumentName() << "_mutable_iter.hasPrevious() && " << arg->modifiedArgumentName() << "_i>0){" << '\n'
+                                                                << "                        " << arg->modifiedArgumentName() << "_mutable_iter.set(" << listName << ".get(--" << arg->modifiedArgumentName() << "_i));" << '\n'
+                                                                << "                    }" << '\n'
+                                                                << "                };" << '\n'
                                                                 << "        }else if(" << arg->modifiedArgumentName() << " instanceof java.util.Collection)";
                                                         }
-                                                        pre << "{" << Qt::endl
-                                                            << "            java.util.Collection<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_collection = (java.util.Collection<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << ";" << Qt::endl
-                                                            << "            " << listName << ".addAll(" << arg->modifiedArgumentName() << "_collection);" << Qt::endl
-                                                            << "            " << arg->modifiedArgumentName() << "_finalizer = ()->{" << Qt::endl
-                                                            << "                    " << arg->modifiedArgumentName() << "_collection.clear();" << Qt::endl
-                                                            << "                    " << arg->modifiedArgumentName() << "_collection.addAll(" << listName << ");" << Qt::endl
-                                                            << "                };" << Qt::endl;
+                                                        pre << "{" << '\n'
+                                                            << "            java.util.Collection<" << javaBoxedType << "> " << arg->modifiedArgumentName() << "_collection = (java.util.Collection<" << javaBoxedType << ">)" << arg->modifiedArgumentName() << ";" << '\n'
+                                                            << "            " << listName << ".addAll(" << arg->modifiedArgumentName() << "_collection);" << '\n'
+                                                            << "            " << arg->modifiedArgumentName() << "_finalizer = ()->{" << '\n'
+                                                            << "                    " << arg->modifiedArgumentName() << "_collection.clear();" << '\n'
+                                                            << "                    " << arg->modifiedArgumentName() << "_collection.addAll(" << listName << ");" << '\n'
+                                                            << "                };" << '\n';
                                                         if(annotationFreeAlternativeType.startsWith(QStringLiteral(u"java.lang.Iterable<"))){
-                                                            pre << "        }else{" << Qt::endl
-                                                                << "            " << listName << ".dispose();" << Qt::endl
-                                                                << "            throw new IllegalArgumentException(\"Cannot cast immutable Iterable to QSpan<" << javaPrimitiveType << ">\");" << Qt::endl;
+                                                            pre << "        }else{" << '\n'
+                                                                << "            " << listName << ".dispose();" << '\n'
+                                                                << "            throw new IllegalArgumentException(\"Cannot cast immutable Iterable to QSpan<" << javaPrimitiveType << ">\");" << '\n';
                                                         }
-                                                        pre << "        }" << Qt::endl;
+                                                        pre << "        }" << '\n';
                                                     }else{
-                                                        pre << "        for(" << javaBoxedType << " " << arg->modifiedArgumentName() << "_item : " << arg->modifiedArgumentName() << "){" << Qt::endl
-                                                            << "            " << listName << ".append(" << arg->modifiedArgumentName() << "_item);" << Qt::endl
-                                                            << "        }" << Qt::endl;
+                                                        pre << "        for(" << javaBoxedType << " " << arg->modifiedArgumentName() << "_item : " << arg->modifiedArgumentName() << "){" << '\n'
+                                                            << "            " << listName << ".append(" << arg->modifiedArgumentName() << "_item);" << '\n'
+                                                            << "        }" << '\n';
                                                     }
-                                                    pre << "    }" << Qt::endl
-                                                        << "    " << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData" << c << "(" << listName << ");" << Qt::endl
-                                                        << "    " << varName << " = " << listName << ";" << Qt::endl
-                                                        << "}" << Qt::endl;
+                                                    pre << "    }" << '\n'
+                                                        << "    " << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData" << c << "(" << listName << ");" << '\n'
+                                                        << "    " << varName << " = " << listName << ";" << '\n'
+                                                        << "}" << '\n';
                                                 }else{
-                                                    pre << javaBufferType << " " << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData" << c << "(" << varName << ");" << Qt::endl;
+                                                    pre << javaBufferType << " " << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData" << c << "(" << varName << ");" << '\n';
                                                 }
                                                 s << "" << arg->modifiedArgumentName() << "_buffer";
-                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << varName << ", " << arg->modifiedArgumentName() << "_buffer);" << Qt::endl;
+                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << varName << ", " << arg->modifiedArgumentName() << "_buffer);" << '\n';
                                             }
                                         };
 
@@ -7466,12 +7496,12 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                                                 }
                                             }else{
                                                 if(arg->type()->isConstant()){
-                                                    pre << "java.nio.ByteBuffer __" << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << ".data();" << Qt::endl;
+                                                    pre << "java.nio.ByteBuffer __" << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << ".data();" << '\n';
                                                 }else{
-                                                    pre << "java.nio.ByteBuffer __" << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData(" << arg->modifiedArgumentName() << ");" << Qt::endl;
+                                                    pre << "java.nio.ByteBuffer __" << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData(" << arg->modifiedArgumentName() << ");" << '\n';
                                                 }
                                                 s << "__" << arg->modifiedArgumentName() << "_buffer";
-                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << arg->modifiedArgumentName() << ", __" << arg->modifiedArgumentName() << "_buffer);" << Qt::endl;
+                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << arg->modifiedArgumentName() << ", __" << arg->modifiedArgumentName() << "_buffer);" << '\n';
                                             }
                                         }else if((java_type==QStringLiteral(u"java.nio.ByteBuffer")
                                                   || java_type==QStringLiteral(u"java.nio.Buffer"))
@@ -7479,9 +7509,9 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                                             if(java_function->isConstructor()){
                                                 s << arg->modifiedArgumentName() << ".data()";
                                             }else{
-                                                pre << "java.nio.ByteBuffer __" << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << ".data();" << Qt::endl;
+                                                pre << "java.nio.ByteBuffer __" << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << ".data();" << '\n';
                                                 s << "__" << arg->modifiedArgumentName() << "_buffer";
-                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << arg->modifiedArgumentName() << ", __" << arg->modifiedArgumentName() << "_buffer);" << Qt::endl;
+                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << arg->modifiedArgumentName() << ", __" << arg->modifiedArgumentName() << "_buffer);" << '\n';
                                             }
                                         }else if(java_type==QStringLiteral(u"io.qt.core.QByteArrayView")
                                                  && annotationFreeAlternativeType==QStringLiteral(u"java.lang.CharSequence")){
@@ -7504,12 +7534,12 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                                                 }
                                             }else{
                                                 if(arg->type()->isConstant()){
-                                                    pre << "java.nio.CharBuffer __" << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << ".data();" << Qt::endl;
+                                                    pre << "java.nio.CharBuffer __" << arg->modifiedArgumentName() << "_buffer = " << arg->modifiedArgumentName() << ".data();" << '\n';
                                                 }else{
-                                                    pre << "java.nio.CharBuffer __" << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData(" << arg->modifiedArgumentName() << ");" << Qt::endl;
+                                                    pre << "java.nio.CharBuffer __" << arg->modifiedArgumentName() << "_buffer = QtJambi_LibraryUtilities.internal.mutableData(" << arg->modifiedArgumentName() << ");" << '\n';
                                                 }
                                                 s << "__" << arg->modifiedArgumentName() << "_buffer";
-                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << arg->modifiedArgumentName() << ", __" << arg->modifiedArgumentName() << "_buffer);" << Qt::endl;
+                                                post << "QtJambi_LibraryUtilities.internal.truncateBuffer(" << arg->modifiedArgumentName() << ", __" << arg->modifiedArgumentName() << "_buffer);" << '\n';
                                             }
                                         }else if(java_type==QStringLiteral(u"byte[]")
                                                  && (annotationFreeAlternativeType==QStringLiteral(u"io.qt.core.QByteArrayView")
@@ -7924,7 +7954,7 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                                 && !delegate.isSelfReturning){
                             s << "return ";
                         }
-                        s << content << ";" << Qt::endl;
+                        s << content << ";" << '\n';
                     }else{
                         if (new_return_type != "void"
                                 && (!new_return_type.isEmpty() || java_function->type())
@@ -7934,56 +7964,64 @@ void JavaGenerator::writeFunctionOverloads(QTextStream &s, const MetaFunction *j
                             }else{
                                 s << INDENT << qualifiedJavaType(java_function->type(), java_function->implementingClass(), Option(option));
                             }
-                            s << " __java_return_value;" << Qt::endl;
+                            s << " __java_return_value;" << '\n';
                             pre.seek(0);
                             while(!pre.atEnd()){
-                                s << INDENT << pre.readLine() << Qt::endl;
+                                s << INDENT << pre.readLine() << '\n';
                             }
-                            s << INDENT << "try{" << Qt::endl;
+                            s << INDENT << "try{" << '\n';
                             {
                                 INDENTATION(INDENT);
-                                s << INDENT << "__java_return_value = " << content << ";" << Qt::endl;
+                                s << INDENT << "__java_return_value = " << content << ";" << '\n';
                             }
-                            s << INDENT << "}finally{" << Qt::endl;
+                            s << INDENT << "}finally{" << '\n';
                             {
                                 INDENTATION(INDENT);
                                 post.seek(0);
                                 while(!post.atEnd()){
-                                    s << INDENT << post.readLine() << Qt::endl;
+                                    s << INDENT << post.readLine() << '\n';
                                 }
                             }
-                            s << INDENT << "}" << Qt::endl;
-                            s << INDENT << "return __java_return_value;" << Qt::endl;
+                            s << INDENT << "}" << '\n';
+                            s << INDENT << "return __java_return_value;" << '\n';
                         }else{
                             pre.seek(0);
                             while(!pre.atEnd()){
-                                s << INDENT << pre.readLine() << Qt::endl;
+                                s << INDENT << pre.readLine() << '\n';
                             }
-                            s << INDENT << "try{" << Qt::endl;
+                            s << INDENT << "try{" << '\n';
                             {
                                 INDENTATION(INDENT);
-                                s << INDENT << content << ";" << Qt::endl;
+                                s << INDENT << content << ";" << '\n';
                             }
-                            s << INDENT << "}finally{" << Qt::endl;
+                            s << INDENT << "}finally{" << '\n';
                             {
                                 INDENTATION(INDENT);
                                 post.seek(0);
                                 while(!post.atEnd()){
-                                    s << INDENT << post.readLine() << Qt::endl;
+                                    s << INDENT << post.readLine() << '\n';
                                 }
                             }
-                            s << INDENT << "}" << Qt::endl;
+                            s << INDENT << "}" << '\n';
                         }
                     }
                     if(delegate.isSelfReturning)
-                        s << INDENT << "return this;" << Qt::endl;
+                        s << INDENT << "return this;" << '\n';
                 }
-                s << INDENT << "}" << Qt::endl;
+                s << INDENT << "}" << '\n';
             }
         }
     }
     if(hasCalls && hasBeenCalled && !m_functions_with_implicit_calls.contains(java_function))
         m_functions_with_implicit_calls.append(java_function);
+}
+
+QString JavaGenerator::libraryInitialization(const QString& targetTypeSystem) const{
+    if(TypeSystemTypeEntry* typeSystemEntry = m_database->findTypeSystem(targetTypeSystem)){
+        if(typeSystemEntry->isSubTypeSystem())
+            return QStringLiteral(u"%1.initialize();").arg(typeSystemEntry->javaInitializerClass());
+    }
+    return QStringLiteral(u"QtJambi_LibraryUtilities.initialize();");
 }
 
 QString JavaGenerator::subDirectoryForClass(const MetaClass *java_class) const{
@@ -8047,23 +8085,23 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
     bool fakeClass = java_class->isFake();
 
     if(nesting_level==0){
-        s << INDENT << "package " << java_class->package() << ";" << Qt::endl << Qt::endl;
+        s << INDENT << "package " << java_class->package() << ";" << '\n' << '\n';
         m_currentPackages.clear();
 
         QSet<QString> imports;
         imports.insert("io.qt.*");
-        s << "import io.qt.*;" << Qt::endl;
+        s << "import io.qt.*;" << '\n';
         for(const Include &inc : java_class->typeEntry()->extraIncludes()) {
             if (inc.type == Include::TargetLangImport) {
                 QString imp = inc.toString();
                 if(!imports.contains(imp)){
                     imports.insert(imp);
-                    s << imp << Qt::endl;
+                    s << imp << '\n';
                 }
             }
         }
         if(!imports.isEmpty())
-            s << Qt::endl;
+            s << '\n';
     }
 
     QString comment;
@@ -8072,8 +8110,8 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
         QTextStream s(&lines);
         QTextStream commentStream(&comment);
         if(java_class->typeEntry()->designatedInterface()){
-            commentStream << "@hidden" << Qt::endl;
-            commentStream << "<p>Implementor class for interface {@link " << QString(java_class->typeEntry()->designatedInterface()->qualifiedTargetLangName()).replace("$", ".") << "}</p>" << Qt::endl;
+            commentStream << "@hidden" << '\n';
+            commentStream << "<p>Implementor class for interface {@link " << QString(java_class->typeEntry()->designatedInterface()->qualifiedTargetLangName()).replace("$", ".") << "}</p>" << '\n';
         }else{
             bool hasIntro = false;
             {
@@ -8087,7 +8125,7 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             }
             if(!hasIntro || !java_class->brief().isEmpty() || !java_class->href().isEmpty()){
                 if(!java_class->brief().isEmpty()){
-                    commentStream << "<p>" << encodeHtml(java_class->brief()) << "</p>" << Qt::endl;
+                    commentStream << "<p>" << encodeHtml(java_class->brief()) << "</p>" << '\n';
                 }
                 commentStream << "<p>Java wrapper for Qt ";
                 if(java_class->typeEntry()->isNamespace()){
@@ -8109,10 +8147,10 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                 commentStream << "</code>";
                 if(!java_class->href().isEmpty())
                     commentStream << "</a>";
-                commentStream << "</p>" << Qt::endl;
+                commentStream << "</p>" << '\n';
             }
             if(!java_class->since().isEmpty()){
-                commentStream << "@since This class was introduced in Qt " << java_class->since() << "." << Qt::endl;
+                commentStream << "@since This class was introduced in Qt " << java_class->since() << "." << '\n';
             }
             {
                 Indentor indentor;
@@ -8127,10 +8165,10 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
         if (java_class->isDeprecated()) {
             if(!java_class->deprecatedComment().isEmpty()){
                 if(!comment.isEmpty())
-                    commentStream << Qt::endl;
-                commentStream << "@deprecated " << encodeHtml(java_class->deprecatedComment()) << Qt::endl;
+                    commentStream << '\n';
+                commentStream << "@deprecated " << encodeHtml(java_class->deprecatedComment()) << '\n';
             }
-            s << INDENT << "@Deprecated" << Qt::endl;
+            s << INDENT << "@Deprecated" << '\n';
         }
         if (java_class->typeEntry()->isGenericClass()) {
             if(!java_class->typeEntry()->genericArguments().isEmpty()){
@@ -8138,16 +8176,16 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     commentStream << "@param <" << mod.modified_name << ">";
                     if(!mod.comment.isEmpty())
                         commentStream << " " << encodeHtml(mod.comment);
-                    commentStream << Qt::endl;
+                    commentStream << '\n';
                 }
             }else if(java_class->templateBaseClass()){
                 QList<TypeEntry *> templateArguments = java_class->templateBaseClass()->templateArguments();
                 for (int i = 0; i < templateArguments.size(); ++i) {
                     TypeEntry *templateArgument = templateArguments.at(i);
-                    commentStream << "@param <" << QString(templateArgument->name()).replace(u'$', u'.') << ">" << Qt::endl;
+                    commentStream << "@param <" << QString(templateArgument->name()).replace(u'$', u'.') << ">" << '\n';
                 }
             }else{
-                commentStream << "@param <T>" << Qt::endl;
+                commentStream << "@param <T>" << '\n';
             }
         }
 
@@ -8451,14 +8489,14 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                 if (java_class->isInterface())
                     s << ", ";
                 else {
-                    s << Qt::endl << INDENT << "    implements ";
+                    s << '\n' << INDENT << "    implements ";
                     implements = true;
                 }
                 for (int i = 0; i < interfaces.size(); ++i) {
                     MetaClass *iface = interfaces.at(i);
                     m_currentPackages << iface->package();
                     if (i != 0)
-                        s << "," << Qt::endl << INDENT << "            ";
+                        s << "," << '\n' << INDENT << "            ";
                     s << iface->package() << "." << iface->name().replace(u'$', u'.');
                 }
             }
@@ -8466,9 +8504,9 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             if (isComparable(java_class)) {
                 if (!implements) {
                     implements = true;
-                    s << Qt::endl << INDENT << "    implements ";
+                    s << '\n' << INDENT << "    implements ";
                 } else {
-                    s << "," << Qt::endl << INDENT << "            ";
+                    s << "," << '\n' << INDENT << "            ";
                 }
                 QString ct = findComparableType(java_class);
                 registerPackage(ct);
@@ -8480,9 +8518,9 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             if (!iterableTypes.isEmpty() && iterableTypes.size()<=2) {
                 if (!implements) {
                     implements = true;
-                    s << Qt::endl << INDENT << "    implements ";
+                    s << '\n' << INDENT << "    implements ";
                 } else {
-                    s << "," << Qt::endl << INDENT << "            ";
+                    s << "," << '\n' << INDENT << "            ";
                 }
                 switch(iterableTypes.size()){
                 case 1:
@@ -8500,9 +8538,9 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             if (java_class->hasCloneOperator()) {
                 if (!implements) {
                     implements = true;
-                    s << Qt::endl << INDENT << "    implements ";
+                    s << '\n' << INDENT << "    implements ";
                 } else {
-                    s << "," << Qt::endl << INDENT << "            ";
+                    s << "," << '\n' << INDENT << "            ";
                 }
                 s << "java.lang.Cloneable";
             }
@@ -8510,9 +8548,9 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             if (!java_class->typeEntry()->implements().isEmpty()) {
                 if (!implements) {
                     implements = true;
-                    s << Qt::endl << INDENT << "    implements ";
+                    s << '\n' << INDENT << "    implements ";
                 } else {
-                    s << "," << Qt::endl << INDENT << "            ";
+                    s << "," << '\n' << INDENT << "            ";
                 }
                 const QStringList clss = java_class->typeEntry()->implements().split(",");
                 for(const QString& cls : clss){
@@ -8523,9 +8561,9 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             if(java_class->javaFunctional()){
                 if (!implements) {
                     implements = true;
-                    s << Qt::endl << INDENT << "    implements ";
+                    s << '\n' << INDENT << "    implements ";
                 } else {
-                    s << "," << Qt::endl << INDENT << "            ";
+                    s << "," << '\n' << INDENT << "            ";
                 }
                 s << QString(java_class->javaFunctionalInterface()).replace("$", ".");
                 if(!java_class->javaFunctionalInterfaceParameterTypes().isEmpty()){
@@ -8573,7 +8611,7 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             Q_UNUSED(implements)
         }
 
-        s << Qt::endl << INDENT << "{" << Qt::endl;
+        s << '\n' << INDENT << "{" << '\n';
 
         QHash<QString,const MetaFunction *> previousMethodSignatures;
         m_currentMethodSignatures.swap(previousMethodSignatures);
@@ -8584,42 +8622,26 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             if (!isInterface) {
                 if(!java_class->baseClass()
                     || java_class->package() != java_class->baseClass()->package()
-                    || java_class->baseClass()->fullName()==java_class->fullName()){
-                    s << INDENT << "static {" << Qt::endl;
-                        s << INDENT << "    QtJambi_LibraryUtilities.initialize();" << Qt::endl; //" << java_class->package() << ".
-                    s << INDENT << "}" << Qt::endl
-                      << INDENT << Qt::endl;
+                    || java_class->baseClass()->fullName()==java_class->fullName()
+                    // the base class does not load the native library of a sub type system
+                    || (java_class->targetTypeSystem() != java_class->baseClass()->targetTypeSystem()
+                        && libraryInitialization(java_class->targetTypeSystem()) != libraryInitialization(java_class->baseClass()->targetTypeSystem()))){
+                    s << INDENT << "static {" << '\n';
+                        s << INDENT << "    " << libraryInitialization(java_class->targetTypeSystem()) << '\n'; //" << java_class->package() << ".
+                    s << INDENT << "}" << '\n'
+                      << INDENT << '\n';
                 }
                 if(java_class->typeEntry()->isDirectLink()){
-                    s << INDENT << "private final long __qt_directLink;" << Qt::endl;
+                    if(java_class->typeEntry()->isQMetaObjectType()){
+                        s << INDENT << "private final long __qt_directLink;" << '\n';
+                    }else{
+                        s << INDENT << "private volatile long __qt_directLink;" << '\n';
+                    }
                 }
                 if (java_class->typeEntry()->expensePolicy().isValid()) {
-                    s << INDENT << "private static long __qt_expenseCounter = 0;" << Qt::endl;
+                    s << INDENT << "private static long __qt_expenseCounter = 0;" << '\n';
                 }
-                QMap<QString, int> variables;
-                //bool isWrapperClass = java_class->typeEntry()->lookupName().endsWith("$ConcreteWrapper");
-                for(MetaFunction *function : java_class->functions()) {
-                    const QList<ReferenceCount> referenceCounts = function->referenceCounts(java_class);
-                    for(const ReferenceCount& refCount : referenceCounts) {
-                        variables[refCount.variableName] |=
-                            uint(refCount.action)
-                            | ( /*(isWrapperClass && function->isAbstract()) ? ReferenceCount::Friendly :*/ refCount.access )
-                            | (refCount.threadSafe ? ReferenceCount::ThreadSafe : 0)
-                            | (function->isStatic() ? ReferenceCount::Static : 0)
-                            | (refCount.declareVariable.isEmpty() ? ReferenceCount::DeclareVariable : 0);
-                    }
-                }
-                for(MetaField *field : java_class->fields()) {
-                    const QList<ReferenceCount> referenceCounts = field->setter()->referenceCounts(java_class);
-                    for(const ReferenceCount& refCount : referenceCounts) {
-                        variables[refCount.variableName] |=
-                            uint(refCount.action)
-                            | ( /*(isWrapperClass && function->isAbstract()) ? ReferenceCount::Friendly :*/ refCount.access )
-                            | (refCount.threadSafe ? ReferenceCount::ThreadSafe : 0)
-                            | (field->isStatic() ? ReferenceCount::Static : 0)
-                            | (refCount.declareVariable.isEmpty() ? ReferenceCount::DeclareVariable : 0);
-                    }
-                }
+                const QMap<QString, int> variables = referenceCountVariables(java_class);
 
                 const auto keys = variables.keys();
                 for(const QString& variableName : keys) {
@@ -8633,10 +8655,11 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     if (actions == ReferenceCount::Ignore || !declareVariable)
                         continue;
 
+                    // Clear is a bit of its own (ClearAdd = Clear|Add, ClearAddAll = Clear|AddAll):
+                    // a variable that is cleared somewhere (Clear, ClearAdd, ClearAddAll) needs no Remove
                     if ((actions & ReferenceCount::Add)
                             && !(actions & ReferenceCount::Remove)
-                            && !(actions & ReferenceCount::ClearAdd)
-                            && !(actions & ReferenceCount::ClearAddAll)) {
+                            && !(actions & ReferenceCount::Clear)) {
                         QString warn = QStringLiteral(u"Either add or remove specified for reference count variable '%1' in '%2' but not both.")
                                        .arg(variableName, java_class->qualifiedCppName());
                         ReportHandler::warning(warn);
@@ -8644,14 +8667,13 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     if ((actions & ReferenceCount::Remove)
                             && !(actions & ReferenceCount::Add)
                             && !(actions & ReferenceCount::Put)
-                            && !(actions & ReferenceCount::ClearAdd)
-                            && !(actions & ReferenceCount::ClearAddAll)) {
+                            && !(actions & ReferenceCount::Clear)) {
                         QString warn = QStringLiteral(u"Either add or remove specified for reference count variable '%1' in '%2' but not both.")
                                        .arg(variableName, java_class->qualifiedCppName());
                         ReportHandler::warning(warn);
                     }
 
-                    s << INDENT << "@QtPropertyMember(enabled=false)" << Qt::endl
+                    s << INDENT << "@QtPropertyMember(enabled=false)" << '\n'
                       << INDENT;
                     switch (access) {
                         case ReferenceCount::Private:
@@ -8667,27 +8689,19 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     if (isStatic)
                         s << "static ";
 
+                    // the container kinds are collected in advance by prepareReferenceCountContainers()
                     if (actions & ReferenceCount::Put){
-                        s << "java.util.Map<Object,Object> " << variableName << ";" << Qt::endl;
-                        m_referenceCountContainer[java_class->fullName()][variableName] = ReferenceCount::Put;
-                        if(java_class->extractInterface())
-                            m_referenceCountContainer[java_class->extractInterface()->fullName()][variableName] = ReferenceCount::Put;
+                        s << "java.util.Map<Object,Object> " << variableName << ";" << '\n';
                     }else if (!(actions & ReferenceCount::Set) && actions != ReferenceCount::Ignore) {
-                        s << "java.util.Collection<Object> " << variableName << ";" << Qt::endl;
-                        m_referenceCountContainer[java_class->fullName()][variableName] = ReferenceCount::Add;
-                        if(java_class->extractInterface())
-                            m_referenceCountContainer[java_class->extractInterface()->fullName()][variableName] = ReferenceCount::Add;
+                        s << "java.util.Collection<Object> " << variableName << ";" << '\n';
                     } else if (actions != ReferenceCount::Ignore) {
                         if (threadSafe)
                             s << "synchronized ";
-                        s << "Object " << variableName << ";" << Qt::endl;
-                        m_referenceCountContainer[java_class->fullName()][variableName] = ReferenceCount::Set;
-                        if(java_class->extractInterface())
-                            m_referenceCountContainer[java_class->extractInterface()->fullName()][variableName] = ReferenceCount::Set;
+                        s << "Object " << variableName << ";" << '\n';
                     }
                 }
                 if(!variables.isEmpty())
-                    s << INDENT << Qt::endl;
+                    s << INDENT << '\n';
             }
 
             if(java_class->isNamespace()){
@@ -8697,23 +8711,23 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     if(java_class->package()!="io.qt.core"){
                         pkg = "io.qt.core.";
                     }
-                    s << INDENT << "/**" << Qt::endl
-                      << INDENT << " * This variable stores the meta-object for the namespace." << Qt::endl
-                      << INDENT << " */" << Qt::endl
+                    s << INDENT << "/**" << '\n'
+                      << INDENT << " * This variable stores the meta-object for the namespace." << '\n'
+                      << INDENT << " */" << '\n'
                       << INDENT << "public static final " << pkg;
                     if(m_nullness)
                         s << "@NonNull ";
                     s << "QMetaObject staticMetaObject = " << pkg << "QMetaObject.forType("
-                      << java_class->name().replace(u'$', u'.') << ".class);" << Qt::endl
-                      << INDENT << Qt::endl;
+                      << java_class->name().replace(u'$', u'.') << ".class);" << '\n'
+                      << INDENT << '\n';
                 }
                 if(!isInterface){
-                    s << INDENT << "private " << java_class->simpleName() << "() throws java.lang.InstantiationError {" << Qt::endl;
+                    s << INDENT << "private " << java_class->simpleName() << "() throws java.lang.InstantiationError {" << '\n';
                     if(java_class->enums().isEmpty() && !(hasMetaObject && m_nullness))
-                        s << INDENT << "    QtUtilities.class.hashCode();" << Qt::endl;
-                    s << INDENT << "    throw new java.lang.InstantiationError(\"Cannot instantiate namespace " << java_class->simpleName() << ".\");" << Qt::endl
-                      << INDENT << "}" << Qt::endl
-                      << INDENT << Qt::endl;
+                        s << INDENT << "    QtUtilities.class.hashCode();" << '\n';
+                    s << INDENT << "    throw new java.lang.InstantiationError(\"Cannot instantiate namespace " << java_class->simpleName() << ".\");" << '\n'
+                      << INDENT << "}" << '\n'
+                      << INDENT << '\n';
                 }
             }
 
@@ -8723,27 +8737,27 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     if(java_class->package()!="io.qt.core"){
                         pkg = "io.qt.core.";
                     }
-                    s << INDENT << "/**" << Qt::endl
-                      << INDENT << " * This variable stores the meta-object for the class." << Qt::endl
-                      << INDENT << " */" << Qt::endl
+                    s << INDENT << "/**" << '\n'
+                      << INDENT << " * This variable stores the meta-object for the class." << '\n'
+                      << INDENT << " */" << '\n'
                       << INDENT << "public static final " << pkg;
                     if(m_nullness)
                         s << "@NonNull ";
                     s << "QMetaObject staticMetaObject = " << pkg << "QMetaObject.forType("
-                      << java_class->name().replace(u'$', u'.') << ".class);" << Qt::endl
-                      << INDENT << Qt::endl;
+                      << java_class->name().replace(u'$', u'.') << ".class);" << '\n'
+                      << INDENT << '\n';
                 }
             }
 
             if (!java_class->isInterface() && (java_class->isAbstract() || force_abstract) && !isFinal) {
-                s << INDENT << "@NativeAccess" << Qt::endl
-                  << INDENT << "private static final class ConcreteWrapper extends " << java_class->name().replace(u'$', u'.') << " {" << Qt::endl;
+                s << INDENT << "@NativeAccess" << '\n'
+                  << INDENT << "private static final class ConcreteWrapper extends " << java_class->name().replace(u'$', u'.') << " {" << '\n';
 
                 {
                     INDENTATION(INDENT);
-                    s << INDENT << Qt::endl
-                      << INDENT << "@NativeAccess" << Qt::endl
-                      << INDENT << "private ConcreteWrapper(QPrivateConstructor p) { super(p); }" << Qt::endl;
+                    s << INDENT << '\n'
+                      << INDENT << "@NativeAccess" << '\n'
+                      << INDENT << "private ConcreteWrapper(QPrivateConstructor p) { super(p); }" << '\n';
 
                     const MetaFunctionList functions = java_class->queryFunctions(MetaClass::NormalFunctions | MetaClass::AbstractFunctions | MetaClass::NonEmptyFunctions | MetaClass::NotRemovedFromTargetLang);
                     for(const MetaFunction *java_function : functions) {
@@ -8755,8 +8769,8 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                             uint include_attributes = 0;
                             retrieveModifications(java_function, java_class, &exclude_attributes, &include_attributes);
 
-                            s << INDENT << Qt::endl
-                              << INDENT << "@Override" << Qt::endl;
+                            s << INDENT << '\n'
+                              << INDENT << "@Override" << '\n';
                             writeFunctionAttributes(s, java_function, -1, {}, include_attributes, exclude_attributes,
                                                     (java_function->isNormal() || java_function->isSignal()) ? Option(NoSuppressExports) : Option(SkipReturnType | NoSuppressExports));
 
@@ -8768,22 +8782,22 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                                 s << " throws " << throws << " ";
                             }
                             if(java_function->needsCallThrough()){
-                                s << "{" << Qt::endl;
+                                s << "{" << '\n';
                                 {
                                     INDENTATION(INDENT);
                                     writeJavaCallThroughContents(s, java_function);
                                 }
-                                s << INDENT << "}" << Qt::endl;
+                                s << INDENT << "}" << '\n';
                                 writePrivateNativeFunction(s, java_function);
                             }else{
-                                s << ";" << Qt::endl << Qt::endl;
+                                s << ";" << '\n' << '\n';
                             }
                         }
                     }
                     writeExtraFunctions(s, java_class, true);
                 }
-                s << INDENT << "}" << Qt::endl
-                  << INDENT << Qt::endl;
+                s << INDENT << "}" << '\n'
+                  << INDENT << '\n';
             }
 
             // Enums
@@ -8800,7 +8814,7 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                 writeFunctional(s, java_f);
 
             if ((writtenEnums>0 || !java_class->functionals().isEmpty()) && !java_class->enclosedClasses().isEmpty())
-                s << Qt::endl;
+                s << '\n';
             // write enclosed types as static embedded classes
             for(MetaClass *enclosed_java_class : java_class->enclosedClasses()){
                 if ((enclosed_java_class->typeEntry()->codeGeneration() & TypeEntry::GenerateTargetLang)){
@@ -8808,7 +8822,7 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                 }
             }
             if (!java_class->enclosedClasses().isEmpty() && !java_class->functions().isEmpty())
-                s << Qt::endl;
+                s << '\n';
 
             // Signals
             QList<QString> signalNames;
@@ -8830,24 +8844,24 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                 else if(list.size()>1)
                     writeMultiSignal(s, list);
             }
-            s << INDENT << Qt::endl;
+            s << INDENT << '\n';
 
             // Class has subclasses but also only private constructors
             if (!isInterface && java_class->hasUnimplmentablePureVirtualFunction()) {
-                s << INDENT << "/**" << Qt::endl
-                  << INDENT << " * This constructor is a place holder intended to prevent" << Qt::endl
-                  << INDENT << " * users from subclassing the class. Certain classes can" << Qt::endl
-                  << INDENT << " * unfortunately only be subclasses internally. The constructor" << Qt::endl
-                  << INDENT << " * will indiscriminately throw an exception if called. If the" << Qt::endl
-                  << INDENT << " * exception is ignored, any use of the constructed object will" << Qt::endl
-                  << INDENT << " * cause an exception to occur." << Qt::endl << Qt::endl
-                  << INDENT << " * @throws QClassCannotBeSubclassedException" << Qt::endl
-                  << INDENT << " **/" << Qt::endl
-                  << INDENT << "@SuppressWarnings(\"unused\")" << Qt::endl
-                  << INDENT << "private " << java_class->simpleName() << "() throws QClassCannotBeSubclassedException {" << Qt::endl
-                  << INDENT << "    super((QPrivateConstructor)null);" << Qt::endl
-                  << INDENT << "    throw new QClassCannotBeSubclassedException(" << java_class->simpleName() << ".class);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "/**" << '\n'
+                  << INDENT << " * This constructor is a place holder intended to prevent" << '\n'
+                  << INDENT << " * users from subclassing the class. Certain classes can" << '\n'
+                  << INDENT << " * unfortunately only be subclasses internally. The constructor" << '\n'
+                  << INDENT << " * will indiscriminately throw an exception if called. If the" << '\n'
+                  << INDENT << " * exception is ignored, any use of the constructed object will" << '\n'
+                  << INDENT << " * cause an exception to occur." << '\n' << '\n'
+                  << INDENT << " * @throws QClassCannotBeSubclassedException" << '\n'
+                  << INDENT << " **/" << '\n'
+                  << INDENT << "@SuppressWarnings(\"unused\")" << '\n'
+                  << INDENT << "private " << java_class->simpleName() << "() throws QClassCannotBeSubclassedException {" << '\n'
+                  << INDENT << "    super((QPrivateConstructor)null);" << '\n'
+                  << INDENT << "    throw new QClassCannotBeSubclassedException(" << java_class->simpleName() << ".class);" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
             }
 
             // Functions
@@ -8953,12 +8967,12 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
             }
 
             if (!iterableTypes.isEmpty() && iterableTypes.size()<=2 && beginFn && endFn) {
-                s << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Returns an iterator for this iterable object." << Qt::endl
-                  << INDENT << " * @see #" << beginFn->name() << "()" << Qt::endl
-                  << INDENT << " * @see #" << endFn->name() << "()" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
+                s << INDENT << "/**" << '\n'
+                  << INDENT << " * Returns an iterator for this iterable object." << '\n'
+                  << INDENT << " * @see #" << beginFn->name() << "()" << '\n'
+                  << INDENT << " * @see #" << endFn->name() << "()" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
                   << INDENT << "public java.util.";
                 if(m_nullness)
                     s << "@NonNull ";
@@ -8974,14 +8988,14 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                       << ">";
                     break;
                 }
-                s << "> iterator() {" << Qt::endl;
+                s << "> iterator() {" << '\n';
                 if(java_class->package()==QStringLiteral(u"io.qt.core")){
-                    s << INDENT << "    return AbstractIterator.iterator(" << beginFn->name() << "());" << Qt::endl;
+                    s << INDENT << "    return AbstractIterator.iterator(" << beginFn->name() << "());" << '\n';
                 }else{
-                    s << INDENT << "    return " << beginFn->name() << "().iterator();" << Qt::endl;
+                    s << INDENT << "    return " << beginFn->name() << "().iterator();" << '\n';
                 }
-                s << INDENT << "}" << Qt::endl
-                  << INDENT << Qt::endl;
+                s << INDENT << "}" << '\n'
+                  << INDENT << '\n';
             }
 
             // Field accessors
@@ -9027,19 +9041,19 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                         s << ">";
                     }
                 }
-                s << INDENT << "/**" << Qt::endl
-                  << INDENT << " * {@inheritDoc}" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "public @NonNull " << iteratorClassName << " clone(){" << Qt::endl
-                  << INDENT << "    return new " << iteratorClassName << "(this);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl
-                  << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Create copy of given iterator" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "public " << java_class->simpleName() << "(" << iteratorClassName << " other){" << Qt::endl
-                  << INDENT << "    super(other);" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "/**" << '\n'
+                  << INDENT << " * {@inheritDoc}" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "public @NonNull " << iteratorClassName << " clone(){" << '\n'
+                  << INDENT << "    return new " << iteratorClassName << "(this);" << '\n'
+                  << INDENT << "}" << '\n' << '\n'
+                  << INDENT << "/**" << '\n'
+                  << INDENT << " * Create copy of given iterator" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "public " << java_class->simpleName() << "(" << iteratorClassName << " other){" << '\n'
+                  << INDENT << "    super(other);" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
                 if(iteratorType->isConst() && java_class->enclosingClass()){
                     QString constIterName = java_class->simpleName();
                     if(constIterName.startsWith("Const")){
@@ -9050,12 +9064,12 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                                 if(simpleName==constIterName
                                         || ( (constIterName.startsWith("Reverse") || constIterName.startsWith("KeyValue"))
                                               && (simpleName=="ConstIterator" || simpleName=="Iterator") ) ){
-                                    s << INDENT << "/**" << Qt::endl
-                                      << INDENT << " * Create copy of given iterator" << Qt::endl
-                                      << INDENT << " */" << Qt::endl
-                                      << INDENT << "public " << java_class->simpleName() << "(" << simpleName << " other){" << Qt::endl
-                                      << INDENT << "    super(other);" << Qt::endl
-                                      << INDENT << "}" << Qt::endl << Qt::endl;
+                                    s << INDENT << "/**" << '\n'
+                                      << INDENT << " * Create copy of given iterator" << '\n'
+                                      << INDENT << " */" << '\n'
+                                      << INDENT << "public " << java_class->simpleName() << "(" << simpleName << " other){" << '\n'
+                                      << INDENT << "    super(other);" << '\n'
+                                      << INDENT << "}" << '\n' << '\n';
                                 }
                             }
                         }
@@ -9067,57 +9081,57 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                             if(cls!=java_class && cls->typeEntry()->isIterator()){
                                 QString simpleName = cls->simpleName();
                                 if(simpleName=="Iterator"){
-                                    s << INDENT << "/**" << Qt::endl
-                                      << INDENT << " * Create copy of given iterator" << Qt::endl
-                                      << INDENT << " */" << Qt::endl
-                                      << INDENT << "public " << java_class->simpleName() << "(" << simpleName << " other){" << Qt::endl
-                                      << INDENT << "    super(other);" << Qt::endl
-                                      << INDENT << "}" << Qt::endl << Qt::endl;
+                                    s << INDENT << "/**" << '\n'
+                                      << INDENT << " * Create copy of given iterator" << '\n'
+                                      << INDENT << " */" << '\n'
+                                      << INDENT << "public " << java_class->simpleName() << "(" << simpleName << " other){" << '\n'
+                                      << INDENT << "    super(other);" << '\n'
+                                      << INDENT << "}" << '\n' << '\n';
                                 }
                             }
                         }
                     }
                 }
-                s << INDENT << "/**" << Qt::endl
-                  << INDENT << " * {@inheritDoc}" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@Override" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
-                  << INDENT << "public boolean equals(Object other){" << Qt::endl
-                  << INDENT << "    if(other instanceof " << java_class->simpleName() << ")" << Qt::endl;
+                s << INDENT << "/**" << '\n'
+                  << INDENT << " * {@inheritDoc}" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@Override" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
+                  << INDENT << "public boolean equals(Object other){" << '\n'
+                  << INDENT << "    if(other instanceof " << java_class->simpleName() << ")" << '\n';
                 if(!iteratorType->isGenericClass()){
-                    s << INDENT << "        return super.equals((" << java_class->simpleName() << ")other);" << Qt::endl;
+                    s << INDENT << "        return super.equals((" << java_class->simpleName() << ")other);" << '\n';
                 }else if(java_class->iteratorInstantiations().size()==1){
-                    s << INDENT << "        return super.equals((io.qt.core.QSequentialConstIterator<?>)other);" << Qt::endl;
+                    s << INDENT << "        return super.equals((io.qt.core.QSequentialConstIterator<?>)other);" << '\n';
                 }else{
-                    s << INDENT << "        return super.equals((io.qt.core.QAssociativeConstIterator<?,?>)other);" << Qt::endl;
+                    s << INDENT << "        return super.equals((io.qt.core.QAssociativeConstIterator<?,?>)other);" << '\n';
                 }
                 if(java_class->enclosingClass()){
                     for(MetaClass* cls : java_class->enclosingClass()->enclosedClasses()){
                         if(cls!=java_class && cls->typeEntry()->isIterator()){
                             QString simpleName = cls->simpleName();
                             const IteratorTypeEntry* it = static_cast<const IteratorTypeEntry*>(cls->typeEntry());
-                            s << INDENT << "    else if(other instanceof " << simpleName << ")" << Qt::endl;
+                            s << INDENT << "    else if(other instanceof " << simpleName << ")" << '\n';
                             if(!it->isGenericClass()){
-                                s << INDENT << "        return super.equals((" << simpleName << ")other);" << Qt::endl;
+                                s << INDENT << "        return super.equals((" << simpleName << ")other);" << '\n';
                             }else if(cls->iteratorInstantiations().size()==1){
-                                s << INDENT << "        return super.equals((io.qt.core.QSequentialConstIterator<?>)other);" << Qt::endl;
+                                s << INDENT << "        return super.equals((io.qt.core.QSequentialConstIterator<?>)other);" << '\n';
                             }else{
-                                s << INDENT << "        return super.equals((io.qt.core.QAssociativeConstIterator<?,?>)other);" << Qt::endl;
+                                s << INDENT << "        return super.equals((io.qt.core.QAssociativeConstIterator<?,?>)other);" << '\n';
                             }
                         }
                     }
                 }
-                s << INDENT << "    else return false;" << Qt::endl
-                  << INDENT << "}" << Qt::endl << Qt::endl;
+                s << INDENT << "    else return false;" << '\n'
+                  << INDENT << "}" << '\n' << '\n';
                 if(iteratorType->isComparable()){
-                    s << INDENT << "/**" << Qt::endl
-                      << INDENT << " * {@inheritDoc}" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "@Override" << Qt::endl
-                      << INDENT << "public int compareTo(@NonNull " << iteratorClassName << " other){" << Qt::endl
-                      << INDENT << "    return super.compareTo(other);" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl;
+                    s << INDENT << "/**" << '\n'
+                      << INDENT << " * {@inheritDoc}" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "@Override" << '\n'
+                      << INDENT << "public int compareTo(@NonNull " << iteratorClassName << " other){" << '\n'
+                      << INDENT << "    return super.compareTo(other);" << '\n'
+                      << INDENT << "}" << '\n' << '\n';
                 }
                 alreadyHasCloneMethod = true;
                 if(!java_class->iteratorInstantiations().isEmpty()){
@@ -9143,32 +9157,32 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                             }else if(javaType=="float"){
                                 methodName = "Float";
                             }
-                            s << INDENT << "/**" << Qt::endl
-                              << INDENT << " * {@inheritDoc}" << Qt::endl
-                              << INDENT << " */" << Qt::endl
-                              << INDENT << "@Override" << Qt::endl
-                              << INDENT << "public " << javaType << " getAs" << methodName << "(){" << Qt::endl
-                              << INDENT << "    return getAs" << methodName << "(QtJambi_LibraryUtilities.internal.nativeId(this));" << Qt::endl
-                              << INDENT << "}" << Qt::endl << Qt::endl
-                              << INDENT << "@QtUninvokable" << Qt::endl
-                              << INDENT << "private native static " << javaType << " getAs" << methodName << "(long native_id);" << Qt::endl << Qt::endl;
+                            s << INDENT << "/**" << '\n'
+                              << INDENT << " * {@inheritDoc}" << '\n'
+                              << INDENT << " */" << '\n'
+                              << INDENT << "@Override" << '\n'
+                              << INDENT << "public " << javaType << " getAs" << methodName << "(){" << '\n'
+                              << INDENT << "    return getAs" << methodName << "(QtJambi_LibraryUtilities.internal.nativeId(this));" << '\n'
+                              << INDENT << "}" << '\n' << '\n'
+                              << INDENT << "@QtUninvokable" << '\n'
+                              << INDENT << "private native static " << javaType << " getAs" << methodName << "(long native_id);" << '\n' << '\n';
                             if(!iteratorType->isConst()){
-                                s << INDENT << "/**" << Qt::endl
-                                  << INDENT << " * {@inheritDoc}" << Qt::endl
-                                  << INDENT << " */" << Qt::endl
-                                  << INDENT << "@Override" << Qt::endl
-                                  << INDENT << "public void accept(" << javaType << " value){" << Qt::endl
-                                  << INDENT << "    set(value);" << Qt::endl
-                                  << INDENT << "}" << Qt::endl << Qt::endl
-                                  << INDENT << "/**" << Qt::endl
-                                  << INDENT << " * Set the value at iterator's position in the container." << Qt::endl
-                                  << INDENT << " * @param value the new value" << Qt::endl
-                                  << INDENT << " */" << Qt::endl
-                                  << INDENT << "public void set(" << javaType << " value){" << Qt::endl
-                                  << INDENT << "    set(QtJambi_LibraryUtilities.internal.nativeId(this), value);" << Qt::endl
-                                  << INDENT << "}" << Qt::endl << Qt::endl
-                                  << INDENT << "@QtUninvokable" << Qt::endl
-                                  << INDENT << "private native static void set(long native_id, " << javaType << " value);" << Qt::endl << Qt::endl;
+                                s << INDENT << "/**" << '\n'
+                                  << INDENT << " * {@inheritDoc}" << '\n'
+                                  << INDENT << " */" << '\n'
+                                  << INDENT << "@Override" << '\n'
+                                  << INDENT << "public void accept(" << javaType << " value){" << '\n'
+                                  << INDENT << "    set(value);" << '\n'
+                                  << INDENT << "}" << '\n' << '\n'
+                                  << INDENT << "/**" << '\n'
+                                  << INDENT << " * Set the value at iterator's position in the container." << '\n'
+                                  << INDENT << " * @param value the new value" << '\n'
+                                  << INDENT << " */" << '\n'
+                                  << INDENT << "public void set(" << javaType << " value){" << '\n'
+                                  << INDENT << "    set(QtJambi_LibraryUtilities.internal.nativeId(this), value);" << '\n'
+                                  << INDENT << "}" << '\n' << '\n'
+                                  << INDENT << "@QtUninvokable" << '\n'
+                                  << INDENT << "private native static void set(long native_id, " << javaType << " value);" << '\n' << '\n';
                             }
                         }
                     }
@@ -9177,40 +9191,40 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
 
             // Add dummy constructor for use when constructing subclasses
             if (!isInterface && !java_class->isNamespace() && !fakeClass) {
-                s << INDENT << "/**" << Qt::endl
-                  << INDENT << " * Constructor for internal use only." << Qt::endl;
+                s << INDENT << "/**" << '\n'
+                  << INDENT << " * Constructor for internal use only." << '\n';
                 if(java_class->typeEntry()->isDirectLink()){
-                    s << INDENT << " * @param directLink" << Qt::endl;
+                    s << INDENT << " * @param directLink" << '\n';
                 }else{
-                    s << INDENT << " * @param p expected to be <code>null</code>." << Qt::endl;
+                    s << INDENT << " * @param p expected to be <code>null</code>." << '\n';
                 }
-                s << INDENT << " * @hidden" << Qt::endl
-                  << INDENT << " */" << Qt::endl
-                  << INDENT << "@NativeAccess" << Qt::endl
+                s << INDENT << " * @hidden" << '\n'
+                  << INDENT << " */" << '\n'
+                  << INDENT << "@NativeAccess" << '\n'
                   << INDENT << (isFinal ? "private " : "protected ");
                 s << java_class->simpleName();
                 if(java_class->typeEntry()->isDirectLink()){
-                    s << "(long directLink) { this.__qt_directLink = directLink; } " << Qt::endl;
+                    s << "(long directLink) { this.__qt_directLink = directLink; } " << '\n';
                 }else{
-                    s << "(QPrivateConstructor p) { super(p); } " << Qt::endl;
+                    s << "(QPrivateConstructor p) { super(p); } " << '\n';
                 }
-                s << INDENT << Qt::endl;
+                s << INDENT << '\n';
                 if(!isFinal && java_class->generateShellClass() && java_class->isQObject() && java_class->hasStandardConstructor() && !java_class->hasUnimplmentablePureVirtualFunction()){
-                    s << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Constructor for internal use only." << Qt::endl
-                      << INDENT << " * It is not allowed to call the declarative constructor from inside Java." << Qt::endl
-                      << INDENT << " * @hidden" << Qt::endl
-                      << INDENT << " * @deprecated Use {@link QtConstructInPlace} instead." << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "@SuppressWarnings(\"removal\")" << Qt::endl
-                      << INDENT << "@Deprecated(forRemoval = true, since = \"6.10\")" << Qt::endl
-                      << INDENT << (isFinal ? "private " : "protected ") << java_class->simpleName() << "(QDeclarativeConstructor constructor) {" << Qt::endl;
+                    s << INDENT << "/**" << '\n'
+                      << INDENT << " * Constructor for internal use only." << '\n'
+                      << INDENT << " * It is not allowed to call the declarative constructor from inside Java." << '\n'
+                      << INDENT << " * @hidden" << '\n'
+                      << INDENT << " * @deprecated Use {@link QtConstructInPlace} instead." << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "@SuppressWarnings(\"removal\")" << '\n'
+                      << INDENT << "@Deprecated(forRemoval = true, since = \"6.10\")" << '\n'
+                      << INDENT << (isFinal ? "private " : "protected ") << java_class->simpleName() << "(QDeclarativeConstructor constructor) {" << '\n';
                     {
                         INDENTATION(INDENT);
-                        s << INDENT << "super((QPrivateConstructor)null);" << Qt::endl;
-                        s << INDENT << "constructor.initialize(this);" << Qt::endl;
+                        s << INDENT << "super((QPrivateConstructor)null);" << '\n';
+                        s << INDENT << "constructor.initialize(this);" << '\n';
                     }
-                    s << INDENT << "} " << Qt::endl;
+                    s << INDENT << "} " << '\n';
                 }
             }
 
@@ -9265,9 +9279,9 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                             writeFieldAccessors(commentStream2, field, Option(NoNullness | InFunctionComment | NoSuppressExports));
                         }
                         commentStream2.seek(0);
-                        commentStream << Qt::endl
-                                      << "<br>" << Qt::endl
-                                      << "<code>" << Qt::endl;
+                        commentStream << '\n'
+                                      << "<br>" << '\n'
+                                      << "<code>" << '\n';
                         while(!commentStream2.atEnd()){
                             QString line = encodeHtml(commentStream2.readLine());
                             int count = 0;
@@ -9278,23 +9292,23 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                             for(int i=0; i<count; ++i){
                                 line = "&nbsp;"+line;
                             }
-                            commentStream << line << "<br>" << Qt::endl;
+                            commentStream << line << "<br>" << '\n';
                         }
-                        commentStream << "</code>" << Qt::endl;
+                        commentStream << "</code>" << '\n';
                     }
                     if(!restrictedFunctions.isEmpty()){
                         QString targetLangName = java_class->typeEntry()->targetLangName().replace(u'$', u'.');
-                        s << INDENT << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * @hidden" << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public static class MemberAccess extends io.qt.MemberAccess<" << targetLangName << "> {" << Qt::endl;
+                        s << INDENT << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * @hidden" << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public static class MemberAccess extends io.qt.MemberAccess<" << targetLangName << "> {" << '\n';
                         {
                             INDENTATION(INDENT);
-                            s << INDENT << "private MemberAccess(" << targetLangName << " instance){" << Qt::endl
-                              << INDENT << "    super(instance);" << Qt::endl
-                              << INDENT << "}" << Qt::endl
-                              << INDENT << Qt::endl;
+                            s << INDENT << "private MemberAccess(" << targetLangName << " instance){" << '\n'
+                              << INDENT << "    super(instance);" << '\n'
+                              << INDENT << "}" << '\n'
+                              << INDENT << '\n';
                             for(MetaFunction *java_function : qAsConst(restrictedFunctions)) {
                                 if(java_function->isPublic()){
                                     *java_function -= MetaAttributes::Public;
@@ -9305,16 +9319,16 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                                 *java_function -= MetaAttributes::Native;
                                 *java_function -= MetaAttributes::Abstract;
                                 s << functionSignature(java_function, 0, 0, Option(NoOption))
-                                  << "{" << Qt::endl;
+                                  << "{" << '\n';
                                 {
                                     INDENTATION(INDENT);
-                                    s << INDENT << targetLangName << " instance = instance();" << Qt::endl;
+                                    s << INDENT << targetLangName << " instance = instance();" << '\n';
 
                                     const MetaArgumentList& arguments = java_function->arguments();
 
                                     for (int i = 0; i < arguments.size(); ++i) {
                                         if (arguments[i]->isNullPointerDisabled(java_function)){
-                                            s << INDENT << "java.util.Objects.requireNonNull(" << arguments[i]->modifiedArgumentName() << ", \"Argument '" << arguments[i]->modifiedArgumentName() << "': null not expected.\");" << Qt::endl;
+                                            s << INDENT << "java.util.Objects.requireNonNull(" << arguments[i]->modifiedArgumentName() << ", \"Argument '" << arguments[i]->modifiedArgumentName() << "': null not expected.\");" << '\n';
                                         }
                                     }
 
@@ -9420,7 +9434,7 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                                     if (return_type && new_return_type.isEmpty() && (return_type->isTargetLangEnum() || return_type->isTargetLangFlags()))
                                         s << ")";
 
-                                    s << ";" << Qt::endl;
+                                    s << ";" << '\n';
 
                                     for(ReferenceCount refCount : qAsConst(referenceCounts[-1])){
                                         refCount.declareVariable = java_function->declaringClass()->fullName().replace("/", ".").replace(u'$', u'.');
@@ -9439,7 +9453,7 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                                     }
 
                                     if (!java_function->replacedArgument().isEmpty() && java_function->replacedArgument()!="this") {
-                                        s << INDENT << "return " << java_function->replacedArgument() << ";" << Qt::endl;
+                                        s << INDENT << "return " << java_function->replacedArgument() << ";" << '\n';
                                     }else{
                                         // Then the return value
                                         for(ReferenceCount referenceCount : qAsConst(referenceCounts[0])) {
@@ -9463,38 +9477,38 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                                                     if(!ownershipRule.condition.isEmpty()){
                                                         s << " && " << ownershipRule.condition.replace("%arg", "__qt_return_value");
                                                     }
-                                                    s << ") {" << Qt::endl;
+                                                    s << ") {" << '\n';
                                                     {
                                                         INDENTATION(INDENT);
                                                         writeOwnershipForContainer(s, java_function, ownershipRule.ownership, return_type, "__qt_return_value");
                                                     }
-                                                    s << INDENT << "}" << Qt::endl;
+                                                    s << INDENT << "}" << '\n';
                                                 }else if(!ownershipRule.condition.isEmpty()){
-                                                    s << INDENT << "if (" << ownershipRule.condition.replace("%arg", "__qt_return_value") << ") {" << Qt::endl;
+                                                    s << INDENT << "if (" << ownershipRule.condition.replace("%arg", "__qt_return_value") << ") {" << '\n';
                                                     {
                                                         INDENTATION(INDENT);
                                                         writeFunctionCallForOwnership(s, java_function, ownershipRule.ownership, "__qt_return_value");
                                                     }
-                                                    s << INDENT << "}" << Qt::endl;
+                                                    s << INDENT << "}" << '\n';
                                                 }else{
                                                     writeFunctionCallForOwnership(s, java_function, ownershipRule.ownership, "__qt_return_value");
                                                 }
                                             }
-                                            s << INDENT << "return __qt_return_value;" << Qt::endl;
+                                            s << INDENT << "return __qt_return_value;" << '\n';
                                         }
                                     }
                                 }
-                                s << INDENT << "}" << Qt::endl
-                                  << INDENT << Qt::endl;
+                                s << INDENT << "}" << '\n'
+                                  << INDENT << '\n';
                             }
-                            s << INDENT << "public static MemberAccess of(" << targetLangName << " instance){" << Qt::endl
-                              << INDENT << "    Class<?> callerClass = QtJambi_LibraryUtilities.internal.callerClassProvider().get();" << Qt::endl
-                              << INDENT << "    if(!" << targetLangName << ".class.isAssignableFrom(callerClass) || !callerClass.isInstance(instance))" << Qt::endl
-                              << INDENT << "        throw new RuntimeException(\"Access to restricted functions of class " << targetLangName << " is only granted from inside a user-implemented subclass.\");" << Qt::endl
-                              << INDENT << "    return QtJambi_LibraryUtilities.internal.findMemberAccess(instance, " << targetLangName << ".class, MemberAccess.class);" << Qt::endl // MemberAccess accessWrapper = \\, MemberAccess::new
-                              << INDENT << "}" << Qt::endl;
+                            s << INDENT << "public static MemberAccess of(" << targetLangName << " instance){" << '\n'
+                              << INDENT << "    Class<?> callerClass = QtJambi_LibraryUtilities.internal.callerClassProvider().get();" << '\n'
+                              << INDENT << "    if(!" << targetLangName << ".class.isAssignableFrom(callerClass) || !callerClass.isInstance(instance))" << '\n'
+                              << INDENT << "        throw new RuntimeException(\"Access to restricted functions of class " << targetLangName << " is only granted from inside a user-implemented subclass.\");" << '\n'
+                              << INDENT << "    return QtJambi_LibraryUtilities.internal.findMemberAccess(instance, " << targetLangName << ".class, MemberAccess.class);" << '\n' // MemberAccess accessWrapper = \\, MemberAccess::new
+                              << INDENT << "}" << '\n';
                         }
-                        s << INDENT << "}" << Qt::endl;
+                        s << INDENT << "}" << '\n';
                     }
                 }
             }else if(!privatePureVirtualFunctions.isEmpty()){
@@ -9505,21 +9519,21 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                         privatePureVirtualFunctionSignatures << sig;
                 }
                 if(privatePureVirtualFunctionSignatures.size()==1)
-                    commentStream << "<p>The following private function is pure virtual in Qt and thus has to " << Qt::endl
-                      << "be implemented in derived Java classes by using the &commat;QtPrivateOverride annotation:</p>" << Qt::endl;
+                    commentStream << "<p>The following private function is pure virtual in Qt and thus has to " << '\n'
+                      << "be implemented in derived Java classes by using the &commat;QtPrivateOverride annotation:</p>" << '\n';
                 else
-                    commentStream << "<p>The following private functions are pure virtual in Qt and thus have to " << Qt::endl
-                      << "be implemented in derived Java classes by using the &commat;QtPrivateOverride annotation:</p>" << Qt::endl;
+                    commentStream << "<p>The following private functions are pure virtual in Qt and thus have to " << '\n'
+                      << "be implemented in derived Java classes by using the &commat;QtPrivateOverride annotation:</p>" << '\n';
                 INDENTATIONRESET(INDENT);
                 QString comment2;
                 QTextStream commentStream2(&comment2);
                 for(const QString& signature : qAsConst(privatePureVirtualFunctionSignatures)){
-                    commentStream2 << Qt::endl
-                                   << "@QtPrivateOverride" << Qt::endl
-                                   << signature << " {...}" << Qt::endl;
+                    commentStream2 << '\n'
+                                   << "@QtPrivateOverride" << '\n'
+                                   << signature << " {...}" << '\n';
                 }
                 commentStream2.seek(0);
-                commentStream << "<code>" << Qt::endl;
+                commentStream << "<code>" << '\n';
                 while(!commentStream2.atEnd()){
                     QString line = encodeHtml(commentStream2.readLine());
                     int count = 0;
@@ -9530,32 +9544,32 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
                     for(int i=0; i<count; ++i){
                         line = "&nbsp;"+line;
                     }
-                    commentStream << line << "<br>" << Qt::endl;
+                    commentStream << line << "<br>" << '\n';
                 }
-                commentStream << "</code>" << Qt::endl;
+                commentStream << "</code>" << '\n';
             }
         }
 
         m_currentMethodSignatures.swap(previousMethodSignatures);
-        s << INDENT << "}" << Qt::endl;
+        s << INDENT << "}" << '\n';
     }
 
     if(nesting_level==0){
         if(!java_class->typeEntry()->extraIncludes().isEmpty()){
-            s << INDENT << Qt::endl;
+            s << INDENT << '\n';
         }
     }
     if(!comment.trimmed().isEmpty()){
-        s << INDENT << "/**" << Qt::endl;
+        s << INDENT << "/**" << '\n';
         QTextStream commentStream(&comment, QIODevice::ReadOnly);
         while(!commentStream.atEnd()){
-            s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+            s << INDENT << " * " << commentStream.readLine() << '\n';
         }
-        s << INDENT << " */" << Qt::endl;
+        s << INDENT << " */" << '\n';
     }
     if(nesting_level==0){
         m_currentPackages.removeDuplicates();
-        m_packagesByTypeSystem[m_database->findTypeSystem(java_class->targetTypeSystem())].append(m_currentPackages);
+        m_packagesByClass.append({currentClassIndex(), m_database->findTypeSystem(java_class->targetTypeSystem()), m_currentPackages});
     }
 
     s << lines;
@@ -9563,6 +9577,133 @@ void JavaGenerator::write(QTextStream &s, const MetaClass *java_class, int nesti
 
 void JavaGenerator::generate() {
     AbstractGenerator::generate();
+    finishGeneration();
+}
+
+QMap<QString, int> JavaGenerator::referenceCountVariables(const MetaClass *java_class) const {
+    QMap<QString, int> variables;
+    //bool isWrapperClass = java_class->typeEntry()->lookupName().endsWith("$ConcreteWrapper");
+    for(MetaFunction *function : java_class->functions()) {
+        const QList<ReferenceCount> referenceCounts = function->referenceCounts(java_class);
+        for(const ReferenceCount& refCount : referenceCounts) {
+            variables[refCount.variableName] |=
+                uint(refCount.action)
+                | ( /*(isWrapperClass && function->isAbstract()) ? ReferenceCount::Friendly :*/ refCount.access )
+                | (refCount.threadSafe ? ReferenceCount::ThreadSafe : 0)
+                | (function->isStatic() ? ReferenceCount::Static : 0)
+                | (refCount.declareVariable.isEmpty() ? ReferenceCount::DeclareVariable : 0);
+        }
+    }
+    for(MetaField *field : java_class->fields()) {
+        const QList<ReferenceCount> referenceCounts = field->setter()->referenceCounts(java_class);
+        for(const ReferenceCount& refCount : referenceCounts) {
+            variables[refCount.variableName] |=
+                uint(refCount.action)
+                | ( /*(isWrapperClass && function->isAbstract()) ? ReferenceCount::Friendly :*/ refCount.access )
+                | (refCount.threadSafe ? ReferenceCount::ThreadSafe : 0)
+                | (field->isStatic() ? ReferenceCount::Static : 0)
+                | (refCount.declareVariable.isEmpty() ? ReferenceCount::DeclareVariable : 0);
+        }
+    }
+    return variables;
+}
+
+void JavaGenerator::prepareReferenceCountContainers() {
+    // Collects the container kinds of all reference count variables in advance, so that a class
+    // can be generated independently of the other classes (parallel generation).
+    m_referenceCountContainerPrepared = true;
+    QHash<const MetaClass*,qsizetype> indexes;
+    for(qsizetype index = 0; index < m_classes.size(); ++index)
+        indexes.insert(m_classes.at(index), index);
+    for(qsizetype index = 0; index < m_classes.size(); ++index) {
+        const MetaClass *java_class = m_classes.at(index);
+        if(java_class->isInterface())
+            continue;
+        // nested classes are written with their top-level class
+        const MetaClass *topLevel = java_class;
+        while(topLevel->enclosingClass())
+            topLevel = topLevel->enclosingClass();
+        if(!shouldGenerate(topLevel))
+            continue;
+        const qsizetype writeIndex = indexes.value(topLevel, index);
+        const QMap<QString, int> variables = referenceCountVariables(java_class);
+        for(auto iter = variables.constKeyValueBegin(); iter != variables.constKeyValueEnd(); ++iter) {
+            const int attributes = iter->second;
+            const int actions = attributes & ReferenceCount::ActionsMask;
+            const bool declareVariable = attributes & ReferenceCount::DeclareVariable;
+            if (actions == ReferenceCount::Ignore || !declareVariable)
+                continue;
+            ReferenceCount::Action kind;
+            if (actions & ReferenceCount::Put){
+                kind = ReferenceCount::Put;
+            }else if (!(actions & ReferenceCount::Set)) {
+                kind = ReferenceCount::Add;
+            }else {
+                kind = ReferenceCount::Set;
+            }
+            m_referenceCountContainer[java_class->fullName()][iter->first] = {kind, writeIndex};
+            if(java_class->extractInterface())
+                m_referenceCountContainer[java_class->extractInterface()->fullName()][iter->first] = {kind, writeIndex};
+        }
+    }
+}
+
+ReferenceCount::Action JavaGenerator::referenceCountContainer(const QString& className, const QString& variableName) {
+    if(!m_referenceCountContainerPrepared)
+        prepareReferenceCountContainers();
+    auto i = m_referenceCountContainer.constFind(className);
+    if(i==m_referenceCountContainer.constEnd())
+        return ReferenceCount::Action(0);
+    auto j = i->constFind(variableName);
+    if(j==i->constEnd())
+        return ReferenceCount::Action(0);
+    // as with sequential generation, the container is only known if the declaring class is generated before
+    if(currentClassIndex() >= 0 && j->second > currentClassIndex())
+        return ReferenceCount::Action(0);
+    return j->first;
+}
+
+void JavaGenerator::mergeFrom(const JavaGenerator& other) {
+    addCounters(other);
+    m_packagesByClass << other.m_packagesByClass;
+    m_nativepointer_functions << other.m_nativepointer_functions;
+    m_resettable_object_functions << other.m_resettable_object_functions;
+    m_reference_count_candidate_functions << other.m_reference_count_candidate_functions;
+    m_factory_functions << other.m_factory_functions;
+    m_inconsistent_functions << other.m_inconsistent_functions;
+    m_implicit_constructors << other.m_implicit_constructors;
+    m_functions_with_implicit_calls << other.m_functions_with_implicit_calls;
+    m_functions_with_implicit_cast_calls << other.m_functions_with_implicit_cast_calls;
+    m_mergedFromParallelInstances = true;
+}
+
+void JavaGenerator::finishGeneration() {
+    // combine the packages in class order, independent of the instance that generated a class
+    std::stable_sort(m_packagesByClass.begin(), m_packagesByClass.end(), [](const auto& a, const auto& b){ return std::get<0>(a) < std::get<0>(b); });
+    for(const auto& entry : std::as_const(m_packagesByClass)){
+        m_packagesByTypeSystem[std::get<1>(entry)].append(std::get<2>(entry));
+    }
+    m_packagesByClass.clear();
+
+    if(m_mergedFromParallelInstances){
+        // The logs of parallel instances are sorted to be independent of the distribution of the classes.
+        auto sortFunctions = [](QList<const MetaFunction *>& functions, bool unique){
+            auto key = [](const MetaFunction * f) -> QString {
+                return (f->implementingClass() ? f->implementingClass()->qualifiedCppName() : QString()) + QLatin1String(" :: ") + f->minimalSignature();
+            };
+            std::stable_sort(functions.begin(), functions.end(), [&key](const MetaFunction * a, const MetaFunction * b){ return key(a) < key(b); });
+            if(unique)
+                functions.erase(std::unique(functions.begin(), functions.end()), functions.end());
+        };
+        sortFunctions(m_nativepointer_functions, true);
+        sortFunctions(m_resettable_object_functions, true);
+        sortFunctions(m_reference_count_candidate_functions, false);
+        sortFunctions(m_factory_functions, false);
+        sortFunctions(m_inconsistent_functions, false);
+        sortFunctions(m_implicit_constructors, false);
+        sortFunctions(m_functions_with_implicit_calls, true);
+        std::sort(m_functions_with_implicit_cast_calls.begin(), m_functions_with_implicit_cast_calls.end());
+    }
 
     const auto keys = m_packagesByTypeSystem.keys();
     for(TypeSystemTypeEntry * typeSystemEntry : keys){
@@ -9580,10 +9721,31 @@ void JavaGenerator::generate() {
                 }
                 if(!isSuppressed){
                     if(TypeSystemTypeEntry * relatedTypeSystem = m_typeSystemByPackage[pkg]){
+                        // a package provided by a sub type system (NativeLibrary) is only required by its native library
+                        bool isProvidedBySubTypeSystem = false;
+                        for(const TypeSystemTypeEntry* subTypeSystem : typeSystemEntry->subTypeSystems()){
+                            if(subTypeSystem->requiredTypeSystems().contains(relatedTypeSystem)){
+                                isProvidedBySubTypeSystem = true;
+                                break;
+                            }
+                        }
                         if(typeSystemEntry->module()!=relatedTypeSystem->module() && !relatedTypeSystem->qtLibrary().isEmpty()){
-                            if(relatedTypeSystem->requiredTypeSystems().contains(typeSystemEntry))
-                                ReportHandler::warning(QString("Cyclic dependency detected between modules %1 and %2.").arg(typeSystemEntry->module(), relatedTypeSystem->module()));
-                            typeSystemEntry->addRequiredTypeSystem(relatedTypeSystem);
+                            if(isProvidedBySubTypeSystem){
+                                // the Java module needs the package to compile but not at runtime:
+                                // requires static, its Qt libraries are loaded by the sub type system's initializer
+                                typeSystemEntry->packageTypeSystem()->addStaticTypeSystem(relatedTypeSystem);
+                            }else{
+                                if(relatedTypeSystem->requiredTypeSystems().contains(typeSystemEntry))
+                                    ReportHandler::warning(QString("Cyclic dependency detected between modules %1 and %2.").arg(typeSystemEntry->module(), relatedTypeSystem->module()));
+                                typeSystemEntry->addRequiredTypeSystem(relatedTypeSystem);
+                                if(typeSystemEntry->isSubTypeSystem()){
+                                    // classes of a NativeLibrary: optional for the module
+                                    typeSystemEntry->packageTypeSystem()->addStaticTypeSystem(relatedTypeSystem);
+                                }else{
+                                    // its types are part of this module's Java API
+                                    typeSystemEntry->addApiTypeSystem(relatedTypeSystem);
+                                }
+                            }
                         }
                     }
                 }
@@ -9597,8 +9759,8 @@ void JavaGenerator::generate() {
                         pkg = forwardDeclaration.mid(0, idx);
                         forwardDeclaration = forwardDeclaration.mid(idx + 1);
                     }
-                    stream << "package " << pkg.replace('/', '.') << ";" << Qt::endl
-                           << "public class " << forwardDeclaration << "{}" << Qt::endl;
+                    stream << "package " << pkg.replace('/', '.') << ";" << '\n'
+                           << "public class " << forwardDeclaration << "{}" << '\n';
                 }
             }
         }
@@ -9613,20 +9775,20 @@ void JavaGenerator::generate() {
         }else if (file.open(QFile::WriteOnly)) {
             QTextStream s(&file);
 
-            s << header.arg(functions.size()) << Qt::endl;
+            s << header.arg(functions.size()) << '\n';
             for(const MetaFunction *f : qAsConst(functions)) {
                 s << f->implementingClass()->qualifiedCppName() << " :: " << f->minimalSignature();
                 if(f->type()){
                     s << " -> ";
                     CppGenerator::writeTypeInfo(s, f->type(), NoOption);
                 }
-                s << Qt::endl;
+                s << '\n';
             }
 
             if(functions_with_implicit_cast_calls){
-                s << Qt::endl;
+                s << '\n';
                 for(const QString& fn : *functions_with_implicit_cast_calls){
-                    s << fn << Qt::endl;
+                    s << fn << '\n';
                 }
             }
 
@@ -9988,7 +10150,7 @@ void JavaGenerator::writeFunctionAttributes(QTextStream &s, const MetaFunction *
 
     if ((options & SkipAttributes) == 0) {
         if (java_function->isEmptyFunction()
-                || java_function->isDeprecated()) s << INDENT << "@Deprecated" << Qt::endl;
+                || java_function->isDeprecated()) s << INDENT << "@Deprecated" << '\n';
 
         bool needsSuppressUnusedWarning = m_database->includeEclipseWarnings()
                                           && java_function->isSignal()
@@ -10027,12 +10189,12 @@ void JavaGenerator::writeFunctionAttributes(QTextStream &s, const MetaFunction *
             } else if (needsSuppressExportsWarning) {
                 s << "\"exports\"";
             }
-            s << "})" << Qt::endl;
+            s << "})" << '\n';
         }
 
         const QPropertySpec *spec = java_function->propertySpec();
         if (spec && java_function->isPropertyNotify()) {
-            s << "    @QtPropertyNotify(name=\"" << spec->name() << "\")" << Qt::endl;
+            s << "    @QtPropertyNotify(name=\"" << spec->name() << "\")" << '\n';
         }
         if (!(options & VarArgsAsArray) && java_function->arguments().size()>0) {
             auto lastArg = arg_count>0 && arg_count<=java_function->arguments().size() ? java_function->arguments()[arg_count-1] : (java_function->arguments().isEmpty() || arg_count==0 ? nullptr : java_function->arguments().last());
@@ -10056,11 +10218,11 @@ void JavaGenerator::writeFunctionAttributes(QTextStream &s, const MetaFunction *
                         )
                        )
                 ){
-                    s << INDENT << "@SafeVarargs" << Qt::endl;
+                    s << INDENT << "@SafeVarargs" << '\n';
                 }else if(!typeReplaced.isEmpty()
                            && typeReplaced!=QStringLiteral(u"java.lang.Object...")
                             && typeReplaced.endsWith(QStringLiteral(u"..."))){
-                    s << INDENT << "@SafeVarargs" << Qt::endl;
+                    s << INDENT << "@SafeVarargs" << '\n';
                 }
             }
         }
@@ -10072,7 +10234,7 @@ void JavaGenerator::writeFunctionAttributes(QTextStream &s, const MetaFunction *
                 && !java_function->isSignal()
                 && !java_function->isStatic()
                 && java_function->isFinalInCpp() && (excluded_attributes & MetaAttributes::FinalInTargetLang)==MetaAttributes::FinalInTargetLang){
-            s << INDENT << "@QtDeclaredFinal" << Qt::endl;
+            s << INDENT << "@QtDeclaredFinal" << '\n';
         }
 
         if (!(attr & NoBlockedSlot)
@@ -10084,9 +10246,9 @@ void JavaGenerator::writeFunctionAttributes(QTextStream &s, const MetaFunction *
                 && !java_function->isSignal()
                 && !java_function->isStatic()
                 && !(included_attributes & MetaAttributes::Static))
-            s << INDENT << "@QtUninvokable" << Qt::endl;
+            s << INDENT << "@QtUninvokable" << '\n';
         if (attr & MetaAttributes::Override)
-            s << INDENT << "@Override" << Qt::endl;
+            s << INDENT << "@Override" << '\n';
         s << INDENT;
         if (attr & MetaAttributes::Static && java_function->ownerClass()->typeEntry()->designatedInterface()) s << "private ";
         else if (attr & MetaAttributes::Public) s << "public ";
@@ -10139,10 +10301,10 @@ void JavaGenerator::writeFunctionAttributes(QTextStream &s, const MetaFunction *
 
 void JavaGenerator::writeConstructorContents(QTextStream &s, const MetaFunction *java_function) {
     // Write constructor
-    s << "{" << Qt::endl;
+    s << "{" << '\n';
     {
         INDENTATION(INDENT);
-        s << INDENT << "super((QPrivateConstructor)null);" << Qt::endl;
+        s << INDENT << "super((QPrivateConstructor)null);" << '\n';
 
         writeJavaCallThroughContents(s, java_function);
 
@@ -10150,15 +10312,15 @@ void JavaGenerator::writeConstructorContents(QTextStream &s, const MetaFunction 
         const MetaClass *java_class = java_function->implementingClass();
         const ComplexTypeEntry *te = java_class->typeEntry();
         if (te->expensePolicy().isValid()) {
-            s << Qt::endl;
+            s << '\n';
             const ExpensePolicy &ep = te->expensePolicy();
-            s << INDENT << "boolean _dogc;" << Qt::endl
-              << INDENT << "synchronized(" << java_class->fullName() << ".class){" << Qt::endl
-              << INDENT << "    if(_dogc = (__qt_expenseCounter += " << (ep.cost.isEmpty() ? ep.cost : "1") << ") > " << ep.limit << ")" << Qt::endl
-              << INDENT << "        __qt_expenseCounter = 0;" << Qt::endl
-              << INDENT << "}" << Qt::endl
-              << INDENT << "if (_dogc)" << Qt::endl
-              << INDENT << "    System.gc();" << Qt::endl;
+            s << INDENT << "boolean _dogc;" << '\n'
+              << INDENT << "synchronized(" << java_class->fullName() << ".class){" << '\n'
+              << INDENT << "    if(_dogc = (__qt_expenseCounter += " << (ep.cost.isEmpty() ? ep.cost : "1") << ") > " << ep.limit << ")" << '\n'
+              << INDENT << "        __qt_expenseCounter = 0;" << '\n'
+              << INDENT << "}" << '\n'
+              << INDENT << "if (_dogc)" << '\n'
+              << INDENT << "    System.gc();" << '\n';
         }
 
         QStringList lines;
@@ -10169,8 +10331,8 @@ void JavaGenerator::writeConstructorContents(QTextStream &s, const MetaFunction 
         }
         printExtraCode(lines, s);
     }
-    s << INDENT << "}" << Qt::endl
-      << INDENT << Qt::endl;
+    s << INDENT << "}" << '\n'
+      << INDENT << '\n';
 
     // Write native constructor
     writePrivateNativeFunction(s, java_function);
@@ -10344,7 +10506,7 @@ void JavaGenerator::writeExtraFunctions(QTextStream &s, const MetaFunctional *ja
     }
     if(!lines.isEmpty()){
         printExtraCode(lines, s);
-        s << Qt::endl;
+        s << '\n';
     }
 }
 
@@ -10361,20 +10523,20 @@ void JavaGenerator::writeToStringFunction(QTextStream &s, const MetaClass *java_
         }
         QString nonNull = m_nullness ? QStringLiteral(u"@NonNull ") : QString{};
         if (isQEvent) {
-            s << Qt::endl
-              << INDENT << "/**" << Qt::endl
-              << INDENT << " * Returns the string representation of the <code>QEvent</code>." << Qt::endl
-              << INDENT << " */" << Qt::endl
-              << INDENT << "@Override" << Qt::endl
-              << INDENT << "public " << nonNull << "String toString() {" << Qt::endl;
+            s << '\n'
+              << INDENT << "/**" << '\n'
+              << INDENT << " * Returns the string representation of the <code>QEvent</code>." << '\n'
+              << INDENT << " */" << '\n'
+              << INDENT << "@Override" << '\n'
+              << INDENT << "public " << nonNull << "String toString() {" << '\n';
             if(!lines.isEmpty()){
                 printExtraCode(lines, s);
             }
-            s << INDENT << "    return \"QEvent(type=\" + type().name() + \")\";" << Qt::endl
-              << INDENT << "}" << Qt::endl;
+            s << INDENT << "    return \"QEvent(type=\" + type().name() + \")\";" << '\n'
+              << INDENT << "}" << '\n';
         } else {
-            s << Qt::endl
-              << INDENT << "/**" << Qt::endl;
+            s << '\n'
+              << INDENT << "/**" << '\n';
             if(java_class->toStringCapability()){
                 s << INDENT << " * <p>See ";
                 if(!java_class->toStringCapability()->href().isEmpty()){
@@ -10393,20 +10555,20 @@ void JavaGenerator::writeToStringFunction(QTextStream &s, const MetaClass *java_
                 s << "</code>";
                 if(!java_class->toStringCapability()->href().isEmpty())
                     s << "</a>";
-                s << "</p>" << Qt::endl;
+                s << "</p>" << '\n';
             }else{
-                s << INDENT << " * Returns the string representation of the object given by <code>operator&lt;&lt;(QDebug, " << java_class->qualifiedCppName() << ")</code>." << Qt::endl;
+                s << INDENT << " * Returns the string representation of the object given by <code>operator&lt;&lt;(QDebug, " << java_class->qualifiedCppName() << ")</code>." << '\n';
             }
-            s << INDENT << " */" << Qt::endl
-              << INDENT << "@QtUninvokable" << Qt::endl
-              << INDENT << "@Override" << Qt::endl
+            s << INDENT << " */" << '\n'
+              << INDENT << "@QtUninvokable" << '\n'
+              << INDENT << "@Override" << '\n'
               << INDENT << "public ";
             bool isNative = lines.isEmpty() && !java_class->typeEntry()->isNativeIdBased() && !java_class->typeEntry()->designatedInterface();
             if(isNative)
                 s << "native ";
             s << nonNull << "String toString()";
             if(!isNative){
-                s << " {" << Qt::endl;
+                s << " {" << '\n';
                 if(!lines.isEmpty()){
                     printExtraCode(lines, s);
                 }
@@ -10416,9 +10578,9 @@ void JavaGenerator::writeToStringFunction(QTextStream &s, const MetaClass *java_
                 }else if(java_class->typeEntry()->designatedInterface()){
                     s << "this";
                 }
-                s << ");" << Qt::endl
-                  << INDENT << "}" << Qt::endl
-                  << INDENT << "@QtUninvokable" << Qt::endl
+                s << ");" << '\n'
+                  << INDENT << "}" << '\n'
+                  << INDENT << "@QtUninvokable" << '\n'
                   << INDENT << "private ";
                 if(java_class->typeEntry()->isNativeIdBased() || java_class->typeEntry()->designatedInterface())
                     s << "static ";
@@ -10430,15 +10592,15 @@ void JavaGenerator::writeToStringFunction(QTextStream &s, const MetaClass *java_
                 }
                 s << ")";
             }
-            s << ";" << Qt::endl;
+            s << ";" << '\n';
         }
     }
 }
 
 void JavaGenerator::writeCloneFunction(QTextStream &s, const MetaClass *java_class) {
-    s << INDENT << Qt::endl
-      << INDENT << "/**" << Qt::endl
-      << INDENT << " * <p>Creates and returns a copy of this object.</p>" << Qt::endl;
+    s << INDENT << '\n'
+      << INDENT << "/**" << '\n'
+      << INDENT << " * <p>Creates and returns a copy of this object.</p>" << '\n';
     if(MetaFunction* f = java_class->publicCopyConstructor()){
         s << INDENT << " * <p>See ";
         if(!f->href().isEmpty()){
@@ -10454,11 +10616,11 @@ void JavaGenerator::writeCloneFunction(QTextStream &s, const MetaClass *java_cla
         s << "</code>";
         if(!f->href().isEmpty())
             s << "</a>";
-        s << "</p>" << Qt::endl;
+        s << "</p>" << '\n';
     }
-    s << INDENT << " */" << Qt::endl
-      << INDENT << "@QtUninvokable" << Qt::endl
-      << INDENT << "@Override" << Qt::endl
+    s << INDENT << " */" << '\n'
+      << INDENT << "@QtUninvokable" << '\n'
+      << INDENT << "@Override" << '\n'
       << INDENT << "public ";
     QStringList lines;
     for(const CodeSnip& codeSnip : java_class->typeEntry()->codeSnips()){
@@ -10495,13 +10657,13 @@ void JavaGenerator::writeCloneFunction(QTextStream &s, const MetaClass *java_cla
         s << ">";
     }
     if(!java_class->typeEntry()->isNativeIdBased() && !java_class->typeEntry()->designatedInterface() && lines.isEmpty()){
-        s << " clone();" << Qt::endl;
+        s << " clone();" << '\n';
     }else{
         QString name = java_class->name();
         if(java_class->typeEntry() && java_class->typeEntry()->designatedInterface()){
             name = java_class->typeEntry()->designatedInterface()->targetLangName();
         }
-        s << " clone() {" << Qt::endl;
+        s << " clone() {" << '\n';
         if(!lines.isEmpty()){
             INDENTATION(INDENT);
             s << INDENT << java_class->simpleName() << " clone = clone_native(";
@@ -10510,9 +10672,9 @@ void JavaGenerator::writeCloneFunction(QTextStream &s, const MetaClass *java_cla
             }else{
                 s << "this";
             }
-            s << ");" << Qt::endl;
+            s << ");" << '\n';
             printExtraCode(lines, s);
-            s << INDENT << "return clone;" << Qt::endl;
+            s << INDENT << "return clone;" << '\n';
         }else{
             INDENTATION(INDENT);
             s << INDENT << "return clone_native(";
@@ -10521,9 +10683,9 @@ void JavaGenerator::writeCloneFunction(QTextStream &s, const MetaClass *java_cla
             }else{
                 s << "this";
             }
-            s << ");" << Qt::endl;
+            s << ");" << '\n';
         }
-        s << INDENT << "}" << Qt::endl
+        s << INDENT << "}" << '\n'
           << INDENT << "private static native ";
         if(java_class->typeEntry()->isGenericClass()){
             s << "<";
@@ -10580,7 +10742,7 @@ void JavaGenerator::writeCloneFunction(QTextStream &s, const MetaClass *java_cla
         }else{
             s << java_class->simpleName() << " __this";
         }
-        s << ");" << Qt::endl;
+        s << ");" << '\n';
     }
     if(!java_class->publicCopyConstructor()
         && !java_class->typeEntry()->hasProtectedCopyConstructor()
@@ -10651,10 +10813,10 @@ void JavaGenerator::generateFake(const MetaClass *fake_class) {
                 QString fileName = QString("%1.java").arg(flagsName);
                 ReportHandler::debugSparse(QString("generating: %1").arg(fileName));
                 BufferedOutputStream s(QFileInfo(resolveOutputDirectory() + "/" + subDirectoryForClass(fake_class) + subDirectoryForPackage(enm->package()) + "/" + fileName));
-                s << INDENT << "package " << enm->package() << ";" << Qt::endl
-                  << Qt::endl
-                  << "import io.qt.*;" << Qt::endl
-                  << Qt::endl;
+                s << INDENT << "package " << enm->package() << ";" << '\n'
+                  << '\n'
+                  << "import io.qt.*;" << '\n'
+                  << '\n';
                 QString comment;
                 {
                     QTextStream commentStream(&comment);
@@ -10671,120 +10833,120 @@ void JavaGenerator::generateFake(const MetaClass *fake_class) {
                 const char* valueBoxedType = is64 ? "Long" : "Integer";
                 const char* javaType = is64 ? "QLongFlags" : "QFlags";
                 if(!comment.trimmed().isEmpty()){
-                    s << INDENT << "/**" << Qt::endl;
+                    s << INDENT << "/**" << '\n';
                     QTextStream commentStream(&comment, QIODevice::ReadOnly);
                     while(!commentStream.atEnd()){
-                        s << INDENT << " * " << commentStream.readLine() << Qt::endl;
+                        s << INDENT << " * " << commentStream.readLine() << '\n';
                     }
-                    s << INDENT << " */" << Qt::endl;
+                    s << INDENT << " */" << '\n';
                 }else{
-                    s << INDENT << "/**" << Qt::endl
-                      << INDENT << " * {@link " << javaType << "} type for enum {@link " << enm->name().replace("$",".") << "}" << Qt::endl
-                      << INDENT << " */" << Qt::endl;
+                    s << INDENT << "/**" << '\n'
+                      << INDENT << " * {@link " << javaType << "} type for enum {@link " << enm->name().replace("$",".") << "}" << '\n'
+                      << INDENT << " */" << '\n';
                 }
 
-                s << INDENT << "public final class " << flagsName << " extends " << javaType << "<@NonNull " << enm->name().replace("$",".") << "> implements Comparable<@NonNull " << flagsName << "> {" << Qt::endl;
+                s << INDENT << "public final class " << flagsName << " extends " << javaType << "<@NonNull " << enm->name().replace("$",".") << "> implements Comparable<@NonNull " << flagsName << "> {" << '\n';
                 {
                     INDENTATION(INDENT);
                     printExtraCode(linesPos1, s, true);
-                    s << INDENT << "static {" << Qt::endl
-                      << INDENT << "    QtJambi_LibraryUtilities.initialize();" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Creates a new " << flagsName << "." << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public " << flagsName << "(){" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Creates a new " << flagsName << " where the flags in <code>args</code> are set." << Qt::endl
-                      << INDENT << " * @param args enum entries" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public " << flagsName << "(@Nullable " << enm->name().replace("$",".") << " @NonNull... args){" << Qt::endl
-                      << INDENT << "    super(args);" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Creates a new " << flagsName << " with given <code>value</code>." << Qt::endl
-                      << INDENT << " * @param value" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public " << flagsName << "(" << valueType << " value) {" << Qt::endl
-                      << INDENT << "    super(value);" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Combines this flags with enum entry." << Qt::endl
-                      << INDENT << " * @param e enum entry" << Qt::endl
-                      << INDENT << " * @return new " << flagsName << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "@Override" << Qt::endl
-                      << INDENT << "public final @NonNull " << flagsName << " combined(@StrictNonNull " << enm->name().replace("$",".") << " e){" << Qt::endl
-                      << INDENT << "    return new " << flagsName << "(" << valueMethod << "() | e.value());" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Sets the flag <code>e</code>" << Qt::endl
-                      << INDENT << " * @param e enum entry" << Qt::endl
-                      << INDENT << " * @return this" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << enm->name().replace("$",".") << " e){" << Qt::endl
-                      << INDENT << "    return setFlag(e, true);" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Sets or clears the flag <code>flag</code>" << Qt::endl
-                      << INDENT << " * @param e enum entry" << Qt::endl
-                      << INDENT << " * @param on set (true) or clear (false)" << Qt::endl
-                      << INDENT << " * @return this" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << enm->name().replace("$",".") << " e, boolean on){" << Qt::endl
-                      << INDENT << "    if (e!=null) {" << Qt::endl
-                      << INDENT << "        if (on) {" << Qt::endl
-                      << INDENT << "        	setValue(" << valueMethod << "() | e.value());" << Qt::endl
-                      << INDENT << "        }else {" << Qt::endl
-                      << INDENT << "    	    setValue(" << valueMethod << "() & ~e.value());" << Qt::endl
-                      << INDENT << "        }" << Qt::endl
-                      << INDENT << "    }" << Qt::endl
-                      << INDENT << "    return this;" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Returns an array of flag objects represented by this " << flagsName << "." << Qt::endl
-                      << INDENT << " * @return array of enum entries" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "@Override" << Qt::endl
-                      << INDENT << "public final @NonNull " << enm->name().replace("$",".") << " @NonNull[] flags(){" << Qt::endl
-                      << INDENT << "    return super.flags(" << enm->name().replace("$",".") << ".values());" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * {@inheritDoc}" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "@Override" << Qt::endl
-                      << INDENT << "public final @NonNull " << flagsName << " clone(){" << Qt::endl
-                      << INDENT << "    return new " << flagsName << "(" << valueMethod << "());" << Qt::endl
-                      << INDENT << "}" << Qt::endl << Qt::endl
-                      << INDENT << "/**" << Qt::endl
-                      << INDENT << " * Compares this flag with the specified flag for order." << Qt::endl
-                      << INDENT << " * {@inheritDoc}" << Qt::endl
-                      << INDENT << " */" << Qt::endl
-                      << INDENT << "@Override" << Qt::endl
-                      << INDENT << "public final int compareTo(@StrictNonNull " << flagsName << " other){" << Qt::endl
-                      << INDENT << "    return " << valueBoxedType << ".compare(" << valueMethod << "(), other." << valueMethod << "());" << Qt::endl
-                      << INDENT << "}" << Qt::endl;
+                    s << INDENT << "static {" << '\n'
+                      << INDENT << "    " << libraryInitialization(enm->targetTypeSystem()) << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Creates a new " << flagsName << "." << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public " << flagsName << "(){" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Creates a new " << flagsName << " where the flags in <code>args</code> are set." << '\n'
+                      << INDENT << " * @param args enum entries" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public " << flagsName << "(@Nullable " << enm->name().replace("$",".") << " @NonNull... args){" << '\n'
+                      << INDENT << "    super(args);" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Creates a new " << flagsName << " with given <code>value</code>." << '\n'
+                      << INDENT << " * @param value" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public " << flagsName << "(" << valueType << " value) {" << '\n'
+                      << INDENT << "    super(value);" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Combines this flags with enum entry." << '\n'
+                      << INDENT << " * @param e enum entry" << '\n'
+                      << INDENT << " * @return new " << flagsName << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "@Override" << '\n'
+                      << INDENT << "public final @NonNull " << flagsName << " combined(@StrictNonNull " << enm->name().replace("$",".") << " e){" << '\n'
+                      << INDENT << "    return new " << flagsName << "(" << valueMethod << "() | e.value());" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Sets the flag <code>e</code>" << '\n'
+                      << INDENT << " * @param e enum entry" << '\n'
+                      << INDENT << " * @return this" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << enm->name().replace("$",".") << " e){" << '\n'
+                      << INDENT << "    return setFlag(e, true);" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Sets or clears the flag <code>flag</code>" << '\n'
+                      << INDENT << " * @param e enum entry" << '\n'
+                      << INDENT << " * @param on set (true) or clear (false)" << '\n'
+                      << INDENT << " * @return this" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "public final @NonNull " << flagsName << " setFlag(@Nullable " << enm->name().replace("$",".") << " e, boolean on){" << '\n'
+                      << INDENT << "    if (e!=null) {" << '\n'
+                      << INDENT << "        if (on) {" << '\n'
+                      << INDENT << "        	setValue(" << valueMethod << "() | e.value());" << '\n'
+                      << INDENT << "        }else {" << '\n'
+                      << INDENT << "    	    setValue(" << valueMethod << "() & ~e.value());" << '\n'
+                      << INDENT << "        }" << '\n'
+                      << INDENT << "    }" << '\n'
+                      << INDENT << "    return this;" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Returns an array of flag objects represented by this " << flagsName << "." << '\n'
+                      << INDENT << " * @return array of enum entries" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "@Override" << '\n'
+                      << INDENT << "public final @NonNull " << enm->name().replace("$",".") << " @NonNull[] flags(){" << '\n'
+                      << INDENT << "    return super.flags(" << enm->name().replace("$",".") << ".values());" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * {@inheritDoc}" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "@Override" << '\n'
+                      << INDENT << "public final @NonNull " << flagsName << " clone(){" << '\n'
+                      << INDENT << "    return new " << flagsName << "(" << valueMethod << "());" << '\n'
+                      << INDENT << "}" << '\n' << '\n'
+                      << INDENT << "/**" << '\n'
+                      << INDENT << " * Compares this flag with the specified flag for order." << '\n'
+                      << INDENT << " * {@inheritDoc}" << '\n'
+                      << INDENT << " */" << '\n'
+                      << INDENT << "@Override" << '\n'
+                      << INDENT << "public final int compareTo(@StrictNonNull " << flagsName << " other){" << '\n'
+                      << INDENT << "    return " << valueBoxedType << ".compare(" << valueMethod << "(), other." << valueMethod << "());" << '\n'
+                      << INDENT << "}" << '\n';
                     if(!is64){
-                        s << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Returns the value of this QFlags." << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final " << valueType << " value(){" << Qt::endl
-                          << INDENT << "    return toInt();" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl
-                          << INDENT << "/**" << Qt::endl
-                          << INDENT << " * Sets the value of this QFlags." << Qt::endl
-                          << INDENT << " * @param value new value" << Qt::endl
-                          << INDENT << " */" << Qt::endl
-                          << INDENT << "public final void setValue(" << valueType << " value){" << Qt::endl
-                          << INDENT << "    super.setValue(value);" << Qt::endl
-                          << INDENT << "}" << Qt::endl << Qt::endl;
+                        s << INDENT << "/**" << '\n'
+                          << INDENT << " * Returns the value of this QFlags." << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final " << valueType << " value(){" << '\n'
+                          << INDENT << "    return toInt();" << '\n'
+                          << INDENT << "}" << '\n' << '\n'
+                          << INDENT << "/**" << '\n'
+                          << INDENT << " * Sets the value of this QFlags." << '\n'
+                          << INDENT << " * @param value new value" << '\n'
+                          << INDENT << " */" << '\n'
+                          << INDENT << "public final void setValue(" << valueType << " value){" << '\n'
+                          << INDENT << "    super.setValue(value);" << '\n'
+                          << INDENT << "}" << '\n' << '\n';
                     }
                     printExtraCode(linesPos4, s, true);
                     printExtraCode(linesPos5, s, true);
                 }
-                s << INDENT << "}" << Qt::endl
-                  << INDENT << Qt::endl;
+                s << INDENT << "}" << '\n'
+                  << INDENT << '\n';
                 if (s.finish())
                     ++m_num_generated_written;
                 ++m_num_generated;
@@ -10795,11 +10957,11 @@ void JavaGenerator::generateFake(const MetaClass *fake_class) {
 
 void JavaGenerator::write(QTextStream &s, const MetaFunctional *global_fun, int){
     ReportHandler::debugSparse("Generating functional: " + global_fun->fullName());
-    s << INDENT << "package " << global_fun->package() << ";" << Qt::endl << Qt::endl;
+    s << INDENT << "package " << global_fun->package() << ";" << '\n' << '\n';
 
     QSet<QString> imports;
     imports.insert(QStringLiteral(u"io.qt.*"));
-    s << "import io.qt.*;" << Qt::endl;
+    s << "import io.qt.*;" << '\n';
 
     const QList<Include>& includes = global_fun->typeEntry()->extraIncludes();
     for(const Include &inc : includes) {
@@ -10807,7 +10969,7 @@ void JavaGenerator::write(QTextStream &s, const MetaFunctional *global_fun, int)
             QString imp = inc.toString();
             if(!imports.contains(imp)){
                 imports.insert(imp);
-                s << imp << Qt::endl;
+                s << imp << '\n';
             }
         }
     }
@@ -10819,7 +10981,7 @@ void JavaGenerator::write(QTextStream &s, const MetaFunctional *global_fun, int)
     }
 
     if(!includes.isEmpty()){
-        s << Qt::endl;
+        s << '\n';
     }
     s << lines;
 }
@@ -10828,10 +10990,10 @@ void JavaGenerator::write(QTextStream &s, const MetaEnum *global_enum) {
     if((global_enum->typeEntry()->codeGeneration() & ~TypeEntry::InheritedByTypeSystem)==TypeEntry::GenerateNothing)
         return;
     ReportHandler::debugSparse("Generating enum: " + global_enum->fullName());
-    s << INDENT << "package " << global_enum->package() << ";" << Qt::endl << Qt::endl;
+    s << INDENT << "package " << global_enum->package() << ";" << '\n' << '\n';
 
     if (!global_enum->typeEntry()->forceInteger())
-        s << "import io.qt.*;" << Qt::endl << Qt::endl;
+        s << "import io.qt.*;" << '\n' << '\n';
 
     QString lines;
     {

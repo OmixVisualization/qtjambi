@@ -37,18 +37,6 @@ QT_WARNING_DISABLE_DEPRECATED
 #define qAsConst std::as_const
 #endif
 
-void clear_type_entry(const std::type_info& typeId)
-{
-    QMap<QByteArray,QtJambiTypeEntryPtr> typeEntries;
-    QtJambiStorage* storage = getQtJambiStorage();
-    {
-        QWriteLocker lock(storage->lock());
-        if(storage->typeEntries().contains(unique_id(typeId))){
-            typeEntries = storage->typeEntries().take(unique_id(typeId));
-        }
-    }
-}
-
 #if QT_VERSION < QT_VERSION_CHECK(6, 4, 0)
 typedef QCborValueRef QCborValueConstRef;
 #endif
@@ -237,9 +225,9 @@ public:
     const QMetaType& metaType() const{ return m_qt_meta_type; }
     QtJambiTypeEntry::NativeToJavaResult convertToJava(JNIEnv *env, void *qt_object, jobject& output) const override{
         if(qt_object){
-            if(jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object)){
+            if(QSharedPointer<QtJambiLink> link; jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object, link)){
                 output = obj;
-                return true;
+                return link;
             }
             CopyValueInfo value = moveValue(env, qt_object);
             if(!value.value || !value.isCopy){
@@ -2743,7 +2731,18 @@ QtJambiTypeEntryPtr QtJambiTypeEntry::getTypeEntry(JNIEnv* env, const std::type_
                 else
                     JavaException::raiseError(env, QStringLiteral(u"Java class for native type %1 cannot be found").arg(QtJambiAPI::typeName(typeId)) QTJAMBI_STACKTRACEINFO );
             }else if(jclass java_class = JavaAPI::resolveClass(env, typeInfo.javaName)){
-                switch(typeInfo.entryType){
+                EntryTypes entryType = typeInfo.entryType;
+                switch(entryType){
+                case EntryTypes::ObjectTypeInfo:
+                case EntryTypes::ValueTypeInfo:
+                    if(!Java::QtJambi::QtObject::isAssignableFrom(env, java_class)){
+                        entryType = EntryTypes::SpecialTypeInfo;
+                    }
+                    break;
+                default: break;
+                }
+
+                switch(entryType){
                 case EntryTypes::EnumTypeInfo:
                 {
                     if(recursive){
@@ -4549,7 +4548,7 @@ bool ObjectTypeAbstractEntry::isInterface() const {return false;}
 PtrDeleterFunction ObjectTypeAbstractEntry::deleter() const {return m_deleter;}
 
 QtJambiTypeEntry::NativeToJavaResult::NativeToJavaResult(bool success) : m_success(success) {}
-QtJambiTypeEntry::NativeToJavaResult::NativeToJavaResult(const QSharedPointer<QtJambiLink>& link) : /*m_link(link),*/ m_success(link) {}
+QtJambiTypeEntry::NativeToJavaResult::NativeToJavaResult(const QSharedPointer<QtJambiLink>& link) : m_link(link), m_success(link) {}
 
 ShellableTypeEntry::ShellableTypeEntry(JNIEnv* env,
                 const std::type_info& typeId,
@@ -4711,32 +4710,48 @@ QtJambiTypeEntry::~QtJambiTypeEntry()
 }
 
 jobject QtJambiTypeEntry::convertInvalidModelIndexToJava(JNIEnv *env){
-    static JObjectWrapper invalidIndex;
-    jobject output = invalidIndex.object(env);
-    if(env->IsSameObject(output, nullptr)){
-        output = Java::QtCore::QModelIndex::newInstance(env, nullptr);
-        invalidIndex = JObjectWrapper(env, output);
-    }else{
-        output = env->NewLocalRef(output);
+    // All invalid indexes share one Java object. QModelIndex is immutable from Java.
+    // The fast path only reads the published global reference. Creating the object is
+    // serialized, so that concurrent threads neither race on the reference nor create
+    // two objects. After a dispose() from Java the disposed object is not re-linked
+    // (its NativeLink has already been enqueued and would later clean up the new link);
+    // instead a new Java object replaces it. Global references are never deleted,
+    // because other threads may still be reading them; they live until process exit.
+    static std::atomic<jobject> invalidIndex{nullptr};
+    if(jobject global = invalidIndex.load(std::memory_order_acquire)){
+        jobject output = env->NewLocalRef(global);
+        if(!Java::QtJambi::QtObjectInterface::isDisposed(env, output))
+            return output;
+        env->DeleteLocalRef(output);
     }
-    if(Java::QtJambi::QtObjectInterface::isDisposed(env, output)){
-        (void)QtJambiLink::createLinkForNativeObject(
-                env,
-                output,
-                new QModelIndex(),
-                LINK_NAME_ARG("QModelIndex")
-                false,
-                false,
-                QModelIndexTypeEntry::deleter,
-                QtJambiLink::Ownership::Java
-                );
+    static QBasicMutex mutex;
+    QMutexLocker locker(&mutex);
+    if(jobject global = invalidIndex.load(std::memory_order_relaxed)){
+        jobject output = env->NewLocalRef(global);
+        if(!Java::QtJambi::QtObjectInterface::isDisposed(env, output))
+            return output;
+        env->DeleteLocalRef(output);
     }
+    jobject output = Java::QtCore::QModelIndex::newInstance(env, nullptr);
+    (void)QtJambiLink::createLinkForNativeObject(
+            env,
+            output,
+            new QModelIndex(),
+            LINK_NAME_ARG("QModelIndex")
+            false,
+            false,
+            QModelIndexTypeEntry::deleter,
+            QtJambiLink::Ownership::Java
+            );
+    invalidIndex.store(env->NewGlobalRef(output), std::memory_order_release);
     return output;
 }
 
 bool enableSingletonInvalid(JNIEnv *env){
-    static ResettableBoolFlag value(env, "io.qt.experimental.enable-invalid-modelindex-singleton");
-    return value;
+    // Enabled by default. -Dio.qt.disable-invalid-modelindex-singleton=true restores
+    // one Java copy per converted invalid index.
+    static ResettableBoolFlag disabled(env, "io.qt.disable-invalid-modelindex-singleton");
+    return !disabled;
 }
 
 QtJambiTypeEntry::NativeToJavaResult QtJambiTypeEntry::convertModelIndexNativeToJava(JNIEnv *env, QModelIndex &&index, jobject& output){
@@ -4745,6 +4760,11 @@ QtJambiTypeEntry::NativeToJavaResult QtJambiTypeEntry::convertModelIndexNativeTo
     output = Java::QtCore::QModelIndex::newInstance(env, jint(index.row()), jint(index.column()), jlong(index.internalId()), QtJambiAPI::convertQObjectToJavaObject(env, index.model()));
     return true;
 #else
+    // Return values: an invalid index (e.g. parent() of a top-level index) is not copied.
+    if(enableSingletonInvalid(env) && !index.isValid()){
+        output = convertInvalidModelIndexToJava(env);
+        return true;
+    }
     output = Java::QtCore::QModelIndex::newInstance(env, nullptr);
     if(const QAbstractItemModel *model = index.model()){
         const std::type_info* _typeId = tryGetTypeInfo(RegistryAPI::Private::PolymorphicTypeInfoSupplier<QAbstractItemModel>::value, model);
@@ -4792,9 +4812,9 @@ QtJambiTypeEntry::NativeToJavaResult QtJambiTypeEntry::convertModelIndexNativeTo
         return true;
     }else{
         if(mode==NativeToJavaConversionMode::None){
-            if(jobject obj = QtJambiLink::findObjectForPointer(env, Java::QtCore::QModelIndex::getClass(env), &index)){
+            if(QSharedPointer<QtJambiLink> link; jobject obj = QtJambiLink::findObjectForPointer(env, Java::QtCore::QModelIndex::getClass(env), &index, link)){
                 output = obj;
-                return true;
+                return link;
             }
         }
         void *copy = mode==NativeToJavaConversionMode::MakeCopyOfValues ? new QModelIndex(index) : &const_cast<QModelIndex&>(index);
@@ -4875,9 +4895,9 @@ QtJambiTypeEntry::NativeToJavaResult QtJambiTypeEntry::convertModelIndexNativeTo
             }
         }
         if(mode==NativeToJavaConversionMode::None){
-            if(jobject obj = QtJambiLink::findObjectForPointer(env, Java::QtCore::QModelIndex::getClass(env), &index)){
+            if(QSharedPointer<QtJambiLink> link; jobject obj = QtJambiLink::findObjectForPointer(env, Java::QtCore::QModelIndex::getClass(env), &index, link)){
                 output = obj;
-                return true;
+                return link;
             }
         }
         void *copy = mode==NativeToJavaConversionMode::MakeCopyOfValues ? new QModelIndex(index) : &const_cast<QModelIndex&>(index);
@@ -5288,9 +5308,9 @@ QtJambiTypeEntry::NativeToJavaResult ObjectTypeAbstractEntry::convertToJava(JNIE
     bool makeCopyOfValues = false;
     switch(!isValue() && mode==NativeToJavaConversionMode::MakeCopyOfValues ? NativeToJavaConversionMode::None : mode){
     case NativeToJavaConversionMode::None:
-        if(jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object)){
+        if(QSharedPointer<QtJambiLink> link; jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object, link)){
             output = obj;
-            return true;
+            return link;
         }
         break;
     case NativeToJavaConversionMode::MakeCopyOfValues:
@@ -5666,7 +5686,19 @@ bool StdFunctionalTypeEntry::convertToNative(JNIEnv *env, jobject input, void * 
     return true;
 }
 
+// closures of Java functions (functionpointerinvocation.cpp)
+QFunctionPointer closureAddressForConversion(JNIEnv* env, jobject object, const QSharedPointer<QtJambiLink>& link, jclass functionalClass, bool& found);
+jobject javaObjectForClosureAddress(JNIEnv* env, QFunctionPointer fp, jclass functionalClass);
+
 QtJambiTypeEntry::NativeToJavaResult FunctionPointerTypeEntry::convertToJava(JNIEnv *env, const void *qt_object, NativeToJavaConversionMode, jobject& output) const{
+    // the address of a closure of a Java function (QFunctionPointer.of(), Java function passed as callback):
+    // the owner itself or an object holding it instead of a new untyped wrapper
+    if(qt_object){
+        if(jobject owned = javaObjectForClosureAddress(env, reinterpret_cast<QFunctionPointer>(const_cast<void*>(qt_object)), javaClass())){
+            output = owned;
+            return true;
+        }
+    }
     if(m_registered_functional_resolver){
         bool ok{false};
         output = m_registered_functional_resolver(env, &qt_object, &ok);
@@ -5704,7 +5736,12 @@ bool FunctionPointerTypeEntry::convertToNative(JNIEnv *env, jobject input, void 
         }
     }else{
         if (QSharedPointer<QtJambiLink> link = QtJambiLink::findLinkForJavaInterface(env, input)){
-            if(!link->isMultiInheritanceType() && env->IsInstanceOf(input, javaClass())){
+            bool isClosure = false;
+            // cast() proxies and Java functions owning a closure: their link holds the address, not a FunctionalBase
+            QFunctionPointer closure = closureAddressForConversion(env, input, link, javaClass(), isClosure);
+            if(isClosure){
+                *reinterpret_cast<QFunctionPointer*>(output) = closure;
+            }else if(!link->isMultiInheritanceType() && env->IsInstanceOf(input, javaClass())){
                 if(FunctionalBase* functionalBase = reinterpret_cast<FunctionalBase *>(link->pointer())){
                     functionalBase->getFunctional(env, output);
                 }
@@ -6281,9 +6318,9 @@ QtJambiTypeEntry::NativeToJavaResult MetaUtilTypeEntry<TargetType>::convertToJav
             bool makeCopyOfValues = false;
             switch(mode){
             case NativeToJavaConversionMode::None:
-                if(jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object)){
+                if(QSharedPointer<QtJambiLink> link; jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object, link)){
                     output = obj;
-                    return true;
+                    return link;
                 }
                 break;
             case NativeToJavaConversionMode::MakeCopyOfValues:
@@ -6329,9 +6366,9 @@ QtJambiTypeEntry::NativeToJavaResult MetaUtilTypeEntry<TargetType>::convertToJav
 
 QtJambiTypeEntry::NativeToJavaResult MetaObjectConnectionTypeEntry::convertToJava(JNIEnv *env, void *qt_object, jobject& output) const{
     if(qt_object){
-        if(jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object)){
+        if(QSharedPointer<QtJambiLink> link; jobject obj = QtJambiLink::findObjectForPointer(env, javaClass(), qt_object, link)){
             output = obj;
-            return true;
+            return link;
         }
         static QMetaType metaTypeId(registeredMetaType(typeid(QMetaObject::Connection)));
         output = Java::QtJambi::SignalUtility$NativeConnection::newInstance(env, nullptr);

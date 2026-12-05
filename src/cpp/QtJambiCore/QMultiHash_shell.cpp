@@ -30,14 +30,11 @@
 #include <QtCore/qcompilerdetection.h>
 QT_WARNING_DISABLE_DEPRECATED
 #include "pch_p.h"
-#include <QtCore/QDataStream>
-#include <QtCore/QDebug>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/ContainerAPI>
 #include <QtJambi/JavaAPI>
-#include "utils_p.h"
 #include <QtJambi/CoreAPI>
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_initialize__Ljava_lang_Class_2JLjava_lang_Class_2JLjava_util_Map_2
 (JNIEnv * env, jobject _this, jclass keyType, QtJambiNativeID keyMetaType, jclass valueType, QtJambiNativeID valueMetaType, jobject other)
@@ -97,7 +94,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_valueMetaType
 
 // emitting  (functionsInTargetLang writeFinalFunction)
 // QMultiHash<Key, T>::begin()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_begin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_begin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -117,7 +114,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_begin__J
 }
 
 // QMultiHash<Key, T>::end()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_end__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_end
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -137,7 +134,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_end__J
 }
 
 // QMultiHash<Key, T>::constBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constBegin
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -157,7 +154,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constBegin__J
 }
 
 // QMultiHash<Key, T>::constEnd() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constEnd
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -177,7 +174,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constEnd__J
 }
 
 // QMultiHash<Key, T>::keyValueBegin()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyValueBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyValueBegin
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -197,7 +194,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyValueBegin__J
 }
 
 // QMultiHash<Key, T>::keyValueEnd()
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyValueEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyValueEnd
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -217,7 +214,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyValueEnd__J
 }
 
 // QMultiHash<Key, T>::constKeyValueBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constKeyValueBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constKeyValueBegin
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -237,7 +234,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constKeyValueBeg
 }
 
 // QMultiHash<Key, T>::constKeyValueEnd() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constKeyValueEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constKeyValueEnd
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -257,7 +254,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_constKeyValueEnd
 }
 
 // QMultiHash<Key, T>::keyBegin() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyBegin__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyBegin
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -277,7 +274,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyBegin__J
 }
 
 // QMultiHash<Key, T>::keyEnd() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyEnd__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyEnd
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)
@@ -297,7 +294,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keyEnd__J
 }
 
 // QMultiHash<Key, T>::capacity() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_capacity__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_capacity
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -317,7 +314,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_capacity__J
 }
 
 // QMultiHash<Key, T>::clear()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_clear__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_clear
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -419,7 +416,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_find__JLjava_lan
 }
 
 // QMultiHash<Key, T>::insert(const K & k, const T & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_insert__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_insert
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -439,7 +436,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_insert__JLjava_lang
 }
 
 // QMultiHash<Key, T>::key(const V & value, const K & defaultKey) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_key__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_key
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -461,7 +458,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_key__JLjava_lang
 }
 
 // QMultiHash<Key, T>::keys(const T & value) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keysForValue__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keysForValue
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -482,7 +479,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keysForValue__JL
 }
 
 // QMultiHash<Key, T>::keys() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keys__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keys
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -502,7 +499,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_keys__J
 }
 
 // QMultiHash<Key, T>::operator==(const QHash & l) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_operator_1equal__JLjava_util_Map_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_operator_1equal
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -544,7 +541,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_remove__JLjava_lang
 }
 
 // QMultiHash<Key, T>::reserve(int size)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_reserve__JI
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_reserve
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -563,7 +560,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_reserve__JI
 }
 
 // QMultiHash<Key, T>::size() const
-extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_size__J
+extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_size
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId)
@@ -583,7 +580,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_size__J
 }
 
 // QMultiHash<Key, T>::take(const T & t)
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_take__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_take
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -604,7 +601,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_take__JLjava_lan
 }
 
 // QMultiHash<Key, T>::value(const Key &key, const T &defaultValue) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_value__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_value
 (JNIEnv *__jni_env,
  jobject,
  QtJambiNativeID __this_nativeId,
@@ -626,7 +623,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_value__JLjava_la
 }
 
 // QMultiHash<Key, T>::values() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_values__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_values
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -646,7 +643,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_values__J
 }
 
 // QMultiHash<Key, T>::uniqueKeys() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_uniqueKeys__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_uniqueKeys
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId)
@@ -666,7 +663,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_uniqueKeys__J
 }
 
 // QMultiHash<Key, T>::unite(const T & t)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_unite__JLjava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_unite
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -685,7 +682,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_unite__JLjava_lang_
 }
 
 // QMultiHash<Key, T>::values(const Key &key) const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_valuesKey__JLjava_lang_Object_2
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QMultiHash_valuesKey
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -816,7 +813,7 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_QMultiHash_remove__JLjava_lang
 }
 
 // QMultiHash<Key, T>::replace(const Key & k, const T & value)
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_replace__JLjava_lang_Object_2Ljava_lang_Object_2
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_replace
 (JNIEnv *__jni_env,
  jobject _this,
  QtJambiNativeID __this_nativeId,
@@ -1004,7 +1001,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_swap
     }QTJAMBI_TRY_END
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_isSharedWith__JJ
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_isSharedWith
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId,
@@ -1026,7 +1023,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_isSharedWith__J
         return false;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_isDetached__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_isDetached
     (JNIEnv *__jni_env,
      jobject,
      QtJambiNativeID __this_nativeId)
@@ -1044,7 +1041,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_QMultiHash_isDetached__J
         return false;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_detach__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMultiHash_detach
     (JNIEnv *__jni_env,
      jobject _this,
      QtJambiNativeID __this_nativeId)

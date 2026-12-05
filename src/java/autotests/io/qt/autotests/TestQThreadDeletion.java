@@ -29,12 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUtilities;
 import io.qt.autotests.generated.General;
@@ -42,16 +41,10 @@ import io.qt.autotests.generated.SignalReceiver;
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEvent;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QThread;
 import io.qt.core.Qt;
 
 public class TestQThreadDeletion extends ApplicationInitializer {
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitialize();
-    }
-	
 	@Test
     public void testJavaThreadDeletion() throws InterruptedException {
 		boolean[] splitOwnership = {false};
@@ -104,8 +97,8 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		QCoreApplication.processEvents();
     		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-		assertTrue("QThread is not finished", qthreadFinished.received());
-		assertTrue("QThread has not split ownership", splitOwnership[0]);
+		assertTrue(qthreadFinished.received(), "QThread is not finished");
+		assertTrue(splitOwnership[0], "QThread has not split ownership");
     	for (int i = 0; i < 50; i++) {
     		if(qobjectCleaned.get()) {
         		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
@@ -119,9 +112,9 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		QCoreApplication.processEvents();
     		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-    	assertTrue("QObject is not cleaned", qobjectCleaned.get());
-    	assertTrue("QObject is not disposed", qobjectDisposed.get());
-    	assertTrue("QObject is not destroyed", qobjectDestroyed.get());
+    	assertTrue(qobjectCleaned.get(), "QObject is not cleaned");
+    	assertTrue(qobjectDisposed.get(), "QObject is not disposed");
+    	assertTrue(qobjectDestroyed.get(), "QObject is not destroyed");
     	for (int i = 0; i < 50; i++) {
     		if(threadCleaned.get()) {
         		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
@@ -135,8 +128,8 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		QCoreApplication.processEvents();
     		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-    	assertTrue("Thread is not cleaned", threadCleaned.get());
-    	assertTrue("QThread is not disposed", qthreadDisposed.get());
+    	assertTrue(threadCleaned.get(), "Thread is not cleaned");
+    	assertTrue(qthreadDisposed.get(), "QThread is not disposed");
     	for (int i = 0; i < 50; i++) {
     		if(qthreadDestroyed.received()) {
         		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
@@ -163,12 +156,8 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		QCoreApplication.processEvents();
     		QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-    	assertTrue("QThread is not cleaned", qthreadCleaned.get());
-    	if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
-    			|| !(System.getProperty("java.version", "").startsWith("1.8") 
-    					|| System.getProperty("java.version", "").startsWith("8"))) {
-        	assertTrue("QThread is not destroyed", qthreadDestroyed.received());
-    	}
+    	assertTrue(qthreadCleaned.get(), "QThread is not cleaned");
+    	assertTrue(qthreadDestroyed.received(), "QThread is not destroyed");
     }
     
     @Test
@@ -203,9 +192,9 @@ public class TestQThreadDeletion extends ApplicationInitializer {
 		ApplicationInitializer.runGC();
 		Thread.yield();
     	QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-    	assertTrue("QObject is not disposed", qobjectDisposed.get());
-    	assertTrue("QObject is not destroyed", qobjectDestroyed.get());
-    	assertTrue("QThread is not disposed", threadDisposed.get());
+    	assertTrue(qobjectDisposed.get(), "QObject is not disposed");
+    	assertTrue(qobjectDestroyed.get(), "QObject is not destroyed");
+    	assertTrue(threadDisposed.get(), "QThread is not disposed");
     	for (int i = 0; i < 200; i++) {
     		if(threadDestroyed.get())
     			i = 200;
@@ -214,7 +203,7 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		Thread.sleep(10);
         	QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-    	assertTrue("QThread is not destroyed", threadDestroyed.get());
+    	assertTrue(threadDestroyed.get(), "QThread is not destroyed");
     }
     
     @Test
@@ -260,9 +249,9 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		Thread.sleep(10);
         	QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-    	assertTrue("QObject is not disposed", qobjectDisposed.get());
-    	assertTrue("QObject is not destroyed", qobjectDestroyed.get());
-    	assertTrue("QThread is not disposed", threadDisposed.get());
+    	assertTrue(qobjectDisposed.get(), "QObject is not disposed");
+    	assertTrue(qobjectDestroyed.get(), "QObject is not destroyed");
+    	assertTrue(threadDisposed.get(), "QThread is not disposed");
     	for (int i = 0; i < 200; i++) {
     		if(threadDestroyed.get())
     			i = 200;
@@ -271,6 +260,6 @@ public class TestQThreadDeletion extends ApplicationInitializer {
     		Thread.sleep(10);
         	QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-    	assertTrue("QThread is not destroyed", threadDestroyed.get());
+    	assertTrue(threadDestroyed.get(), "QThread is not destroyed");
     }
 }

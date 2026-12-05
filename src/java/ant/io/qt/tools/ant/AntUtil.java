@@ -30,7 +30,9 @@
 
 package io.qt.tools.ant;
 
+import org.apache.tools.ant.Project;
 import org.apache.tools.ant.PropertyHelper;
+import org.apache.tools.ant.Task;
 
 /**
  * This class exists to help ANT 1.7.x to 1.8.x migration.
@@ -70,5 +72,52 @@ abstract class AntUtil {
     public static void setProperty(PropertyHelper props, String name, String value, boolean verbose) {
         //props.setProperty((String) null, name, value, verbose);   // ANT 1.7.x
         props.setProperty(name, value, verbose);   // ANT 1.8.x
+    }
+
+    /**
+     * Logs a message prefixed with the build configuration (qtjambi.osname) and the task name,
+     * e.g. "[windows-llvm-mingw-x64] [cmake]".
+     * Falls back to the plain task name as long as qtjambi.osname is not set.
+     */
+    public static void log(Task task, String message) {
+        log(task, message, Project.MSG_INFO);
+    }
+
+    public static void log(Task task, String message, int level) {
+        task.getProject().log(prefixed(task), message, level);
+    }
+
+    public static void log(Task task, String message, Throwable throwable, int level) {
+        task.getProject().log(prefixed(task), message, throwable, level);
+    }
+
+    /** Variant for helpers which get the project separately and may have no task. */
+    public static void log(Project project, Task task, String message, int level) {
+        log(project, task, message, null, level);
+    }
+
+    public static void log(Project project, Task task, String message, Throwable throwable, int level) {
+        if(task!=null && task.getProject()!=null)
+            task.getProject().log(prefixed(task), message, throwable, level);
+        else if(project!=null)
+            project.log(message, throwable, level);
+        else if(level<=Project.MSG_WARN)
+            System.err.println(message);
+        else if(level<=Project.MSG_INFO)
+            System.out.println(message);
+    }
+
+    private static Task prefixed(Task task) {
+        String osname = task.getProject().getProperty(Constants.OSNAME);
+        String taskName = task.getTaskName();
+        if(osname==null || osname.isEmpty() || taskName==null || taskName.isEmpty())
+            return task;
+        // stand-in task whose name makes the logger print "[<osname>] [<task>]"
+        Task proxy = new Task() {};
+        proxy.setProject(task.getProject());
+        proxy.setOwningTarget(task.getOwningTarget());
+        proxy.setLocation(task.getLocation());
+        proxy.setTaskName(osname + "] [" + taskName);
+        return proxy;
     }
 }

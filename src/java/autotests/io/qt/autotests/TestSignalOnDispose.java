@@ -28,18 +28,19 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUtilities;
 import io.qt.core.QCoreApplication;
@@ -55,11 +56,11 @@ import io.qt.gui.QPaintEngine;
 public class TestSignalOnDispose extends ApplicationInitializer {
 	private final static List<String> tempFiles = new ArrayList<>();
 	
-	@Before
+	@BeforeEach
     public void setUp() {
 	}
 	
-	@After
+	@AfterEach
     public void tearDown() {
 		for(String tempFile : tempFiles) {
 			new File(tempFile).delete();
@@ -101,9 +102,9 @@ public class TestSignalOnDispose extends ApplicationInitializer {
 		ioDevice.open(QIODevice.OpenModeFlag.ReadOnly);
 		tempFiles.add(ioDevice.fileName());
 		ioDevice.dispose();
-		assertEquals("disposed signal received", 1, disposed.get());
-		assertEquals("QObject received aboutToClose", 1, qAboutToClose.get());
-		assertEquals("java object received aboutToClose", 1, jAoutToClose.get());
+		assertEquals(1, disposed.get(), "disposed signal received");
+		assertEquals(1, qAboutToClose.get(), "QObject received aboutToClose");
+		assertEquals(1, jAoutToClose.get(), "java object received aboutToClose");
 	}
 	
 	@Test
@@ -125,9 +126,9 @@ public class TestSignalOnDispose extends ApplicationInitializer {
 		tempFiles.add(ioDevice.fileName());
 		ioDevice.disposeLater();
 		QCoreApplication.sendPostedEvents(ioDevice, QEvent.Type.DeferredDispose.value());
-		assertEquals("disposed signal received", 1, disposed.get());
-		assertEquals("QObject received aboutToClose", 1, qAboutToClose.get());
-		assertEquals("java object received aboutToClose", 1, jAoutToClose.get());
+		assertEquals(1, disposed.get(), "disposed signal received");
+		assertEquals(1, qAboutToClose.get(), "QObject received aboutToClose");
+		assertEquals(1, jAoutToClose.get(), "java object received aboutToClose");
 	}
 	
 	@Test
@@ -142,9 +143,9 @@ public class TestSignalOnDispose extends ApplicationInitializer {
 			Connection c1 = ioDevice.aboutToClose.connect(jAoutToClose::incrementAndGet);
 			Connection c2 = ioDevice.aboutToClose.connect(qAboutToClose::incrementAndGet);
 			Connection c3 = ioDevice.destroyed.connect(disposed::incrementAndGet);
-			assertTrue(c1!=null);
-			assertTrue(c2!=null);
-			assertTrue(c3!=null);
+			assertNotNull(c1);
+			assertNotNull(c2);
+			assertNotNull(c3);
 			
 			ioDevice.open(QIODevice.OpenModeFlag.ReadOnly);
 			tempFiles.add(ioDevice.fileName());
@@ -170,41 +171,50 @@ public class TestSignalOnDispose extends ApplicationInitializer {
 			if(t1+5000<System.currentTimeMillis())
 				break;
 		}
-		assertEquals("disposed signal received", 1, disposed.get());
-		assertEquals("QObject received aboutToClose", 1, qAboutToClose.get());
-		assertEquals("java object received aboutToClose", 1, jAoutToClose.get());
+		assertEquals(1, disposed.get(), "disposed signal received");
+		assertEquals(1, qAboutToClose.get(), "QObject received aboutToClose");
+		assertEquals(1, jAoutToClose.get(), "java object received aboutToClose");
 	}
 	
-	@Test(expected=IllegalArgumentException.class)
+	@Test
     public void testSignalOnDisposeSelfInterface() {
-		QPaintDevice scriptable = new QPaintDevice() {
-			@SuppressWarnings("unused")
-			public void test() {}
+		assertThrows(IllegalArgumentException.class, () -> {
+			QPaintDevice scriptable = new QPaintDevice() {
+				@SuppressWarnings("unused")
+				public void test() {
+				}
 
-			@Override
-			public QPaintEngine paintEngine() {
-				return null;
-			}
-		};
-		QtUtilities.getSignalOnDispose(scriptable).connect(scriptable, "test()");
+				@Override
+				public QPaintEngine paintEngine() {
+					return null;
+				}
+			};
+			QtUtilities.getSignalOnDispose(scriptable).connect(scriptable, "test()");
+		});
 	}
 	
-	@Test(expected=IllegalArgumentException.class)
+	@Test
     public void testSignalOnDisposeSelfQObject() {
-		QObject object = new QObject() {
-			@SuppressWarnings("unused")
-			public void test() {}
-		};
-		QtUtilities.getSignalOnDispose(object).connect(object, "test()");
+		assertThrows(IllegalArgumentException.class, () -> {
+			QObject object = new QObject() {
+				@SuppressWarnings("unused")
+				public void test() {
+				}
+			};
+			QtUtilities.getSignalOnDispose(object).connect(object, "test()");
+		});
 	}
 	
-	@Test(expected=IllegalArgumentException.class)
+	@Test
     public void testSignalOnDisposeSelfValue() {
-		QColor object = new QColor() {
-			@SuppressWarnings("unused")
-			public void test() {}
-		};
-		QtUtilities.getSignalOnDispose(object).connect(object, "test()");
+		assertThrows(IllegalArgumentException.class, () -> {
+			QColor object = new QColor() {
+				@SuppressWarnings("unused")
+				public void test() {
+				}
+			};
+			QtUtilities.getSignalOnDispose(object).connect(object, "test()");
+		});
 	}
 	
 	@Test
@@ -215,6 +225,6 @@ public class TestSignalOnDispose extends ApplicationInitializer {
 				QtUtilities.getSignalOnDispose(this).connect(indiObject::dispose);
 			}
 		};
-		Assert.assertTrue(object!=null);
+		Assertions.assertNotNull(object);
 	}
 }

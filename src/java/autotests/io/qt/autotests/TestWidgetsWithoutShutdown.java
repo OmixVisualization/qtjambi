@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import static io.qt.core.QObject.tr;
 
-import org.junit.Test;
-
 import io.qt.core.QCoreApplication;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QResource;
 import io.qt.core.QTimer;
 import io.qt.core.Qt;

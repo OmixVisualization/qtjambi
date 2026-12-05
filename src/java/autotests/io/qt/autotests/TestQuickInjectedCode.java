@@ -29,8 +29,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtObjectInterface;
 import io.qt.quick.QSGGeometry;
@@ -41,9 +41,9 @@ public class TestQuickInjectedCode extends ApplicationInitializer {
     {
     	QSGGeometry geometry = new QSGGeometry(QSGGeometry.defaultAttributes_Point2D(), 4);
     	QSGGeometry.VertexData<?> vertexData = geometry.vertexData();
-    	Assert.assertTrue(vertexData instanceof QSGGeometry.Point2DVertexData);
+    	Assertions.assertInstanceOf(QSGGeometry.Point2DVertexData.class, vertexData);
     	QtObjectInterface p1 = vertexData.get(0);
-    	Assert.assertTrue(p1 instanceof QSGGeometry.Point2D);
+    	Assertions.assertInstanceOf(QSGGeometry.Point2D.class, p1);
     }
     
     @Test
@@ -51,9 +51,9 @@ public class TestQuickInjectedCode extends ApplicationInitializer {
     {
     	QSGGeometry geometry = new QSGGeometry(QSGGeometry.defaultAttributes_ColoredPoint2D(), 4);
     	QSGGeometry.VertexData<?> vertexData = geometry.vertexData();
-    	Assert.assertTrue(vertexData instanceof QSGGeometry.ColoredPoint2DVertexData);
+    	Assertions.assertInstanceOf(QSGGeometry.ColoredPoint2DVertexData.class, vertexData);
     	QtObjectInterface p1 = vertexData.get(0);
-    	Assert.assertTrue(p1 instanceof QSGGeometry.ColoredPoint2D);
+    	Assertions.assertInstanceOf(QSGGeometry.ColoredPoint2D.class, p1);
     }
     
     @Test
@@ -61,9 +61,9 @@ public class TestQuickInjectedCode extends ApplicationInitializer {
     {
     	QSGGeometry geometry = new QSGGeometry(QSGGeometry.defaultAttributes_TexturedPoint2D(), 4);
     	QSGGeometry.VertexData<?> vertexData = geometry.vertexData();
-    	Assert.assertTrue(vertexData instanceof QSGGeometry.TexturedPoint2DVertexData);
+    	Assertions.assertInstanceOf(QSGGeometry.TexturedPoint2DVertexData.class, vertexData);
     	QtObjectInterface p1 = vertexData.get(0);
-    	Assert.assertTrue(p1 instanceof QSGGeometry.TexturedPoint2D);
+    	Assertions.assertInstanceOf(QSGGeometry.TexturedPoint2D.class, p1);
     }
     
     @Test
@@ -75,15 +75,15 @@ public class TestQuickInjectedCode extends ApplicationInitializer {
     			new QSGGeometry.Attribute(3, 0, 0, false, QSGGeometry.AttributeType.UnknownAttribute, 0), 
     			new QSGGeometry.Attribute(4, 0, 0, false, QSGGeometry.AttributeType.UnknownAttribute, 0));
     	QSGGeometry.Attribute[] attributes = attributeSet.attributes();
-    	Assert.assertEquals(5, attributes.length);
+    	Assertions.assertEquals(5, attributes.length);
     	for (int i = 0; i < attributes.length; i++) {
-    		Assert.assertEquals(i, attributes[i].position());
+    		Assertions.assertEquals(i, attributes[i].position());
 		}
     	QSGGeometry geometry = new QSGGeometry(attributeSet, 4);
     	attributes = geometry.attributes();
-    	Assert.assertEquals(5, attributes.length);
+    	Assertions.assertEquals(5, attributes.length);
     	for (int i = 0; i < attributes.length; i++) {
-    		Assert.assertEquals(i, attributes[i].position());
+    		Assertions.assertEquals(i, attributes[i].position());
 		}
     }
 }

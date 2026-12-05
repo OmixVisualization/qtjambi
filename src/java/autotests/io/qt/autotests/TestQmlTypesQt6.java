@@ -28,10 +28,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtAsGadget;
 import io.qt.QtInvokable;
@@ -62,11 +63,11 @@ import io.qt.widgets.QLineEdit;
 
 public class TestQmlTypesQt6 extends ApplicationInitializer{
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Qt version >= 6.4", QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0);
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,4))>=0, "Qt version >= 6.4");
 		ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue(io.qt.QtUtilities.initializePackage("io.qt.quick"));
+		Assumptions.assumeTrue(io.qt.QtUtilities.initializePackage("io.qt.quick"));
 	}
 	
 	@Test
@@ -93,18 +94,18 @@ public class TestQmlTypesQt6 extends ApplicationInitializer{
 		
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof QQuickItem);
+		Assertions.assertInstanceOf(QQuickItem.class, root);
 		Object pointf = root.property("p");
-		Assert.assertTrue(pointf instanceof PointF);
-		Assert.assertEquals(0, ((PointF)pointf).x(), 0.000001);
-		Assert.assertEquals(0, ((PointF)pointf).y(), 0.000001);
+		Assertions.assertInstanceOf(PointF.class, pointf);
+		Assertions.assertEquals(0, ((PointF)pointf).x(), 0.000001);
+		Assertions.assertEquals(0, ((PointF)pointf).y(), 0.000001);
 		root.metaObject().method("test1").invoke(root);
 		pointf = root.property("p");
-		Assert.assertEquals(50, ((PointF)pointf).x(), 0.000001);
-		Assert.assertEquals(30, ((PointF)pointf).y(), 0.000001);
+		Assertions.assertEquals(50, ((PointF)pointf).x(), 0.000001);
+		Assertions.assertEquals(30, ((PointF)pointf).y(), 0.000001);
 	}
 	
 	@Test
@@ -131,38 +132,30 @@ public class TestQmlTypesQt6 extends ApplicationInitializer{
 		
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof QQuickItem);
+		Assertions.assertInstanceOf(QQuickItem.class, root);
 		Object pointf = root.property("p");
-		Assert.assertTrue(pointf instanceof PointF);
-		Assert.assertEquals(0, ((PointF)pointf).x(), 0.000001);
-		Assert.assertEquals(0, ((PointF)pointf).y(), 0.000001);
+		Assertions.assertInstanceOf(PointF.class, pointf);
+		Assertions.assertEquals(0, ((PointF)pointf).x(), 0.000001);
+		Assertions.assertEquals(0, ((PointF)pointf).y(), 0.000001);
 		root.metaObject().method("test1").invoke(root);
 		pointf = root.property("p");
-		Assert.assertEquals(50, ((PointF)pointf).x(), 0.000001);
-		Assert.assertEquals(30, ((PointF)pointf).y(), 0.000001);
+		Assertions.assertEquals(50, ((PointF)pointf).x(), 0.000001);
+		Assertions.assertEquals(30, ((PointF)pointf).y(), 0.000001);
 	}
 	
 	@Test
     public void testForeignJavaValueExtendedByNativeObjectClass() {
 		QtQml.qmlClearTypeRegistrations();
-		try {
-			QtQml.qmlRegisterTypesAndRevisions("values", 1, PointFForeignExtendedByNativeObjectWrapper.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QtQml.qmlRegisterTypesAndRevisions("values", 1, PointFForeignExtendedByNativeObjectWrapper.class));
 	}
 	
 	@Test
     public void testForeignJavaValueExtendedByQObjectClass() {
 		QtQml.qmlClearTypeRegistrations();
-		try {
-			QtQml.qmlRegisterTypesAndRevisions("values", 1, PointFForeignExtendedByQObjectWrapper.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QtQml.qmlRegisterTypesAndRevisions("values", 1, PointFForeignExtendedByQObjectWrapper.class));
 	}
 	
 	@Test
@@ -189,38 +182,30 @@ public class TestQmlTypesQt6 extends ApplicationInitializer{
 		
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof QQuickItem);
+		Assertions.assertInstanceOf(QQuickItem.class, root);
 		Object v = root.property("f");
-		Assert.assertTrue(v instanceof QTextLayout.FormatRange);
-		Assert.assertEquals(0, ((QTextLayout.FormatRange)v).length());
-		Assert.assertEquals(0, ((QTextLayout.FormatRange)v).start());
+		Assertions.assertInstanceOf(QTextLayout.FormatRange.class, v);
+		Assertions.assertEquals(0, ((QTextLayout.FormatRange)v).length());
+		Assertions.assertEquals(0, ((QTextLayout.FormatRange)v).start());
 		root.metaObject().method("test1").invoke(root);
 		v = root.property("f");
-		Assert.assertEquals(50, ((QTextLayout.FormatRange)v).length());
-		Assert.assertEquals(30, ((QTextLayout.FormatRange)v).start());
+		Assertions.assertEquals(50, ((QTextLayout.FormatRange)v).length());
+		Assertions.assertEquals(30, ((QTextLayout.FormatRange)v).start());
 	}
 	
 	@Test
     public void testForeignNativeValueExtendedByQObjectWrapper() {
 		QtQml.qmlClearTypeRegistrations();
-		try {
-			QtQml.qmlRegisterTypesAndRevisions("values", 1, FormatRangeForeignExtendedByQObjectWrapper.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QtQml.qmlRegisterTypesAndRevisions("values", 1, FormatRangeForeignExtendedByQObjectWrapper.class));
 	}
 	
 	@Test
     public void testForeignNativeValueExtendedByJavaWrapper() {
 		QtQml.qmlClearTypeRegistrations();
-		try {
-			QtQml.qmlRegisterTypesAndRevisions("values", 1, FormatRangeForeignExtendedByJavaWrapper.class);
-			Assert.fail("QmlTypeRegistrationException expected");
-		} catch (QmlTypeRegistrationException e) {
-		}
+		Assertions.assertThrows(QmlTypeRegistrationException.class, () -> QtQml.qmlRegisterTypesAndRevisions("values", 1, FormatRangeForeignExtendedByJavaWrapper.class));
 	}
 	
 	@Test
@@ -251,14 +236,14 @@ public class TestQmlTypesQt6 extends ApplicationInitializer{
 		
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root!=null);
+		Assertions.assertNotNull(root);
 		int size = (int)root.metaObject().method("lineEditSize").invoke(root);
-		Assert.assertEquals(4, size);
+		Assertions.assertEquals(4, size);
 		Object result = root.metaObject().method("getLineEdit", Object.class).invoke(root, 0);
-		Assert.assertTrue(result instanceof QLineEdit);
+		Assertions.assertInstanceOf(QLineEdit.class, result);
 	}
 	
 	@QtAsGadget
@@ -313,8 +298,8 @@ public class TestQmlTypesQt6 extends ApplicationInitializer{
 //				+ "Component.onCompleted: {lo = null;}\n"
 				+ "visible: Lightweight.isLightweight(lo)\n"
 				+ "}", (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		component.create();
 	}
 }

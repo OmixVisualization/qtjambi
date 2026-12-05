@@ -30,10 +30,10 @@
 ###################################################################################################
 
 SOURCES += \
-    $$RXXPATH/rpp/preprocessor.cpp \
-	$$RXXPATH/rpp/pp-environment.cpp \
-	$$RXXPATH/rpp/pp-engine-bits.cpp \
-	$$RXXPATH/rpp/pp-macro-expander.cpp
+    $$RXXPATH/rpp/pp-engine-bits.cpp \
+    $$RXXPATH/rpp/pp-environment.cpp \
+    $$RXXPATH/rpp/pp-macro-expander.cpp \
+    $$RXXPATH/rpp/preprocessor.cpp
 
 HEADERS += \
     $$RXXPATH/rpp/pp-cctype.h \

@@ -28,14 +28,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import io.qt.QtPrimitiveType;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QMetaMethod;
 import io.qt.core.QMetaObject;
 import io.qt.core.QMetaObject.Connection;
@@ -116,7 +117,7 @@ public class TestDefaultSignals extends ApplicationInitializer {
     	assertTrue(con.isConnected());
     	assertEquals(QMetaMethod.fromSignal(sender.signal22), io.qt.internal.TestUtility.signal(con));
     	method.invoke(sender, "TEST");
-    	assertTrue("did not receive", receiver.received);
+    	assertTrue(receiver.received, "did not receive");
     	assertEquals(Integer.valueOf(12345), receiver.received2);
     	assertEquals("TEST", receiver.received1);
     	receiver.received = false;
@@ -132,31 +133,31 @@ public class TestDefaultSignals extends ApplicationInitializer {
     	receiver.received1 = null;
     	receiver.received2 = null;
     	con = QObject.connect(sender, "signal22(String)", receiver, "receive1(String)");
-    	assertTrue(con!=null);
+    	assertNotNull(con);
     	assertEquals(QMetaMethod.fromSignal(sender.signal22), io.qt.internal.TestUtility.signal(con));
     	method.invoke(sender, "TEST");
-    	assertTrue("did not receive", receiver.received);
-    	assertEquals(null, receiver.received2);
+    	assertTrue(receiver.received, "did not receive");
+    	assertNull(receiver.received2);
     	assertEquals("TEST", receiver.received1);
     	QObject.disconnect(con);
 //    	sender.metaObject().methods().forEach(m->System.out.println(m.cppMethodSignature()));
     	
     	con = QObject.connect(sender, "destroyed()", receiver, "onDestroyed()");
-    	assertTrue(con!=null);
+    	assertNotNull(con);
     	assertEquals(QMetaMethod.fromSignal(sender.destroyed), io.qt.internal.TestUtility.signal(con));
     	method = sender.metaObject().method("destroyed()");
     	method.invoke(sender);
     	assertEquals(1, receiver.destroyedCalled);
-    	assertEquals(null, receiver.destroyed);
+    	assertNull(receiver.destroyed);
     	receiver.destroyedCalled = 0;
     	receiver.destroyed = null;
     	sender.destroyed.emit(sent);
     	assertEquals(1, receiver.destroyedCalled);
-    	assertEquals(null, receiver.destroyed);
+    	assertNull(receiver.destroyed);
     	QObject.disconnect(con);
     	
     	con = QObject.connect(sender, "destroyed(QObject)", receiver, "onDestroyed(QObject)");
-    	assertTrue(con!=null);
+    	assertNotNull(con);
     	assertEquals(QMetaMethod.fromSignal(sender.destroyed), io.qt.internal.TestUtility.signal(con));
     	receiver.destroyedCalled = 0;
     	receiver.destroyed = null;
@@ -167,7 +168,7 @@ public class TestDefaultSignals extends ApplicationInitializer {
     	receiver.destroyed = null;
     	method.invoke(sender);
     	assertEquals(2, receiver.destroyedCalled);
-    	assertEquals(null, receiver.destroyed);
+    	assertNull(receiver.destroyed);
     	QObject.disconnect(con);
     }
 
@@ -177,121 +178,121 @@ public class TestDefaultSignals extends ApplicationInitializer {
     	Receiver receiver = new Receiver();
     	Connection connection1 = sender.signal21.connect(receiver::receive1);
     	Connection connection2 = sender.signal22.connect(receiver::receive2);
-    	assertTrue("signal22 not connected", connection2!=null && connection2.isConnected());
-    	assertTrue("signal21 not connected", connection1!=null && connection1.isConnected());
+    	assertTrue(connection2!=null && connection2.isConnected(), "signal22 not connected");
+    	assertTrue(connection1!=null && connection1.isConnected(), "signal21 not connected");
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("received", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "received");
     	sender.signal22.emit("TEST", 5);
-    	assertEquals("received1", "TEST", receiver.received1);
-    	assertEquals("received2", Integer.valueOf(5), receiver.received2);
-    	assertTrue("received", receiver.received);
+    	assertEquals("TEST", receiver.received1, "received1");
+    	assertEquals(Integer.valueOf(5), receiver.received2, "received2");
+    	assertTrue(receiver.received, "received");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit("TEST");
     	assertEquals("TEST", receiver.received1);
     	assertEquals(Integer.valueOf(12345), receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit();
     	assertEquals("No arg", receiver.received1);
     	assertEquals(Integer.valueOf(12345), receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal21.emit("TEST", 5);
     	assertEquals("TEST", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal21.emit("TEST");
     	assertEquals("TEST", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+    	if(!hasSerializableLambdas) {
     		assertTrue(QObject.disconnect(connection1));
     		assertTrue(QObject.disconnect(connection2));
     	}else {
 	    	assertTrue(sender.signal22.disconnect(receiver::receive2));
 	    	assertTrue(sender.signal21.disconnect(receiver::receive1));
     	}
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal21.emit("TEST");
     	sender.signal22.emit("TEST");
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
 
     	connection1 = sender.signal21.connect(receiver::receive0);
     	connection2 = sender.signal22.connect(receiver::receive1);
-    	assertTrue("signal22 not connected", connection2!=null && connection2.isConnected());
-    	assertTrue("signal21 not connected", connection1!=null && connection1.isConnected());
+    	assertTrue(connection2!=null && connection2.isConnected(), "signal22 not connected");
+    	assertTrue(connection1!=null && connection1.isConnected(), "signal21 not connected");
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit("TEST", 5);
     	assertEquals("TEST", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit("TEST");
     	assertEquals("TEST", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit();
     	assertEquals("No arg", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal21.emit("TEST", 5);
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal21.emit("TEST");
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();    	
     	
-    	if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+    	if(!hasSerializableLambdas) {
     		assertTrue(QObject.disconnect(connection1));
     		assertTrue(QObject.disconnect(connection2));
     	}else {
@@ -299,47 +300,43 @@ public class TestDefaultSignals extends ApplicationInitializer {
 	    	assertTrue(sender.signal21.disconnect(receiver::receive0));
     	}
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal21.emit("TEST");
     	sender.signal22.emit("TEST");
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
 
     	connection2 = sender.signal22.connect(receiver::receive0);
     	assertTrue(connection2!=null && connection2.isConnected());
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit("TEST", 5);
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit("TEST");
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
     	
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertFalse("did receive unexpectedly", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertFalse(receiver.received, "did receive unexpectedly");
     	sender.signal22.emit();
-    	assertNull("received1 not null", receiver.received1);
-    	assertNull("received2 not null", receiver.received2);
-    	assertTrue("did not receive", receiver.received);
+    	assertNull(receiver.received1, "received1 not null");
+    	assertNull(receiver.received2, "received2 not null");
+    	assertTrue(receiver.received, "did not receive");
     	receiver.reset();
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDefaultSignals.class.getName());
     }
 }

@@ -29,7 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.qml.*;
@@ -40,13 +44,13 @@ import static io.qt.autotests.TestQuick.*;
 
 public class TestQuickWidgets extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 	}
     
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQuickWidget()
     {
 		loop = new QEventLoop();
@@ -70,8 +74,8 @@ public class TestQuickWidgets extends ApplicationInitializer {
 				for(QQmlError err : component.errors()) {
 					error += err.description() + "\n";
 				}
-				Assert.assertEquals(error, QQuickWidget.Status.Ready, component.status());
-				Assert.assertTrue(component.rootObject() instanceof TestItem);
+				Assertions.assertEquals(QQuickWidget.Status.Ready, component.status(), error);
+				Assertions.assertInstanceOf(TestItem.class, component.rootObject());
 				mainWindow.show();
 				QTimer.singleShot(5000, loop, QEventLoop::quit);
 				loop.exec();
@@ -79,12 +83,32 @@ public class TestQuickWidgets extends ApplicationInitializer {
 		    }finally {
 		    	mainWindow.dispose();
 		    }
-		    Assert.assertTrue("updatePaintNode not begone", updatePaintNode_begone);
-		    Assert.assertTrue("updatePaintNode not ended", updatePaintNode_ended);
-		    Assert.assertTrue("updatePaintNode item not disposed", updatePaintNode_item_disposed);
+		    Assertions.assertTrue(updatePaintNode_begone, "updatePaintNode not begone");
+		    Assertions.assertTrue(updatePaintNode_ended, "updatePaintNode not ended");
+		    Assertions.assertTrue(updatePaintNode_item_disposed, "updatePaintNode item not disposed");
 		}finally{
 			loop = null;
 			QtQml.qmlClearTypeRegistrations();
 		}
     }
+
+	@org.junit.jupiter.api.Test
+    public void testExceptionInInterface_QuickWidget() {
+		QtQml.qmlClearTypeRegistrations();
+		QtQml.qmlRegisterType(TestQml.TestObjectExn2.class, "io.qt.test", 1, 0, "TestObject");
+		QQuickWidget component = new QQuickWidget();
+		try {
+			component.setSource("qrc:/io/qt/autotests/qml/TestExn.qml");
+			Assertions.fail("Error expected to be thrown");
+		} catch (AssertionError e) {
+			throw e;
+		} catch (Error e) {
+			Assertions.assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getMessage());
+		} catch (Throwable e) {
+			Assertions.assertEquals(Error.class, e.getClass(), e.getMessage());
+		} finally {
+			component.dispose();
+			QtQml.qmlClearTypeRegistrations();
+		}
+	}
 }

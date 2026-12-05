@@ -31,7 +31,5 @@
 #define QTJAMBIWEBENGINEWIDGETS_HASHES_H
 
 #include <QtJambiCore/hashes.h>
-#include <QtCore/QtCore>
-#include <QtWebEngineWidgets/QtWebEngineWidgets>
 
 #endif // QTJAMBIWEBENGINEWIDGETS_HASHES_H

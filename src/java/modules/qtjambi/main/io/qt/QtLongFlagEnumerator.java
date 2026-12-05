@@ -40,8 +40,8 @@ public interface QtLongFlagEnumerator extends QtLongEnumerator, QtAbstractFlagEn
      */
 	public default long value() {
 		int o = ordinal();
-		if(!EnumUtility.isSmallEnum(this))
+		if(!EnumUtility.isSmallEnum(this, Long.SIZE))
 			return o;
-		return o==0 ? 0 : 0x01 << (o-1);
+		return o==0 ? 0 : 0x01L << (o-1);
 	}
 }

@@ -31,9 +31,8 @@
 #ifndef QTJAMBIOPENGL_HASHES_H
 #define QTJAMBIOPENGL_HASHES_H
 
-#include <QtCore/QtCore>
-#include <QtGui/QtGui>
-#include <QtOpenGL/QtOpenGL>
+#include <QtOpenGL/QOpenGLDebugMessage>
+#include <QtOpenGL/QOpenGLFramebufferObjectFormat>
 #include <QtJambiGui/hashes.h>
 
 inline size_t qHash(const QOpenGLDebugMessage &value)
@@ -58,4 +57,4 @@ inline size_t qHash(const QOpenGLFramebufferObjectFormat &value)
     return hashCode;
 }
 
-#endif // QTJAMBI_GUI_QHASHES_H
+#endif // QTJAMBIOPENGL_HASHES_H

@@ -30,7 +30,14 @@
 #ifndef QTJAMBISERIALBUS_HASHES_H
 #define QTJAMBISERIALBUS_HASHES_H
 
-#include <QtSerialBus/QtSerialBus>
+#include <QtSerialBus/QCanBusDeviceInfo>
+#include <QtSerialBus/QCanBusFrame>
+#include <QtSerialBus/QCanBusDevice>
+#include <QtSerialBus/QModbusDataUnit>
+#include <QtSerialBus/QModbusDeviceIdentification>
+#include <QtSerialBus/QModbusPdu>
+#include <QtSerialBus/QCanSignalDescription>
+#include <QtSerialBus/QCanFrameProcessor>
 #include <QtJambi/Global>
 
 inline bool operator==(const QCanBusDeviceInfo &value1, const QCanBusDeviceInfo &value2){
@@ -46,20 +53,8 @@ inline bool operator==(const QCanBusDeviceInfo &value1, const QCanBusDeviceInfo 
 
 inline size_t qHash(const QCanBusDeviceInfo &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.description());
-    seed = hash(seed, value.serialNumber());
-    seed = hash(seed, value.plugin());
-    seed = hash(seed, value.alias());
-    seed = hash(seed, value.channel());
-    seed = hash(seed, value.hasFlexibleDataRate());
-    seed = hash(seed, value.isVirtual());
-    return seed;
+    return qHashMulti(seed, value.name(), value.description(), value.serialNumber(), value.plugin(),
+                      value.alias(), value.channel(), value.hasFlexibleDataRate(), value.isVirtual());
 }
 
 inline bool operator==(const QCanBusFrame::TimeStamp &value1, const QCanBusFrame::TimeStamp &value2){
@@ -69,14 +64,7 @@ inline bool operator==(const QCanBusFrame::TimeStamp &value1, const QCanBusFrame
 
 inline size_t qHash(const QCanBusFrame::TimeStamp &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.seconds());
-    seed = hash(seed, value.microSeconds());
-    return seed;
+    return qHashMulti(seed, value.seconds(), value.microSeconds());
 }
 
 inline bool operator==(const QCanBusFrame &value1, const QCanBusFrame &value2){
@@ -95,37 +83,15 @@ inline bool operator==(const QCanBusFrame &value1, const QCanBusFrame &value2){
 
 inline size_t qHash(const QCanBusFrame &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.frameType());
-    seed = hash(seed, value.hasExtendedFrameFormat());
-    seed = hash(seed, value.frameId());
-    seed = hash(seed, value.payload());
-    seed = hash(seed, value.timeStamp());
-    seed = hash(seed, value.error());
-    seed = hash(seed, value.hasFlexibleDataRateFormat());
-    seed = hash(seed, value.hasBitrateSwitch());
-    seed = hash(seed, value.hasErrorStateIndicator());
-    seed = hash(seed, value.hasLocalEcho());
-    return seed;
+    return qHashMulti(seed, value.isValid(), value.frameType(), value.hasExtendedFrameFormat(),
+                      value.frameId(), value.payload(), value.timeStamp(), value.error(),
+                      value.hasFlexibleDataRateFormat(), value.hasBitrateSwitch(), value.hasErrorStateIndicator(),
+                      value.hasLocalEcho());
 }
 
 inline size_t qHash(const QCanBusDevice::Filter &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.format));
-    seed = hash(seed, value.frameId);
-    seed = hash(seed, value.frameIdMask);
-    seed = hash(seed, int(value.type));
-    return seed;
+    return qHashMulti(seed, int(value.format), value.frameId, value.frameIdMask, int(value.type));
 }
 
 inline bool operator==(const QModbusDataUnit &value1, const QModbusDataUnit &value2){
@@ -137,21 +103,12 @@ inline bool operator==(const QModbusDataUnit &value1, const QModbusDataUnit &val
 
 inline size_t qHash(const QModbusDataUnit &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.registerType());
-    seed = hash(seed, value.startAddress());
-    seed = hash(seed, value.values());
-    seed = hash(seed, value.valueCount());
-    return seed;
+    return qHashMulti(seed, value.registerType(), value.startAddress(), value.values(), value.valueCount());
 }
 
 inline bool operator==(const QModbusDeviceIdentification &value1, const QModbusDeviceIdentification &value2){
     if(value1.conformityLevel()==value2.conformityLevel()){
-        QList<int> objectIds1 = value1.objectIds();
+        const QList<int> objectIds1 = value1.objectIds();
         if(objectIds1==value2.objectIds()){
             for(int id : objectIds1){
                 if(value1.value(id)!=value2.value(id))
@@ -165,18 +122,8 @@ inline bool operator==(const QModbusDeviceIdentification &value1, const QModbusD
 
 inline size_t qHash(const QModbusDeviceIdentification &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.conformityLevel());
     QList<int> objectIds = value.objectIds();
-    seed = hash(seed, objectIds);
-    for(int id : objectIds){
-        seed = hash(seed, value.value(id));
-    }
-    return seed;
+    return qHashMulti(seed, value.conformityLevel(), objectIds);
 }
 
 inline bool operator==(const QModbusPdu &value1, const QModbusPdu &value2){
@@ -187,15 +134,7 @@ inline bool operator==(const QModbusPdu &value1, const QModbusPdu &value2){
 
 inline size_t qHash(const QModbusPdu &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isException());
-    seed = hash(seed, value.functionCode());
-    seed = hash(seed, value.data());
-    return seed;
+    return qHashMulti(seed, value.isException(), value.functionCode(), value.data());
 }
 
 inline bool operator==(const QModbusRequest &value1, const QModbusRequest &value2){

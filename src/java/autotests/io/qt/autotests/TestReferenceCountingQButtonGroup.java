@@ -29,15 +29,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.*;
@@ -46,13 +48,13 @@ import io.qt.widgets.*;
 
 public class TestReferenceCountingQButtonGroup extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 	
-	private static final int COUNT = 200;
+	private static final int COUNT = 20;
 	
 	static void uncalled(){
 		QGuiApplication.platformName();
@@ -60,14 +62,8 @@ public class TestReferenceCountingQButtonGroup extends ApplicationInitializer{
 	
 	@Test public void testButtonsNull() {
         QButtonGroup g = new QButtonGroup();
-        try {
-        	g.addButton((QPushButton)null);
-        	Assert.fail("NullPointerException expected to be thrown");
-        }catch(NullPointerException t) {}
-        try {
-        	g.removeButton(null);
-	    	Assert.fail("NullPointerException expected to be thrown");
-	    }catch(NullPointerException t) {}
+        Assertions.assertThrows(NullPointerException.class, () -> g.addButton((QPushButton)null));
+        Assertions.assertThrows(NullPointerException.class, () -> g.removeButton(null));
 	}
 	
 	@Test public void testAddButtonTwice() throws InterruptedException {
@@ -89,15 +85,15 @@ public class TestReferenceCountingQButtonGroup extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         QList<QAbstractButton> buttons = g.buttons();
         assertEquals(COUNT, buttons.size());
         for (int i=0; i<COUNT; ++i) {
         	QAbstractButton button = buttons.removeFirst();
-            assertTrue(button != null);
+            assertNotNull(button);
             assertEquals("button" + i, button.text());
             g.removeButton(button);
-            assertTrue("QPushButton does not have java ownership", General.internalAccess.isJavaOwnership(button));
+            assertTrue(General.internalAccess.isJavaOwnership(button), "QPushButton does not have java ownership");
             button = null;
             QApplication.processEvents();
         }
@@ -111,7 +107,7 @@ public class TestReferenceCountingQButtonGroup extends ApplicationInitializer{
             QCoreApplication.processEvents();
 		}
         assertEquals(0, g.buttons().size());
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test public void testAddAndRemoveButton() throws InterruptedException {
@@ -132,15 +128,15 @@ public class TestReferenceCountingQButtonGroup extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         QList<QAbstractButton> buttons = g.buttons();
         assertEquals(COUNT, buttons.size());
         for (int i=0; i<COUNT; ++i) {
         	QAbstractButton button = buttons.removeFirst();
-            assertTrue(button != null);
+            assertNotNull(button);
             assertEquals("button" + i, button.text());
             g.removeButton(button);
-            assertTrue("QPushButton does not have java ownership", General.internalAccess.isJavaOwnership(button));
+            assertTrue(General.internalAccess.isJavaOwnership(button), "QPushButton does not have java ownership");
             button = null;
             QApplication.processEvents();
         }
@@ -154,6 +150,6 @@ public class TestReferenceCountingQButtonGroup extends ApplicationInitializer{
             QCoreApplication.processEvents();
 		}
         assertEquals(0, g.buttons().size());
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 }

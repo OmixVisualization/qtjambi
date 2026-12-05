@@ -37,6 +37,10 @@
 #include <QtCore/QQueue>
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
+#include <QtCore/QReadWriteLock>
+#include <QtCore/qlogging.h>
+#include <atomic>
+#include <memory>
 #include <functional>
 #include <limits>
 #include <utility>
@@ -124,6 +128,23 @@ QTJAMBI_EXPORT void unregisterFunctionPointerCleanup(void* ptr);
 QTJAMBI_EXPORT bool disposeFunction(QFunctionPointer fn);
 QTJAMBI_EXPORT void noFunctionAvailable(const std::type_info& functionTypeId);
 
+// Allocated function pointers (default): instead of the count compiled functions and the
+// function pointer libraries every function pointer is a thunk allocated at runtime that
+// calls `invoker`. The compiled functions and libraries are the legacy option
+// (-Dio.qt.legacy-function-pointers=true, see initializeFunctionPointerMode).
+// useAllocatedFunctions() is false in legacy mode, if the platform does not support thunks or
+// after an allocation failed; then the compiled functions and libraries are used again.
+QTJAMBI_EXPORT bool useAllocatedFunctions();
+// Returns a new thunk calling `invoker`, or nullptr.
+QTJAMBI_EXPORT QFunctionPointer allocateFunction(QFunctionPointer invoker);
+// Address of the thunk that invoked the calling invoker. Must be the first call in the invoker.
+QTJAMBI_EXPORT QFunctionPointer currentAllocatedFunction() noexcept;
+// True if a function pointer library exists for the signature (see extractFunction).
+QTJAMBI_EXPORT bool hasFunctionLibrary(const QVector<FunctionParamTypeInfo>& functionParamTypeInfos, const std::type_info& functionTypeId);
+// Thunk calling `invoker` for signatures without function pointer library while allocated function
+// pointers are disabled; nullptr if the platform does not support it. Does not change the mode.
+QTJAMBI_EXPORT QFunctionPointer allocateFallbackFunction(QFunctionPointer invoker);
+
 template<typename Callable>
 union storage
 {
@@ -136,71 +157,120 @@ union storage
 template<ushort count, typename Callable, typename Ret, typename... Args>
 void setInitialFunction(QQueue<typename QtJambiAPI::FunctionType<Ret, Args...>::type>& freeFunctions);
 
+// Locking rules:
+// - m_lock is non-recursive and only ever held around QHash/QQueue operations,
+//   never while calling a callable, logging, JNI or disposeFunction().
+// - Lock order is functionPointerLock() before m_lock, never the reverse.
+// - caller() takes m_lock for reading only to copy the storage pointer and calls the
+//   callable without any lock. The shared storage keeps it alive while a concurrent
+//   remove()/dispose() takes it out of the hash.
+// - alive is constant-initialized and trivially destructible, so caller() can still
+//   read it after the static instance has been destroyed (process exit, DLL unload).
 template<ushort count, typename Callable, typename Ret, typename... Args>
 class CallableHash{
     typedef typename QtJambiAPI::FunctionType<Ret,Args...>::type Fn;
-
+public:
+    typedef std::shared_ptr<storage<Callable>> StoragePointer;
+private:
     CallableHash();
     ~CallableHash();
     static void cleanup(void* ptr){
         CallableHash* _this = reinterpret_cast<CallableHash*>(ptr);
+        QWriteLocker locker(&_this->m_lock);
         _this->hashes.clear();
         _this->freeFunctions.clear();
         _this->s.clear();
     }
 public:
     static CallableHash& instance();
+    static bool isAlive(){
+        return alive.load(std::memory_order_acquire);
+    }
 
     Fn functionOf(size_t hash) const{
+        QReadLocker locker(&m_lock);
         return Fn(hashes.key(hash));
     }
     void insert(Fn fn, size_t hash, Callable&& clb){
+        StoragePointer stor(new storage<Callable>(std::forward<Callable>(clb)));
+        QWriteLocker locker(&m_lock);
         hashes[qintptr(fn)] = hash;
-        s[hash] = new storage<Callable>(std::forward<Callable>(clb));
+        s[hash] = std::move(stor);
+    }
+    // Replaces the callable of fn and returns the previous one.
+    // The caller has to release it outside of m_lock.
+    [[nodiscard]] StoragePointer replace(Fn fn, size_t hash, Callable&& clb){
+        StoragePointer stor(new storage<Callable>(std::forward<Callable>(clb)));
+        QWriteLocker locker(&m_lock);
+        hashes[qintptr(fn)] = hash;
+        std::swap(s[hash], stor);
+        return stor;
     }
     void dispose(Fn fn){
-        if(hashes.contains(qintptr(fn))){
-            size_t hash = hashes.take(qintptr(fn));
-            if(storage<Callable>* stor = s.take(hash))
-                delete stor;
+        StoragePointer stor;
+        {
+            QWriteLocker locker(&m_lock);
+            auto iter = hashes.find(qintptr(fn));
+            if(iter!=hashes.end()){
+                size_t hash = iter.value();
+                hashes.erase(iter);
+                stor = s.take(hash);
+            }
+            freeFunctions.removeAll(fn);
         }
-        freeFunctions.removeAll(fn);
+        // stor is released outside of the lock
     }
     void remove(size_t hash){
-        if(s.contains(hash)){
-            if(storage<Callable>* stor = s.take(hash))
-                delete stor;
-            if(Fn fn = Fn(hashes.key(hash))){
+        Fn fn = nullptr;
+        StoragePointer stor;
+        {
+            QWriteLocker locker(&m_lock);
+            auto iter = s.find(hash);
+            if(iter==s.end())
+                return;
+            stor = std::move(iter.value());
+            s.erase(iter);
+            fn = Fn(hashes.key(hash));
+            if(fn)
                 hashes.remove(qintptr(fn));
-                if(!disposeFunction(QFunctionPointer(fn))){
-                    freeFunctions.enqueue(fn);
-                }
-            }
+        }
+        // disposeFunction() locks functionPointerLock(): never call it while holding m_lock
+        if(fn && !disposeFunction(QFunctionPointer(fn))){
+            QWriteLocker locker(&m_lock);
+            freeFunctions.enqueue(fn);
         }
     }
     int size() const{
+        QReadLocker locker(&m_lock);
         return hashes.size();
     }
     Fn next(){
+        QWriteLocker locker(&m_lock);
         if(freeFunctions.isEmpty())
             return nullptr;
-        Fn fn = freeFunctions.dequeue();
-        return fn;
+        return freeFunctions.dequeue();
     }
-    storage<Callable>* value(Fn fn){
-        if(hashes.contains(qintptr(fn))){
-            size_t hash = hashes[qintptr(fn)];
-            if(s.contains(hash))
-                return s[hash];
-        }
-        return nullptr;
+    StoragePointer value(Fn fn) const{
+        QReadLocker locker(&m_lock);
+        auto iter = hashes.constFind(qintptr(fn));
+        if(iter!=hashes.cend())
+            return s.value(iter.value());
+        return {};
     }
+    // Enqueues the count compiled functions unless done before.
+    // Returns false if they have been enqueued already.
+    bool fillCompiledFunctions();
 
     static Ret caller(Fn fn, Args...args);
+    // Invoker of allocated function pointers (thunks).
+    static Ret thunkCaller(Args...args);
 private:
+    static inline std::atomic<bool> alive{false};
+    mutable QReadWriteLock m_lock;
     QHash<qintptr,size_t> hashes;
     QQueue<Fn> freeFunctions;
-    QHash<size_t,storage<Callable>*> s;
+    QHash<size_t,StoragePointer> s;
+    bool compiledFunctionsFilled = false;
 };
 
 template<ushort n, ushort count, typename Callable, typename Ret, typename... Args>
@@ -214,38 +284,91 @@ struct CallableHashInitializer{
 #endif
         return CallableHash<count, Callable, Ret, Args...>::caller(&call, std::forward<Args>(args)...);
     }
+};
 
-    static void initialize(QQueue<Fn>& freeFunctions){
-        freeFunctions.enqueue(&call);
-        CallableHashInitializer<n+1, count, Callable, Ret, Args...>::initialize(freeFunctions);
+// enqueues the count function pointers CallableHashInitializer<0..count-1>::call
+// via pack expansion in a braced array initializer:
+// - a recursive instantiation exceeds the template depth limit of MSVC 19.5x (C2999)
+// - a comma fold expression is nested count levels deep and exceeds clang's
+//   default expression nesting limit of 256 (-fbracket-depth) for count > 256
+template<ushort count, typename Callable, typename Ret, typename... Args>
+struct CallableHashFiller{
+    typedef typename QtJambiAPI::FunctionType<Ret,Args...>::type Fn;
+    template<std::size_t... I>
+    static void initialize(QQueue<Fn>& freeFunctions, std::index_sequence<I...>){
+        const Fn functions[] = { &CallableHashInitializer<ushort(I), count, Callable, Ret, Args...>::call... };
+        for(Fn fn : functions)
+            freeFunctions.enqueue(fn);
     }
 };
 
 template<ushort count, typename Callable, typename Ret, typename... Args>
-struct CallableHashInitializer<count, count, Callable, Ret, Args...>{
-    typedef typename QtJambiAPI::FunctionType<Ret,Args...>::type Fn;
-    static void initialize(QQueue<Fn>&){}
-};
+CallableHash<count, Callable,Ret,Args...>::CallableHash() : m_lock(), hashes(), freeFunctions(), s()
+{
+    // With allocated function pointers the compiled functions are only used
+    // if allocating fails (see functionPointer()).
+    if(!useAllocatedFunctions())
+        fillCompiledFunctions();
+    registerFunctionPointerCleanup(this, &CallableHash::cleanup);
+    alive.store(true, std::memory_order_release);
+}
 
 template<ushort count, typename Callable, typename Ret, typename... Args>
-CallableHash<count, Callable,Ret,Args...>::CallableHash() : hashes(), freeFunctions(), s()
+bool CallableHash<count, Callable,Ret,Args...>::fillCompiledFunctions()
 {
-    freeFunctions.reserve(count);
-    CallableHashInitializer<0, count, Callable, Ret, Args...>::initialize(freeFunctions);
-    registerFunctionPointerCleanup(this, &CallableHash::cleanup);
+    QWriteLocker locker(&m_lock);
+    if(compiledFunctionsFilled)
+        return false;
+    compiledFunctionsFilled = true;
+    freeFunctions.reserve(freeFunctions.size() + count);
+    CallableHashFiller<count, Callable, Ret, Args...>::initialize(freeFunctions, std::make_index_sequence<count>{});
+    return true;
+}
+
+template<ushort count, typename Callable, typename Ret, typename... Args>
+Ret CallableHash<count, Callable,Ret,Args...>::thunkCaller(Args...args){
+    // must be the first call: the next thunk called on this thread replaces the value
+    Fn fn = Fn(currentAllocatedFunction());
+    return caller(fn, std::forward<Args>(args)...);
 }
 
 template<ushort count, typename Callable, typename Ret, typename... Args>
 CallableHash<count, Callable,Ret,Args...>::~CallableHash()
 {
+    // from here on caller() returns without touching this instance
+    alive.store(false, std::memory_order_release);
+    if constexpr(std::is_same_v<Fn, QtMessageHandler>){
+        // A Java message handler is still installed when the process exits without
+        // regular shutdown (e.g. abort()). Fall back to Qt's default handler so that
+        // late messages are printed instead of being dropped.
+        QtMessageHandler current = qInstallMessageHandler(nullptr);
+        bool isOwnHandler;
+        {
+            QReadLocker locker(&m_lock);
+            isOwnHandler = hashes.contains(qintptr(current));
+        }
+        if(!isOwnHandler)
+            qInstallMessageHandler(current);
+    }
+    {
+        // QHash::clear() resets the d-pointer
+        QWriteLocker locker(&m_lock);
+        hashes.clear();
+        freeFunctions.clear();
+        s.clear();
+    }
     unregisterFunctionPointerCleanup(this);
 }
 
 template<ushort count, typename Callable, typename Ret, typename... Args>
 Ret CallableHash<count, Callable,Ret,Args...>::caller(Fn fn, Args...args){
-    storage<Callable>* stor = instance().value(fn);
+    StoragePointer stor;
+    const bool instanceAlive = isAlive();
+    if(Q_LIKELY(instanceAlive))
+        stor = instance().value(fn);
     if(!stor){
-        noFunctionAvailable(typeid(Ret(*)(Args...)));
+        if(instanceAlive)
+            noFunctionAvailable(typeid(Ret(*)(Args...)));
         if constexpr(std::is_same_v<Ret,void>){
             return;
         }else if constexpr(std::is_pointer_v<Ret> || std::is_null_pointer_v<Ret>){
@@ -269,16 +392,35 @@ CallableHash<count,Callable,Ret,Args...>& CallableHash<count,Callable,Ret,Args..
 
 
 template<ushort count, typename Callable, typename Ret, typename... Args>
-typename QtJambiAPI::FunctionType<Ret,Args...>::type functionPointer(Callable&& c, size_t hash, std::function<void()>* deleterFunction, std::function<const Callable*(Ret(*)(Args...))>* reverseFunctionGetter)
+typename QtJambiAPI::FunctionType<Ret,Args...>::type functionPointer(Callable&& c, size_t hash, std::function<void()>* deleterFunction, std::function<const Callable*(Ret(*)(Args...))>* reverseFunctionGetter, bool replaceCallable)
 {
     typedef typename QtJambiAPI::FunctionType<Ret,Args...>::type Fn;
     CallableHash<count,Callable,Ret,Args...>& callables = CallableHash<count,Callable,Ret,Args...>::instance();
+    // declared before the locker: a replaced callable is destroyed after unlocking
+    typename CallableHash<count,Callable,Ret,Args...>::StoragePointer previousCallable;
     QMutexLocker locker(functionPointerLock());
     Fn fn = callables.functionOf(hash);
-    if(!fn){
+    if(fn && replaceCallable){
+        // the function pointer for hash keeps its address (it may be registered elsewhere)
+        // and calls the new callable from now on; running calls finish with the previous one
+        previousCallable = callables.replace(fn, hash, std::forward<Callable>(c));
+    }else if(!fn){
         fn = callables.next();
+        if(!fn && useAllocatedFunctions())
+            fn = Fn(allocateFunction(QFunctionPointer(&CallableHash<count,Callable,Ret,Args...>::thunkCaller)));
+        // allocated function pointers were requested at creation of this instance but
+        // allocating failed (now or earlier): fall back to the compiled functions
+        if(!fn && callables.fillCompiledFunctions())
+            fn = callables.next();
+        // compiled functions exhausted and no library for this signature (e.g. value types by value,
+        // floating point): a thunk instead of the error "Unable to find function pointer library"
+        if(!fn && !hasFunctionLibrary(QVector<FunctionParamTypeInfo>{FunctionParamTypeInfo::create<Ret>(), FunctionParamTypeInfo::create<Args>()...},
+                                      typeid(Ret(Args...))))
+            fn = Fn(allocateFallbackFunction(QFunctionPointer(&CallableHash<count,Callable,Ret,Args...>::thunkCaller)));
         if(!fn){
             FunctionPointerDisposer disposer = [](QFunctionPointer fn){
+                if(!CallableHash<count,Callable,Ret,Args...>::isAlive())
+                    return;
                 QMutexLocker locker(functionPointerLock());
                 CallableHash<count,Callable,Ret,Args...>::instance().dispose(Fn(fn));
             };
@@ -293,8 +435,10 @@ typename QtJambiAPI::FunctionType<Ret,Args...>::type functionPointer(Callable&& 
     if(fn){
         if(reverseFunctionGetter){
             *reverseFunctionGetter = [](Fn fn) -> const Callable* {
+                if(!CallableHash<count,Callable,Ret,Args...>::isAlive())
+                    return nullptr;
                 QMutexLocker locker(functionPointerLock());
-                if(storage<Callable>* stor = CallableHash<count,Callable,Ret,Args...>::instance().value(fn)){
+                if(auto stor = CallableHash<count,Callable,Ret,Args...>::instance().value(fn)){
                     return &stor->callable;
                 }
                 return nullptr;
@@ -302,6 +446,8 @@ typename QtJambiAPI::FunctionType<Ret,Args...>::type functionPointer(Callable&& 
         }
         if(deleterFunction){
             *deleterFunction = [hash](){
+                if(!CallableHash<count,Callable,Ret,Args...>::isAlive())
+                    return;
                 QMutexLocker locker(functionPointerLock());
                 CallableHash<count,Callable,Ret,Args...>::instance().remove(hash);
             };
@@ -310,12 +456,21 @@ typename QtJambiAPI::FunctionType<Ret,Args...>::type functionPointer(Callable&& 
     return fn;
 }
 
+// makes T a non-deduced context (std::type_identity requires C++20)
+template<typename T>
+struct NonDeduced{ typedef T type; };
+
 } // namespace FunctionPointerPrivate
 
+// Returns the function pointer for hash. If there is one already, it keeps its callable
+// unless replaceCallable is true: then the given callable replaces it (re-registration).
+// Callable is deduced from c only, so nullptr can be passed for reverseFunctionGetter.
 template<ushort count, typename Fn, typename Callable>
-Fn* qtjambi_function_pointer(Callable&& c, size_t hash = 0, std::function<void()>* deleterFunction = nullptr, std::function<const Callable*(Fn*)>* reverseFunctionGetter = nullptr)
+Fn* qtjambi_function_pointer(Callable&& c, size_t hash = 0, std::function<void()>* deleterFunction = nullptr,
+                             typename FunctionPointerPrivate::NonDeduced<std::function<const Callable*(Fn*)>>::type* reverseFunctionGetter = nullptr,
+                             bool replaceCallable = false)
 {
-    return FunctionPointerPrivate::functionPointer<count>(std::move(c), hash, deleterFunction, reverseFunctionGetter);
+    return FunctionPointerPrivate::functionPointer<count>(std::move(c), hash, deleterFunction, reverseFunctionGetter, replaceCallable);
 }
 
 #endif // QTJAMBI_FUNCTIONPOINTER_H

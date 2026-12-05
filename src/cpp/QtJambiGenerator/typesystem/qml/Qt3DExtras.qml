@@ -227,10 +227,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DExtras::QTexturedMetalRoughMaterial"
-    }
-    
-    ObjectType{
         name: "Qt3DExtras::QExtrudedTextGeometry"
     }
     

@@ -29,13 +29,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Vector;
 
-import org.junit.Test;
-
 import io.qt.core.QPointF;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QRect;
 import io.qt.gui.QPolygon;
 import io.qt.gui.QPolygonF;
@@ -145,7 +145,7 @@ public class TestQTransform extends ApplicationInitializer {
     @Test
     public void mapRect() {
         for (Data d : makeData()) {
-            assertEquals(d.name+" not equals", new QPolygon(d.matrix.mapRect(d.src)), d.res);
+            assertEquals(new QPolygon(d.matrix.mapRect(d.src)), d.res, d.name+" not equals");
         }
     }
 
@@ -177,7 +177,7 @@ public class TestQTransform extends ApplicationInitializer {
     @Test
     public void mapToPolygon() {
         for (Data d : makeData()) {
-            assertEquals(d.name+" not equals", d.matrix.mapToPolygon(d.src), d.res);
+            assertEquals(d.matrix.mapToPolygon(d.src), d.res, d.name+" not equals");
         }
     }
 
@@ -287,9 +287,5 @@ public class TestQTransform extends ApplicationInitializer {
         QPolygonF ident = inverted.map(pol);
 
         assertEquals(ident, polRes);
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQTransform.class.getName());
     }
 }

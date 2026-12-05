@@ -29,14 +29,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
-import io.qt.core.QLibraryInfo;
 import io.qt.core.QTimer;
 import io.qt.core.Qt;
 import io.qt.gui.QGuiApplication;
@@ -48,11 +44,10 @@ import io.qt.widgets.QApplication;
 
 public class TestInitializationQuickWidgets extends UnitTestInitializer {
     @Test
-    public void initialize() throws IllegalAccessException, IllegalArgumentException, InvocationTargetException, NoSuchMethodException, SecurityException {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.quick.widgets"));
+    public void initialize() {
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.quick.widgets"));
     	QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
-		Method mtd = QQuickWindow.class.getMethod(QLibraryInfo.version().majorVersion()>5 ? "setGraphicsApi" : "setSceneGraphBackend", QSGRendererInterface.GraphicsApi.class);
-		mtd.invoke(null, QSGRendererInterface.GraphicsApi.OpenGL);
+		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL);
     	QApplication.initialize(new String[0]);
     	QGuiApplication.setWindowIcon(new QIcon(":io/qt/autotests/icon.png"));
     	{

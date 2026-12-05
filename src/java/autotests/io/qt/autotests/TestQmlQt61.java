@@ -31,8 +31,8 @@ package io.qt.autotests;
 import static io.qt.qml.QtQml.qmlClearTypeRegistrations;
 import static io.qt.qml.QtQml.qmlRegisterType;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.TestQml4.AutoGadgetValueType;
 import io.qt.autotests.TestQml4.CustomValueType;
@@ -65,22 +65,22 @@ public class TestQmlQt61 extends ApplicationInitializer{
 			jsv.setProperty(1, 5.6);
 			jsv.setProperty(2, "CREATE_TEST");
 			AutoGadgetValueType v = engine.fromManagedValue(new QJSManagedValue(jsv, engine), AutoGadgetValueType.class);
-			Assert.assertEquals(5, v.i);
-			Assert.assertEquals(5.6, v.d, 0.0001);
-			Assert.assertEquals("CREATE_TEST", v.s);
+			Assertions.assertEquals(5, v.i);
+			Assertions.assertEquals(5.6, v.d, 0.0001);
+			Assertions.assertEquals("CREATE_TEST", v.s);
 			
 			jsv = engine.newObject();
 			jsv.setProperty("i", 25);
 			jsv.setProperty("d", 25.6);
 			jsv.setProperty("s", "CREATE_TEST2");
 			v = engine.fromManagedValue(new QJSManagedValue(jsv, engine), AutoGadgetValueType.class);
-			Assert.assertEquals(25, v.i);
-			Assert.assertEquals(25.6, v.d, 0.0001);
-			Assert.assertEquals("CREATE_TEST2", v.s);
+			Assertions.assertEquals(25, v.i);
+			Assertions.assertEquals(25.6, v.d, 0.0001);
+			Assertions.assertEquals("CREATE_TEST2", v.s);
 			v = QVariant.fromValue(jsv).value(AutoGadgetValueType.class);
-			Assert.assertEquals(25, v.i);
-			Assert.assertEquals(25.6, v.d, 0.0001);
-			Assert.assertEquals("CREATE_TEST2", v.s);
+			Assertions.assertEquals(25, v.i);
+			Assertions.assertEquals(25.6, v.d, 0.0001);
+			Assertions.assertEquals("CREATE_TEST2", v.s);
 		}
 		{
 			QJSValue jsv = engine.newArray(3);
@@ -88,22 +88,22 @@ public class TestQmlQt61 extends ApplicationInitializer{
 			jsv.setProperty(1, 5.6);
 			jsv.setProperty(2, "CREATE_TEST");
 			CustomValueType v = engine.fromManagedValue(new QJSManagedValue(jsv, engine), CustomValueType.class);
-			Assert.assertEquals(5, v.i);
-			Assert.assertEquals(5.6, v.d, 0.0001);
-			Assert.assertEquals("CREATE_TEST", v.s);
+			Assertions.assertEquals(5, v.i);
+			Assertions.assertEquals(5.6, v.d, 0.0001);
+			Assertions.assertEquals("CREATE_TEST", v.s);
 			
 			jsv = engine.newObject();
 			jsv.setProperty("i", 25);
 			jsv.setProperty("d", 25.6);
 			jsv.setProperty("s", "CREATE_TEST2");
 			v = engine.fromManagedValue(new QJSManagedValue(jsv, engine), CustomValueType.class);
-			Assert.assertEquals(25, v.i);
-			Assert.assertEquals(25.6, v.d, 0.0001);
-			Assert.assertEquals("CREATE_TEST2", v.s);
+			Assertions.assertEquals(25, v.i);
+			Assertions.assertEquals(25.6, v.d, 0.0001);
+			Assertions.assertEquals("CREATE_TEST2", v.s);
 			v = QVariant.fromValue(jsv).value(CustomValueType.class);
-			Assert.assertEquals(25, v.i);
-			Assert.assertEquals(25.6, v.d, 0.0001);
-			Assert.assertEquals("CREATE_TEST2", v.s);
+			Assertions.assertEquals(25, v.i);
+			Assertions.assertEquals(25.6, v.d, 0.0001);
+			Assertions.assertEquals("CREATE_TEST2", v.s);
 		}
 	}
 	
@@ -112,11 +112,11 @@ public class TestQmlQt61 extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QObject scriptValueObject = new QObject();
 		QJSManagedValue jsValue = engine.toManagedValue(scriptValueObject);
-        Assert.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(scriptValueObject));
-		Assert.assertTrue("scriptValueObject !isJavaOwnership", General.internalAccess.isJavaOwnership(scriptValueObject));
-        Assert.assertTrue("QJSManagedValue !isQObject", jsValue.isQObject());
-        Assert.assertEquals(scriptValueObject, jsValue.toQObject());
+        Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(scriptValueObject));
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(scriptValueObject), "scriptValueObject !isJavaOwnership");
+        Assertions.assertTrue(jsValue.isQObject(), "QJSManagedValue !isQObject");
+        Assertions.assertEquals(scriptValueObject, jsValue.toQObject());
         engine.dispose();
-        Assert.assertFalse(scriptValueObject.isDisposed());
+        Assertions.assertFalse(scriptValueObject.isDisposed());
 	}
 }

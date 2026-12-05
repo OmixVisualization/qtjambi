@@ -73,6 +73,14 @@ TypeSystem{
                 location: Include.Local
             }
             Include{
+                fileName: "QtMultimedia/QAudioFormat"
+                location: Include.Global
+            }
+            Include{
+                fileName: "QtMultimedia/QAudioBuffer"
+                location: Include.Global
+            }
+            Include{
                 fileName: "QtJambi/JavaAPI"
                 location: Include.Global
                 since: 6.6

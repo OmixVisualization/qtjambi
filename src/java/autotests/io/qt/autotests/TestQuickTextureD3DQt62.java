@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEventLoop;
@@ -53,12 +54,12 @@ import io.qt.quick.nativeinterface.QSGD3D11Texture;
 
 public class TestQuickTextureD3DQt62 extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Windows only", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows), "Windows only");
     	QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 	
@@ -66,7 +67,7 @@ public class TestQuickTextureD3DQt62 extends ApplicationInitializer {
     public void testD3DTecture() {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Direct3D11);
 		QQuickWindow window = new QQuickWindow();
-		Assume.assumeTrue(window.surfaceType()==QSurface.SurfaceType.Direct3DSurface);
+		Assumptions.assumeTrue(window.surfaceType()==QSurface.SurfaceType.Direct3DSurface);
 		try {
 			QEventLoop loop = new QEventLoop();
 			QSGTexture[] texture = {null};
@@ -86,11 +87,11 @@ public class TestQuickTextureD3DQt62 extends ApplicationInitializer {
 		    QTimer.singleShot(20000, loop::quit);
 		    loop.exec();
 		    item.isDisposed();
-			Assert.assertTrue(texture[0]!=null);
+			Assertions.assertNotNull(texture[0]);
 			QSGD3D11Texture openglTexture = texture[0].nativeInterface(QSGD3D11Texture.class);
-			Assert.assertTrue(openglTexture!=null);
+			Assertions.assertNotNull(openglTexture);
 			QQuickRenderTarget target = QQuickRenderTarget.fromD3D11Texture(openglTexture.nativeTexture(), new QSize(100, 100));
-			Assert.assertTrue(target!=null);
+			Assertions.assertNotNull(target);
 		}finally {
 		    window.close();
 			window.dispose();

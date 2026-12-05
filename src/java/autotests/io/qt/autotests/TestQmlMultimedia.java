@@ -29,7 +29,6 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
 
 import java.io.File;
 import java.io.InputStream;
@@ -37,10 +36,11 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.internal.TestUtility;
@@ -51,13 +51,14 @@ import io.qt.core.QResource;
 import io.qt.core.QUrl;
 import io.qt.gui.QGuiApplication;
 import io.qt.qml.QQmlApplicationEngine;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 public class TestQmlMultimedia extends ApplicationInitializer {
 	
 	private static File tmpFile;
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		if(tmpFile!=null) {
 			runGC();
 			QResource.removeClassPath(tmpFile.getAbsolutePath());
@@ -68,8 +69,8 @@ public class TestQmlMultimedia extends ApplicationInitializer {
 		ApplicationInitializer.testDispose();
 	}
 
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithGui();
         URL url = TestQmlMultimedia.class.getResource("resources.jar");
         if(url.getProtocol().equals("file")) {
@@ -94,21 +95,13 @@ public class TestQmlMultimedia extends ApplicationInitializer {
 		io.qt.QtUtilities.initializePackage("io.qt.quick");
 		io.qt.QtUtilities.initializePackage("io.qt.multimedia");
 		io.qt.QtUtilities.loadQtLibrary("MultimediaQuick");
-		if(QtUtilities.qtjambiVersion().majorVersion()==5) {
-			io.qt.QtUtilities.loadQtLibrary("Widgets");
-			io.qt.QtUtilities.loadQtLibrary("Network");
-		}
 		Object[] objectCreated = {null,null};
 		applicationEngine.objectCreated.connect((object, url)->{objectCreated[0] = object; objectCreated[1] = url;}); // must not crash!
 		applicationEngine.load(new QUrl("qrc:/io/qt/qtjambi/resources/multimedia"+QtUtilities.qtjambiVersion().majorVersion()+".qml"));
-		Assert.assertFalse(applicationEngine.rootObjects().isEmpty());
-		assertTrue(objectCreated[0] instanceof QObject);
-		assertTrue(objectCreated[1] instanceof QUrl);
+		Assertions.assertFalse(applicationEngine.rootObjects().isEmpty());
+		assertInstanceOf(QObject.class, objectCreated[0]);
+		assertInstanceOf(QUrl.class, objectCreated[1]);
 		QGuiApplication.exec();
-		Assert.assertEquals(Boolean.TRUE, applicationEngine.rootObjects().get(0).property("wasPlaying"));
+		Assertions.assertEquals(Boolean.TRUE, applicationEngine.rootObjects().get(0).property("wasPlaying"));
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQmlMultimedia.class.getName());
-    }
 }

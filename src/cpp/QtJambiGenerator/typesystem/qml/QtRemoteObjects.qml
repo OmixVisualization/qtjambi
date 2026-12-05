@@ -36,15 +36,8 @@ TypeSystem{
     module: "qtjambi.remoteobjects"
     description: "Provides an easy to use mechanism for sharing a QObject's API (Properties/Signals/Slots) between processes or devices."
 
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Position1
-        Text{content: "void initialize_meta_info_RemoteObject();"}
-    }
-    
-    InjectCode{
-        target: CodeClass.MetaInfo
-        Text{content: "initialize_meta_info_RemoteObject();"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_RemoteObject"
     }
 
     Rejection{

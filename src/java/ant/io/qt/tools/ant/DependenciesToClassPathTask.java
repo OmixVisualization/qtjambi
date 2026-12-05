@@ -33,12 +33,52 @@ public class DependenciesToClassPathTask extends Task {
 			if(!unavailableModules.isEmpty()) {
 				throw new BuildException("Module "+module+" has unavailable dependencies: "+String.join(", ", unavailableModules));
 			}
+			// javac resolves the requires transitive of the dependencies: their modules have to be on the module path, too.
+			// They are built before the direct dependencies, so waiting for these is sufficient.
+			List<String> pending = new ArrayList<>(moduleList);
+			Set<String> visited = new HashSet<>(moduleList);
+			while(!pending.isEmpty()) {
+				for(String dep : requiredModules(props, pending.remove(0))) {
+					if(!visited.add(dep) || dep.equals(module) || skippedModules.contains(dep))
+						continue;
+					pending.add(dep);
+					jarList.add(dep.replace('.', '-') + "-" + jarVersion + ".jar");
+				}
+			}
 			dependencies = String.join(",", jarList);
 			ThreadedSubantTask.waitForModules(getProject(), moduleList);
 		}
 		props.setProperty(property, dependencies, true);
 	}
 	
+	/** qtjambi.required.modules of the module's build.properties (generator output, else source directory). */
+	private static List<String> requiredModules(PropertyHelper props, String module) {
+		List<String> result = new ArrayList<>();
+		java.io.File buildProperties = null;
+		String generatorDir = AntUtil.getPropertyAsString(props, "qtjambi.generator.outputdir");
+		if(generatorDir!=null)
+			buildProperties = new java.io.File(generatorDir, "java/"+module+"/build.properties");
+		if(buildProperties==null || !buildProperties.isFile()) {
+			String sourceDir = AntUtil.getPropertyAsString(props, "java.srcdir");
+			if(sourceDir!=null)
+				buildProperties = new java.io.File(sourceDir, "modules/"+module+"/build.properties");
+		}
+		if(buildProperties!=null && buildProperties.isFile()) {
+			Properties properties = new Properties();
+			try(java.io.FileInputStream stream = new java.io.FileInputStream(buildProperties)){
+				properties.load(stream);
+			} catch (java.io.IOException e) {
+				return result;
+			}
+			for(String m : properties.getProperty("qtjambi.required.modules", "").split(",")) {
+				m = m.trim();
+				if(!m.isEmpty())
+					result.add(m);
+			}
+		}
+		return result;
+	}
+
 	private String property;
 	private String dependencies;
 	private String module;

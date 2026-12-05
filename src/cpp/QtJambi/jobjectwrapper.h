@@ -49,11 +49,11 @@ class JArrayAccessRef;
 class QTJAMBI_EXPORT JObjectWrapper
 {
 public:
-    JObjectWrapper();
+    JObjectWrapper() noexcept;
 
     JObjectWrapper(const JObjectWrapper &wrapper);
 
-    JObjectWrapper(JObjectWrapper &&wrapper);
+    JObjectWrapper(JObjectWrapper &&wrapper) noexcept;
 
     JObjectWrapper(jobject obj);
 
@@ -116,7 +116,9 @@ public:
 
     bool isNull() const;
 
-    template<typename T>
+    // only for complete types: otherwise overload resolution (e.g. QDebug operator<<(QDebug, const MSG &) with incomplete tagMSG)
+    // deduces T to an incomplete type and MSVC 19.5x fails with C2027
+    template<typename T, typename = std::enable_if_t<(sizeof(T) > 0)>>
     operator T() const{
         if constexpr(std::is_same_v<T,bool>)
             return !isNull();
@@ -153,7 +155,7 @@ private:
     void* array();
     void commitArray();
     jsize arrayLength() const;
-    void swap(JObjectWrapper& other);
+    void swap(JObjectWrapper& other) noexcept;
     QExplicitlySharedDataPointer<JObjectWrapperData> m_data;
     friend JObjectWrapperData;
     friend class JMapWrapper;
@@ -241,7 +243,7 @@ public:
         JCollectionWrapper::operator=(std::move(wrapper));
     }
 
-    inline JCollectionWrapper(JCollectionWrapper&& wrapper): JObjectWrapper(std::move(wrapper)) {}
+    inline JCollectionWrapper(JCollectionWrapper&& wrapper) noexcept : JObjectWrapper(std::move(wrapper)) {}
 
     inline ~JCollectionWrapper() {}
 
@@ -265,7 +267,7 @@ public:
 
     JCollectionWrapper& operator=(const JCollectionWrapper &wrapper);
 
-    JCollectionWrapper& operator=(JCollectionWrapper &&wrapper);
+    JCollectionWrapper& operator=(JCollectionWrapper &&wrapper) noexcept;
 
     JCollectionWrapper& operator=(const JObjectWrapper &wrapper);
 
@@ -310,7 +312,7 @@ public:
         JMapWrapper::operator=(std::move(wrapper));
     }
 
-    inline JMapWrapper(JMapWrapper&& wrapper): JObjectWrapper(std::move(wrapper)) {
+    inline JMapWrapper(JMapWrapper&& wrapper) noexcept : JObjectWrapper(std::move(wrapper)) {
     }
 
     inline ~JMapWrapper() {}
@@ -331,7 +333,7 @@ public:
 
     JMapWrapper& operator=(const JMapWrapper &wrapper);
 
-    JMapWrapper& operator=(JMapWrapper &&wrapper);
+    JMapWrapper& operator=(JMapWrapper &&wrapper) noexcept;
 
     JMapWrapper& operator=(const JObjectWrapper &wrapper);
 
@@ -366,7 +368,7 @@ public:
 
     inline JObjectArrayWrapper(const JObjectArrayWrapper& other): JObjectWrapper(other) {}
 
-    inline JObjectArrayWrapper(JObjectArrayWrapper&& other): JObjectWrapper(std::move(other)) {}
+    inline JObjectArrayWrapper(JObjectArrayWrapper&& other) noexcept : JObjectWrapper(std::move(other)) {}
 
     inline JObjectArrayWrapper(const JObjectWrapper& wrapper): JObjectWrapper() {
         JObjectArrayWrapper::operator=(wrapper);
@@ -392,7 +394,7 @@ public:
 
     JObjectArrayWrapper& operator=(const JObjectArrayWrapper &wrapper);
 
-    JObjectArrayWrapper& operator=(JObjectArrayWrapper &&wrapper);
+    JObjectArrayWrapper& operator=(JObjectArrayWrapper &&wrapper) noexcept;
 
     JObjectArrayWrapper& operator=(const JObjectWrapper &wrapper);
 
@@ -471,7 +473,7 @@ public:
     JArrayWrapper(JNIEnv *env, ArrayType obj, bool globalRefs = true);
     JArrayWrapper(ArrayType obj);
     JArrayWrapper(const JArrayWrapper& other);
-    JArrayWrapper(JArrayWrapper&& other);
+    JArrayWrapper(JArrayWrapper&& other) noexcept;
     JArrayWrapper(const JObjectWrapper& wrapper);
     JArrayWrapper(JObjectWrapper&& wrapper);
     ~JArrayWrapper();

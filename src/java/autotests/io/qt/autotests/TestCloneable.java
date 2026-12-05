@@ -33,15 +33,14 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QBitArray;
@@ -142,21 +141,17 @@ import io.qt.widgets.QTextEdit;
 import io.qt.widgets.QTileRules;
 import io.qt.widgets.QTreeWidgetItem;
 
+@QtApplication(AppType.QApplication)
 public class TestCloneable extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-
     @Test
     public void run_clone_QBitArray() {
         QBitArray org = new QBitArray();
         QBitArray clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QBitArray clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -164,10 +159,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QBrush() {
         QBrush org = new QBrush();
         QBrush clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QBrush clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -175,10 +170,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QByteArray() {
         QByteArray org = new QByteArray();
         QByteArray clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QByteArray clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -186,10 +181,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QByteArrayMatcher() {
         QByteArrayMatcher org = new QByteArrayMatcher(new QByteArray("1234"));
         QByteArrayMatcher clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QByteArrayMatcher clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.pattern(), clone2.pattern());
     }
 
@@ -197,10 +192,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QColor() {
         QColor org = new QColor();
         QColor clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QColor clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -210,11 +205,11 @@ public class TestCloneable extends ApplicationInitializer {
         QColormap org = QColormap.instance(0);
         assertNotNull(org);
         QColormap clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         assertNotNull(clone);
         org.dispose();
         QColormap clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertNotNull(clone2);
         assertEquals(clone.depth(), clone2.depth());
     }
@@ -223,10 +218,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QCursor() {
         QCursor org = new QCursor();
         QCursor clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QCursor clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.hotSpot(), clone2.hotSpot());
     }
 
@@ -234,10 +229,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QDateTime() {
         QDateTime org = new QDateTime();
         QDateTime clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QDateTime clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -245,10 +240,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QDir() {
         QDir org = new QDir();
         QDir clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QDir clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -256,10 +251,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QFileInfo() {
         QFileInfo org = new QFileInfo();
         QFileInfo clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QFileInfo clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -267,10 +262,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QFont() {
         QFont org = new QFont();
         QFont clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QFont clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -278,11 +273,11 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QFontInfo() {
         QFontInfo org = new QFontInfo(new QFont("frodo"));
         QFontInfo clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         assertNotNull(clone);
         org.dispose();
         QFontInfo clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertNotNull(clone2);
         assertEquals(clone.family(), clone2.family());
     }
@@ -291,11 +286,11 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QFontMetrics() {
         QFontMetrics org = new QFontMetrics(new QFont());
         QFontMetrics clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         assertNotNull(clone);
         org.dispose();
         QFontMetrics clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertNotNull(clone2);
         assertEquals(clone, clone2);
     }
@@ -304,11 +299,11 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QFontMetricsF() {
         QFontMetricsF org = new QFontMetricsF(new QFont());
         QFontMetricsF clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         assertNotNull(clone);
         org.dispose();
         QFontMetricsF clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertNotNull(clone2);
         assertEquals(clone, clone2);
     }
@@ -317,10 +312,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QIcon() {
         QIcon org = new QIcon("file");
         QIcon clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QIcon clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.isNull(), clone2.isNull());
     }
 
@@ -328,10 +323,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QImage() {
         QImage org = new QImage();
         QImage clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QImage clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -339,10 +334,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QKeySequence() {
         QKeySequence org = new QKeySequence();
         QKeySequence clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QKeySequence clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -350,10 +345,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QLocale() {
         QLocale org = new QLocale();
         QLocale clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QLocale clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -361,10 +356,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QPainterPath() {
         QPainterPath org = new QPainterPath();
         QPainterPath clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QPainterPath clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -372,10 +367,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QPalette() {
         QPalette org = new QPalette();
         QPalette clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QPalette clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -383,10 +378,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QPen() {
         QPen org = new QPen();
         QPen clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QPen clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -394,10 +389,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QPersistentModelIndex() {
         QPersistentModelIndex org = new QPersistentModelIndex();
         QPersistentModelIndex clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QPersistentModelIndex clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -405,10 +400,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QPicture() {
         QPicture org = new QPicture();
         QPicture clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QPicture clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.size(), clone2.size());
     }
 
@@ -416,10 +411,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QPixmap() {
         QPixmap org = new QPixmap(4, 5);
         QPixmap clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QPixmap clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.rect(), clone2.rect());
     }
 
@@ -427,10 +422,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QRegion() {
         QRegion org = new QRegion();
         QRegion clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QRegion clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -438,10 +433,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QStringMatcher() {
         QStringMatcher org = new QStringMatcher("pattern");
         QStringMatcher clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QStringMatcher clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.pattern(), clone2.pattern());
     }
 
@@ -450,10 +445,10 @@ public class TestCloneable extends ApplicationInitializer {
         QStyleOption org = new QStyleOption();
         org.setRect(new QRect(5, 5, 1, 1));
         QStyleOption clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QStyleOption clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.rect(), clone2.rect());
     }
 
@@ -461,10 +456,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextBlock() {
         QTextBlock org = new QTextBlock();
         QTextBlock clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextBlock clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -472,10 +467,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextCursor() {
         QTextCursor org = new QTextCursor();
         QTextCursor clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextCursor clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -483,10 +478,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextDocumentFragment() {
         QTextDocumentFragment org = new QTextDocumentFragment();
         QTextDocumentFragment clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextDocumentFragment clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.toPlainText(), clone2.toPlainText());
     }
 
@@ -494,10 +489,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextFormat() {
         QTextFormat org = new QTextFormat();
         QTextFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -505,10 +500,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextFragment() {
         QTextFragment org = new QTextFragment();
         QTextFragment clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextFragment clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -516,10 +511,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextFrame_iterator() {
         QTextFrame.iterator org = new QTextFrame.iterator();
         QTextFrame.iterator clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextFrame.iterator clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -528,10 +523,10 @@ public class TestCloneable extends ApplicationInitializer {
         QTextOption org = new QTextOption();
         org.setAlignment(AlignmentFlag.AlignHCenter);
         QTextOption clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextOption clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.alignment(), clone2.alignment());
     }
 
@@ -539,10 +534,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTextTableCell() {
         QTextTableCell org = new QTextTableCell();
         QTextTableCell clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTextTableCell clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -550,10 +545,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QTransform() {
         QTransform org = new QTransform();
         QTransform clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QTransform clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -561,10 +556,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QUrl() {
         QUrl org = new QUrl();
         QUrl clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QUrl clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -572,10 +567,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QXmlStreamAttribute() {
         QXmlStreamAttribute org = new QXmlStreamAttribute();
         QXmlStreamAttribute clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QXmlStreamAttribute clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -583,10 +578,10 @@ public class TestCloneable extends ApplicationInitializer {
     public void run_clone_QXmlStreamEntityDeclaration() {
         QXmlStreamEntityDeclaration org = new QXmlStreamEntityDeclaration();
         QXmlStreamEntityDeclaration clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QXmlStreamEntityDeclaration clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
@@ -594,10 +589,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QDate() {
 		QDate org = new QDate();
 		QDate clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QDate clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.day(), clone2.day());
 		assertEquals(clone.month(), clone2.month());
 		assertEquals(clone.year(), clone2.year());
@@ -607,10 +602,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QEasingCurve() {
 		QEasingCurve org = new QEasingCurve();
 		QEasingCurve clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QEasingCurve clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone, clone2);
 	}
 
@@ -618,10 +613,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QElapsedTimer() {
 		QElapsedTimer org = new QElapsedTimer();
 		QElapsedTimer clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QElapsedTimer clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone, clone2);
 	}
 
@@ -629,10 +624,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QMargins() {
 		QMargins org = new QMargins(1, 2, 3, 4);
 		QMargins clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QMargins clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.top(), clone2.top());
 		assertEquals(clone.bottom(), clone2.bottom());
 		assertEquals(clone.left(), clone2.left());
@@ -643,10 +638,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QPoint() {
 		QPoint org = new QPoint(1, 2);
 		QPoint clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QPoint clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.x(), clone2.x());
 		assertEquals(clone.y(), clone2.y());
 	}
@@ -655,10 +650,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QPointF() {
 		QPointF org = new QPointF(3.3, 4.4);
 		QPointF clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QPointF clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.x(), (Object)clone2.x());
 		assertEquals((Object)clone.y(), (Object)clone2.y());
 	}
@@ -668,10 +663,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QProcessEnvironment org = new QProcessEnvironment();
 		org.insert("VARIABLE", "value");
 		QProcessEnvironment clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QProcessEnvironment clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.keys(), clone2.keys());
 		for(String key : clone.keys()){
 			assertEquals(clone.value(key), clone2.value(key));
@@ -682,10 +677,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QRect() {
 		QRect org = new QRect(10, 20, 30, 40);
 		QRect clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QRect clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.top(), clone2.top());
 		assertEquals(clone.bottom(), clone2.bottom());
 		assertEquals(clone.left(), clone2.left());
@@ -696,10 +691,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QRectF() {
 		QRectF org = new QRectF(10, 20, 30, 40);
 		QRectF clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QRectF clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.top(), clone2.top());
 		assertEquals((Object)clone.bottom(), clone2.bottom());
 		assertEquals((Object)clone.left(), clone2.left());
@@ -710,10 +705,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QSize() {
 		QSize org = new QSize(20, 60);
 		QSize clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QSize clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.width(), clone2.width());
 		assertEquals(clone.height(), clone2.height());
 	}
@@ -722,10 +717,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QSizeF() {
 		QSizeF org = new QSizeF(20, 60);
 		QSizeF clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QSizeF clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.width(), clone2.width());
 		assertEquals((Object)clone.height(), clone2.height());
 	}
@@ -734,10 +729,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QTextBoundaryFinder() {
 		QTextBoundaryFinder org = new QTextBoundaryFinder(QTextBoundaryFinder.BoundaryType.Word, "A");
 		QTextBoundaryFinder clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextBoundaryFinder clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.string(), clone2.string());
 		assertEquals(clone.type(), clone2.type());
 	}
@@ -746,10 +741,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QTime() {
 		QTime org = new QTime();
 		QTime clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTime clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.msec(), clone2.msec());
 		assertEquals(clone.second(), clone2.second());
 		assertEquals(clone.minute(), clone2.minute());
@@ -760,10 +755,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QUuid() {
 		QUuid org = QUuid.createUuid();
 		QUuid clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QUuid clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.toString(), clone2.toString());
 	}
 
@@ -771,10 +766,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QXmlStreamAttributes org = new QXmlStreamAttributes();
 		org.append("x", "x");
 		QXmlStreamAttributes clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QXmlStreamAttributes clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone, clone2);
 	}
 
@@ -782,10 +777,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QXmlStreamNamespaceDeclaration() {
 		QXmlStreamNamespaceDeclaration org = new QXmlStreamNamespaceDeclaration("prefix", "uri.org");
 		QXmlStreamNamespaceDeclaration clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QXmlStreamNamespaceDeclaration clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.namespaceUri(), clone2.namespaceUri());
 		assertEquals(clone.prefix(), clone2.prefix());
 	}
@@ -794,10 +789,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QXmlStreamNotationDeclaration() {
 		QXmlStreamNotationDeclaration org = new QXmlStreamNotationDeclaration();
 		QXmlStreamNotationDeclaration clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QXmlStreamNotationDeclaration clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone, clone2);
 	}
 	
@@ -806,10 +801,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QAbstractTextDocumentLayout.PaintContext org = new QAbstractTextDocumentLayout.PaintContext();
 		org.setCursorPosition(5);
 		QAbstractTextDocumentLayout.PaintContext clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QAbstractTextDocumentLayout.PaintContext clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.cursorPosition(), clone2.cursorPosition());
 	}
 
@@ -818,10 +813,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QAbstractTextDocumentLayout.Selection org = new QAbstractTextDocumentLayout.Selection();
 		org.setFormat(new QTextCharFormat());
 		QAbstractTextDocumentLayout.Selection clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QAbstractTextDocumentLayout.Selection clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.format(), clone2.format());
 	}
 
@@ -833,10 +828,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QBitmap clone = org.clone();
 		assertEquals(org.width(), clone.width());
 		assertEquals(org.height(), clone.height());
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QBitmap clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.width(), clone2.width());
 		assertEquals(clone.height(), clone2.height());
 	}
@@ -847,11 +842,11 @@ public class TestCloneable extends ApplicationInitializer {
 		org.setAngle(50);
 		org.setCenter(3.9, 4.1);
 		QConicalGradient clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		assertNotNull(clone);
 		org.dispose();
 		QConicalGradient clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertNotNull(clone2);
 		assertEquals((Object)clone.angle(), clone2.angle());
 		assertEquals(clone.center(), clone2.center());
@@ -861,12 +856,12 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QInputMethodEvent_Attribute() {
 		QInputMethodEvent.Attribute org = new QInputMethodEvent.Attribute(QInputMethodEvent.AttributeType.Language, 0, 1, "1");
 		QInputMethodEvent.Attribute clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
-		Assert.assertNotNull(clone);
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
+		Assertions.assertNotNull(clone);
 		org.dispose();
 		QInputMethodEvent.Attribute clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
-		Assert.assertNotNull(clone2);
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
+		Assertions.assertNotNull(clone2);
 		assertEquals(clone.type(), clone2.type());
 		assertEquals(clone.start(), clone2.start());
 		assertEquals(clone.length(), clone2.length());
@@ -880,10 +875,10 @@ public class TestCloneable extends ApplicationInitializer {
 		model.insertRows(0, 5);
 		QItemSelection org = new QItemSelection(model.index(0, 1), model.index(3, 4));
 		QItemSelection clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QItemSelection clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.count(), clone2.count());
 		for (int i = 0; i < clone.count(); i++) {
 			assertEquals(clone.get(i), clone2.get(i));
@@ -901,10 +896,10 @@ public class TestCloneable extends ApplicationInitializer {
 		model.insertRows(0, 5);
 		QItemSelectionRange org = new QItemSelectionRange(model.index(0, 1), model.index(3, 4));
 		QItemSelectionRange clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QItemSelectionRange clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.bottom(), clone2.bottom());
 		assertEquals(clone.top(), clone2.top());
 		assertEquals(clone.left(), clone2.left());
@@ -915,10 +910,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QLine() {
 		QLine org = new QLine(1, 5, 6, 9);
 		QLine clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QLine clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.p1(), clone2.p1());
 		assertEquals(clone.p2(), clone2.p2());
 	}
@@ -928,11 +923,11 @@ public class TestCloneable extends ApplicationInitializer {
 		QLinearGradient org = new QLinearGradient();
 		org.setStart(3, 13);
 		QLinearGradient clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		assertNotNull(clone);
 		org.dispose();
 		QLinearGradient clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertNotNull(clone2);
 		assertEquals(clone.start(), clone2.start());
 	}
@@ -941,10 +936,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QLineF() {
 		QLineF org = new QLineF(1,2,3,4);
 		QLineF clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QLineF clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.p1(), clone2.p1());
 		assertEquals(clone.p2(), clone2.p2());
 	}
@@ -952,12 +947,12 @@ public class TestCloneable extends ApplicationInitializer {
 	@Test
 	public void run_clone_QListWidgetItem() {
 		QListWidgetItem org = new QListWidgetItem("itemtext");
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(org));
+		assertTrue(General.internalAccess.isJavaOwnership(org), "not java ownership");
 		QListWidgetItem clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QListWidgetItem clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.text(), clone2.text());
 	}
 
@@ -965,10 +960,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QMatrix4x4() {
 		QMatrix4x4 org = new QMatrix4x4(1,2,3,4,5,6,7,8,9,10,11,12,3,14,15,16);
 		QMatrix4x4 clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QMatrix4x4 clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone, clone2);
 	}
 
@@ -978,10 +973,10 @@ public class TestCloneable extends ApplicationInitializer {
 		org.setHeight(2);
 		org.setWidth(4);
 		QPainter.PixmapFragment clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QPainter.PixmapFragment clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.width(), clone2.width());
 		assertEquals((Object)clone.height(), clone2.height());
 	}
@@ -991,10 +986,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QPolygon org = new QPolygon();
 		org.append(6, 5);
 		QPolygon clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QPolygon clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.get(0), clone2.get(0));
 	}
 
@@ -1003,10 +998,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QPolygonF org = new QPolygonF();
 		org.append(6, 5);
 		QPolygonF clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QPolygonF clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.get(0), clone2.get(0));
 	}
 
@@ -1014,10 +1009,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QQuaternion() {
 		QQuaternion org = new QQuaternion(0.0f,1.0f,2.0f,3.0f);
 		QQuaternion clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QQuaternion clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(1f, (Object)clone.x());
 		assertEquals(2f, (Object)clone.y());
 		assertEquals(3f, (Object)clone.z());
@@ -1034,10 +1029,10 @@ public class TestCloneable extends ApplicationInitializer {
 		org.setCenter(1, 2);
 		QRadialGradient clone = org.clone();
 		assertNotNull(clone);
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QRadialGradient clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertNotNull(clone2);
 		assertEquals(clone.center(), clone2.center());
 		assertEquals((Object)clone.center().x(), 1.0);
@@ -1048,10 +1043,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QSizePolicy() {
 		QSizePolicy org = new QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum);
 		QSizePolicy clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QSizePolicy clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.horizontalPolicy(), QSizePolicy.Policy.Expanding);
 		assertEquals(clone.verticalPolicy(), QSizePolicy.Policy.Maximum);
 		assertEquals(clone.horizontalPolicy(), clone2.horizontalPolicy());
@@ -1061,12 +1056,12 @@ public class TestCloneable extends ApplicationInitializer {
 	@Test
 	public void run_clone_QStandardItem() {
 		QStandardItem org = new QStandardItem("text");
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(org));
+		assertTrue(General.internalAccess.isJavaOwnership(org), "not java ownership");
 		QStandardItem clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QStandardItem clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.text(), "text");
 		assertEquals(clone.text(), clone2.text());
 	}
@@ -1075,10 +1070,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QStaticText() {
 		QStaticText org = new QStaticText("statictext");
 		QStaticText clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QStaticText clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.text(), "statictext");
 		assertEquals(clone, clone2);
 	}
@@ -1086,12 +1081,12 @@ public class TestCloneable extends ApplicationInitializer {
 	@Test
 	public void run_clone_QTableWidgetItem() {
 		QTableWidgetItem org = new QTableWidgetItem("text");
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(org));
+		assertTrue(General.internalAccess.isJavaOwnership(org), "not java ownership");
 		QTableWidgetItem clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTableWidgetItem clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.text(), "text");
 		assertEquals(clone.text(), clone2.text());
 	}
@@ -1100,10 +1095,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QTableWidgetSelectionRange() {
 		QTableWidgetSelectionRange org = new QTableWidgetSelectionRange(1, 6, 5, 9);
 		QTableWidgetSelectionRange clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTableWidgetSelectionRange clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.topRow(), 1);
 		assertEquals(clone.leftColumn(), 6);
 		assertEquals(clone.bottomRow(), 5);
@@ -1119,10 +1114,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextBlockFormat org = new QTextBlockFormat();
 		org.setTopMargin(1.45);
 		QTextBlockFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextBlockFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.topMargin(), 1.45);
 		assertEquals((Object)clone.topMargin(), clone2.topMargin());
 	}
@@ -1132,10 +1127,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextCharFormat org = new QTextCharFormat();
 		org.setFontPointSize(4.5);
 		QTextCharFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextCharFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.fontPointSize(), 4.5);
 		assertEquals((Object)clone.fontPointSize(), clone2.fontPointSize());
 	}
@@ -1145,12 +1140,12 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextDocument org = new QTextDocument();
 		org.setPlainText("plaintext");
 		QTextDocument clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		General.internalAccess.isJavaOwnership(org);
 		General.internalAccess.isJavaOwnership(clone);
 		org.dispose();
 		QTextDocument clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		General.internalAccess.isJavaOwnership(clone2);
 		assertEquals(clone.toPlainText(), "plaintext");
 		assertEquals(clone.toPlainText(), clone2.toPlainText());
@@ -1163,10 +1158,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextEdit.ExtraSelection org = new QTextEdit.ExtraSelection();
 		org.setFormat(format);
 		QTextEdit.ExtraSelection clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextEdit.ExtraSelection clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.format().fontPointSize(), format.fontPointSize());
 		assertEquals((Object)clone.format().fontPointSize(), clone2.format().fontPointSize());
 	}
@@ -1176,10 +1171,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextFrameFormat org = new QTextFrameFormat();
 		org.setBorder(4.5);
 		QTextFrameFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextFrameFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.border(), 4.5);
 		assertEquals((Object)clone.border(), clone2.border());
 	}
@@ -1189,10 +1184,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextImageFormat org = new QTextImageFormat();
 		org.setHeight(4.5);
 		QTextImageFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextImageFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.height(), 4.5);
 		assertEquals((Object)clone.height(), clone2.height());
 	}
@@ -1218,10 +1213,10 @@ public class TestCloneable extends ApplicationInitializer {
 		org.setLength(6);
 		org.setStart(3);
 		QTextLayout.FormatRange clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextLayout.FormatRange clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.start(), 3);
 		assertEquals(clone.length(), 6);
 		assertEquals(clone.start(), clone2.start());
@@ -1232,10 +1227,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QTextLength() {
 		QTextLength org = new QTextLength();
 		QTextLength clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextLength clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone, clone2);
 	}
 
@@ -1246,10 +1241,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextLine org = layout.createLine();
 		org.setPosition(new QPointF(2,3));
 		QTextLine clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextLine clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.position().x(), 2.);
 		assertEquals((Object)clone.position().y(), 3.);
 		assertEquals((Object)clone.position(), clone2.position());
@@ -1261,10 +1256,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextListFormat org = new QTextListFormat();
 		org.setIndent(5);
 		QTextListFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextListFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.indent(), 5);
 		assertEquals(clone.indent(), clone2.indent());
 	}
@@ -1273,10 +1268,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QTextOption_Tab() {
 		QTextOption.Tab org = new QTextOption.Tab(1.0, QTextOption.TabType.LeftTab ,'0');
 		QTextOption.Tab clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextOption.Tab clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.delimiter(), '0');
 		assertEquals(clone.type(), QTextOption.TabType.LeftTab);
 		assertEquals((Object)clone.position(), 1.0);
@@ -1290,10 +1285,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextTableCellFormat org = new QTextTableCellFormat();
 		org.setLeftPadding(8.9);
 		QTextTableCellFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextTableCellFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.leftPadding(), 8.9);
 		assertEquals((Object)clone.leftPadding(), clone2.leftPadding());
 	}
@@ -1303,10 +1298,10 @@ public class TestCloneable extends ApplicationInitializer {
 		QTextTableFormat org = new QTextTableFormat();
 		org.setBorder(6.6);
 		QTextTableFormat clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTextTableFormat clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals((Object)clone.border(), 6.6);
 		assertEquals((Object)clone.border(), clone2.border());
 	}
@@ -1315,10 +1310,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QTileRules() {
 		QTileRules org = new QTileRules(Qt.TileRule.StretchTile, Qt.TileRule.RoundTile);
 		QTileRules clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTileRules clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.horizontal(), Qt.TileRule.StretchTile);
 		assertEquals(clone.vertical(), Qt.TileRule.RoundTile);
 		assertEquals(clone.horizontal(), clone2.horizontal());
@@ -1328,12 +1323,12 @@ public class TestCloneable extends ApplicationInitializer {
 	@Test
 	public void run_clone_QTreeWidgetItem() {
 		QTreeWidgetItem org = new QTreeWidgetItem(Collections.singletonList("text"));
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(org));
+		assertTrue(General.internalAccess.isJavaOwnership(org), "not java ownership");
 		QTreeWidgetItem clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QTreeWidgetItem clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.text(0), "text");
 		assertEquals(clone.text(0), clone2.text(0));
 	}
@@ -1342,10 +1337,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QVector2D() {
 		QVector2D org = new QVector2D(1,2);
 		QVector2D clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QVector2D clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(1f, (Object)clone.x());
 		assertEquals(2f, (Object)clone.y());
 		assertEquals((Object)clone.x(), clone2.x());
@@ -1356,10 +1351,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QVector3D() {
 		QVector3D org = new QVector3D(1,2,3);
 		QVector3D clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QVector3D clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(1f, (Object)clone.x());
 		assertEquals(2f, (Object)clone.y());
 		assertEquals(3f, (Object)clone.z());
@@ -1372,10 +1367,10 @@ public class TestCloneable extends ApplicationInitializer {
 	public void run_clone_QVector4D() {
 		QVector4D org = new QVector4D(1,2,3,0);
 		QVector4D clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QVector4D clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(1f, (Object)clone.x());
 		assertEquals(2f, (Object)clone.y());
 		assertEquals(3f, (Object)clone.z());
@@ -1385,8 +1380,4 @@ public class TestCloneable extends ApplicationInitializer {
 		assertEquals((Object)clone.z(), clone2.z());
 		assertEquals((Object)clone.w(), clone2.w());
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestCloneable.class.getName());
-    }
 }

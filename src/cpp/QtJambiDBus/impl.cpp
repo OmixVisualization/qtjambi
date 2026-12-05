@@ -49,7 +49,7 @@
 #include <QtJambi/JavaAPI>
 #include <QtJambi/Template1Cast>
 
-#include <QtJambi/Cast>
+#include <QtJambiCore/Cast>
 #include <QtJambi/FunctionPointer>
 #include <QtJambi/JObjectWrapper>
 
@@ -374,10 +374,10 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_dbus_QDBusMetaType_registerDBusMeta
                 }
                 JObjectWrapper _marshallFunction(__jni_env, marshallFunction);
                 mf = qtjambi_function_pointer<16,void(QDBusArgument &, const void *)>([metaTypeId,_marshallFunction](QDBusArgument &arg, const void *t) {
-                    if(JniEnvironmentExceptionHandler env{300}){
+                    if(JniEnvironmentScopeExceptionHandler env{nullptr, 300}){
                         QTJAMBI_TRY{
-                            jobject _arg = qtjambi_cast<jobject>(env, &arg);
-                            QTJAMBI_INVALIDATE_AFTER_USE(env, _arg);
+                            // arg is wrapped without copy: the cast with scope invalidates it after use
+                            jobject _arg = qtjambi_cast<jobject>(env, env.scope(), &arg);
                             const QVariant variant(QMetaType(metaTypeId), t);
                             Java::Runtime::BiConsumer::accept(env, _marshallFunction.object(env), _arg, qtjambi_cast<jobject>(env, variant));
                         }QTJAMBI_CATCH(const JavaException& exn){
@@ -539,18 +539,41 @@ bool qtjambi_dbus_is_read_argument(const QDBusArgument *arg){
                     ::Demarshalling;
 }
 
-void initialize_meta_info_QtDBus()
-{
+// meta type QDBusReply<QVariant>, also known as QDBusReply (created without accessing the registry)
+// static QMetaType metaType_QDBusReply(const RegistryAPI::StaticTypeEntry&){
+//     QMetaType metaType = RegistryAPI::Private::namedMetaTypeOf<QDBusReply<QVariant>>("QDBusReply<QVariant>");
+//     QMetaType::registerNormalizedTypedef("QDBusReply", metaType);
+//     return metaType;
+// }
+
+// details of QDBusReply<QVariant>, loaded on demand
+static void load_meta_info_impl_QDBusReply(RegistryAPI::TypeRegistry& registry){
     using namespace RegistryAPI;
-    const std::type_info& typeId = registerUnspecificTypeInfo<QDBusReply<QVariant>>("QDBusReply", "io/qt/dbus/QDBusReply");
-    registerOperators<QDBusReply<QVariant>>();
-    QMetaType metaType = registerMetaType<QDBusReply<QVariant>>("QDBusReply<QVariant>");
-    QMetaType::registerNormalizedTypedef("QDBusReply", metaType);
-    registerConstructorInfos(typeId, 0, &__qt_destruct_QDBusReply,  {{&__qt_construct_QDBusReply, nullptr}
-                                                                    ,{&__qt_construct_QDBusReply_QDBusError, "Lio/qt/dbus/QDBusError;"}
-                                                                    ,{&__qt_construct_QDBusReply_QDBusMessage, "Lio/qt/dbus/QDBusMessage;"}
-                                                                    ,{&__qt_construct_QDBusReply_QDBusPendingCall, "Lio/qt/dbus/QDBusPendingCall;"}
-                                                                    });
+    registry.setConstructorInfos(&__qt_destruct_QDBusReply, {ConstructorInfo{&__qt_construct_QDBusReply, nullptr}
+                                                           ,ConstructorInfo{&__qt_construct_QDBusReply_QDBusError, "Lio/qt/dbus/QDBusError;"}
+                                                           ,ConstructorInfo{&__qt_construct_QDBusReply_QDBusMessage, "Lio/qt/dbus/QDBusMessage;"}
+                                                           ,ConstructorInfo{&__qt_construct_QDBusReply_QDBusPendingCall, "Lio/qt/dbus/QDBusPendingCall;"}
+                                                           });
+}
+
+// static type entry of the hand written type QDBusReply<QVariant>, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QDBusReply{
+    &typeid(QDBusReply<QVariant>), "QDBusReply", "io/qt/dbus/QDBusReply", RegistryAPI::StaticTypeKind::UnspecificType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QDBusReply<QVariant>), alignof(QDBusReply<QVariant>),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QDBusReply<QVariant>>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_impl_QDBusReply,
+    "QDBusReply<QVariant>",
+    RegistryAPI::Private::metaTypeWithoutMetaObjectOf<QDBusReply<QVariant>>,
+    RegistryAPI::Private::hashFunctionOf<QDBusReply<QVariant>>()
+};
+
+void initialize_meta_info_QtDBus(){
+    using namespace RegistryAPI;
     QDBusMetaType::MarshallFunction mf = [](QDBusArgument &arg, const void *t) {
         if(const JObjectWrapper* objectWrapper = reinterpret_cast<const JObjectWrapper*>(t)){
             QByteArray buffer;

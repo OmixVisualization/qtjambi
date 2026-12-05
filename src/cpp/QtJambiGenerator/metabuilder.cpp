@@ -32,6 +32,7 @@
 
 #include "metabuilder.h"
 #include "reporthandler.h"
+#include "cppgenerator.h"
 
 #include <QDebug>
 #include <QDir>
@@ -40,12 +41,20 @@
 #include <QTextStream>
 #include <QVariant>
 #include <QtConcurrent/QtConcurrent>
+#include "phasetimer.h"
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 #define qAsConst std::as_const
 #endif
 
 static const char* GLOBAL_PACKAGE = "package_global";
+
+// Java package of a type system's global types: a sub type system (NativeLibrary) uses its parent's package
+static QString packageOfTypeSystem(const QString& typeSystem){
+    if(TypeSystemTypeEntry* ts = TypeDatabase::instance()->findTypeSystem(typeSystem))
+        return ts->packageTypeSystem()->name();
+    return typeSystem;
+}
 
 inline QString strip_template_args(const QString &name) {
     auto pos = name.indexOf('<');
@@ -122,6 +131,8 @@ const QStringList &MetaBuilder::getIncludePathsList() const
 void MetaBuilder::setIncludePathsList(const QStringList &newIncludePathsList)
 {
     m_includePathsList = newIncludePathsList;
+    m_canonicalIncludePaths.clear();
+    m_canonicalIncludePathsValid = false;
 }
 
 MetaBuilder::MetaBuilder(TS::TypeDatabase* database)
@@ -269,10 +280,23 @@ void MetaBuilder::addInclude(TS::TypeEntry * entry, QString fileName, bool extra
         }
     }
     bool ckeckAvailability = !entry->ppCondition().isEmpty();
-    QFileInfo file(QDir::fromNativeSeparators(fileName));
-    if(file.exists()){
-        fileName = file.canonicalFilePath();
-#ifdef Q_OS_MAC
+    const QString filePath = QDir::fromNativeSeparators(fileName);
+    auto canonical = m_canonicalFilePaths.constFind(filePath);
+    if(canonical==m_canonicalFilePaths.constEnd()){
+        QFileInfo file(filePath);
+        // null: file does not exist
+        QString canonicalPath;
+        if(file.exists()){
+            canonicalPath = file.canonicalFilePath();
+            if(canonicalPath.isNull())
+                canonicalPath = QLatin1String("");
+        }
+        canonical = m_canonicalFilePaths.insert(filePath, canonicalPath);
+    }
+    if(!canonical->isNull()){
+        fileName = *canonical;
+#ifdef Q_OS_MACOS
+        QFileInfo file(filePath);
         QDir dir = file.dir();
         if(QFileInfo(dir.absolutePath()).fileName()==QStringLiteral("Headers") && dir.cdUp()){
             if(!QFileInfo(dir.absolutePath()).fileName().endsWith(".framework")){
@@ -304,12 +328,23 @@ void MetaBuilder::addInclude(TS::TypeEntry * entry, QString fileName, bool extra
     }
     if(!fileName.isEmpty()){
         bool found = false;
-        for(auto iter = m_includePathsList.rbegin(); iter!=m_includePathsList.rend(); ++iter){
-            QFileInfo f(*iter);
-            if(f.isDir()){
-                QString path = f.canonicalFilePath();
-                if(!path.endsWith("/"))
-                    path += "/";
+        if(!m_canonicalIncludePathsValid){
+            for(const QString& includePath : std::as_const(m_includePathsList)){
+                QFileInfo f(includePath);
+                QString path;
+                if(f.isDir()){
+                    path = f.canonicalFilePath();
+                    if(!path.endsWith("/"))
+                        path += "/";
+                }
+                // null: not a directory
+                m_canonicalIncludePaths << path;
+            }
+            m_canonicalIncludePathsValid = true;
+        }
+        for(auto iter = m_canonicalIncludePaths.crbegin(); iter!=m_canonicalIncludePaths.crend(); ++iter){
+            if(!iter->isNull()){
+                QString path = *iter;
                 if(fileName.startsWith(path)){
                     path = fileName.mid(path.size());
                     if(entry->isComplex()){
@@ -465,6 +500,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         }
     }
 #endif
+    PhaseTimer mbTimer("MetaBuilder total");
     QList<PendingClass> pendingClasses;
     QList<PendingFunctional> pendingFunctionals;
 
@@ -483,7 +519,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
 //            m_meta_classes << meta_class;
 //            if(!meta_class->typeEntry()->isString()){
 //                if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(meta_class->targetTypeSystem())){
-//                    m_typeSystemByPackage[meta_class->package()] = ts;
+//                    m_typeSystemByPackage[meta_class->package()] = ts->packageTypeSystem();
 //                }
 //            }
         }
@@ -517,7 +553,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
                 if (!global) {
                     ComplexTypeEntry *gte = new GlobalTypeEntry(GLOBAL_PACKAGE);
                     gte->setTargetTypeSystem(meta_enum->typeEntry()->targetTypeSystem());
-                    gte->setTargetLangPackage(meta_enum->typeEntry()->targetTypeSystem());
+                    gte->setTargetLangPackage(packageOfTypeSystem(meta_enum->typeEntry()->targetTypeSystem()));
                     gte->setCodeGeneration(TypeEntry::GenerateNothing);
                     global = new MetaClass();
                     global->setTypeEntry(gte);
@@ -528,7 +564,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
                     m_meta_classes << global;
                     m_globals[meta_enum->typeEntry()->targetTypeSystem()] = global;
                     if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(global->targetTypeSystem())){
-                        m_typeSystemByPackage[global->package()] = ts;
+                        m_typeSystemByPackage[global->package()] = ts->packageTypeSystem();
                     }
                 }
 
@@ -576,6 +612,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         }
     }
 
+    mbTimer.lap("MB: traverse classes/enums/aliases");
     QList<PendingHiddenBaseType> pendingHiddenBaseTypes;
     QList<MetaClass *> pendingConstructorUsages;
     QList<QPair<MetaClass*,MetaClass*>> pendingPrivateSuperUsages;
@@ -588,6 +625,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         }
     }
 
+    mbTimer.lap("MB: setup inheritance");
     pendingClasses.append(PendingClass{model_dynamic_cast<ScopeModelItem>(m_dom), nullptr, m_scopes});
 
     {
@@ -618,6 +656,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         m_namespace_prefix = currentScope()->qualifiedName().join("::");
     }
 
+    mbTimer.lap("MB: traverse functionals/functions/fields");
     for(const PendingHiddenBaseType& p : qAsConst(pendingHiddenBaseTypes)) {
         MetaClass *old_current_class = m_current_class;
         m_current_class = p.subclass;
@@ -700,7 +739,9 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         }
     }
 
+    mbTimer.lap("MB: hidden bases/usings/delegates");
     fixMissingIterator();
+    mbTimer.lap("MB: fixMissingIterator");
 
     for(MetaClass *cls : qAsConst(m_templates)) {
         setupConstructorAvailability(cls);
@@ -711,6 +752,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         analyzeInvokable(cls);
     }
 
+    mbTimer.lap("MB: constructors/fixFunctions/invokables");
     const QList<TypeEntry *> entries = m_database->entries().values();
     for(const TypeEntry *entry : entries) {
         if (entry->isPrimitive())
@@ -748,7 +790,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
 
             if(!cls && static_cast<const EnumTypeEntry *>(entry)->javaQualifier().isEmpty()){
                 ComplexTypeEntry *gte = new GlobalTypeEntry(GLOBAL_PACKAGE);
-                gte->setTargetLangPackage(entry->targetTypeSystem());
+                gte->setTargetLangPackage(packageOfTypeSystem(entry->targetTypeSystem()));
                 gte->setTargetTypeSystem(entry->targetTypeSystem());
                 gte->setCodeGeneration(TypeEntry::GenerateNothing);
                 cls = new MetaClass();
@@ -759,7 +801,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
                 m_meta_classes << cls;
                 m_globals[entry->targetTypeSystem()] = cls;
                 if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(cls->targetTypeSystem())){
-                    m_typeSystemByPackage[cls->package()] = ts;
+                    m_typeSystemByPackage[cls->package()] = ts->packageTypeSystem();
                 }
             }
 
@@ -791,7 +833,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
 
             if(!cls && static_cast<const FunctionalTypeEntry *>(entry)->javaQualifier().isEmpty()){
                 ComplexTypeEntry *gte = new GlobalTypeEntry(GLOBAL_PACKAGE);
-                gte->setTargetLangPackage(entry->targetTypeSystem());
+                gte->setTargetLangPackage(packageOfTypeSystem(entry->targetTypeSystem()));
                 gte->setTargetTypeSystem(entry->targetTypeSystem());
                 gte->setCodeGeneration(TypeEntry::GenerateNothing);
                 cls = new MetaClass();
@@ -802,7 +844,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
                 m_meta_classes << cls;
                 m_globals[entry->targetTypeSystem()] = cls;
                 if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(cls->targetTypeSystem())){
-                    m_typeSystemByPackage[cls->package()] = ts;
+                    m_typeSystemByPackage[cls->package()] = ts->packageTypeSystem();
                 }
             }
 
@@ -828,8 +870,10 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         }
     }
 
+    mbTimer.lap("MB: typesystem entry check");
     figureOutEnumValues();
     figureOutDefaultEnumArguments();
+    mbTimer.lap("MB: enum values/default enum args");
 
     for(MetaClass *cls : qAsConst(m_templates)) {
         setupEquals(cls);
@@ -916,8 +960,11 @@ bool MetaBuilder::build(FileModelItem&& dom) {
             }
         }
     }
+    mbTimer.lap("MB: equals/comparable/iterator/clone");
     checkHashAndSwapFunctions();
+    mbTimer.lap("MB: checkHashAndSwapFunctions");
     checkFunctionModifications();
+    mbTimer.lap("MB: checkFunctionModifications");
     for(const QList<TypeEntry *>& entries : m_database->allEntries().values()){
         for(const TypeEntry* te : entries){
             if(te->isComplex()){
@@ -935,6 +982,7 @@ bool MetaBuilder::build(FileModelItem&& dom) {
             }
         }
     }
+    mbTimer.lap("MB: polymorphic id check");
     for(MetaFunction* function : std::as_const(m_defaultValueFunctions)){
         auto meta_arguments = function->arguments();
         int first_default_argument = 0;
@@ -961,7 +1009,10 @@ bool MetaBuilder::build(FileModelItem&& dom) {
             meta_arguments[i]->setDefaultValueExpression(QString());
         m_current_class = nullptr;
     }
-    QFuture<void> f1 = QtConcurrent::map(m_meta_classes, [](MetaClass* meta_class){
+    mbTimer.lap("MB: default values");
+    assignNativeLibraries();
+    mbTimer.lap("MB: assignNativeLibraries");
+    QFuture<void> f1 =QtConcurrent::map(m_meta_classes, [](MetaClass* meta_class){
             MetaBuilder::analyzeClass(meta_class);
         });
     QFuture<void> f2 = QtConcurrent::map(m_meta_functionals, [](MetaFunctional* meta_class){
@@ -969,15 +1020,177 @@ bool MetaBuilder::build(FileModelItem&& dom) {
         });
     f2.waitForFinished();
     f1.waitForFinished();
+    mbTimer.lap("MB: analyzeClass (parallel)");
 
     dumpLog();
+    mbTimer.lap("MB: dumpLog");
     sortLists();
+    mbTimer.lap("MB: sortLists");
     return true;
+}
+
+// the type systems of a type and its template arguments
+static void collectTypeSystems(const TypeDatabase* database, const MetaType* type, QSet<const TypeSystemTypeEntry*>& result){
+    if(!type)
+        return;
+    if(const TypeEntry* entry = type->typeEntry()){
+        // primitive types have no type system: an empty name would find the unnamed root type system (e.g. all.qml)
+        const QString targetTypeSystem = entry->targetTypeSystem();
+        if(!targetTypeSystem.isEmpty()){
+            if(const TypeSystemTypeEntry* ts = database->findTypeSystem(targetTypeSystem)){
+                if(!ts->name().isEmpty())
+                    result.insert(ts);
+            }
+        }
+    }
+    for(const MetaType* instantiation : type->instantiations())
+        collectTypeSystems(database, instantiation, result);
+}
+
+void MetaBuilder::assignNativeLibraries(){
+    // the type systems available in the native library of a type system (cached)
+    QHash<const TypeSystemTypeEntry*, QSet<const TypeSystemTypeEntry*>> availableTypeSystems;
+    auto available = [this, &availableTypeSystems](const TypeSystemTypeEntry* typeSystem) -> QSet<const TypeSystemTypeEntry*> {
+        auto iter = availableTypeSystems.constFind(typeSystem);
+        if(iter!=availableTypeSystems.constEnd())
+            return *iter;
+        QSet<const TypeSystemTypeEntry*> result = m_database->availableTypeSystems(typeSystem);
+        availableTypeSystems[typeSystem] = result;
+        return result;
+    };
+    const QList<TypeSystemTypeEntry*> typeSystems = m_database->typeSystems();
+    for(const TypeSystemTypeEntry* subTypeSystem : typeSystems){
+        if(!subTypeSystem->isSubTypeSystem())
+            continue;
+        for(const TypeSystemTypeEntry::NativeFunctions& nativeFunctions : subTypeSystem->nativeFunctions()){
+            if(!nativeFunctions.signatures.isEmpty())
+                continue;
+            MetaClass* cls = m_meta_classes.findClass(nativeFunctions.className);
+            if(!cls){
+                ReportHandler::warning(QStringLiteral(u"NativeFunctions of %1: class %2 not found").arg(subTypeSystem->targetName(), nativeFunctions.className));
+                continue;
+            }
+            const TypeSystemTypeEntry* classTypeSystem = m_database->findTypeSystem(cls->targetTypeSystem());
+            const QSet<const TypeSystemTypeEntry*> classAvailable = available(classTypeSystem);
+            for(MetaFunction* function : cls->functions()){
+                if(function->implementingClass()!=cls)
+                    continue;
+                QSet<const TypeSystemTypeEntry*> missing;
+                collectTypeSystems(m_database, function->type(), missing);
+                for(const MetaArgument* argument : function->arguments())
+                    collectTypeSystems(m_database, argument->type(), missing);
+                missing.subtract(classAvailable);
+                if(missing.isEmpty())
+                    continue;
+                // the native library providing all missing type systems with the least requirements
+                const QSet<const TypeSystemTypeEntry*> subAvailable = available(subTypeSystem);
+                if(!subAvailable.contains(missing))
+                    continue;
+                const TypeSystemTypeEntry* current = function->nativeTypeSystem().isEmpty() ? nullptr : m_database->findTypeSystem(function->nativeTypeSystem());
+                if(!current || available(current).size() > subAvailable.size())
+                    function->setNativeTypeSystem(subTypeSystem->name());
+            }
+        }
+    }
+    // explicitly assigned functions
+    for(const TypeSystemTypeEntry* subTypeSystem : typeSystems){
+        if(!subTypeSystem->isSubTypeSystem())
+            continue;
+        for(const TypeSystemTypeEntry::NativeFunctions& nativeFunctions : subTypeSystem->nativeFunctions()){
+            if(nativeFunctions.signatures.isEmpty())
+                continue;
+            MetaClass* cls = m_meta_classes.findClass(nativeFunctions.className);
+            if(!cls){
+                ReportHandler::warning(QStringLiteral(u"NativeFunctions of %1: class %2 not found").arg(subTypeSystem->targetName(), nativeFunctions.className));
+                continue;
+            }
+            for(const QString& signature : nativeFunctions.signatures){
+                bool found = false;
+                for(MetaFunction* function : cls->functions()){
+                    if(function->implementingClass()==cls
+                            && (function->minimalSignature()==signature || function->originalSignature()==signature)){
+                        function->setNativeTypeSystem(subTypeSystem->name());
+                        found = true;
+                    }
+                }
+                if(!found)
+                    ReportHandler::warning(QStringLiteral(u"NativeFunctions of %1: function %2 not found in class %3").arg(subTypeSystem->targetName(), signature, nativeFunctions.className));
+            }
+        }
+    }
+    // fields (explicitly assigned) and enums (declared in includes of the native library)
+    for(TypeSystemTypeEntry* subTypeSystem : typeSystems){
+        if(!subTypeSystem->isSubTypeSystem())
+            continue;
+        for(const TypeSystemTypeEntry::NativeFunctions& nativeFunctions : subTypeSystem->nativeFunctions()){
+            if(nativeFunctions.fields.isEmpty() && nativeFunctions.includes.isEmpty())
+                continue;
+            MetaClass* cls = m_meta_classes.findClass(nativeFunctions.className);
+            if(!cls)
+                continue;
+            for(const QString& fieldName : nativeFunctions.fields){
+                bool found = false;
+                for(MetaField* field : cls->fields()){
+                    if(field->name()==fieldName){
+                        field->setNativeTypeSystem(subTypeSystem->name());
+                        found = true;
+                    }
+                }
+                if(!found)
+                    ReportHandler::warning(QStringLiteral(u"NativeFunctions of %1: field %2 not found in class %3").arg(subTypeSystem->targetName(), fieldName, nativeFunctions.className));
+            }
+            for(MetaEnum* enm : cls->enums()){
+                if(!enm->nativeTypeSystem().isEmpty()
+                        || !nativeFunctions.includes.contains(enm->typeEntry()->include().name))
+                    continue;
+                enm->setNativeTypeSystem(subTypeSystem->name());
+                // the static type entries are registered by the native library (see CppImplGenerator::writeMetaInfo)
+                const QString enumId = CppGenerator::toIdString(enm->typeEntry()->qualifiedCppName());
+                subTypeSystem->addStaticTypeEntry(QStringLiteral(u"static_meta_info_enum_") + enumId, enm->typeEntry()->ppCondition());
+                if(enm->typeEntry()->flags())
+                    subTypeSystem->addStaticTypeEntry(QStringLiteral(u"static_meta_info_flags_") + enumId, enm->typeEntry()->ppCondition());
+            }
+        }
+    }
+    // functions using types not available in any native library of the class
+    QSet<const MetaClass*> checkedClasses;
+    for(const TypeSystemTypeEntry* subTypeSystem : typeSystems){
+        if(!subTypeSystem->isSubTypeSystem())
+            continue;
+        for(const TypeSystemTypeEntry::NativeFunctions& nativeFunctions : subTypeSystem->nativeFunctions()){
+            if(!nativeFunctions.signatures.isEmpty())
+                continue;
+            MetaClass* cls = m_meta_classes.findClass(nativeFunctions.className);
+            if(cls && !checkedClasses.contains(cls)){
+                checkedClasses.insert(cls);
+                const QSet<const TypeSystemTypeEntry*> classAvailable = available(m_database->findTypeSystem(cls->targetTypeSystem()));
+                for(MetaFunction* function : cls->functions()){
+                    if(function->implementingClass()!=cls || !function->nativeTypeSystem().isEmpty())
+                        continue;
+                    QSet<const TypeSystemTypeEntry*> missing;
+                    collectTypeSystems(m_database, function->type(), missing);
+                    for(const MetaArgument* argument : function->arguments())
+                        collectTypeSystems(m_database, argument->type(), missing);
+                    missing.subtract(classAvailable);
+                    if(!missing.isEmpty()){
+                        QStringList names;
+                        for(const TypeSystemTypeEntry* ts : std::as_const(missing))
+                            names << ts->name();
+                        names.sort();
+                        ReportHandler::warning(QStringLiteral(u"No native library provides %1 for function %2::%3").arg(names.join(", "), cls->qualifiedCppName(), function->minimalSignature()));
+                    }
+                }
+            }
+        }
+    }
 }
 
 static QString includeModelCast = QStringLiteral(u"QtJambi/ModelCast");
 static QString includeDBusCast = QStringLiteral(u"QtJambiDBus/Cast");
 static QString includeQmlCast = QStringLiteral(u"QtJambiQml/Cast");
+static QString includeGuiCast = QStringLiteral(u"QtJambiGui/Cast");
+static QString includeCoreCast = QStringLiteral(u"QtJambiCore/Cast");
+static QString includeWidgetsCast = QStringLiteral(u"QtJambiWidgets/Cast");
 static QString includeFutureCast = QStringLiteral(u"QtJambi/FutureCast");
 static QString includeArrayCast = QStringLiteral(u"QtJambi/ArrayCast");
 static QString includeBufferCast = QStringLiteral(u"QtJambi/BufferCast");
@@ -1014,9 +1227,20 @@ void analyzeType(const MetaType* type,
                  QSet<QString>& neededImports,
                  bool &hasDeprecation,
                  bool &needJObjectWrapper,
+                 bool &needGuiImport,
+                 bool &needWidgetsImport,
+                 bool &needQmlImport,
                  bool requiresBoxedPrimitives = false){
     if(type){
         hasDeprecation |= type->typeEntry()->isDeclDeprecated();
+        {
+            const QString typePackage = type->typeEntry()->javaPackage();
+            if(QStringLiteral("io.qt.widgets")==typePackage){
+                needWidgetsImport = true;
+            }else if(QStringLiteral("io.qt.gui")==typePackage){
+                needGuiImport = true;
+            }
+        }
         if(type->isCharString()){
             neededImports.insert(includeStringAPI);
             neededImports.insert(includeArithmeticCast);
@@ -1035,7 +1259,7 @@ void analyzeType(const MetaType* type,
         }else if(type->typeEntry()->isContainer()){
             switch(static_cast<const TS::ContainerTypeEntry*>(type->typeEntry())->type()){
             case TS::ContainerTypeEntry::QQmlListPropertyContainer:
-                neededImports.insert(includeQmlCast);
+                needQmlImport = true;
                 neededImports.insert(includeTemplate1Cast);
                 break;
             case TS::ContainerTypeEntry::QDBusReplyContainer:
@@ -1460,6 +1684,13 @@ void analyzeType(const MetaType* type,
                 neededImports.insert(includeFutureCast);
             if(ctype->isQFuturing())
                 neededImports.insert(includeTemplate1Cast);
+            if(!ctype->isQModelIndex() && !ctype->isQFuturing()){
+                if(QStringLiteral("io.qt.gui")==ctype->javaPackage()){
+                    needGuiImport = true;
+                }else if(QStringLiteral("io.qt.widgets")==ctype->javaPackage()){
+                    needWidgetsImport = true;
+                }
+            }
         }else if(requiresBoxedPrimitives && (type->typeEntry()->isPrimitive() || type->typeEntry()->isQChar())){
             neededImports.insert(includeArithmeticCast);
         }
@@ -1472,7 +1703,9 @@ void analyzeType(const MetaType* type,
             analyzeType(itype,
                          neededImports,
                          hasDeprecation,
-                         needJObjectWrapper, true);
+                         needJObjectWrapper,
+                         needGuiImport,
+                         needWidgetsImport, needQmlImport, true);
         }
     }
 }
@@ -1481,6 +1714,9 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
     QSet<QString> neededImports;
     bool hasDeprecation = java_class->isDeclDeprecated();
     bool needJObjectWrapper = false;
+    bool needGuiImport = QStringLiteral("io.qt.gui")==java_class->typeEntry()->javaPackage();
+    bool needWidgetsImport = QStringLiteral("io.qt.widgets")==java_class->typeEntry()->javaPackage();
+    bool needQmlImport = false;
     if(java_class->typeEntry()->isQAbstractItemModel()
             || java_class->typeEntry()->isQModelIndex())
         neededImports.insert(includeModelCast);
@@ -1490,7 +1726,7 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
         if(java_class->templateBaseClass()->typeEntry()->isContainer()){
             switch(static_cast<const TS::ContainerTypeEntry*>(java_class->templateBaseClass()->typeEntry())->type()){
             case TS::ContainerTypeEntry::QQmlListPropertyContainer:
-                neededImports.insert(includeQmlCast);
+                needQmlImport =  true;
                 neededImports.insert(includeTemplate1Cast);
                 break;
             case TS::ContainerTypeEntry::QDBusReplyContainer:
@@ -1865,15 +2101,18 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
         }
         for(const MetaType * type : std::as_const(java_class->templateBaseClassInstantiations())){
             analyzeType(type,
-                         neededImports,
-                         hasDeprecation,
-                         needJObjectWrapper, true);
+                        neededImports,
+                        hasDeprecation,
+                        needJObjectWrapper,
+                        needGuiImport,
+                        needWidgetsImport,
+                        needQmlImport, true);
         }
     }
     if(java_class->baseClass() && java_class->baseClass()->typeEntry()->isContainer()){
         switch(static_cast<const TS::ContainerTypeEntry*>(java_class->baseClass()->typeEntry())->type()){
         case TS::ContainerTypeEntry::QQmlListPropertyContainer:
-            neededImports.insert(includeQmlCast);
+            needQmlImport = true;
             neededImports.insert(includeTemplate1Cast);
             break;
         case TS::ContainerTypeEntry::QDBusReplyContainer:
@@ -2194,8 +2433,17 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
             break;
         }
     }
+    // casts needed by functions whose native bindings belong to sub type systems (NativeLibrary):
+    // the generated files of the other libraries skip these includes
+    bool nativeLibraryNeedsGuiImport = false;
+    bool nativeLibraryNeedsWidgetsImport = false;
+    bool nativeLibraryNeedsQmlImport = false;
     for(const MetaFunction* f : java_class->functions()){
         if(!f->wasPrivate() || f->superFunction()){
+            const bool isNativeLibraryFunction = !f->nativeTypeSystem().isEmpty() && f->implementingClass()==java_class;
+            bool& functionNeedsGuiImport = isNativeLibraryFunction ? nativeLibraryNeedsGuiImport : needGuiImport;
+            bool& functionNeedsWidgetsImport = isNativeLibraryFunction ? nativeLibraryNeedsWidgetsImport : needWidgetsImport;
+            bool& functionNeedsQmlImport = isNativeLibraryFunction ? nativeLibraryNeedsQmlImport : needQmlImport;
             hasDeprecation |= f->isDeclDeprecated();
             if(f->operatorType()==OperatorType::Div || f->operatorType()==OperatorType::DivAssign)
                 neededImports.insert(includeJavaAPI);
@@ -2208,9 +2456,12 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
                 neededImports.insert(includeArithmeticCast);
             }
             analyzeType(f->type(),
-                         neededImports,
-                         hasDeprecation,
-                         needJObjectWrapper);
+                        neededImports,
+                        hasDeprecation,
+                        needJObjectWrapper,
+                        functionNeedsGuiImport,
+                        functionNeedsWidgetsImport,
+                        functionNeedsQmlImport);
             for(const MetaArgument* arg : f->arguments()){
                 if(f->useArgumentAsBuffer(arg->argumentIndex()+1)){
                     neededImports.insert(includeBufferCast);
@@ -2221,19 +2472,32 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
                     neededImports.insert(includeArithmeticCast);
                 }
                 analyzeType(arg->type(),
-                             neededImports,
-                             hasDeprecation,
-                             needJObjectWrapper);
+                            neededImports,
+                            hasDeprecation,
+                            needJObjectWrapper,
+                            functionNeedsGuiImport,
+                            functionNeedsWidgetsImport,
+                            functionNeedsQmlImport);
             }
         }
     }
+    // the files of the sub type systems' libraries keep the includes they are able to use (see CppImplGenerator)
+    if(nativeLibraryNeedsQmlImport)
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeQmlCast});
+    if(nativeLibraryNeedsWidgetsImport)
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeWidgetsCast});
+    if(nativeLibraryNeedsGuiImport)
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeGuiCast});
     for(const MetaField* f : java_class->fields()){
         if(!f->wasPrivate()){
             hasDeprecation |= f->isDeclDeprecated();
             analyzeType(f->type(),
-                         neededImports,
-                         hasDeprecation,
-                         needJObjectWrapper);
+                        neededImports,
+                        hasDeprecation,
+                        needJObjectWrapper,
+                        needGuiImport,
+                        needWidgetsImport,
+                        needQmlImport);
         }
     }
 
@@ -2249,9 +2513,17 @@ void MetaBuilder::analyzeClass(MetaClass* java_class){
     java_class->setHasDeprecation(hasDeprecation);
     if(needJObjectWrapper)
         java_class->typeEntry()->addExtraInclude({TS::Include::IncludePath, includeJObjectWrapper});
-    for(QString neededImport : std::as_const(neededImports)){
+    for(const QString& neededImport : std::as_const(neededImports)){
         java_class->typeEntry()->addExtraInclude({TS::Include::IncludePath, neededImport});
     }
+    if(needQmlImport)
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeQmlCast});
+    if(needWidgetsImport)
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeWidgetsCast});
+    else if(needGuiImport)
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeGuiCast});
+    else
+        java_class->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeCoreCast});
     for(MetaFunctional* java_functional : java_class->functionals()){
         analyzeFunctional(java_functional);
     }
@@ -2261,6 +2533,9 @@ void MetaBuilder::analyzeFunctional(MetaFunctional* java_functional){
     QSet<QString> neededImports;
     bool hasDeprecation = java_functional->isDeclDeprecated() || java_functional->typeEntry()->isContainer();
     bool needJObjectWrapper = false;
+    bool needGuiImport = false;
+    bool needWidgetsImport = false;
+    bool needQmlImport = false;
     if(java_functional->useArgumentAsBuffer(0)){
         neededImports.insert(includeBufferCast);
     }else if(java_functional->useArgumentAsString(0)){
@@ -2270,9 +2545,12 @@ void MetaBuilder::analyzeFunctional(MetaFunctional* java_functional){
         neededImports.insert(includeArrayCast);
     }
     analyzeType(java_functional->type(),
-                 neededImports,
-                 hasDeprecation,
-                 needJObjectWrapper);
+                neededImports,
+                hasDeprecation,
+                needJObjectWrapper,
+                needGuiImport,
+                needWidgetsImport,
+                needQmlImport);
     for(const MetaArgument* arg : java_functional->arguments()){
         if(java_functional->useArgumentAsBuffer(arg->argumentIndex()+1)){
             neededImports.insert(includeBufferCast);
@@ -2283,9 +2561,12 @@ void MetaBuilder::analyzeFunctional(MetaFunctional* java_functional){
             neededImports.insert(includeArithmeticCast);
         }
         analyzeType(arg->type(),
-                     neededImports,
-                     hasDeprecation,
-                     needJObjectWrapper);
+                    neededImports,
+                    hasDeprecation,
+                    needJObjectWrapper,
+                    needGuiImport,
+                    needWidgetsImport,
+                    needQmlImport);
     }
     java_functional->setHasDeprecation(hasDeprecation);
     if(needJObjectWrapper)
@@ -2293,6 +2574,14 @@ void MetaBuilder::analyzeFunctional(MetaFunctional* java_functional){
     for(const QString& neededImport : std::as_const(neededImports)){
         java_functional->typeEntry()->addExtraInclude({TS::Include::IncludePath, neededImport});
     }
+    if(needQmlImport)
+        java_functional->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeQmlCast});
+    if(needWidgetsImport)
+        java_functional->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeWidgetsCast});
+    else if(needGuiImport)
+        java_functional->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeGuiCast});
+    else
+        java_functional->typeEntry()->addExtraImplInclude({TS::Include::IncludePath, includeCoreCast});
 }
 
 void MetaBuilder::applyDocs(const DocModel* docModel){
@@ -4006,7 +4295,7 @@ void MetaBuilder::addFunctional(MetaFunctional *cls) {
     MetaClass *_cls = m_globals[cls->typeEntry()->targetTypeSystem()];
     if(!_cls){
         ComplexTypeEntry *gte = new GlobalTypeEntry(GLOBAL_PACKAGE);
-        gte->setTargetLangPackage(cls->typeEntry()->targetTypeSystem());
+        gte->setTargetLangPackage(packageOfTypeSystem(cls->typeEntry()->targetTypeSystem()));
         gte->setTargetTypeSystem(cls->typeEntry()->targetTypeSystem());
         gte->setCodeGeneration(TypeEntry::GenerateNothing);
         _cls = new MetaClass();
@@ -4017,7 +4306,7 @@ void MetaBuilder::addFunctional(MetaFunctional *cls) {
         m_meta_classes << _cls;
         m_globals[cls->typeEntry()->targetTypeSystem()] = _cls;
         if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(_cls->targetTypeSystem())){
-            m_typeSystemByPackage[_cls->package()] = ts;
+            m_typeSystemByPackage[_cls->package()] = ts->packageTypeSystem();
         }
     }
     _cls->addFunctional(cls);
@@ -4068,7 +4357,7 @@ void MetaBuilder::addClass(MetaClass *cls) {
         }
         if(!cls->typeEntry()->isString())
             if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(cls->targetTypeSystem())){
-                m_typeSystemByPackage[cls->package()] = ts;
+                m_typeSystemByPackage[cls->package()] = ts->packageTypeSystem();
             }
         if(cls->isInterface()){
             MetaClass *interfaceImpl = cls->extractInterfaceImpl();
@@ -4158,7 +4447,7 @@ MetaClass *MetaBuilder::traverseNamespace(NamespaceModelItem namespace_item, QLi
 //            m_meta_classes << mjc;
 //            if(!mjc->typeEntry()->isString())
 //                if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(mjc->targetTypeSystem())){
-//                    m_typeSystemByPackage[mjc->package()] = ts;
+//                    m_typeSystemByPackage[mjc->package()] = ts->packageTypeSystem();
 //                }
 //            if(mjc->isInterface()){
 //                MetaClass *interfaceImpl = mjc->extractInterfaceImpl();
@@ -4208,7 +4497,7 @@ MetaClass *MetaBuilder::traverseNamespace(NamespaceModelItem namespace_item, QLi
                 m_meta_classes << cls;
                 if(!cls->typeEntry()->isString())
                     if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(cls->targetTypeSystem())){
-                        m_typeSystemByPackage[cls->package()] = ts;
+                        m_typeSystemByPackage[cls->package()] = ts->packageTypeSystem();
                     }
                 if(cls->isInterface()){
                     MetaClass *interfaceImpl = cls->extractInterfaceImpl();
@@ -4253,7 +4542,7 @@ MetaClass *MetaBuilder::traverseNamespace(NamespaceModelItem namespace_item, QLi
             m_meta_classes << mjc;
             if(!mjc->typeEntry()->isString())
                 if(TypeSystemTypeEntry* ts = m_database->findTypeSystem(mjc->targetTypeSystem())){
-                    m_typeSystemByPackage[mjc->package()] = ts;
+                    m_typeSystemByPackage[mjc->package()] = ts->packageTypeSystem();
                 }
         }
     }
@@ -5907,8 +6196,6 @@ MetaClass *MetaBuilder::traverseTypeAlias(TypeAliasModelItem typeAlias) {
                         instantiation->setQFuturing(true);
                     }else if(meta_class->typeEntry()->isQCoreApplication()){
                         instantiation->setQCoreApplication(true);
-                    }else if(meta_class->typeEntry()->isQMediaControl()){
-                        instantiation->setQMediaControl(true);
                     }
                 }
 
@@ -6078,8 +6365,6 @@ MetaClass *MetaBuilder::traverseClass(ClassModelItem class_item, QList<PendingCl
                  || full_class_name.startsWith(QLatin1String("QFutureWatcher<"))
                  || full_class_name.startsWith(QLatin1String("QPromise<"))){
             type->setQFuturing(true);
-        }else if(full_class_name==QLatin1String("QMediaControl")){
-            type->setQMediaControl(true);
         }
     }else if (type->isValue()) {
         if(full_class_name==QLatin1String("QModelIndex")){
@@ -6216,6 +6501,9 @@ MetaClass *MetaBuilder::traverseClass(ClassModelItem class_item, QList<PendingCl
         }
         ppifs.removeDuplicates();
         type->setPPCondition(ppifs.join(" && "));
+        if(type->isInterface() && static_cast<const InterfaceTypeEntry*>(type)->origin()){
+            static_cast<const InterfaceTypeEntry*>(type)->origin()->setPPCondition(ppifs.join(" && "));
+        }
     }
 
     // not possible to inherit from a union type, so declare final
@@ -6248,8 +6536,6 @@ MetaClass *MetaBuilder::traverseClass(ClassModelItem class_item, QList<PendingCl
                         instantiation->setQFuturing(true);
                     }else if(meta_class->typeEntry()->isQCoreApplication()){
                         instantiation->setQCoreApplication(true);
-                    }else if(meta_class->typeEntry()->isQMediaControl()){
-                        instantiation->setQMediaControl(true);
                     }
                 }
 
@@ -6267,6 +6553,9 @@ MetaClass *MetaBuilder::traverseClass(ClassModelItem class_item, QList<PendingCl
                     }
                     ppifs.removeDuplicates();
                     instantiation->setPPCondition(ppifs.join(" && "));
+                    if(instantiation->isInterface() && static_cast<const InterfaceTypeEntry*>(instantiation)->origin()){
+                        static_cast<const InterfaceTypeEntry*>(instantiation)->origin()->setPPCondition(ppifs.join(" && "));
+                    }
                 }
 
                 MetaClass *instantiation_meta_class = new MetaClass();
@@ -6601,7 +6890,7 @@ void MetaBuilder::traverseFunctions(ScopeModelItem scope_item) {
                                     if(!gte){
                                         gte = new NamespaceTypeEntry(mod.targetType, true, false);
                                         gte->setTargetTypeSystem(ts->name());
-                                        gte->setTargetLangPackage(ts->name());
+                                        gte->setTargetLangPackage(ts->packageTypeSystem()->name());
                                         gte->setCodeGeneration(TypeEntry::GenerateAll);
                                     }
                                     targetClass = new MetaClass();
@@ -6677,7 +6966,7 @@ void MetaBuilder::traverseFunctions(ScopeModelItem scope_item) {
                             if(!gte){
                                 gte = new NamespaceTypeEntry(mod.targetType, true, false);
                                 gte->setTargetTypeSystem(m_current_class->typeEntry()->targetTypeSystem());
-                                gte->setTargetLangPackage(m_current_class->typeEntry()->targetTypeSystem());
+                                gte->setTargetLangPackage(packageOfTypeSystem(m_current_class->typeEntry()->targetTypeSystem()));
                                 gte->setCodeGeneration(TypeEntry::GenerateAll);
                             }
                             targetClass = new MetaClass();
@@ -8691,6 +8980,17 @@ void MetaBuilder::fixFunctions(MetaClass * cls) {
         }
 
         QHash<MetaFunction *, FunctionModificationList> funcs_to_add;
+        // whether a function of cls is declared final by a modification; the modifications of cls
+        // do not change while comparing with the functions of this super class or interface
+        QHash<const MetaFunction *, bool> declaredFinal;
+        // removal state and names of the functions of cls, computed on first use;
+        // they do not change while comparing with the functions of this super class or interface
+        struct FunctionInfo{
+            bool removed;
+            QString modifiedName;
+            QString originalName;
+        };
+        QHash<const MetaFunction *, FunctionInfo> functionInfos;
         for (int sfi = 0; sfi < super_funcs.size(); ++sfi) {
             MetaFunction *sf = super_funcs.at(sfi);
             if (sf->isRemovedFromAllLanguages(sf->implementingClass()))
@@ -8698,12 +8998,25 @@ void MetaBuilder::fixFunctions(MetaClass * cls) {
             // we generally don't care about private functions, but we have to get the ones that are
             // virtual in case they override abstract functions.
             bool add = (sf->isNormal() || sf->isSignal() || sf->isEmptyFunction());
+            const QString sfModifiedName = sf->modifiedName();
+            const QString sfOriginalName = sf->originalName();
             for (int fi = 0; fi < funcs.size(); ++fi) {
                 MetaFunction *f = funcs.at(fi);
-                if (f->isRemovedFromAllLanguages(f->implementingClass()))
+                auto infoIter = functionInfos.find(f);
+                if(infoIter==functionInfos.end()){
+                    FunctionInfo info{f->isRemovedFromAllLanguages(f->implementingClass()), {}, {}};
+                    if(!info.removed){
+                        info.modifiedName = f->modifiedName();
+                        info.originalName = f->originalName();
+                    }
+                    infoIter = functionInfos.insert(f, info);
+                }
+                if (infoIter->removed)
                     continue;
 
-                const uint cmp = f->compareTo(sf);
+                // the comparison is only evaluated for equal (modified) names
+                const bool namesEqual = infoIter->modifiedName==sfModifiedName || infoIter->originalName==sfOriginalName;
+                const uint cmp = namesEqual ? f->compareTo(sf) : 0;
 
                 if (cmp & MetaFunction::EqualModifiedName) {
 //                     printf("   - %s::%s similar to %s::%s %x vs %x\n",
@@ -8862,14 +9175,22 @@ void MetaBuilder::fixFunctions(MetaClass * cls) {
                 // is not yet recognized by generator.
                 // Example: Qt3D::QColorMask::copy(const Qt3D::QNode *) Q_DECL_FINAL
 
-                FunctionModificationList mods = f->modifications(cls);
-                for(const FunctionModification& mod : mods) {
-                    if (mod.isDeclaredFinal()) {
-                        *f += MetaAttributes::FinalInTargetLang;
-                        *f += MetaAttributes::FinalInCpp;
-//                        ReportHandler::warning(QString("final overriding method %1 in class %2").arg(f->signature()).arg(f->implementingClass()->qualifiedCppName()));
-                        break;
+                auto finalIter = declaredFinal.constFind(f);
+                if(finalIter==declaredFinal.constEnd()){
+                    bool isDeclaredFinal = false;
+                    const FunctionModificationList mods = f->modifications(cls);
+                    for(const FunctionModification& mod : mods) {
+                        if (mod.isDeclaredFinal()) {
+                            isDeclaredFinal = true;
+                            break;
+                        }
                     }
+                    finalIter = declaredFinal.insert(f, isDeclaredFinal);
+                }
+                if (*finalIter) {
+                    *f += MetaAttributes::FinalInTargetLang;
+                    *f += MetaAttributes::FinalInCpp;
+//                  ReportHandler::warning(QString("final overriding method %1 in class %2").arg(f->signature()).arg(f->implementingClass()->qualifiedCppName()));
                 }
             }
             if(!sf->isFinalInCpp()){
@@ -8878,6 +9199,9 @@ void MetaBuilder::fixFunctions(MetaClass * cls) {
                     if (f->isRemovedFromAllLanguages(f->implementingClass()))
                         continue;
                     //ReportHandler::warning(QString("deleted method %1 in class %2").arg(f->signature()).arg(f->implementingClass()->qualifiedCppName()));
+                    // only equal modified names are of interest
+                    if (f->modifiedName()!=sf->modifiedName())
+                        continue;
                     const uint cmp = f->compareTo(sf);
                     if ((cmp & MetaFunction::EqualModifiedName)
                         && (cmp & MetaFunction::EqualArguments)) {
@@ -8933,14 +9257,24 @@ void MetaBuilder::fixFunctions(MetaClass * cls) {
         (*cls) -= MetaAttributes::Final;
     }*/
 
-    for(MetaFunction *f1 : funcs) {
-        for(MetaFunction *f2 : funcs) {
-            if (f1 != f2) {
-                uint cmp = f1->compareTo(f2);
-                if ((cmp & MetaFunction::EqualName)
-                        && !f1->isFinalInCpp()
-                        && f2->isFinalInCpp()) {
-                    *f2 += MetaAttributes::FinalOverload;
+    // A function final in C++ is a final overload if another function of the same name is not final in C++.
+    // (FinalOverload does not influence isFinalInCpp(), so the order does not matter.)
+    {
+        QHash<QString,QList<MetaFunction *>> functionsByName;
+        for(MetaFunction *f : funcs)
+            functionsByName[f->originalName()] << f;
+        for(const QList<MetaFunction *>& overloads : std::as_const(functionsByName)) {
+            bool hasNonFinal = false;
+            for(MetaFunction *f : overloads) {
+                if(!f->isFinalInCpp()){
+                    hasNonFinal = true;
+                    break;
+                }
+            }
+            if(hasNonFinal){
+                for(MetaFunction *f : overloads) {
+                    if(f->isFinalInCpp())
+                        *f += MetaAttributes::FinalOverload;
                 }
             }
         }

@@ -237,7 +237,7 @@ AutoMapAccess::node_iterator& AutoMapAccess::node_iterator::operator--(){
 }
 AutoMapAccess::node_iterator AutoMapAccess::node_iterator::operator--(int){
     node_iterator iter(*this);
-    ++*this;
+    --*this;
     return iter;
 }
 
@@ -542,14 +542,13 @@ qsizetype AutoMapAccess::erase(MapData& data, const void* key){
 qsizetype AutoMapAccess::erase(MapData& data, const void* key, const void* value){
     node_iterator i = find(data, key);
     node_iterator end1 = end(data);
-    while(i != end1){
+    // check for the end before reading the key: the end node carries no key
+    while(i != end1 && m_keyMetaType.equals(key, i->data(m_offset1))){
         if(m_valueMetaType.equals(value, i->data(m_offset2))){
             erase(data, i);
             return 1 + erase(data, key, value);
         }
         ++i;
-        if(!m_keyMetaType.equals(key, i->data(m_offset1)))
-            break;
     }
     return 0;
 }
@@ -727,7 +726,6 @@ AutoMapAccess::TreeNode* AutoMapAccess::extract(MapData& data, node_iterator whe
     ++__r;
     if (data.begin == where.data())
         data.begin = __r.data();
-    --data.size;
     std::__tree_remove(reinterpret_cast<std::__tree_node_base<void*>*>(data.header.left),
                          reinterpret_cast<std::__tree_node_base<void*>*>(where.data()));
     erasednode = where.data();
@@ -747,7 +745,7 @@ void AutoMapAccess::eraseTree(MapData& data, TreeNode* node){
 #if defined(Q_CC_MSVC)
     while (node && !node->isNil) {
 #else
-    while (node && node->color==Black) {
+    while (node) {
 #endif
         eraseTree(data, node->right);
         destroy(std::exchange(node, node->left));
@@ -1163,6 +1161,8 @@ AutoMapAccess::TreeNode* AutoMapAccess::erase(MapData& data, node_iterator first
     if (first == _begin
 #if defined(Q_CC_MSVC)
         && last->isNil
+#else
+        && last == end(data)
 #endif
         ) {
         // erase all
@@ -1281,7 +1281,7 @@ QPair<AutoMapAccess::TreeNode*,AutoMapAccess::TreeNode*> AutoMapAccess::eqrange(
                 nodekey = next->data(m_offset1);
             }while(m_keyMetaType.equals(nodekey, key));
 
-            node_iterator begin(data.header.parent);
+            node_iterator begin(data.header.left);
             node_iterator prev(pnode);
             do{
                 pnode = prev.data();
@@ -1709,8 +1709,10 @@ void AutoMapAccess::insertOrAssign(MapData& data, const void* key, JNIEnv *env, 
 #else
     TreeNode* lowerBound = findLowerBound(data, key);
     if (!isMulti() && lowerBound && lowerBound!=end(data).data() && m_keyMetaType.equals(lowerBound->data(m_offset1), key)) {
-        m_valueMetaType.destruct(lowerBound->data(m_offset2));
-        m_valueMetaType.construct(lowerBound->data(m_offset2), value);
+        jvalue jv;
+        jv.l = value;
+        void* target = lowerBound->data(m_offset2);
+        m_valueExternalToInternalConverter(env, nullptr, jv, target, jValueType::l);
     }else{
 #if defined(_LIBCPP_VERSION)
         TreeEndNode* __parent{nullptr};
@@ -1766,11 +1768,14 @@ void AutoMapAccess::insertOrAssign(MapData& data, const void* key, JNIEnv *env, 
 #endif
 }
 
+// Both functions copy backwards: in a multi map insertOrAssign puts a new element in front of the elements
+// with an equal key, so copying from the last to the first element keeps the order of copyFrom.
 qsizetype AutoMapAccess::copyIfNotEquivalentTo(MapData& data, const MapData& copyFrom, const void* key){
     qsizetype result = 0;
-    node_iterator iter(begin(copyFrom));
-    node_iterator cend(end(copyFrom));
-    while(iter != cend){
+    node_iterator cbegin(begin(copyFrom));
+    node_iterator iter(end(copyFrom));
+    while(iter != cbegin){
+        --iter;
         const void* theirKey = iter->data(m_offset1);
         if (m_keyMetaType.equals(key, theirKey)) {
             ++result;
@@ -1778,25 +1783,23 @@ qsizetype AutoMapAccess::copyIfNotEquivalentTo(MapData& data, const MapData& cop
             const void* theirValue = iter->data(m_offset2);
             insertOrAssign(data, theirKey, theirValue);
         }
-        ++iter;
     }
     return result;
 }
 
 qsizetype AutoMapAccess::copyIfNotEquivalentTo(MapData& data, const MapData& copyFrom, const void* key, const void* value){
     qsizetype result = 0;
-    node_iterator iter(begin(copyFrom));
-    node_iterator cend(end(copyFrom));
-    while(iter != cend){
+    node_iterator cbegin(begin(copyFrom));
+    node_iterator iter(end(copyFrom));
+    while(iter != cbegin){
+        --iter;
         const void* theirKey = iter->data(m_offset1);
         const void* theirValue = iter->data(m_offset2);
         if (m_keyMetaType.equals(key, theirKey) && m_valueMetaType.equals(value, theirValue)) {
             ++result;
         }else{
-            const void* theirValue = iter->data(m_offset2);
             insertOrAssign(data, theirKey, theirValue);
         }
-        ++iter;
     }
     return result;
 }
@@ -2532,6 +2535,8 @@ jobject AutoMapAccess::firstKey(JNIEnv *env, const void* container)
 jobject AutoMapAccess::last(JNIEnv * env, const void* container)
 {
     if(const MapDataPointer& d = *reinterpret_cast<const MapDataPointer*>(container)){
+        if((*d).size==0)
+            return nullptr;
         node_iterator iter = end(*d);
         --iter;
         if(iter!=end(*d)){
@@ -2547,6 +2552,8 @@ jobject AutoMapAccess::last(JNIEnv * env, const void* container)
 jobject AutoMapAccess::lastKey(JNIEnv *env, const void* container)
 {
     if(const MapDataPointer& d = *reinterpret_cast<const MapDataPointer*>(container)){
+        if((*d).size==0)
+            return nullptr;
         node_iterator iter = end(*d);
         --iter;
         if(iter!=end(*d)){
@@ -2632,7 +2639,17 @@ void AutoMapAccess::assign(void* container, const void* other)
             clear(*d);
         else
             d.reset();
-    }else{
+    }else if(!(d == d2)){
+        // the last reference has to free the nodes before the map data is released
+        if (d && !d.isShared()){
+            clear(*d);
+#if defined(Q_CC_MSVC)
+#if _ITERATOR_DEBUG_LEVEL == 2
+            std::allocator<std::_Container_proxy> _Alproxy;
+            _Delete_plain_internal(_Alproxy, d->_Myproxy);
+#endif
+#endif
+        }
         d = d2;
     }
 }
@@ -3471,9 +3488,8 @@ void KeyPointerRCAutoMapAccess::updateRC(JNIEnv * env, const ContainerInfo& cont
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -3562,9 +3578,8 @@ void ValuePointerRCAutoMapAccess::updateRC(JNIEnv * env, const ContainerInfo& co
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -3656,9 +3671,8 @@ void PointersRCAutoMapAccess::updateRC(JNIEnv * env, const ContainerInfo& contai
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.first)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.first)){
                 key = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -3681,9 +3695,8 @@ void PointersRCAutoMapAccess::updateRC(JNIEnv * env, const ContainerInfo& contai
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.second)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.second)){
                 value = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -3813,14 +3826,12 @@ jobject NestedPointersRCAutoMapAccess::take(JNIEnv *env, const ContainerInfo& co
     return result;
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QMapAccess<qint32,qint32>;
-template class QTJAMBI_EXPORT QMapAccess<qint32,QVariant>;
-template class QTJAMBI_EXPORT QMapAccess<QString,QString>;
-template class QTJAMBI_EXPORT QMapAccess<QString,QVariant>;
-template class QTJAMBI_EXPORT QMapAccess<QByteArray,QByteArray>;
-template class QTJAMBI_EXPORT QMapAccess<QByteArray,QVariant>;
-#endif
+template QTJAMBI_EXPORT QMapAccess<qint32,qint32>* QMapAccess<qint32,qint32>::newInstance();
+template QTJAMBI_EXPORT QMapAccess<qint32,QVariant>* QMapAccess<qint32,QVariant>::newInstance();
+template QTJAMBI_EXPORT QMapAccess<QString,QString>* QMapAccess<QString,QString>::newInstance();
+template QTJAMBI_EXPORT QMapAccess<QString,QVariant>* QMapAccess<QString,QVariant>::newInstance();
+template QTJAMBI_EXPORT QMapAccess<QByteArray,QByteArray>* QMapAccess<QByteArray,QByteArray>::newInstance();
+template QTJAMBI_EXPORT QMapAccess<QByteArray,QVariant>* QMapAccess<QByteArray,QVariant>::newInstance();
 
 AbstractMapAccess* createMapAccess(const QMetaType& memberMetaType1, const QMetaType& memberMetaType2){
 #if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)

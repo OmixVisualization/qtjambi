@@ -31,7 +31,8 @@
 
 include(../QtJambi/configure.pri)
 
-QT += core gui widgets testlib
+# types and functions depending on QtGui or QtWidgets: QtJambiTestGui and QtJambiTestWidgets
+QT = core testlib
 
 HEADERS += \
     utils_p.h

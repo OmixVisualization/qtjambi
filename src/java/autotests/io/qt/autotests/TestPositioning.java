@@ -28,7 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.*;
 import io.qt.gui.QGuiApplication;
@@ -36,22 +38,17 @@ import io.qt.positioning.*;
 
 public class TestPositioning extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QGuiApplication.setDesktopFileName("QtJambi");
     	ApplicationInitializer.testInitializeWithWidgets();
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
-    	ApplicationInitializer.testDispose();
-    }
-	
-	@Test
+	@org.junit.jupiter.api.Test
     public void test() throws InterruptedException {
 		System.out.println("QGeoPositionInfoSource.availableSources: "+QGeoPositionInfoSource.availableSources());
 		QGeoPositionInfo result = new QGeoPositionInfo();
-		Assert.assertFalse(result.isValid());
+		Assertions.assertFalse(result.isValid());
 		for(String name : QGeoPositionInfoSource.availableSources()) {
 			QGeoPositionInfoSource source = QGeoPositionInfoSource.createSource(name, null);
 			if(source!=null) {
@@ -78,8 +75,4 @@ public class TestPositioning extends ApplicationInitializer{
 		}
 //		Assert.assertTrue(result.isValid());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPositioning.class.getName());
-    }
 }

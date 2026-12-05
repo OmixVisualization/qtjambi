@@ -28,12 +28,14 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.NonNull;
 import io.qt.Nullable;
@@ -55,10 +57,10 @@ import io.qt.gui.QPixmap;
 
 public class TestPaintEngine extends ApplicationInitializer {
 	
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 	}
     
     public static class UpdatingPaintEngine extends QPaintEngine{
@@ -116,13 +118,13 @@ public class TestPaintEngine extends ApplicationInitializer {
     	painter.setFont(f);
     	painter.drawRect(1, 2, 3, 4);
     	painter.end();
-    	Assert.assertTrue("fontResult[0] is null", fontResult[0]!=null);
-    	Assert.assertEquals(f.family(), fontResult[0].family());
-    	Assert.assertEquals(f.pointSize(), fontResult[0].pointSize());
-    	Assert.assertEquals(f.weight(), fontResult[0].weight());
-    	Assert.assertEquals(f.style(), fontResult[0].style());
-    	Assert.assertEquals(f.underline(), fontResult[0].underline());
-    	Assert.assertEquals(f.strikeOut(), fontResult[0].strikeOut());
+    	Assertions.assertNotNull(fontResult[0], "fontResult[0] is null");
+    	Assertions.assertEquals(f.family(), fontResult[0].family());
+    	Assertions.assertEquals(f.pointSize(), fontResult[0].pointSize());
+    	Assertions.assertEquals(f.weight(), fontResult[0].weight());
+    	Assertions.assertEquals(f.style(), fontResult[0].style());
+    	Assertions.assertEquals(f.underline(), fontResult[0].underline());
+    	Assertions.assertEquals(f.strikeOut(), fontResult[0].strikeOut());
     }
     
  // For ARM float/double conversion values must be within precision of a float
@@ -259,7 +261,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawLines(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -311,7 +313,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawLineFs(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -363,7 +365,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawRectFs(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -415,7 +417,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawRects(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -465,7 +467,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawPoints(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -513,7 +515,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawPointFs(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -561,7 +563,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawPolygonFs(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -600,7 +602,7 @@ public class TestPaintEngine extends ApplicationInitializer {
         engine.callDrawPolygons(null, 0);
 
         assertEquals(0, engine.length);
-        assertEquals(null, engine.object);
+        assertNull(engine.object);
     }
 
     @Test
@@ -628,9 +630,5 @@ public class TestPaintEngine extends ApplicationInitializer {
         p.drawPolygon((QPoint[]) null, QPaintEngine.PolygonDrawMode.OddEvenMode);
 
         assertEquals(-1, p.length());
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPaintEngine.class.getName());
     }
 }

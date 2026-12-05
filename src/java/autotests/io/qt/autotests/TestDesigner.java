@@ -1,11 +1,11 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QFile;
 import io.qt.core.QIODevice;
@@ -19,13 +19,9 @@ import io.qt.widgets.QGridLayout;
 import io.qt.widgets.QToolBox;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestDesigner extends ApplicationInitializer {
     
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
     @Test
     public void testFormBuilder()
     {
@@ -38,15 +34,15 @@ public class TestDesigner extends ApplicationInitializer {
 	    	device.close();
     	}
     	ApplicationInitializer.runGC();
-    	Assert.assertTrue(widget != null);
-    	assertEquals(null, widget.parent());
-    	assertTrue(widget instanceof QDialog);
+    	Assertions.assertNotNull(widget);
+    	assertNull(widget.parent());
+    	assertInstanceOf(QDialog.class, widget);
     	QDialog dialog = (QDialog)widget;
     	QList<QObject> chidren = dialog.children();
     	assertEquals(3, chidren.size());
-    	assertTrue(chidren.get(0) instanceof QGridLayout);
-    	assertTrue(chidren.get(1) instanceof QToolBox);
-    	assertTrue(chidren.get(2) instanceof QDialogButtonBox);
+    	assertInstanceOf(QGridLayout.class, chidren.get(0));
+    	assertInstanceOf(QToolBox.class, chidren.get(1));
+    	assertInstanceOf(QDialogButtonBox.class, chidren.get(2));
     	assertEquals("gridLayout", chidren.get(0).objectName());
     	assertEquals("toolBox", chidren.get(1).objectName());
     	assertEquals("buttonBox", chidren.get(2).objectName());

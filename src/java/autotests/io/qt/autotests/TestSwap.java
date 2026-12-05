@@ -29,21 +29,19 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Collections;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QByteArray;
-import io.qt.core.QLibraryInfo;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QPoint;
 import io.qt.core.QPointF;
 import io.qt.core.QRect;
 import io.qt.core.QRegularExpression;
-import io.qt.core.QTimer;
 import io.qt.core.QUrl;
 import io.qt.core.QVariant;
 import io.qt.core.Qt;
@@ -61,28 +59,13 @@ import io.qt.gui.QPixmap;
 import io.qt.gui.QPolygon;
 import io.qt.gui.QPolygonF;
 import io.qt.gui.QRegion;
-import io.qt.gui.QWindow;
 
+@QtApplication(AppType.QGuiApplication)
 public class TestSwap extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithGui();
-    }
-	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -128,121 +111,121 @@ public class TestSwap extends ApplicationInitializer{
 		(byte)0x0,(byte)0x0,(byte)0x49,(byte)0x45,(byte)0x4e,(byte)0x44,(byte)0xffffffae,(byte)0x42,(byte)0x60,(byte)0xffffff82		
 	};
 
-	@org.junit.Test
+	@Test
 	public void swapQUrl(){
 		String data1 = "http://0.0.0.0";
 		String data2 = "http://1.1.1.1";
 		QUrl object1 = new QUrl(data1);
 		QUrl object2 = new QUrl(data2);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.toDisplayString());
-		assertEquals("swap: data2 == object1", data2, object1.toDisplayString());
+		assertEquals(data1, object2.toDisplayString(), "swap: data1 == object2");
+		assertEquals(data2, object1.toDisplayString(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQByteArrays(){
 		String data1 = "data1";
 		String data2 = "data2";
 		QByteArray object1 = new QByteArray(data1);
 		QByteArray object2 = new QByteArray(data2);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.toString());
-		assertEquals("swap: data2 == object1", data2, object1.toString());
+		assertEquals(data1, object2.toString(), "swap: data1 == object2");
+		assertEquals(data2, object1.toString(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQRegularExpression(){
 		String data1 = "[abc]";
 		String data2 = "[def]";
 		QRegularExpression object1 = new QRegularExpression(data1);
 		QRegularExpression object2 = new QRegularExpression(data2);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.pattern());
-		assertEquals("swap: data2 == object1", data2, object1.pattern());
+		assertEquals(data1, object2.pattern(), "swap: data1 == object2");
+		assertEquals(data2, object1.pattern(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQPen(){
 		QColor data1 = new QColor(Qt.GlobalColor.white);
 		QColor data2 = new QColor(Qt.GlobalColor.black);
 		QPen object1 = new QPen(data1, 2);
 		QPen object2 = new QPen(data2, 4);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.color());
-		assertEquals("swap: data2 == object1", data2, object1.color());
-		assertEquals("swap: object1.width() == 4", 4, object1.width());
-		assertEquals("swap: object2.width() == 2", 2, object2.width());
+		assertEquals(data1, object2.color(), "swap: data1 == object2");
+		assertEquals(data2, object1.color(), "swap: data2 == object1");
+		assertEquals(4, object1.width(), "swap: object1.width() == 4");
+		assertEquals(2, object2.width(), "swap: object2.width() == 2");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQBrush(){
 		QColor data1 = new QColor(Qt.GlobalColor.white);
 		QLinearGradient data2 = new QLinearGradient(0,0,1,1);
 		QBrush object1 = new QBrush(data1);
 		QBrush object2 = new QBrush(data2);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.color());
-		assertEquals("swap: data2 == object1", data2, object1.gradient());
+		assertEquals(data1, object2.color(), "swap: data1 == object2");
+		assertEquals(data2, object1.gradient(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQPainterPath(){
 		QPointF data1 = new QPointF(0, 0);
 		QPointF data2 = new QPointF(1000, 1000);
 		QPainterPath object1 = new QPainterPath(data1);
 		QPainterPath object2 = new QPainterPath(data2);
 		object2.swap(object1);
-		assertEquals("swap: data1.length == 1", 1, object2.elementCount());
-		assertEquals("swap: data2.length == 1", 1, object1.elementCount());
-		assertEquals("swap: data1 == object2", data1, object2.elementAt(0).toPoint());
-		assertEquals("swap: data2 == object1", data2, object1.elementAt(0).toPoint());
+		assertEquals(1, object2.elementCount(), "swap: data1.length == 1");
+		assertEquals(1, object1.elementCount(), "swap: data2.length == 1");
+		assertEquals(data1, object2.elementAt(0).toPoint(), "swap: data1 == object2");
+		assertEquals(data2, object1.elementAt(0).toPoint(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQKeySequence(){
 		String data1 = "Ctrl+A";
 		String data2 = "Alt+S";
 		QKeySequence object1 = new QKeySequence(data1);
 		QKeySequence object2 = new QKeySequence(data2);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.toString());
-		assertEquals("swap: data2 == object1", data2, object1.toString());
+		assertEquals(data1, object2.toString(), "swap: data1 == object2");
+		assertEquals(data2, object1.toString(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQPolygon(){
 		QPoint data1 = new QPoint(0, 0);
 		QPoint data2 = new QPoint(1000, 1000);
 		QPolygon object1 = new QPolygon(Collections.singletonList(data1));
 		QPolygon object2 = new QPolygon(Collections.singletonList(data2));
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.get(0));
-		assertEquals("swap: data2 == object1", data2, object1.get(0));
+		assertEquals(data1, object2.get(0), "swap: data1 == object2");
+		assertEquals(data2, object1.get(0), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQPolygonF(){
 		QPointF data1 = new QPointF(0, 0);
 		QPointF data2 = new QPointF(1000, 1000);
 		QPolygonF object1 = new QPolygonF(Collections.singletonList(data1));
 		QPolygonF object2 = new QPolygonF(Collections.singletonList(data2));
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.get(0));
-		assertEquals("swap: data2 == object1", data2, object1.get(0));
+		assertEquals(data1, object2.get(0), "swap: data1 == object2");
+		assertEquals(data2, object1.get(0), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQRegion(){
 		QRegion object1 = new QRegion(80, 10, 10, 10);
 		QRegion object2 = new QRegion(90, 10, 10, 10);
 		QRect data1 = object1.boundingRect();
 		QRect data2 = object2.boundingRect();
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.boundingRect());
-		assertEquals("swap: data2 == object1", data2, object1.boundingRect());
+		assertEquals(data1, object2.boundingRect(), "swap: data1 == object2");
+		assertEquals(data2, object1.boundingRect(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQPixmap(){
 		QPixmap object1 = new QPixmap();
 		QPixmap object2 = new QPixmap();
@@ -251,11 +234,11 @@ public class TestSwap extends ApplicationInitializer{
 		QRect data1 = object1.rect();
 		QRect data2 = object2.rect();
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.rect());
-		assertEquals("swap: data2 == object1", data2, object1.rect());
+		assertEquals(data1, object2.rect(), "swap: data1 == object2");
+		assertEquals(data2, object1.rect(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQBitmap(){
 		QBitmap object1 = new QBitmap();
 		QBitmap object2 = new QBitmap();
@@ -264,11 +247,11 @@ public class TestSwap extends ApplicationInitializer{
 		QRect data1 = object1.rect();
 		QRect data2 = object2.rect();
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.rect());
-		assertEquals("swap: data2 == object1", data2, object1.rect());
+		assertEquals(data1, object2.rect(), "swap: data1 == object2");
+		assertEquals(data2, object1.rect(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQImage(){
 		QImage object1 = new QImage();
 		QImage object2 = new QImage();
@@ -277,22 +260,22 @@ public class TestSwap extends ApplicationInitializer{
 		QRect data1 = object1.rect();
 		QRect data2 = object2.rect();
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", data1, object2.rect());
-		assertEquals("swap: data2 == object1", data2, object1.rect());
+		assertEquals(data1, object2.rect(), "swap: data1 == object2");
+		assertEquals(data2, object1.rect(), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQPicture(){
 		QPicture object1 = new QPicture();
 		QPicture object2 = new QPicture();
 		object1.setData(RED5x5);
 		object2.setData(WHITE10x10);
 		object2.swap(object1);
-		assertEquals("swap: data1 == object2", new QByteArray(RED5x5), new QByteArray(object2.data()));
-		assertEquals("swap: data2 == object1", new QByteArray(WHITE10x10), new QByteArray(object1.data()));
+		assertEquals(new QByteArray(RED5x5), new QByteArray(object2.data()), "swap: data1 == object2");
+		assertEquals(new QByteArray(WHITE10x10), new QByteArray(object1.data()), "swap: data2 == object1");
 	}
 	
-	@org.junit.Test
+	@Test
 	public void swapQVariant(){
     	QVariant variant = new QVariant(1);
     	QVariant variant2 = new QVariant(2);

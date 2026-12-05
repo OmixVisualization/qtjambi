@@ -32,9 +32,8 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-
-import org.junit.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.qt.autotests.generated.General;
 import io.qt.sql.QSqlDatabase;
@@ -47,86 +46,82 @@ import io.qt.sql.QSqlRelation;
 
 public class TestSqlCloneable extends ApplicationInitializer {
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_clone_QSqlDatabase() {
         QSqlDatabase org = new QSqlDatabase();
         QSqlDatabase clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QSqlDatabase clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.connectionName(), clone2.connectionName());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_clone_QSqlError() {
         QSqlError org = new QSqlError("error");
         QSqlError clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QSqlError clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.driverText(), clone2.driverText());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_clone_QSqlField() {
         QSqlField org = new QSqlField();
         QSqlField clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QSqlField clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_clone_QSqlIndex() {
         QSqlIndex org = new QSqlIndex();
         QSqlIndex clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QSqlIndex clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_clone_QSqlQuery() {
         QSqlQuery org = new QSqlQuery("some query");
         QSqlQuery clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QSqlQuery clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone.lastQuery(), clone2.lastQuery());
     }
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void run_clone_QSqlRecord() {
         QSqlRecord org = new QSqlRecord();
         QSqlRecord clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
         org.dispose();
         QSqlRecord clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
         assertEquals(clone, clone2);
     }
 
-	@Test
+	@org.junit.jupiter.api.Test
 	public void run_clone_QSqlRelation() {
 		QSqlRelation org = new QSqlRelation("Table", "5", "9");
 		QSqlRelation clone = org.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone));
+		assertTrue(General.internalAccess.isJavaOwnership(clone), "not java ownership");
 		org.dispose();
 		QSqlRelation clone2 = clone.clone();
-		assertTrue("not java ownership", General.internalAccess.isJavaOwnership(clone2));
+		assertTrue(General.internalAccess.isJavaOwnership(clone2), "not java ownership");
 		assertEquals(clone.tableName(), clone2.tableName());
 		assertEquals(clone.indexColumn(), clone2.indexColumn());
 		assertEquals(clone.displayColumn(), clone2.displayColumn());
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestSqlCloneable.class.getName());
-    }
 }

@@ -68,13 +68,16 @@ public class QtDBusPong {
 	}
 
 	public static void main(String... args) {
+		// The application has to exist before the session bus is requested: up to Qt 6.8, a default bus connection
+		// created in the main thread without QCoreApplication suspends the delivery of incoming calls and never
+		// resumes it (the introspection call of TestDBusConnect remained unanswered until its timeout).
+		System.out.println("QtDBusPong initializing...");
+		QCoreApplication.initialize(args);
 		System.out.println("QtDBusPong get session bus...");
 		QDBusConnection sb = QDBusConnection.sessionBus();
 		try {
 			if (!sb.isConnected())
 				throw new RuntimeException("Cannot connect to the D-Bus session bus: "+sb.lastError().message());
-			System.out.println("QtDBusPong initializing...");
-			QCoreApplication.initialize(args);
 			System.out.println("Writing PID "+QCoreApplication.applicationPid()+" to file "+new QDir(System.getProperty("user.dir")).absoluteFilePath("pid"));
 			QFile libFile = new QFile(new QDir(System.getProperty("user.dir")).absoluteFilePath("pid"));
 			if(libFile.open(QIODevice.OpenModeFlag.WriteOnly)) {

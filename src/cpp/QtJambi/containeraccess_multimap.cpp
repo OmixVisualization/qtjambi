@@ -420,15 +420,23 @@ void AutoMultiMapAccess::unite(JNIEnv *env, const ContainerInfo& container, Cont
 {
     if (ContainerAPI::getAsQMultiMap(env, other.object, keyMetaType(), valueMetaType(), other.container, other.access)
             || ContainerAPI::getAsQMap(env, other.object, keyMetaType(), valueMetaType(), other.container, other.access)) {
+        // unite with itself: keep the original data alive and unchanged while this map detaches and grows
+        void* selfCopy = other.container==container.container ? createContainer(static_cast<const void*>(other.container)) : nullptr;
+        const void* otherContainer = selfCopy ? selfCopy : other.container;
         MapData& d = AutoMapAccess::detach(*reinterpret_cast<MapDataPointer*>(container.container));
-        if(const MapDataPointer& d2 = *reinterpret_cast<const MapDataPointer*>(other.container)){
-            node_iterator end2 = AutoMapAccess::end(*d2);
-            node_iterator iter = AutoMapAccess::begin(*d2);
-            while(iter!=end2){
+        if(const MapDataPointer& d2 = *reinterpret_cast<const MapDataPointer*>(otherContainer)){
+            // QMultiMap::unite places the elements of other in front of equal keys of this map
+            // and keeps their order. insertOrAssign inserts in front of equal keys,
+            // so copy backwards.
+            node_iterator begin2 = AutoMapAccess::begin(*d2);
+            node_iterator iter = AutoMapAccess::end(*d2);
+            while(iter!=begin2){
+                --iter;
                 AutoMapAccess::insertOrAssign(d, iter->data(m_offset1), iter->data(m_offset2));
-                ++iter;
             }
         }
+        if(selfCopy)
+            deleteContainer(selfCopy);
     }else{
         jobject iterator = QtJambiAPI::entrySetIteratorOfJavaMap(env, other.object);
         while(QtJambiAPI::hasJavaIteratorNext(env, iterator)){
@@ -522,12 +530,10 @@ jboolean AutoMultiMapAccess::contains(JNIEnv *env, const void* container, jobjec
             if(const MapDataPointer& d = *reinterpret_cast<const MapDataPointer*>(container)){
                 node_iterator i = AutoMapAccess::find(*d, akey);
                 node_iterator end1 = AutoMapAccess::end(*d);
-                while(i != end1){
+                while(i != end1 && m_keyMetaType.equals(akey, i->data(m_offset1))){
                     if(m_valueMetaType.equals(avalue, i->data(m_offset2)))
                         return true;
                     ++i;
-                    if(!m_keyMetaType.equals(akey, i->data(m_offset1)))
-                        break;
                 }
             }
         }
@@ -549,12 +555,10 @@ qsizetype AutoMultiMapAccess::count(JNIEnv *env, const void* container, jobject 
             if(const MapDataPointer& d = *reinterpret_cast<const MapDataPointer*>(container)){
                 node_iterator i = AutoMapAccess::find(*d, akey);
                 node_iterator end1 = AutoMapAccess::end(*d);
-                while(i != end1){
+                while(i != end1 && m_keyMetaType.equals(akey, i->data(m_offset1))){
                     if(m_valueMetaType.equals(avalue, i->data(m_offset2)))
                         ++c;
                     ++i;
-                    if(!m_keyMetaType.equals(akey, i->data(m_offset1)))
-                        break;
                 }
             }
         }
@@ -600,14 +604,12 @@ jobject AutoMultiMapAccess::find(JNIEnv *env, const ExtendedContainerInfo& conta
                 detach(d);
                 node_iterator i = AutoMapAccess::find(*d, akey);
                 node_iterator end1 = AutoMapAccess::end(*d);
-                while(i != end1){
+                while(i != end1 && m_keyMetaType.equals(akey, i->data(m_offset1))){
                     if(m_valueMetaType.equals(avalue, i->data(m_offset2))){
                         iterator iter(i, m_offset1, m_offset2);
                         return createIterator(env, ContainerIterator(std::move(iter), this, container));
                     }
                     ++i;
-                    if(!m_keyMetaType.equals(akey, i->data(m_offset1)))
-                        break;
                 }
             }
         }
@@ -628,14 +630,12 @@ jobject AutoMultiMapAccess::constFind(JNIEnv *env, const ConstExtendedContainerI
             if(m_valueExternalToInternalConverter(env, &scope, jv, avalue, jValueType::l)){
                 node_iterator i = AutoMapAccess::find(*d, akey);
                 node_iterator end1 = AutoMapAccess::end(*d);
-                while(i != end1){
+                while(i != end1 && m_keyMetaType.equals(akey, i->data(m_offset1))){
                     if(m_valueMetaType.equals(avalue, i->data(m_offset2))) {
                         const_iterator iter(i, m_offset1, m_offset2);
                         return createIterator(env, ContainerIterator(std::move(iter), this, container));
                     }
                     ++i;
-                    if(!m_keyMetaType.equals(akey, i->data(m_offset1)))
-                        break;
                 }
             }
         }
@@ -852,9 +852,8 @@ void KeyPointerRCAutoMultiMapAccess::updateRC(JNIEnv * env, const ContainerInfo&
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.first)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.first)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -957,9 +956,8 @@ void ValuePointerRCAutoMultiMapAccess::updateRC(JNIEnv * env, const ContainerInf
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.second)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.second)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -1075,9 +1073,8 @@ void PointersRCAutoMultiMapAccess::updateRC(JNIEnv * env, const ContainerInfo& c
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.first)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.first)){
                 key = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -1100,9 +1097,8 @@ void PointersRCAutoMultiMapAccess::updateRC(JNIEnv * env, const ContainerInfo& c
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content.second)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content.second)){
                 value = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -1268,12 +1264,10 @@ jobject NestedPointersRCAutoMultiMapAccess::take(JNIEnv *env, const ContainerInf
     return result;
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QMultiMapAccess<qint32,QString>;
-template class QTJAMBI_EXPORT QMultiMapAccess<QString,QUrl>;
-template class QTJAMBI_EXPORT QMultiMapAccess<QString,QVariant>;
-template class QTJAMBI_EXPORT QMultiMapAccess<QByteArray,QByteArray>;
-#endif
+template QTJAMBI_EXPORT QMultiMapAccess<qint32,QString>* QMultiMapAccess<qint32,QString>::newInstance();
+template QTJAMBI_EXPORT QMultiMapAccess<QString,QUrl>* QMultiMapAccess<QString,QUrl>::newInstance();
+template QTJAMBI_EXPORT QMultiMapAccess<QString,QVariant>* QMultiMapAccess<QString,QVariant>::newInstance();
+template QTJAMBI_EXPORT QMultiMapAccess<QByteArray,QByteArray>* QMultiMapAccess<QByteArray,QByteArray>::newInstance();
 
 AbstractMultiMapAccess* createMultiMapAccess(const QMetaType& memberMetaType1, const QMetaType& memberMetaType2){
     switch(memberMetaType1.id()){

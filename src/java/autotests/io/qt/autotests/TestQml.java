@@ -28,12 +28,24 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.ref.*;
 import java.util.*;
 import java.util.concurrent.atomic.*;
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestInfo;
+
 import io.qt.*;
 import io.qt.autotests.TestMetaObject.SubQObject;
 import io.qt.autotests.TestMetaObject.SubQObject2;
@@ -42,13 +54,12 @@ import io.qt.core.*;
 import io.qt.gui.*;
 import io.qt.qml.*;
 import io.qt.quick.*;
-import io.qt.quick.widgets.*;
 import io.qt.widgets.*;
 
 public class TestQml extends ApplicationInitializer{
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		RandomNumberGenerator.instance = null;
 		ApplicationInitializer.testDispose();
 	}
@@ -261,12 +272,11 @@ public class TestQml extends ApplicationInitializer{
 		}
 	};
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QtUtilities.initializePackage("io.qt.network");
 		QtUtilities.initializePackage("io.qt.widgets");
 		QtUtilities.initializePackage("io.qt.quick");
-		QtUtilities.initializePackage("io.qt.quick.widgets");
 		if(io.qt.QtUtilities.isAvailableQtLibrary("QuickShapes"))
 			QtUtilities.loadQtLibrary("QuickShapes");
 		if(io.qt.QtUtilities.isAvailableQtLibrary("QuickTemplates2"))
@@ -278,16 +288,16 @@ public class TestQml extends ApplicationInitializer{
 		ApplicationInitializer.testInitializeWithWidgets();
 	}
 
-	@Before
+	@BeforeEach
     public void setUp() {
 	}
 	
-	@After
+	@AfterEach
     public void tearDown() {
 		ApplicationInitializer.runGC();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_test() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -303,25 +313,25 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof TestObject);
+		Assertions.assertInstanceOf(TestObject.class, root);
 		TestObject backEnd = (TestObject)root;
 //		backEnd.event(new QEvent(QEvent.Type.User));
-		Assert.assertEquals("backend", backEnd.objectName());
+		Assertions.assertEquals("backend", backEnd.objectName());
 		backEnd.setUserName("test");
-		Assert.assertEquals("test", backEnd.userName());
-		Assert.assertEquals("test", backEnd.userName2());
-		Assert.assertEquals(2, backEnd._testChildren.size());
-		Assert.assertEquals("child1", backEnd._testChildren.get(0).objectName());
-		Assert.assertEquals("child1", backEnd.testChildren().at(0).objectName());
-		Assert.assertEquals("child2", backEnd._testChildren.get(1).objectName());
-		Assert.assertEquals("child2", backEnd.testChildren().at(1).objectName());
-		Assert.assertEquals(id, QtQml.qmlTypeId("io.qt.test", 1, 0, "TestObject"));
+		Assertions.assertEquals("test", backEnd.userName());
+		Assertions.assertEquals("test", backEnd.userName2());
+		Assertions.assertEquals(2, backEnd._testChildren.size());
+		Assertions.assertEquals("child1", backEnd._testChildren.get(0).objectName());
+		Assertions.assertEquals("child1", backEnd.testChildren().at(0).objectName());
+		Assertions.assertEquals("child2", backEnd._testChildren.get(1).objectName());
+		Assertions.assertEquals("child2", backEnd.testChildren().at(1).objectName());
+		Assertions.assertEquals(id, QtQml.qmlTypeId("io.qt.test", 1, 0, "TestObject"));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testIncubated() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -352,8 +362,8 @@ public class TestQml extends ApplicationInitializer{
 		engine.setIncubationController(control);
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QEventLoop loop = new QEventLoop();
 		QQmlIncubator incubator = new QQmlIncubator(QQmlIncubator.IncubationMode.Asynchronous) {
 			@Override
@@ -378,49 +388,49 @@ public class TestQml extends ApplicationInitializer{
 		engine.setIncubationController(null);
 		control.stop();
 		QObject root = incubator.object();
-		Assert.assertTrue(root instanceof TestObject);
+		Assertions.assertInstanceOf(TestObject.class, root);
 		TestObject backEnd = (TestObject)root;
 //		backEnd.event(new QEvent(QEvent.Type.User));
-		Assert.assertEquals("backend", backEnd.objectName());
+		Assertions.assertEquals("backend", backEnd.objectName());
 		backEnd.setUserName("test");
-		Assert.assertEquals("test", backEnd.userName());
-		Assert.assertEquals("test", backEnd.userName2());
-		Assert.assertEquals(2, backEnd._testChildren.size());
-		Assert.assertEquals("child1", backEnd._testChildren.get(0).objectName());
-		Assert.assertEquals("child1", backEnd.testChildren().at(0).objectName());
-		Assert.assertEquals("child2", backEnd._testChildren.get(1).objectName());
-		Assert.assertEquals("child2", backEnd.testChildren().at(1).objectName());
-		Assert.assertEquals(id, QtQml.qmlTypeId("io.qt.test", 1, 0, "TestObject"));
+		Assertions.assertEquals("test", backEnd.userName());
+		Assertions.assertEquals("test", backEnd.userName2());
+		Assertions.assertEquals(2, backEnd._testChildren.size());
+		Assertions.assertEquals("child1", backEnd._testChildren.get(0).objectName());
+		Assertions.assertEquals("child1", backEnd.testChildren().at(0).objectName());
+		Assertions.assertEquals("child2", backEnd._testChildren.get(1).objectName());
+		Assertions.assertEquals("child2", backEnd.testChildren().at(1).objectName());
+		Assertions.assertEquals(id, QtQml.qmlTypeId("io.qt.test", 1, 0, "TestObject"));
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testObjectOwnership() {
 		QJSEngine engine = new QJSEngine();
 		QObject testObject = new QObject();
 		QObject scriptValueObject = new QObject();
-		Assert.assertTrue(General.internalAccess.isJavaOwnership(testObject));
-        Assert.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(testObject));
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(testObject));
+        Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(testObject));
 		QJSValue jsValue = engine.newQObject(testObject);
-        Assert.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(testObject));
-		Assert.assertTrue(General.internalAccess.isCppOwnership(testObject));
-        Assert.assertTrue(jsValue.isQObject());
-        Assert.assertEquals(testObject, jsValue.toQObject());
+        Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(testObject));
+		Assertions.assertTrue(General.internalAccess.isCppOwnership(testObject));
+        Assertions.assertTrue(jsValue.isQObject());
+        Assertions.assertEquals(testObject, jsValue.toQObject());
         jsValue = engine.toScriptValue(scriptValueObject);
-        Assert.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(scriptValueObject));
-		Assert.assertTrue(General.internalAccess.isJavaOwnership(scriptValueObject));
-        Assert.assertTrue(jsValue.isQObject());
-        Assert.assertEquals(scriptValueObject, jsValue.toQObject());
+        Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(scriptValueObject));
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(scriptValueObject));
+        Assertions.assertTrue(jsValue.isQObject());
+        Assertions.assertEquals(scriptValueObject, jsValue.toQObject());
         engine.dispose();
-        Assert.assertTrue(testObject.isDisposed());
-        Assert.assertFalse(scriptValueObject.isDisposed());
+        Assertions.assertTrue(testObject.isDisposed());
+        Assertions.assertFalse(scriptValueObject.isDisposed());
         engine = new QJSEngine();
         testObject = new QObject();
         QJSEngine.setObjectOwnership(testObject, QJSEngine.ObjectOwnership.JavaOwnership);
         jsValue = engine.newQObject(testObject);
-        Assert.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(testObject));
-        Assert.assertTrue(General.internalAccess.isJavaOwnership(testObject));
+        Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(testObject));
+        Assertions.assertTrue(General.internalAccess.isJavaOwnership(testObject));
         engine.dispose();
-        Assert.assertFalse(testObject.isDisposed());
+        Assertions.assertFalse(testObject.isDisposed());
 	}
 	
 	public static class JavaObject extends QObject{
@@ -440,60 +450,60 @@ public class TestQml extends ApplicationInitializer{
     	}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testObjectConstruction() {
 		QJSEngine engine = new QJSEngine();
 		engine.globalObject().setProperty("SubQObject", engine.newQMetaObject(SubQObject.staticMetaObject));
 		engine.globalObject().setProperty("SubQObject2", engine.newQMetaObject(SubQObject2.staticMetaObject));
 		engine.globalObject().setProperty("JavaObject", engine.newQMetaObject(JavaObject.staticMetaObject));
 		QJSValue result = engine.evaluate("subObject = new SubQObject(1,false,'test')");
-		Assert.assertTrue(result.isQObject());
-		Assert.assertTrue(result.toQObject() instanceof SubQObject);
+		Assertions.assertTrue(result.isQObject());
+		Assertions.assertInstanceOf(SubQObject.class, result.toQObject());
 		SubQObject so = (SubQObject)result.toQObject();
-		Assert.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(so));
-		Assert.assertTrue(General.internalAccess.isCppOwnership(so));
+		Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(so));
+		Assertions.assertTrue(General.internalAccess.isCppOwnership(so));
 		result = engine.evaluate("new SubQObject2(2,false,'test2', 2., subObject)");
-		Assert.assertTrue(result.isQObject());
-		Assert.assertTrue(result.toQObject() instanceof SubQObject2);
+		Assertions.assertTrue(result.isQObject());
+		Assertions.assertInstanceOf(SubQObject2.class, result.toQObject());
 		SubQObject2 so1 = (SubQObject2)result.toQObject();
-		Assert.assertEquals(so, result.toQObject().parent());
+		Assertions.assertEquals(so, result.toQObject().parent());
 		result = engine.evaluate("javaObject = new JavaObject()");
-		Assert.assertTrue(result.isQObject());
-		Assert.assertTrue(result.toQObject() instanceof JavaObject);
+		Assertions.assertTrue(result.isQObject());
+		Assertions.assertInstanceOf(JavaObject.class, result.toQObject());
 		JavaObject jo = (JavaObject)result.toQObject();
-		Assert.assertEquals(null, jo.parent());
-		Assert.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(jo));
-		Assert.assertTrue(General.internalAccess.isJavaOwnership(jo));
+		Assertions.assertNull(jo.parent());
+		Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(jo));
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(jo));
 		result = engine.evaluate("javaObject.createSubQObject(2,false,'script-created')");
-		Assert.assertTrue(result.isQObject());
-		Assert.assertTrue(result.toQObject() instanceof SubQObject);
+		Assertions.assertTrue(result.isQObject());
+		Assertions.assertInstanceOf(SubQObject.class, result.toQObject());
 		SubQObject so2 = (SubQObject)result.toQObject();
-		Assert.assertEquals(null, so2.parent());
-		Assert.assertEquals("script-created", so2.s());
-		Assert.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(so2));
-		Assert.assertTrue(General.internalAccess.isCppOwnership(so2));
+		Assertions.assertNull(so2.parent());
+		Assertions.assertEquals("script-created", so2.s());
+		Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(so2));
+		Assertions.assertTrue(General.internalAccess.isCppOwnership(so2));
 		result = engine.evaluate("javaObject.returnNull()");
-		Assert.assertTrue(result.isNull());
+		Assertions.assertTrue(result.isNull());
 		result = engine.evaluate("javaObject.createSubQObject(1,false,'for java')");
-		Assert.assertTrue(result.isQObject());
-		Assert.assertTrue(result.toQObject() instanceof SubQObject);
+		Assertions.assertTrue(result.isQObject());
+		Assertions.assertInstanceOf(SubQObject.class, result.toQObject());
 		SubQObject so3 = (SubQObject)result.toQObject();
-		Assert.assertEquals(null, so3.parent());
-		Assert.assertEquals("for java", so3.s());
-		Assert.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(so3));
-		Assert.assertTrue(General.internalAccess.isCppOwnership(so3));
+		Assertions.assertNull(so3.parent());
+		Assertions.assertEquals("for java", so3.s());
+		Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership(so3));
+		Assertions.assertTrue(General.internalAccess.isCppOwnership(so3));
 		QJSEngine.setObjectOwnership(so3, QJSEngine.ObjectOwnership.JavaOwnership);
-		Assert.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(so3));
-		Assert.assertTrue(General.internalAccess.isJavaOwnership(so3));
+		Assertions.assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership(so3));
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(so3));
 		engine.dispose();
-		Assert.assertTrue(so2.isDisposed());
-		Assert.assertFalse(jo.isDisposed());
-		Assert.assertTrue(so1.isDisposed());
-		Assert.assertTrue(so.isDisposed());
-		Assert.assertFalse(so3.isDisposed());
+		Assertions.assertTrue(so2.isDisposed());
+		Assertions.assertFalse(jo.isDisposed());
+		Assertions.assertTrue(so1.isDisposed());
+		Assertions.assertTrue(so.isDisposed());
+		Assertions.assertFalse(so3.isDisposed());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInConstructor_QmlComponent() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn.class, "io.qt.test", 1, 0, "TestObject");
@@ -505,19 +515,19 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		try {
 			component.create();
-			Assert.assertTrue("Error expected to be thrown", false);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), TestException.class, e.getClass());
+			Assertions.assertEquals(TestException.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInConstructor_QQmlIncubationController_incubateWhile() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn.class, "io.qt.test", 1, 0, "TestObject");
@@ -532,21 +542,21 @@ public class TestQml extends ApplicationInitializer{
 		engine.setIncubationController(incubationController);
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		try {
 			component.create(incubator);
 			QQmlIncubationController.WhileFlag flag = new QQmlIncubationController.WhileFlag();
 			incubationController.incubateWhile(flag);
-			Assert.assertTrue("Error expected to be thrown", false);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), TestException.class, e.getClass());
+			Assertions.assertEquals(TestException.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInConstructor_QQmlIncubationController_incubateFor() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn.class, "io.qt.test", 1, 0, "TestObject");
@@ -561,20 +571,20 @@ public class TestQml extends ApplicationInitializer{
 		engine.setIncubationController(incubationController);
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		try {
 			component.create(incubator);
 			incubationController.incubateFor(10);
-			Assert.assertTrue("Error expected to be thrown", false);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), TestException.class, e.getClass());
+			Assertions.assertEquals(TestException.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInConstructor_QQmlIncubator_forceCompletion() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn.class, "io.qt.test", 1, 0, "TestObject");
@@ -589,20 +599,20 @@ public class TestQml extends ApplicationInitializer{
 		engine.setIncubationController(incubationController);
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		try {
 			component.create(incubator);
 			incubator.forceCompletion();
-			Assert.assertTrue("Error expected to be thrown", false);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), TestException.class, e.getClass());
+			Assertions.assertEquals(TestException.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInConstructor_QmlApplicationEngine() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn.class, "io.qt.test", 1, 0, "TestObject");
@@ -614,15 +624,15 @@ public class TestQml extends ApplicationInitializer{
 		QQmlApplicationEngine engine = new QQmlApplicationEngine();
 		try {
 			engine.loadData(data);
-			Assert.assertTrue("Error expected to be thrown", false);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), TestException.class, e.getClass());
+			Assertions.assertEquals(TestException.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInBinding_QmlComponent() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn3.class, "io.qt.test", 1, 0, "TestObject");
@@ -635,19 +645,19 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		try {
 			component.create();
-			Assert.assertTrue("Error expected to be thrown", false);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), TestException.class, e.getClass());
+			Assertions.assertEquals(TestException.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInInterface_QmlComponent() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn2.class, "io.qt.test", 1, 0, "TestObject");
@@ -659,57 +669,39 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		try {
 			component.create();
-			Assert.assertFalse("Error expected to be thrown", true);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Error e) {
 			assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getMessage());
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), Error.class, e.getClass());
+			Assertions.assertEquals(Error.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
-    public void testExceptionInInterface_QuickWidget() {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
-		QtQml.qmlClearTypeRegistrations();
-		QtQml.qmlRegisterType(TestObjectExn2.class, "io.qt.test", 1, 0, "TestObject");
-		QQuickWidget component = new QQuickWidget();
-		try {
-			component.setSource("qrc:/io/qt/autotests/qml/TestExn.qml");
-			Assert.assertFalse("Error expected to be thrown", true);
-		} catch (AssertionError e) {
-			throw e;
-		} catch (Error e) {
-			assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getMessage());
-		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), Error.class, e.getClass());
-		}
-	}
-	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testExceptionInInterface_QuickView() {
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestObjectExn2.class, "io.qt.test", 1, 0, "TestObject");
 		QQuickView component = new QQuickView();
 		try {
 			component.setSource("qrc:/io/qt/autotests/qml/TestExn.qml");
-			Assert.assertFalse("Error expected to be thrown", true);
+			Assertions.fail("Error expected to be thrown");
 		} catch (AssertionError e) {
 			throw e;
 		} catch (Error e) {
 			assertEquals("Cannot initialize interface io.qt.autotests.generated.TestInterface without arguments. Please use the private constructor and QtUtilities.initializeNativeObject(object, arguments...) instead.", e.getMessage());
 		} catch (Throwable e) {
-			Assert.assertEquals(e.getMessage(), Error.class, e.getClass());
+			Assertions.assertEquals(Error.class, e.getClass(), e.getMessage());
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testMultiInheritance_QuickView() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestMultiInheritanceObject.class, "io.qt.test", 1, 0, "TestObject");
@@ -723,15 +715,15 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject object = component.create();
-		Assert.assertTrue(object instanceof TestMultiInheritanceObject);
-		Assert.assertEquals(parent, object.parent());
+		Assertions.assertInstanceOf(TestMultiInheritanceObject.class, object);
+		Assertions.assertEquals(parent, object.parent());
 		parent.dispose();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testDefaultProperty() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -749,26 +741,26 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof TestObject);
+		Assertions.assertInstanceOf(TestObject.class, root);
 		TestObject backEnd = (TestObject)root;
-		Assert.assertEquals(2, backEnd._testChildren.size());
-		Assert.assertEquals("child1", backEnd._testChildren.get(0).objectName());
-		Assert.assertEquals("child1", backEnd.testChildren().at(0).objectName());
-		Assert.assertEquals("child2", backEnd._testChildren.get(1).objectName());
-		Assert.assertEquals("child2", backEnd.testChildren().at(1).objectName());
-		Assert.assertTrue(backEnd.children().at(0) instanceof TestObjectExtension);
+		Assertions.assertEquals(2, backEnd._testChildren.size());
+		Assertions.assertEquals("child1", backEnd._testChildren.get(0).objectName());
+		Assertions.assertEquals("child1", backEnd.testChildren().at(0).objectName());
+		Assertions.assertEquals("child2", backEnd._testChildren.get(1).objectName());
+		Assertions.assertEquals("child2", backEnd.testChildren().at(1).objectName());
+		Assertions.assertInstanceOf(TestObjectExtension.class, backEnd.children().at(0));
 		TestObjectExtension ext = (TestObjectExtension)backEnd.children().at(0);
-		Assert.assertEquals(new QColor(Qt.GlobalColor.blue), ext.testColor());
-		Assert.assertEquals("backend", backEnd.objectName());
+		Assertions.assertEquals(new QColor(Qt.GlobalColor.blue), ext.testColor());
+		Assertions.assertEquals("backend", backEnd.objectName());
 		backEnd.setUserName("test");
-		Assert.assertEquals("test", backEnd.userName());
-		Assert.assertEquals("test", backEnd.userName2());
+		Assertions.assertEquals("test", backEnd.userName());
+		Assertions.assertEquals("test", backEnd.userName2());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testUnmatchingListAssignment() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -782,11 +774,11 @@ public class TestQml extends ApplicationInitializer{
 				"}");
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(QQmlComponent.Status.Error, component.status());
-		Assert.assertTrue(component.errorString(), component.errorString().trim().contains("Cannot assign object ") && component.errorString().trim().contains("list property \"testChildren\""));
+		Assertions.assertEquals(QQmlComponent.Status.Error, component.status());
+		Assertions.assertTrue(component.errorString().trim().contains("Cannot assign object ") && component.errorString().trim().contains("list property \"testChildren\""), component.errorString());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testUnmatchingListAssignment2() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -800,11 +792,11 @@ public class TestQml extends ApplicationInitializer{
 				"}");
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(QQmlComponent.Status.Error, component.status());
-		Assert.assertTrue(component.errorString(), component.errorString().trim().contains("Cannot assign object ") && component.errorString().trim().contains("list property \"testItems\""));
+		Assertions.assertEquals(QQmlComponent.Status.Error, component.status());
+		Assertions.assertTrue(component.errorString().trim().contains("Cannot assign object ") && component.errorString().trim().contains("list property \"testItems\""), component.errorString());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testExposingProperties() {
 		QtQml.qmlClearTypeRegistrations();
 		class Msg extends QObject
@@ -826,7 +818,7 @@ public class TestQml extends ApplicationInitializer{
 		}
 		
 		Msg msg = new Msg();
-		Assert.assertEquals(msg.authorChanged, msg.metaObject().property("author").notifySignal(msg));
+		Assertions.assertEquals(msg.authorChanged, msg.metaObject().property("author").notifySignal(msg));
 		QQmlEngine engine = new QQmlEngine();
 		engine.rootContext().setContextProperty("msg", msg);
 		QByteArray data = new QByteArray("import QtQuick 2.0\n" + 
@@ -835,14 +827,14 @@ public class TestQml extends ApplicationInitializer{
 				"}");
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof QQuickItem);
+		Assertions.assertInstanceOf(QQuickItem.class, root);
 		QQuickItem textItem = (QQuickItem)root;
-		Assert.assertEquals("test", textItem.property("text"));
+		Assertions.assertEquals("test", textItem.property("text"));
 		msg.setAuthor("author");
-		Assert.assertEquals("author", textItem.property("text"));
+		Assertions.assertEquals("author", textItem.property("text"));
 	}
 	
 	static class MessageBody extends QObject
@@ -970,7 +962,7 @@ public class TestQml extends ApplicationInitializer{
 		public final Signal1<String> textChanged = new Signal1<>();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testPropertieswithObjectTypes() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterUncreatableType(MessageAuthor.class, "io.qt.test", 1, 0, "MessageAuthor", "");
@@ -1005,33 +997,33 @@ public class TestQml extends ApplicationInitializer{
 		QQmlComponent component = new QQmlComponent(engine);
 		engine.rootContext().setContextProperty("messageBoard", messageBoard);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof Message);
+		Assertions.assertInstanceOf(Message.class, root);
 		Message message = (Message)root;
-		Assert.assertTrue(message.body() instanceof MessageBody);
-		Assert.assertEquals("Hello, world!", message.body().text());
+		Assertions.assertInstanceOf(MessageBody.class, message.body());
+		Assertions.assertEquals("Hello, world!", message.body().text());
 		messageBoard.hasReceived = false;
 		messageBoard.receivedText = null;
 		message.body().setText("newBody");
-		Assert.assertTrue(messageBoard.hasReceived);
-		Assert.assertEquals("newBody", messageBoard.receivedText);
-		Assert.assertTrue(new QQmlProperty(message, "author").read() instanceof MessageAuthor);
-		Assert.assertEquals("Alexandra", message.author().name());
-		Assert.assertEquals("alexandra@mail.com", message.author().email());
-		Assert.assertTrue(singletonCreated.get());
+		Assertions.assertTrue(messageBoard.hasReceived);
+		Assertions.assertEquals("newBody", messageBoard.receivedText);
+		Assertions.assertInstanceOf(MessageAuthor.class, new QQmlProperty(message, "author").read());
+		Assertions.assertEquals("Alexandra", message.author().name());
+		Assertions.assertEquals("alexandra@mail.com", message.author().email());
+		Assertions.assertTrue(singletonCreated.get());
 		objectCallback.dispose();
 		valueCallback.dispose();
 		QObject singleton = engine.singletonInstance(QObject.class, singletonId);
-		Assert.assertTrue(singleton!=null);
+		Assertions.assertNotNull(singleton);
 		singleton = engine.singletonInstance(QQuickItem.class, singletonId);
-		Assert.assertTrue(singleton==null);
+		Assertions.assertNull(singleton);
 		singleton = engine.singletonInstance(Singleton.class, singletonId);
-		Assert.assertTrue(singleton!=null);
+		Assertions.assertNotNull(singleton);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testSingletonInstance() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterUncreatableType(MessageAuthor.class, "io.qt.test", 1, 0, "MessageAuthor", "");
@@ -1062,26 +1054,26 @@ public class TestQml extends ApplicationInitializer{
 		QQmlComponent component = new QQmlComponent(engine);
 		engine.rootContext().setContextProperty("messageBoard", messageBoard);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof Message);
+		Assertions.assertInstanceOf(Message.class, root);
 		Message message = (Message)root;
-		Assert.assertTrue(message.body() instanceof MessageBody);
-		Assert.assertEquals("Hello, world!", message.body().text());
+		Assertions.assertInstanceOf(MessageBody.class, message.body());
+		Assertions.assertEquals("Hello, world!", message.body().text());
 		messageBoard.hasReceived = false;
 		messageBoard.receivedText = null;
 		message.body().setText("newBody");
-		Assert.assertTrue(messageBoard.hasReceived);
-		Assert.assertEquals("newBody", messageBoard.receivedText);
-		Assert.assertTrue(new QQmlProperty(message, "author").read() instanceof MessageAuthor);
-		Assert.assertEquals("Alexandra", message.author().name());
-		Assert.assertEquals("alexandra@mail.com", message.author().email());
+		Assertions.assertTrue(messageBoard.hasReceived);
+		Assertions.assertEquals("newBody", messageBoard.receivedText);
+		Assertions.assertInstanceOf(MessageAuthor.class, new QQmlProperty(message, "author").read());
+		Assertions.assertEquals("Alexandra", message.author().name());
+		Assertions.assertEquals("alexandra@mail.com", message.author().email());
 		valueCallback.dispose();
 		engine.dispose();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testJavaSignalQMLConnection() {
 		QtQml.qmlClearTypeRegistrations();
 		class SingletonObject extends QObject{
@@ -1106,19 +1098,19 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertEquals("", root.property("receivedText"));
+		Assertions.assertEquals("", root.property("receivedText"));
 		singleton.textChanged.emit("TEST");
-		Assert.assertEquals("TEST", root.property("receivedText"));
+		Assertions.assertEquals("TEST", root.property("receivedText"));
 		singleton = null;
 		for (int i = 0; i < 30; i++) {
 			ApplicationInitializer.runGC();
 			QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-			Assert.assertTrue(weakSingleton.get()!=null);
+			Assertions.assertNotNull(weakSingleton.get());
 		}
-		Assert.assertFalse(disposed[0]);
+		Assertions.assertFalse(disposed[0]);
 		component.dispose();
 		engine.dispose();
 		QtQml.qmlClearTypeRegistrations();
@@ -1126,11 +1118,11 @@ public class TestQml extends ApplicationInitializer{
 			ApplicationInitializer.runGC();
 			QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-		Assert.assertFalse(weakSingleton.get()!=null);
-		Assert.assertTrue(disposed[0]);
+		Assertions.assertNull(weakSingleton.get());
+		Assertions.assertTrue(disposed[0]);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testClearTypeRegistrations() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -1142,11 +1134,11 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(QQmlComponent.Status.Error, component.status());
-		Assert.assertTrue(component.errorString(), component.errorString().contains("module \"io.qt.test\" is not installed"));
+		Assertions.assertEquals(QQmlComponent.Status.Error, component.status());
+		Assertions.assertTrue(component.errorString().contains("module \"io.qt.test\" is not installed"), component.errorString());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testRegisterTypeNotAvailable() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterTypeNotAvailable("io.qt.test", 1, 0, "TestObject", "not available");
@@ -1156,17 +1148,17 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(QQmlComponent.Status.Error, component.status());
-		Assert.assertEquals("No Errors", 1, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Error, component.status());
+		Assertions.assertEquals(1, component.errors().size(), "No Errors");
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
 		QtQml.qmlRegisterType(TestObject.class, "io.qt.test", 1, 0, "TestObject");
 		engine = new QQmlEngine();
 		component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof TestObject);
+		Assertions.assertInstanceOf(TestObject.class, root);
 	}
 	
 	static class AttachTest extends QObject{
@@ -1200,7 +1192,7 @@ public class TestQml extends ApplicationInitializer{
 		}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testProvidingAttachedProperties() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(TestChild.class, "io.qt.test", 1, 0, "TestChild");
@@ -1213,16 +1205,16 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof TestObject);
+		Assertions.assertInstanceOf(TestObject.class, root);
 		QObject attached = QtQml.qmlAttachedPropertiesObject(AttachTest.class, root);
-		Assert.assertTrue(attached instanceof AttachedType);
-		Assert.assertEquals(5, ((AttachedType)attached).attached);
+		Assertions.assertInstanceOf(AttachedType.class, attached);
+		Assertions.assertEquals(5, ((AttachedType)attached).attached);
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testRegisterUncreatableClass() {
 		class Uncreatable extends QObject{}
 		QtQml.qmlClearTypeRegistrations();
@@ -1233,8 +1225,8 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(QQmlComponent.Status.Error, component.status());
-		Assert.assertEquals("No Errors", 1, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Error, component.status());
+		Assertions.assertEquals(1, component.errors().size(), "No Errors");
 	}
 	
 	static class RandomNumberGenerator extends QObject implements QQmlPropertyValueSource
@@ -1295,7 +1287,7 @@ public class TestQml extends ApplicationInitializer{
 	    public int number() {return number;}
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testPropertyValueSource() {
 		QtQml.qmlClearTypeRegistrations();
 		QtQml.qmlRegisterType(RandomNumberGenerator.class, "io.qt.test", 1, 0, "RandomNumberGenerator");
@@ -1308,26 +1300,26 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertTrue(root instanceof PropertyValueSourceTest);
+		Assertions.assertInstanceOf(PropertyValueSourceTest.class, root);
 		PropertyValueSourceTest source = (PropertyValueSourceTest)root;
-		Assert.assertTrue(RandomNumberGenerator.instance!=null);
-		Assert.assertTrue(source.number>=0);
-		Assert.assertTrue(source.number<300);
-		Assert.assertEquals(RandomNumberGenerator.instance.lastNumber, source.number);
+		Assertions.assertNotNull(RandomNumberGenerator.instance);
+		Assertions.assertTrue(source.number>=0);
+		Assertions.assertTrue(source.number<300);
+		Assertions.assertEquals(RandomNumberGenerator.instance.lastNumber, source.number);
 //		Assert.assertEquals(new QColor(Qt.GlobalColor.blue), ext.testColor());
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testQmlSignal() throws Exception {
 		QtQml.qmlClearTypeRegistrations();
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.loadUrl("qrc:/io/qt/autotests/qml/RectangleMethodAndSignal.qml");
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QQuickItem item = component.create(QQuickItem.class);
 //		item.metaObject().methods().forEach(m->System.out.println(m.methodSignature() + " = " + m.cppMethodSignature()));
 		QMetaMethod method = item.metaObject().method("testRectangleSignal", QQuickItem.class);
@@ -1335,35 +1327,23 @@ public class TestQml extends ApplicationInitializer{
 		((QMetaObject.AbstractPrivateSignal1<?>)method.toSignal(item)).connect(r -> signalResult[0] = r);
 		QQuickItem prop = new QQuickItem();
 		signalResult[0] = null;
-		try {
-			method.invoke(item, prop);
-			assertTrue("IllegalArgumentException expected to be thrown", false);
-		} catch (IllegalArgumentException e) {
-			assertTrue(true);
-		}
-		assertEquals(null, signalResult[0]);
+		assertThrows(IllegalArgumentException.class, () -> method.invoke(item, prop));
+		assertTrue(true);
+		assertNull(signalResult[0]);
 		assertFalse(item.setProperty("rectangleProperty", prop));
 		QQuickItem rectangleProperty = (QQuickItem)item.property("rectangleProperty");
-		assertTrue(rectangleProperty != null);
+		assertNotNull(rectangleProperty);
 		signalResult[0] = null;
 		method.invoke(item, rectangleProperty);
 		assertEquals(rectangleProperty, signalResult[0]);
 		
 		prop.dispose();
-		try {
-			item.setProperty("rectangleProperty", prop);
-			assertTrue("QNoNativeResourcesException expected to be thrown", false);
-		} catch (QNoNativeResourcesException e) {
-			assertTrue(true);
-		}
+		assertThrows(QNoNativeResourcesException.class, () -> item.setProperty("rectangleProperty", prop));
+		assertTrue(true);
 		signalResult[0] = null;
-		try {
-			method.invoke(item, prop);
-			assertTrue("QNoNativeResourcesException expected to be thrown", false);
-		} catch (QNoNativeResourcesException e) {
-			assertTrue(true);
-		}
-		assertEquals(null, signalResult[0]);
+		assertThrows(QNoNativeResourcesException.class, () -> method.invoke(item, prop));
+		assertTrue(true);
+		assertNull(signalResult[0]);
 		
 		assertEquals(0, item.property("testProperty"));
 		QQmlProperty property = new QQmlProperty(item, "testProperty");
@@ -1380,17 +1360,17 @@ public class TestQml extends ApplicationInitializer{
 			}
 		}
 		MyObject receiver = new MyObject();
-		Assert.assertTrue("connectNotifySignal to propertySignal()", property.connectNotifySignal(receiver, "propertySignal()"));
-		Assert.assertTrue("connectNotifySignal to slot()", property.connectNotifySignal(receiver, "slot()"));
-		Assert.assertTrue(QMetaObject.findSignal(item, "testIntSignal", int.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testBoolSignal", boolean.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testRealSignal", double.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testPointSignal", QPointF.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testVarSignal", Object.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testVar2Signal", Object.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testRectangleSignal", QQuickItem.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testStringSignal", String.class)!=null);
-		Assert.assertTrue(QMetaObject.findSignal(item, "testPropertyChanged")!=null);
+		Assertions.assertTrue(property.connectNotifySignal(receiver, "propertySignal()"), "connectNotifySignal to propertySignal()");
+		Assertions.assertTrue(property.connectNotifySignal(receiver, "slot()"), "connectNotifySignal to slot()");
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testIntSignal", int.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testBoolSignal", boolean.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testRealSignal", double.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testPointSignal", QPointF.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testVarSignal", Object.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testVar2Signal", Object.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testRectangleSignal", QQuickItem.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testStringSignal", String.class));
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testPropertyChanged"));
 		AtomicReference<Integer> testIntSignalResult = new AtomicReference<>();
 		AtomicReference<Boolean> testBoolSignalResult = new AtomicReference<>();
 		AtomicReference<Double> testDoubleSignalResult = new AtomicReference<>();
@@ -1405,38 +1385,37 @@ public class TestQml extends ApplicationInitializer{
 		QMetaObject.findSignal(item, "testVarSignal", Object.class).connect(testVarSignalResult::set);
 		QMetaObject.findSignal(item, "testStringSignal", String.class).connect(testStringSignalResult::set);
 		QMetaObject.findSignal(item, "testPropertyChanged").connect(()->testPropertyChangedFired.set(true));
-		Assert.assertTrue(item.property("children") instanceof QQmlListProperty);
+		Assertions.assertInstanceOf(QQmlListProperty.class, item.property("children"));
 		property.write(50);
-		Assert.assertTrue("propertySignalFired", propertySignalFired.get());
-		Assert.assertTrue("slotInvoked", slotInvoked.get());
-		Assert.assertEquals("testIntSignal", Integer.valueOf(50), testIntSignalResult.get());
-		Assert.assertEquals("testBoolSignal", 50>0, testBoolSignalResult.get());
-		Assert.assertEquals("testDoubleSignal", Double.valueOf(50), testDoubleSignalResult.get());
-		Assert.assertEquals("testPointSignal", new QPointF(50, 50), testPointSignalResult.get());
-		Assert.assertEquals("testStringSignal", "string 50", testStringSignalResult.get());
-		Assert.assertTrue("testPropertyChangedFired", testPropertyChangedFired.get());
-		Assert.assertEquals("testVarSignal", new QRectF(0, 0, 50, 50), testVarSignalResult.get());
+		Assertions.assertTrue(propertySignalFired.get(), "propertySignalFired");
+		Assertions.assertTrue(slotInvoked.get(), "slotInvoked");
+		Assertions.assertEquals(Integer.valueOf(50), testIntSignalResult.get(), "testIntSignal");
+		Assertions.assertEquals(50>0, testBoolSignalResult.get(), "testBoolSignal");
+		Assertions.assertEquals(Double.valueOf(50), testDoubleSignalResult.get(), "testDoubleSignal");
+		Assertions.assertEquals(new QPointF(50, 50), testPointSignalResult.get(), "testPointSignal");
+		Assertions.assertEquals("string 50", testStringSignalResult.get(), "testStringSignal");
+		Assertions.assertTrue(testPropertyChangedFired.get(), "testPropertyChangedFired");
+		Assertions.assertEquals(new QRectF(0, 0, 50, 50), testVarSignalResult.get(), "testVarSignal");
 
-		Assert.assertTrue(QMetaObject.findSignal(item, "testFunctionCall", Object.class)!=null);
+		Assertions.assertNotNull(QMetaObject.findSignal(item, "testFunctionCall", Object.class));
 		AtomicReference<Object> testFunctionCallFired = new AtomicReference<>();
 		QMetaObject.findSignal(item, "testFunctionCall", Object.class).connect(testFunctionCallFired::set);
 		QMetaMethod testFunction = item.metaObject().method("testFunction", Object.class);
-		Assert.assertTrue("testFunction exists", testFunction!=null);
+		Assertions.assertNotNull(testFunction, "testFunction exists");
 		testFunction.invoke(item, 5);
-		Assert.assertEquals("testFunctionCall", 5, testFunctionCallFired.get());
+		Assertions.assertEquals(5, testFunctionCallFired.get(), "testFunctionCall");
 		testFunction.invoke(item, 5.5);
-		Assert.assertEquals("testFunctionCall", 5.5, testFunctionCallFired.get());
+		Assertions.assertEquals(5.5, testFunctionCallFired.get(), "testFunctionCall");
 		testFunction.invoke(item, new QColor(Qt.GlobalColor.darkBlue));
-		Assert.assertEquals("testFunctionCall", new QColor(Qt.GlobalColor.darkBlue), testFunctionCallFired.get());
+		Assertions.assertEquals(new QColor(Qt.GlobalColor.darkBlue), testFunctionCallFired.get(), "testFunctionCall");
 		Runnable r = ()->{};
 		testFunction.invoke(item, r);
-		Assert.assertEquals("testFunctionCall", r, testFunctionCallFired.get());
+		Assertions.assertEquals(r, testFunctionCallFired.get(), "testFunctionCall");
 		property.isDisposed();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void run_testUnknownEnums() {
-		Assume.assumeTrue("Qt6 required", QLibraryInfo.version().majorVersion()>=6);
 		QtQml.qmlClearTypeRegistrations();
 		QByteArray data = new QByteArray("import QtQuick 2.11\n" + 
 				"TextInput {\n" + 
@@ -1447,18 +1426,18 @@ public class TestQml extends ApplicationInitializer{
 		QQmlEngine engine = new QQmlEngine();
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject item = component.create();
 		QMetaObject.AbstractPrivateSignal1<io.qt.core.QMetaType.GenericEnumerator> signal = QMetaObject.findSignal(item, "mouseSelectionModeChanged", io.qt.core.QMetaType.GenericEnumerator.class);
-		Assert.assertTrue(signal!=null);
+		Assertions.assertNotNull(signal);
 		List<Object> list = new ArrayList<>();
 		signal.connect(i->{
 			list.add(i.value());
 		});
 		item.setProperty("mouseSelectionMode", 1);
 		item.setProperty("mouseSelectionMode", 0);
-		Assert.assertEquals(Arrays.asList(1, 0), list);
+		Assertions.assertEquals(Arrays.asList(1, 0), list);
 	}
 	
 	public static class MultiInterfaceObject extends QObject implements QRunnable, QGraphicsItem
@@ -1504,7 +1483,7 @@ public class TestQml extends ApplicationInitializer{
 		QApplication.exec();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testQVariantMethod() {
 		QtQml.qmlClearTypeRegistrations();
 		QByteArray data = new QByteArray("import QtQuick 2.15\n" + 
@@ -1528,8 +1507,8 @@ public class TestQml extends ApplicationInitializer{
 		assertEquals("TEST4", object.property("data"));
 		assertEquals("TEST4", result);
 		result = QMetaObject.invokeMethod(object, "test", (Object)null);
-		assertEquals(null, object.property("data"));
-		assertEquals(null, result);
+		assertNull(object.property("data"));
+		assertNull(result);
 		result = QMetaObject.invokeMethod(object, "test", 123);
 		assertEquals(123, object.property("data"));
 		assertEquals(123, result);
@@ -1550,7 +1529,7 @@ public class TestQml extends ApplicationInitializer{
 		QObject object = engine.rootObjects().first();
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testSetContextProperty() throws InterruptedException {
     	QQmlEngine engine = new QQmlEngine();
     	AtomicBoolean deleted2 = new AtomicBoolean();
@@ -1566,11 +1545,11 @@ public class TestQml extends ApplicationInitializer{
 			Thread.yield();
 			Thread.sleep(100);
 		}
-    	Assert.assertFalse("ContextProperty deleted", deleted2.get());
+    	Assertions.assertFalse(deleted2.get(), "ContextProperty deleted");
     	engine.dispose();
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testSetContextObject() throws InterruptedException {
     	QQmlEngine engine = new QQmlEngine();
     	AtomicBoolean deleted1 = new AtomicBoolean();
@@ -1586,7 +1565,7 @@ public class TestQml extends ApplicationInitializer{
 			Thread.yield();
 			Thread.sleep(100);
 		}
-    	Assert.assertFalse("ContextObject deleted", deleted1.get());
+    	Assertions.assertFalse(deleted1.get(), "ContextObject deleted");
     	engine.dispose();
     }
 }

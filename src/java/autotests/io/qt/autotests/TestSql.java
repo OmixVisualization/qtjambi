@@ -31,8 +31,9 @@ package io.qt.autotests;
 import java.io.File;
 import java.io.IOException;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QFileInfo;
@@ -50,7 +51,7 @@ public class TestSql extends ApplicationInitializer {
     @Test
     public void testDefaultConnection() {
     	String defaultConnection = QSqlDatabase.defaultConnection();
-    	Assert.assertEquals("qt_sql_default_connection", defaultConnection);
+    	Assertions.assertEquals("qt_sql_default_connection", defaultConnection);
     }
 	
     @Test
@@ -58,9 +59,9 @@ public class TestSql extends ApplicationInitializer {
 		QFactoryLoader loader = new QFactoryLoader(QSqlDriverPlugin.class, "/sqldrivers");
 		System.out.println(loader.keyMap());
 		QSqlDriver plugin = loader.loadPlugin(QSqlDriverPlugin::create, "QSQLITE");
-		Assert.assertTrue("unable to load plugin QSQLITE.", plugin!=null);
-		Assert.assertEquals("QSQLiteDriver", plugin.metaObject().className());
-		Assert.assertTrue("not java ownership", General.internalAccess.isJavaOwnership(plugin));
+		Assertions.assertNotNull(plugin, "unable to load plugin QSQLITE.");
+		Assertions.assertEquals("QSQLiteDriver", plugin.metaObject().className());
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(plugin), "not java ownership");
 		plugin.dispose();
 	}
     
@@ -69,47 +70,40 @@ public class TestSql extends ApplicationInitializer {
 		QFactoryLoader loader = new QFactoryLoader(QSqlDriverPlugin.class, "/sqldrivers");
 		System.out.println(loader.keyMap());
 		QSqlDriver plugin = loader.loadPlugin(QSqlDriverPlugin::create, "QJDBC");
-		Assert.assertTrue("unable to load plugin QJDBC.", plugin!=null);
-		Assert.assertEquals("io::qt::sql::jdbc::QJdbcSqlDriver", plugin.metaObject().className());
-		Assert.assertTrue("not java ownership", General.internalAccess.isJavaOwnership(plugin));
+		Assertions.assertNotNull(plugin, "unable to load plugin QJDBC.");
+		Assertions.assertEquals("io::qt::sql::jdbc::QJdbcSqlDriver", plugin.metaObject().className());
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership(plugin), "not java ownership");
 		plugin.dispose();
 	}
     
     @Test
     public void testJdbc() throws IOException {
+    	Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android), "sqlite-jdbc has no native library for Android");
     	QSqlDatabase db = QSqlDatabase.addDatabase("QJDBC");
     	QFileInfo file = new QFileInfo(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.TempLocation)+"/test.sqlite");
     	if(file.exists())
     		new File(file.absoluteFilePath()).delete();
     	try {
-	    	Assert.assertFalse(file.exists());
+	    	Assertions.assertFalse(file.exists());
 	    	db.setDatabaseName("jdbc:sqlite:"+file.absoluteFilePath());
 	    	boolean isOpen = db.open();
 	    	QSqlError lastError = db.lastError();
-	    	Assert.assertTrue(lastError.driverText() + " " + lastError.databaseText(), isOpen);
+	    	Assertions.assertTrue(isOpen, lastError.driverText() + " " + lastError.databaseText());
 	    	try {
-		    	Assert.assertTrue(file.exists());
+		    	Assertions.assertTrue(file.exists());
 		    	QSqlQuery query = new QSqlQuery(db);
 		    	query.prepare("CREATE TABLE qtjambitest (\n"
 		                + "	id integer PRIMARY KEY,\n"
 		                + "	test text NOT NULL\n"
 		                + ");");
 		    	boolean sucs = query.exec();
-		    	Assert.assertTrue(query.lastError().toString(), sucs);
+		    	Assertions.assertTrue(sucs, query.lastError().toString());
 	    	}finally {
 	    		db.close();
 	    	}
-    	}catch(UnsatisfiedLinkError e) {
-    		if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
-    			throw e;
-    		}
     	}finally {
 //    		System.out.println(QDir.toNativeSeparators(file.absoluteFilePath()));
     		new File(file.absoluteFilePath()).delete();
     	}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestSql.class.getName());
     }
 }

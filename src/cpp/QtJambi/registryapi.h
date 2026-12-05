@@ -79,8 +79,6 @@ struct ParameterInfo{
     JavaToQtConverterFn javaToQtConverterFunction = nullptr;
 };
 
-typedef bool (*ParameterInfoProviderFn)(const QMetaMethod &method, QList<ParameterInfo> &infos);
-
 typedef void (*DestructorFn)(void *);
 
 typedef const char *(*QMetaMethodRenamerFn)(int);
@@ -115,10 +113,23 @@ struct RegistryHelper<T,false>{
 template<typename T>
 struct QMetaTypeInterfaceFunctions
 {
+#if defined(Q_CC_GNU) && !defined(Q_CC_CLANG)
+    // Qt's constructors and destructor are converted lambdas without linkage. GCC (Linux and MinGW) rejects
+    // them as template arguments (customMetaTypeOf), so they are forwarded by named functions with linkage.
+    static void callDefaultCtr(const QtPrivate::QMetaTypeInterface* iface, void* addr){ QtPrivate::QMetaTypeForType<T>::getDefaultCtr()(iface, addr); }
+    static void callCopyCtr(const QtPrivate::QMetaTypeInterface* iface, void* addr, const void* other){ QtPrivate::QMetaTypeForType<T>::getCopyCtr()(iface, addr, other); }
+    static void callMoveCtr(const QtPrivate::QMetaTypeInterface* iface, void* addr, void* other){ QtPrivate::QMetaTypeForType<T>::getMoveCtr()(iface, addr, other); }
+    static void callDtor(const QtPrivate::QMetaTypeInterface* iface, void* addr){ QtPrivate::QMetaTypeForType<T>::getDtor()(iface, addr); }
+    static inline constexpr const QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr = QtPrivate::QMetaTypeForType<T>::getDefaultCtr() ? &callDefaultCtr : nullptr;
+    static inline constexpr const QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr = QtPrivate::QMetaTypeForType<T>::getCopyCtr() ? &callCopyCtr : nullptr;
+    static inline constexpr const QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr = QtPrivate::QMetaTypeForType<T>::getMoveCtr() ? &callMoveCtr : nullptr;
+    static inline constexpr const QtPrivate::QMetaTypeInterface::DtorFn dtor = QtPrivate::QMetaTypeForType<T>::getDtor() ? &callDtor : nullptr;
+#else
     static inline constexpr const QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr= QtPrivate::QMetaTypeForType<T>::getDefaultCtr();
     static inline constexpr const QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr= QtPrivate::QMetaTypeForType<T>::getCopyCtr();
     static inline constexpr const QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr= QtPrivate::QMetaTypeForType<T>::getMoveCtr();
     static inline constexpr const QtPrivate::QMetaTypeInterface::DtorFn dtor = QtPrivate::QMetaTypeForType<T>::getDtor();
+#endif
     static inline constexpr const QtPrivate::QMetaTypeInterface::LegacyRegisterOp  legacyRegisterOp = QtPrivate::QMetaTypeForType<T>::getLegacyRegister();
 };
 } // end of namespace QtJambiPrivate
@@ -136,35 +147,20 @@ void registerOperators(){
     QtJambiPrivate::RegistryHelper<T>::registerHashFunction();
 }
 
-QTJAMBI_EXPORT void registerCustomMetaObject(const std::type_info& typeId, const QMetaObject& superTypeMetaObject);
-QTJAMBI_EXPORT void registerMetaObject(const std::type_info& typeId, const QMetaObject& originalMetaObject, bool isValueOwner, QMetaMethodRenamerFn methodRenamer = nullptr);
-QTJAMBI_EXPORT void registerMetaObject(const std::type_info& typeId, const QMetaObject& originalMetaObject, bool isValueOwner,
-                                       std::initializer_list<SignalMetaInfo> signalMetaInfos,
-                                       ParameterInfoProviderFn parameterTypeInfoProvider,
-                                       QMetaMethodRenamerFn methodRenamer = nullptr);
-QTJAMBI_EXPORT void registerFunctionInfos(const std::type_info& typeId, std::initializer_list<FunctionInfo> virtualFunctions);
-QTJAMBI_EXPORT void registerConstructorInfos(const std::type_info& typeId, uint returnScopes, DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors);
-QTJAMBI_EXPORT void registerMetaType(const std::type_info& typeId, const QMetaType& qtMetaType);
+struct ParameterInfosPrivate;
 
-QTJAMBI_EXPORT QMetaType registerMetaType( const std::type_info& typeId,
-                                         const std::type_info& nonPointerTypeId,
-                                         const char *typeName,
-                                         QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                         QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                         QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
-                                         QtPrivate::QMetaTypeInterface::DtorFn dtor,
-                                         QtPrivate::QMetaTypeInterface::EqualsFn equals,
-                                         QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
-                                         QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
-                                         QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
-                                         QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn,
-                                         QtPrivate::QMetaTypeInterface::LegacyRegisterOp legacyRegisterOp,
-                                         uint size,
-                                         ushort align,
-                                         int builtInTypeId,
-                                         QMetaType::TypeFlags flags,
-                                         const QMetaObject *metaObject,
-                                         AfterRegistrationFunction afterRegistrationFunction);
+class ParameterInfos{
+public:
+    QTJAMBI_EXPORT ParameterInfos(std::initializer_list<ParameterInfo>) noexcept;
+    ~ParameterInfos() noexcept;
+    ParameterInfos() noexcept = default;
+private:
+    Q_DISABLE_COPY_MOVE(ParameterInfos)
+    friend ParameterInfosPrivate;
+    ParameterInfosPrivate* d = nullptr;
+};
+
+typedef ParameterInfos (*ParameterInfoProviderFn)(const QMetaMethod &method);
 
 QTJAMBI_EXPORT QMetaType registerMetaType( const std::type_info& typeId,
                                          const std::type_info& nonPointerTypeId,
@@ -186,191 +182,6 @@ QTJAMBI_EXPORT QMetaType registerMetaType( const std::type_info& typeId,
                                          const QMetaObject *metaObject,
                                          AfterRegistrationFunction afterRegistrationFunction,
                                          AbstractContainerAccess* access = nullptr);
-
-template<typename T, size_t N>
-QMetaType registerMetaTypeNoMetaObject(const char (&typeName)[N],
-                                          QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                          QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                          QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
-                                          QtPrivate::QMetaTypeInterface::DtorFn dtor,
-                                          QtPrivate::QMetaTypeInterface::EqualsFn equals,
-                                          QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
-                                          QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
-                                          QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
-                                          QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn
-                                       )
-{
-    registerOperators<T>();
-    return registerMetaType(typeid(T),
-                              typeid(std::remove_pointer_t<T>),
-                              typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              dtor,
-                              equals,
-                              lessThan,
-                              debugStream,
-                              dataStreamOutFn,
-                              dataStreamInFn,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp,
-                              sizeof(T),
-                              alignof(T),
-                              QtPrivate::BuiltinMetaType<T>::value,
-#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
-                              QMetaType::TypeFlags(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
-#else
-                              QMetaType::TypeFlags(QtPrivate::QMetaTypeForType<T>::flags()),
-#endif
-                              nullptr,
-                              [](const QtPrivate::QMetaTypeInterface *){
-                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
-                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
-                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
-                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
-                                    QtPrivate::MetaTypePairHelper<T>::registerConverter();
-                                    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
-                              });
-}
-
-template<typename T, size_t N>
-QMetaType registerMetaTypeNoMetaObject(const char (&typeName)[N],
-                                  QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                  QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                  QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
-                                  QtPrivate::QMetaTypeInterface::DtorFn dtor
-                                )
-{
-    return registerMetaTypeNoMetaObject<T,N>(
-                              typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              dtor,
-                              QtPrivate::QEqualityOperatorForType<T>::equals,
-                              QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                              QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn);
-}
-
-template<typename T, size_t N>
-QMetaType registerMetaTypeNoMetaObject(const char (&typeName)[N])
-{
-    return registerMetaTypeNoMetaObject<T,N>(typeName,
-                               QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
-                               QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
-                               QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
-                               QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
-                               QtPrivate::QEqualityOperatorForType<T>::equals,
-                               QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                               QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
-                               QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                               QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn
-                        );
-}
-
-template<typename T, size_t N>
-QMetaType registerMetaTypeNoMetaObject(const char (&typeName)[N],
-                                  QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                  QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                  QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr
-                                )
-{
-    return registerMetaTypeNoMetaObject<T,N>(
-                              typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor
-                );
-}
-
-template<typename T, size_t N>
-QMetaType registerMetaType(const char (&typeName)[N],
-                                   QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                   QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                   QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
-                                   QtPrivate::QMetaTypeInterface::DtorFn dtor,
-                                   QtPrivate::QMetaTypeInterface::EqualsFn equals,
-                                   QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
-                                   QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
-                                   QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
-                                   QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn
-                    )
-{
-    registerOperators<T>();
-    return registerMetaType(typeid(T),
-                              typeid(std::remove_pointer_t<T>),
-                              typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              dtor,
-                              equals,
-                              lessThan,
-                              debugStream,
-                              dataStreamOutFn,
-                              dataStreamInFn,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp,
-                              sizeof(T),
-                              alignof(T),
-                              QtPrivate::BuiltinMetaType<T>::value,
-#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
-                              QMetaType::TypeFlags(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
-#else
-                              QMetaType::TypeFlags(QtPrivate::QMetaTypeForType<T>::flags()),
-#endif
-                              QtPrivate::MetaObjectForType<T>::value(),
-                              [](const QtPrivate::QMetaTypeInterface *){
-                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
-                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
-                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
-                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
-                                    QtPrivate::MetaTypePairHelper<T>::registerConverter();
-                                    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
-                                }
-                            );
-}
-
-template<typename T, size_t N>
-QMetaType registerMetaType(const char (&typeName)[N],
-                                   QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                   QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                   QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
-                                   QtPrivate::QMetaTypeInterface::DtorFn dtor
-                    )
-{
-    return registerMetaType<T,N>(typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              dtor,
-                              QtPrivate::QEqualityOperatorForType<T>::equals,
-                              QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                              QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn
-                        );
-}
-
-template<typename T, size_t N>
-QMetaType registerMetaType(const char (&typeName)[N],
-                                   QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                   QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                   QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr)
-{
-    return registerMetaType<T,N>(typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
-                              QtPrivate::QEqualityOperatorForType<T>::equals,
-                              QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                              QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn);
-}
 
 namespace Private{
 
@@ -396,86 +207,6 @@ struct PolymorphicTypeInfoSupplier<T,false>{
     static constexpr TypeInfoSupplier value = nullptr;
 };
 
-template<typename T, bool = QMetaTypeId<T>::Defined>
-struct MetaTypeUtil{
-    template<size_t N>
-    static QMetaType registerMetaType(const char (&typeName)[N]){
-        return RegistryAPI::registerMetaType<T,N>(typeName,
-                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
-                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
-                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
-                                  QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
-                                  QtPrivate::QEqualityOperatorForType<T>::equals,
-                                  QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                                  QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
-                                  QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                                  QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn);
-    }
-};
-
-template<typename T>
-struct MetaTypeUtil<T,true>{
-    template<size_t N>
-    static QMetaType registerMetaType(const char (&)[N]){
-        registerOperators<T>();
-        QMetaType mt(QMetaTypeId<T>::qt_metatype_id());
-        RegistryAPI::registerMetaType(typeid(T), mt);
-        return mt;
-    }
-};
-
-}
-
-template<typename T,size_t N>
-QMetaType registerMetaType(const char (&typeName)[N])
-{
-    return Private::MetaTypeUtil<T>::registerMetaType(typeName);
-}
-
-template<typename T>
-QMetaType registerMetaType(QByteArrayView typeName,
-                                   QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
-                                   QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
-                                   QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
-                                   QtPrivate::QMetaTypeInterface::DtorFn dtor,
-                                   QtPrivate::QMetaTypeInterface::EqualsFn equals,
-                                   QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
-                                   QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
-                                   QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
-                                   QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn)
-{
-    registerOperators<T>();
-    return registerMetaType(typeid(T),
-                              typeid(std::remove_pointer_t<T>),
-                              typeName,
-                              defaultCtr,
-                              copyCtr,
-                              moveCtr,
-                              dtor,
-                              equals,
-                              lessThan,
-                              debugStream,
-                              dataStreamOutFn,
-                              dataStreamInFn,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp,
-                              sizeof(T),
-                              alignof(T),
-                              QtPrivate::BuiltinMetaType<T>::value,
-#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
-                              QMetaType::TypeFlags(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
-#else
-                              QMetaType::TypeFlags(QtPrivate::QMetaTypeForType<T>::flags()),
-#endif
-                              QtPrivate::MetaObjectForType<T>::value(),
-                              [](const QtPrivate::QMetaTypeInterface *){
-                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
-                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
-                                    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
-                                    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
-                                    QtPrivate::MetaTypePairHelper<T>::registerConverter();
-                                    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
-                              }
-                );
 }
 
 template<typename T>
@@ -527,22 +258,6 @@ QMetaType registerMetaType(QByteArrayView typeName,
 }
 
 template<typename T>
-QMetaType registerMetaType(QByteArrayView typeName)
-{
-    return registerMetaType<T>(typeName,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
-                              QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
-                              QtPrivate::QEqualityOperatorForType<T>::equals,
-                              QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                              QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                              QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn
-                            );
-}
-
-template<typename T>
 QMetaType registerMetaType(QByteArrayView typeName, AbstractContainerAccess* access)
 {
     return registerMetaType<T>(typeName,
@@ -558,21 +273,8 @@ QMetaType registerMetaType(QByteArrayView typeName, AbstractContainerAccess* acc
                                access);
 }
 
-QTJAMBI_EXPORT void registerContainerAccessFactory(const std::type_info& typeId, NewContainerAccessFunction factory);
-QTJAMBI_EXPORT void registerValueTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
-QTJAMBI_EXPORT void registerIteratorTypeInfo(const std::type_info& containerTypeId, const std::type_info& iteratorTypeId, const char *qt_name, const char *java_name);
-QTJAMBI_EXPORT void registerObjectTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
-QTJAMBI_EXPORT void registerQObjectTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
-QTJAMBI_EXPORT void registerInterfaceTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const char *interface_iid);
-QTJAMBI_EXPORT void registerInterfaceValueTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, const char *interface_iid);
-QTJAMBI_EXPORT void registerFunctionalTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name, bool isFunctionPointer, QMetaType&& metaType, QMetaType&& nativeMetaType,
-                                               size_t size, size_t alignment, size_t sizeOfShell, size_t alignmentOfShell, FunctionalResolver resolver, uint returnScopes,
-                                               RegistryAPI::DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors, PtrDeleterFunction deleter, std::initializer_list<FunctionInfo> virtualFunctions);
-QTJAMBI_EXPORT void registerEnumTypeInfo(const std::type_info& enumTypeId, const char *qt_name, const char *java_name);
-QTJAMBI_EXPORT void registerEnumTypeInfo(const std::type_info& enumTypeId, const char *qt_name, const char *java_name, const std::type_info& flagsTypeId, const char *flags_qt_name, const char *flags_qt_name_alias, const char *flags_java_name);
-QTJAMBI_EXPORT void registerUnspecificTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
-QTJAMBI_EXPORT void registerPrimitiveTypeInfo(const std::type_info& typeId, const char *qt_name, const char *java_name);
 QTJAMBI_EXPORT void registerIID(const std::type_info& typeId, const char *interface_iid);
+QTJAMBI_EXPORT const char * registerInterfaceID(JNIEnv* env, jclass cls);
 
 template<size_t N>
 void registerInterfaceID(const std::type_info& typeId, const char (&interface_iid)[N]){
@@ -586,372 +288,394 @@ const std::type_info& registerInterfaceID(const char (&interface_iid)[N]){
     return id;
 }
 
-QTJAMBI_EXPORT void registerNamespaceTypeInfo(const char *qt_name, const char *java_name, const QMetaObject* namespaceMetaObject);
-template<size_t N1, size_t N2>
-void registerNamespaceTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    registerNamespaceTypeInfo(qt_name, java_name, nullptr);
-}
-template<size_t N1, size_t N2>
-void registerNamespaceTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2], const QMetaObject& namespaceMetaObject)
-{
-    registerNamespaceTypeInfo(qt_name, java_name, &namespaceMetaObject);
-}
+// namespaces are registered by StaticTypeEntry with StaticTypeKind::NamespaceType
 
-QTJAMBI_EXPORT const char * registerInterfaceID(JNIEnv* env, jclass cls);
+struct TypeRegistryPrivate;
 
-QTJAMBI_EXPORT void registerDeleter(const std::type_info& typeId, PtrDeleterFunction deleter);
-QTJAMBI_EXPORT void registerOwnerFunction(const std::type_info& typeId, PtrOwnerFunction ownerFunction);
+/**
+ * Collects the detailed meta information of one type (functions, constructors, signals, shell size, deleter...).
+ * An instance is handed to the detail loader of a StaticTypeEntry and is bound to the entry's type.
+ * All data is stored in the instance and handed over to the registry under one single lock after the loader returned.
+ */
+class QTJAMBI_EXPORT TypeRegistry{
+public:
+    void setFunctionInfos(std::initializer_list<FunctionInfo> virtualFunctions);
+    void setConstructorInfos(DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors);
+    void setReturnScopes(uint returnScopes);
+    void setDeleter(PtrDeleterFunction deleter);
+    void setOwnerFunction(PtrOwnerFunction ownerFunction);
+    void setSizeOfShell(size_t size, size_t alignment);
+    void setCustomMetaObject(const QMetaObject& superTypeMetaObject);
+    // the following setters refer to the QMetaObject provided by the StaticTypeEntry's metaObject getter
+    void setSignalMetaInfos(std::initializer_list<SignalMetaInfo> signalMetaInfos);
+    void setParameterInfoProvider(ParameterInfoProviderFn parameterTypeInfoProvider);
+    void setMethodRenamer(QMetaMethodRenamerFn methodRenamer);
+    // further meta types (e.g. containers used in signal and slot signatures), may be called several times
+    template<typename T>
+    void addMetaType(const char* qtName);
+    void addMetaType(const std::type_info& typeId, const QMetaType& metaType, qHashFn hashFunction);
+private:
+    explicit TypeRegistry(TypeRegistryPrivate& _d) noexcept : d(_d) {}
+    Q_DISABLE_COPY_MOVE(TypeRegistry)
+    TypeRegistryPrivate& d;
+    friend TypeRegistryPrivate;
+};
 
-QTJAMBI_EXPORT void registerPolymorphyHandler(const std::type_info& typeId, const std::type_info& targetTypeId, PolymorphyHandler handler);
+typedef void (*TypeInitializer)();
+typedef void (*TypeDetailLoader)(TypeRegistry& registry);
+// same signature as QtPrivate::QMetaTypeInterface::MetaObjectFn: a getter can be used as metaObjectFn of a QMetaTypeInterface.
+// Callers outside of QMetaType pass nullptr.
+typedef QtPrivate::QMetaTypeInterface::MetaObjectFn MetaObjectGetter;
 
-QTJAMBI_EXPORT void registerSizeOfType(const std::type_info& typeId, size_t size, size_t alignment);
-
-QTJAMBI_EXPORT void registerSizeOfShell(const std::type_info& typeId, size_t size, size_t alignment);
-
-QTJAMBI_EXPORT void registerInterfaceOffset(const std::type_info& qt_base, const std::type_info& qt_interface, int offset);
-
-QTJAMBI_EXPORT void registerFunctionalResolver(const std::type_info& typeId, FunctionalResolver resolver);
-
-QTJAMBI_EXPORT void registerTypeInfoSupplier(const std::type_info& typeId, TypeInfoSupplier resolver);
-
-template<typename Super, typename Class>
-void registerDefaultPolymorphyHandler(){
-    registerPolymorphyHandler(typeid(Super), typeid(Class), [](void *ptr, qintptr& offset) -> bool {
-        Super* object = reinterpret_cast<Super*>(ptr);
-        Q_ASSERT(object);
-        offset = 0;
-        bool _result = false;
-        try{
-            _result = dynamic_cast<Class*>(object);
-        }catch(...){
-        }
-        return _result;
-    });
-}
-
-template<typename Container, typename Iterator, size_t N1, size_t N2>
-void registerIteratorTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    registerIteratorTypeInfo(typeid(Container), typeid(Iterator), qt_name, java_name);
+namespace Private{
+// a template function (unlike a lambda) keeps a StaticTypeEntry constant-initialized with MSVC
+template<typename T>
+const QMetaObject* staticMetaObjectOf(const QtPrivate::QMetaTypeInterface*){ return &T::staticMetaObject; }
 }
 
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerValueTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerValueTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerTypeInfoSupplier(id, Private::PolymorphicTypeInfoSupplier<T>::value);
-    return id;
+struct StaticTypeEntry;
+typedef QMetaType (*MetaTypeGetter)(const StaticTypeEntry& entry);
+
+enum class StaticTypeKind : quint8{
+    None = 0,       // no type registration, only initializer (namespaces, fake classes)
+    ObjectType,
+    QObjectType,
+    ValueType,
+    InterfaceType,
+    InterfaceValueType,
+    IteratorType,
+    EnumType,
+    FlagsType,
+    NamespaceType,  // no typeId, only qtName, javaName and optional metaObject
+    FunctionPointerType,
+    StdFunctionType,
+    Supplement,     // supplementary information (container access factory, meta type, hash function) for typeId, without own type info
+    UnspecificType, // type info without a specific kind
+    PrimitiveType   // primitive type known by another Qt name, e.g. a typedef
+};
+
+/**
+ * Returns the QMetaType registered for typeName or creates and registers a new one in Qt.
+ * Unlike registerMetaType, this function does not access the QtJambi registry and takes no lock.
+ */
+QTJAMBI_EXPORT QMetaType createMetaType(const char *typeName,
+                                        QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+                                        QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+                                        QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+                                        QtPrivate::QMetaTypeInterface::DtorFn dtor,
+                                        QtPrivate::QMetaTypeInterface::EqualsFn equals,
+                                        QtPrivate::QMetaTypeInterface::LessThanFn lessThan,
+                                        QtPrivate::QMetaTypeInterface::DebugStreamFn debugStream,
+                                        QtPrivate::QMetaTypeInterface::DataStreamOutFn dataStreamOutFn,
+                                        QtPrivate::QMetaTypeInterface::DataStreamInFn dataStreamInFn,
+                                        QtPrivate::QMetaTypeInterface::LegacyRegisterOp legacyRegisterOp,
+                                        uint size,
+                                        ushort align,
+                                        int builtInTypeId,
+                                        QMetaType::TypeFlags flags,
+                                        QtPrivate::QMetaTypeInterface::MetaObjectFn metaObjectFn,
+                                        AfterRegistrationFunction afterRegistrationFunction);
+
+// named null values for the members of StaticTypeEntry, used by the generated entries
+inline constexpr std::nullptr_t no_typeId = nullptr;
+inline constexpr std::nullptr_t no_qtName = nullptr;
+inline constexpr std::nullptr_t no_javaName = nullptr;
+inline constexpr std::nullptr_t no_metaObject = nullptr;
+inline constexpr std::nullptr_t no_typeInfoSupplier = nullptr;
+inline constexpr std::nullptr_t no_interfaceIID = nullptr;
+inline constexpr std::nullptr_t no_relatedTypeId = nullptr;
+inline constexpr std::nullptr_t no_initializer = nullptr;
+inline constexpr std::nullptr_t no_detailLoader = nullptr;
+inline constexpr std::nullptr_t no_qtNameAlias = nullptr;
+inline constexpr std::nullptr_t no_metaType = nullptr;
+inline constexpr std::nullptr_t no_hashFunction = nullptr;
+inline constexpr std::nullptr_t no_nestedEntries = nullptr;
+inline constexpr std::nullptr_t no_polymorphyHandlers = nullptr;
+inline constexpr std::nullptr_t no_interfaceOffsets = nullptr;
+inline constexpr std::nullptr_t no_containerAccessFactory = nullptr;
+inline constexpr std::nullptr_t no_nativeInterfaceName = nullptr;
+inline constexpr std::nullptr_t no_functionalResolver = nullptr;
+
+// a polymorphy handler decides whether an object of the base type is an object of the target type (and its offset).
+// One of both types is the StaticTypeEntry's typeId, the other one is otherTypeId.
+struct StaticPolymorphyHandler{
+    enum Kind : quint8{
+        BaseConverter,   // otherTypeId is the base type, the entry's type is the target type
+        TargetConverter  // the entry's type is the base type, otherTypeId is the target type
+    };
+    const std::type_info* otherTypeId;
+    PolymorphyHandler     handler;
+    Kind                  kind;
+};
+
+// the offset is computed at runtime (reinterpret_cast is no constant expression), 0 if none
+typedef int (*InterfaceOffsetGetter)();
+struct StaticInterfaceOffset{
+    const std::type_info* interfaceTypeId;
+    InterfaceOffsetGetter offset;
+};
+
+/**
+ * Constant meta information of a type.
+ * A StaticTypeEntry is initialized at compile time. registerModuleTypes makes the type known immediately.
+ * The details are loaded by loadDetails when they are needed for the first time.
+ */
+struct StaticTypeEntry{
+    enum Flag : quint32{
+        NoFlags = 0x00,
+        IsValueOwner = 0x01,
+        IsNativeInterface = 0x02 // with typeId: see nativeInterfaceName; without (condition not met): registered for javaName without interface info
+    };
+    const std::type_info*  typeId;           // nullptr if kind is None or NamespaceType
+    const char*            qtName;
+    const char*            javaName;
+    StaticTypeKind         kind;
+    quint32                flags;
+    size_t                 size;             // sizeof(T), 0 if not to be registered
+    size_t                 alignment;        // alignof(T)
+    MetaObjectGetter       metaObject;       // nullptr if the type has no registered QMetaObject
+    TypeInfoSupplier       typeInfoSupplier;
+    const char*            interfaceIID;     // only for interface types
+    const std::type_info*  relatedTypeId;    // iterator: container type, enum: flags type, flags: enum type
+    TypeInitializer        initialize;       // registrations to be done immediately, nullptr if none
+    TypeDetailLoader       loadDetails;      // registrations to be done on demand, nullptr if none
+    // the following members are optional (aggregate initialization keeps the defaults):
+    const char*            qtNameAlias = no_qtNameAlias;     // flags: alternative Qt name, e.g. QFlags<Enum>
+    MetaTypeGetter         metaType = no_metaType;           // enum, flags: provides the QMetaType
+    qHashFn                hashFunction = no_hashFunction;   // enum, flags
+    const StaticTypeEntry* const* nestedEntries = no_nestedEntries; // entries registered together with this one, e.g. its enums
+    size_t                 nestedCount = 0;                  // nestedEntries may contain nullptr
+    const StaticPolymorphyHandler* polymorphyHandlers = no_polymorphyHandlers;
+    size_t                 polymorphyHandlerCount = 0;
+    const StaticInterfaceOffset* interfaceOffsets = no_interfaceOffsets; // offsets of the interfaces in typeId
+    size_t                 interfaceOffsetCount = 0;
+    NewContainerAccessFunction containerAccessFactory = no_containerAccessFactory; // classes inheriting a container
+    const char*            nativeInterfaceName = no_nativeInterfaceName; // native interfaces: QNativeInterface::Private::TypeInfo<T>::name(), registered for javaName
+    int                    nativeInterfaceRevision = 0;
+    // functionals: the resolver (needed without loading the details)
+    FunctionalResolver     functionalResolver = no_functionalResolver;
+};
+
+namespace Private{
+template<typename T>
+QMetaType metaTypeOf(const StaticTypeEntry&){ return QMetaType::fromType<T>(); }
+
+template<typename T>
+size_t hashOf(const void* ptr, size_t seed){ return !ptr ? 0 : qHash(*reinterpret_cast<const T*>(ptr), seed); }
+
+template<typename T>
+constexpr qHashFn hashFunctionOf(){
+    if constexpr(QtJambiPrivate::supports_qHash_v<const T&>)
+        return &hashOf<T>;
+    else
+        return nullptr;
 }
 
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerObjectTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerObjectTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerTypeInfoSupplier(id, Private::PolymorphicTypeInfoSupplier<T>::value);
-    return id;
-}
+// The following MetaTypeGetters only create the QMetaType (Qt registers it by its id).
+// They never access the QtJambi registry: registerModuleTypes enters the meta type under its single lock.
 
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerQObjectTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerQObjectTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerTypeInfoSupplier(id, Private::PolymorphicTypeInfoSupplier<T>::value);
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerInterfaceTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerInterfaceTypeInfo(id, qt_name, java_name, QtJambiPrivate::interfaceIID<T>());
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerTypeInfoSupplier(id, Private::PolymorphicTypeInfoSupplier<T>::value);
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerInterfaceValueTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerInterfaceValueTypeInfo(id, qt_name, java_name, QtJambiPrivate::interfaceIID<T>());
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerTypeInfoSupplier(id, Private::PolymorphicTypeInfoSupplier<T>::value);
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerFunctionalTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    QMetaType metaType = QMetaType::fromType<T>();
-    if(metaType.name()!=QByteArrayView(qt_name)){
-        const QtPrivate::QMetaTypeInterface *iface = metaType.iface();
-        QtPrivate::QMetaTypeInterface* metaTypeInterface = new QtPrivate::QMetaTypeInterface{
-            iface->revision,
-            iface->alignment,
-            iface->size,
-            iface->flags,
-            0,
-            iface->metaObjectFn,
-            qt_name,
-            iface->defaultCtr,
-            iface->copyCtr,
-            iface->moveCtr,
-            iface->dtor,
-            iface->equals,
-            iface->lessThan,
-            iface->debugStream,
-            iface->dataStreamOut,
-            iface->dataStreamIn,
-            iface->legacyRegisterOp
-        };
-        registerFunctionalTypeInfo(id, qt_name, java_name, std::is_function_v<std::remove_pointer_t<T>>, QMetaType(metaTypeInterface), std::move(metaType),
-                                   sizeof(T), alignof(T), 0, 0, nullptr,
-                                   0, nullptr, {}, nullptr, {});
-    }else{
-        registerFunctionalTypeInfo(id, qt_name, java_name, std::is_function_v<std::remove_pointer_t<T>>, std::move(metaType), QMetaType(),
-                                   sizeof(T), alignof(T), 0, 0, nullptr,
-                                   0, nullptr, {}, nullptr, {});
-    }
-    return id;
-}
-
-template<typename T, typename Tshell, size_t N1, size_t N2>
-const std::type_info& registerFunctionalTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2], bool needsReturnScope,
-                                                 PtrDeleterFunction deleter,
-                                                 DestructorFn destructor, std::initializer_list<ConstructorInfo> constructors,
-                                                 std::initializer_list<FunctionInfo> virtualFunctions)
-{
-    const std::type_info& id = typeid(T);
-    QMetaType metaType = QMetaType::fromType<T>();
-    if(metaType.name()!=QByteArrayView(qt_name)){
-        const QtPrivate::QMetaTypeInterface *iface = metaType.iface();
-        QtPrivate::QMetaTypeInterface* metaTypeInterface = new QtPrivate::QMetaTypeInterface{
-            iface->revision,
-            iface->alignment,
-            iface->size,
-            iface->flags,
-            0,
-            iface->metaObjectFn,
-            qt_name,
-            iface->defaultCtr,
-            iface->copyCtr,
-            iface->moveCtr,
-            iface->dtor,
-            iface->equals,
-            iface->lessThan,
-            iface->debugStream,
-            iface->dataStreamOut,
-            iface->dataStreamIn,
-            iface->legacyRegisterOp
-        };
-        registerFunctionalTypeInfo(id, qt_name, java_name, std::is_function_v<std::remove_pointer_t<T>>, QMetaType(metaTypeInterface), std::move(metaType),
-                                   sizeof(T), alignof(T), sizeof(Tshell), alignof(Tshell), &Tshell::resolveFunctional,
-                                   needsReturnScope ? 1 : 0, destructor, constructors, deleter, virtualFunctions);
-    }else{
-        registerFunctionalTypeInfo(id, qt_name, java_name, std::is_function_v<std::remove_pointer_t<T>>, std::move(metaType), QMetaType(),
-                                   sizeof(T), alignof(T), sizeof(Tshell), alignof(Tshell), &Tshell::resolveFunctional,
-                                   needsReturnScope ? 1 : 0, destructor, constructors, deleter, virtualFunctions);
-    }
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerEnumTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerEnumTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    {
-        QMetaType metaType = QMetaType::fromType<T>();
-        if(QByteArrayView(metaType.name())!=qt_name){
-            QMetaType::registerNormalizedTypedef(qt_name, metaType);
-        }
-        registerMetaType(id, metaType);
-    }
-    registerOperators<T>();
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2, size_t N3, size_t N4, size_t N5>
-const std::type_info& registerEnumTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2], const char (&flags_qt_name)[N3], const char (&flags_qt_name_alias)[N4], const char (&flags_java_name)[N5])
-{
-    const std::type_info& id = typeid(T);
-    const std::type_info& fid = typeid(QFlags<T>);
-    registerEnumTypeInfo(id, qt_name, java_name, fid, flags_qt_name, flags_qt_name_alias, flags_java_name);
-    registerSizeOfType(fid, sizeof(QFlags<T>), alignof(QFlags<T>));
-    {
-        QMetaType metaType = QMetaType::fromType<QFlags<T>>();
-        if(QByteArrayView(metaType.name())!=flags_qt_name){
-            QMetaType::registerNormalizedTypedef(flags_qt_name, metaType);
-        }
-        registerMetaType(fid, metaType);
-    }
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    {
-        QMetaType metaType = QMetaType::fromType<T>();
-        if(QByteArrayView(metaType.name())!=qt_name){
-            QMetaType::registerNormalizedTypedef(qt_name, metaType);
-        }
-        registerMetaType(id, metaType);
-    }
-    registerOperators<T>();
-    registerOperators<QFlags<T>>();
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerEnumTypeInfoNoMetaObject(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerEnumTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    {
-        QMetaType metaType = registerMetaType(id,
-                                 id,
-                                 qt_name,
-                                 /*.defaultCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
-                                 /*.copyCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
-                                 /*.moveCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
-                                 /*.dtor=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
-                                 /*.equals=*/ QtPrivate::QEqualityOperatorForType<T>::equals,
-                                 /*.lessThan=*/ QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                                 /*.debugStream=*/ nullptr,
-                                 /*.dataStreamOutFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                                 /*.dataStreamInFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
-                                 /*.legacyRegisterOp=*/ nullptr,
-                                 /*.size=*/ sizeof(T),
-                                 /*.alignment=*/ alignof(T),
-                                 /*.typeId=*/ QtPrivate::BuiltinMetaType<T>::value,
-                                 /*.flags=*/ QMetaType::RelocatableType | QMetaType::IsEnumeration,
-                                 nullptr,
-                                 [](const QtPrivate::QMetaTypeInterface *){
-                                        QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
-                                        QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
-                                        QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
-                                        QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
-                                        QtPrivate::MetaTypePairHelper<T>::registerConverter();
-                                        QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
-                                    }
-                            );
-        registerMetaType(id, metaType);
-    }
-    registerOperators<T>();
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2, size_t N3, size_t N4, size_t N5>
-const std::type_info& registerEnumTypeInfoNoMetaObject(const char (&qt_name)[N1], const char (&java_name)[N2], const char (&flags_qt_name)[N3], const char (&flags_qt_name_alias)[N4], const char (&flags_java_name)[N5])
-{
-    const std::type_info& id = typeid(T);
-    const std::type_info& fid = typeid(QFlags<T>);
-    registerEnumTypeInfo(id, qt_name, java_name, fid, flags_qt_name, flags_qt_name_alias, flags_java_name);
-    registerSizeOfType(fid, sizeof(QFlags<T>), alignof(QFlags<T>));
-    {
-        QMetaType metaType = registerMetaType(id,
-                                      id,
-                                      flags_qt_name,
-                                      /*.defaultCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<QFlags<T>>::defaultCtr,
-                                      /*.copyCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<QFlags<T>>::copyCtr,
-                                      /*.moveCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<QFlags<T>>::moveCtr,
-                                      /*.dtor=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<QFlags<T>>::dtor,
-                                      /*.equals=*/ QtPrivate::QEqualityOperatorForType<QFlags<T>>::equals,
-                                      /*.lessThan=*/ QtPrivate::QLessThanOperatorForType<QFlags<T>>::lessThan,
-                                      /*.debugStream=*/ nullptr,
-                                      /*.dataStreamOutFn=*/ QtPrivate::QDataStreamOperatorForType<QFlags<T>>::dataStreamOut,
-                                      /*.dataStreamInFn=*/ QtPrivate::QDataStreamOperatorForType<QFlags<T>>::dataStreamIn,
-                                      /*.legacyRegisterOp=*/ nullptr,
-                                      /*.size=*/ sizeof(QFlags<T>),
-                                      /*.alignment=*/ alignof(QFlags<T>),
-                                      /*.typeId=*/ QtPrivate::BuiltinMetaType<QFlags<T>>::value,
-                                      /*.flags=*/ QMetaType::RelocatableType | QMetaType::IsEnumeration,
-                                      nullptr,
-                                      [](const QtPrivate::QMetaTypeInterface *){
-                                            QtPrivate::SequentialContainerTransformationHelper<QFlags<T>>::registerConverter();
-                                            QtPrivate::AssociativeContainerTransformationHelper<QFlags<T>>::registerConverter();
-                                            QtPrivate::SequentialContainerTransformationHelper<QFlags<T>>::registerMutableView();
-                                            QtPrivate::AssociativeContainerTransformationHelper<QFlags<T>>::registerMutableView();
-                                            QtPrivate::MetaTypePairHelper<QFlags<T>>::registerConverter();
-                                            QtPrivate::MetaTypeSmartPointerHelper<QFlags<T>>::registerConverter();
-                                        }
-                                    );
-        registerMetaType(fid, metaType);
-        QMetaType::registerNormalizedTypedef(flags_qt_name_alias, metaType);
-    }
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    {
-        QMetaType metaType = registerMetaType(id,
-                                     id,
-                                     qt_name,
-                                     /*.defaultCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
-                                     /*.copyCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
-                                     /*.moveCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
-                                     /*.dtor=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
-                                     /*.equals=*/ QtPrivate::QEqualityOperatorForType<T>::equals,
-                                     /*.lessThan=*/ QtPrivate::QLessThanOperatorForType<T>::lessThan,
-                                     /*.debugStream=*/ nullptr,
-                                     /*.dataStreamOutFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
-                                     /*.dataStreamInFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
-                                     /*.legacyRegisterOp=*/ nullptr,
-                                     /*.size=*/ sizeof(T),
-                                     /*.alignment=*/ alignof(T),
-                                     /*.typeId=*/ QtPrivate::BuiltinMetaType<T>::value,
-                                     /*.flags=*/ QMetaType::RelocatableType | QMetaType::IsEnumeration,
-                                     nullptr,
-                                     [](const QtPrivate::QMetaTypeInterface *){
-                                            QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
-                                            QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
-                                            QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
-                                            QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
-                                            QtPrivate::MetaTypePairHelper<T>::registerConverter();
-                                            QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
-                                        }
-                                     );
-        registerMetaType(id, metaType);
-    }
-    registerOperators<T>();
-    registerOperators<QFlags<T>>();
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerPrimitiveTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerPrimitiveTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerOperators<T>();
-    return id;
-}
-
-template<typename T, size_t N1, size_t N2>
-const std::type_info& registerUnspecificTypeInfo(const char (&qt_name)[N1], const char (&java_name)[N2])
-{
-    const std::type_info& id = typeid(T);
-    registerUnspecificTypeInfo(id, qt_name, java_name);
-    registerSizeOfType(id, sizeof(T), alignof(T));
-    registerTypeInfoSupplier(id, Private::PolymorphicTypeInfoSupplier<T>::value);
-    return id;
-}
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
-QTJAMBI_EXPORT void registerNativeInterface(const char* className, QPair<const char*, int>&& nameAndRevision);
-template<typename T, size_t N1>
-void registerNativeInterface(const char (&className)[N1]){
-    registerNativeInterface(className, {QNativeInterface::Private::TypeInfo<T>::name(), QNativeInterface::Private::TypeInfo<T>::revision()});
-}
-template<size_t N1>
-void registerNativeInterface(const char (&className)[N1]){
-    registerNativeInterface(className, {});
-}
+// QMetaType of an enum or flags type without meta object: only the interface (one per type, named after the entry's qtName).
+// registerModuleTypes registers it in Qt (or uses an already registered meta type of that name) and registers the alias.
+template<typename T>
+QMetaType metaTypeWithoutMetaObjectOf(const StaticTypeEntry& entry){
+    static QtPrivate::QMetaTypeInterface metaTypeInterface{
+#if QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
+        /*.revision=*/ 0,
+#else
+        /*.revision=*/ QtPrivate::QMetaTypeInterface::CurrentRevision,
 #endif
+        /*.alignment=*/ alignof(T),
+        /*.size=*/ sizeof(T),
+        /*.flags=*/ uint(QMetaType::RelocatableType | QMetaType::IsEnumeration),
+        /*.typeId=*/ QtPrivate::BuiltinMetaType<T>::value,
+        /*.metaObject=*/ nullptr,
+        /*.name=*/ entry.qtName,
+        /*.defaultCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
+        /*.copyCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
+        /*.moveCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
+        /*.dtor=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
+        /*.equals=*/ QtPrivate::QEqualityOperatorForType<T>::equals,
+        /*.lessThan=*/ QtPrivate::QLessThanOperatorForType<T>::lessThan,
+        /*.debugStream=*/ nullptr,
+        /*.dataStreamOutFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
+        /*.dataStreamInFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
+        /*.legacyRegisterOp=*/ nullptr
+    };
+    QMetaType metaType(&metaTypeInterface);
+    metaType.id(); // registers the meta type in Qt
+    QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
+    QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
+    QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
+    QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
+    QtPrivate::MetaTypePairHelper<T>::registerConverter();
+    QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
+    return metaType;
+}
+
+// QMetaType of a class with the given (possibly generated custom) constructors and destructor.
+// The hash function is not registered here but by StaticTypeEntry::hashFunction.
+template<typename T,
+         QtPrivate::QMetaTypeInterface::DefaultCtrFn defaultCtr,
+         QtPrivate::QMetaTypeInterface::CopyCtrFn copyCtr,
+         QtPrivate::QMetaTypeInterface::MoveCtrFn moveCtr,
+         QtPrivate::QMetaTypeInterface::DtorFn dtor = QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor>
+QMetaType customMetaTypeOf(const StaticTypeEntry& entry){
+    QMetaType metaType = QMetaType::fromName(entry.qtName);
+    if(!metaType.isValid()){
+        // one interface per type, created at the first call (registerModuleTypes calls each getter once)
+        static QtPrivate::QMetaTypeInterface metaTypeInterface{
+#if QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
+            /*.revision=*/ 0,
+#else
+            /*.revision=*/ QtPrivate::QMetaTypeInterface::CurrentRevision,
+#endif
+            /*.alignment=*/ alignof(T),
+            /*.size=*/ sizeof(T),
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+            /*.flags=*/ uint(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
+#else
+            /*.flags=*/ uint(QtPrivate::QMetaTypeForType<T>::flags()),
+#endif
+            /*.typeId=*/ QtPrivate::BuiltinMetaType<T>::value,
+            /*.metaObject=*/ entry.metaObject, // the entry's getter has the signature of MetaObjectFn
+            /*.name=*/ entry.qtName,
+            /*.defaultCtr=*/ defaultCtr,
+            /*.copyCtr=*/ copyCtr,
+            /*.moveCtr=*/ moveCtr,
+            /*.dtor=*/ dtor,
+            /*.equals=*/ QtPrivate::QEqualityOperatorForType<T>::equals,
+            /*.lessThan=*/ QtPrivate::QLessThanOperatorForType<T>::lessThan,
+            /*.debugStream=*/ QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
+            /*.dataStreamOutFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
+            /*.dataStreamInFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
+            /*.legacyRegisterOp=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp
+        };
+        metaType = QMetaType(&metaTypeInterface);
+        metaType.id(); // registers the meta type in Qt
+        QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
+        QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
+        QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
+        QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
+        QtPrivate::MetaTypePairHelper<T>::registerConverter();
+        QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
+    }
+    return metaType;
+}
+
+// like registeredMetaTypeOf, but for a meta type name differing from the entry's qtName (for hand written MetaTypeGetters).
+// qtName has to be persistent (string literal), it is used as name of the interface.
+template<typename T>
+QMetaType namedMetaTypeOf(const char* qtName){
+    if constexpr(QMetaTypeId<T>::Defined){
+        Q_UNUSED(qtName)
+        return QMetaType(QMetaTypeId<T>::qt_metatype_id());
+    }else{
+        QMetaType metaType = QMetaType::fromName(qtName);
+        if(!metaType.isValid()){
+            // one interface per type, created at the first call (registerModuleTypes calls each getter once)
+            static QtPrivate::QMetaTypeInterface metaTypeInterface{
+#if QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
+                /*.revision=*/ 0,
+#else
+                /*.revision=*/ QtPrivate::QMetaTypeInterface::CurrentRevision,
+#endif
+                /*.alignment=*/ alignof(T),
+                /*.size=*/ sizeof(T),
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+                /*.flags=*/ uint(QtPrivate::QMetaTypeTypeFlags<T>::Flags),
+#else
+                /*.flags=*/ uint(QtPrivate::QMetaTypeForType<T>::flags()),
+#endif
+                /*.typeId=*/ QtPrivate::BuiltinMetaType<T>::value,
+                /*.metaObject=*/ QtPrivate::MetaObjectForType<T>::metaObjectFunction,
+                /*.name=*/ qtName,
+                /*.defaultCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
+                /*.copyCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
+                /*.moveCtr=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr,
+                /*.dtor=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::dtor,
+                /*.equals=*/ QtPrivate::QEqualityOperatorForType<T>::equals,
+                /*.lessThan=*/ QtPrivate::QLessThanOperatorForType<T>::lessThan,
+                /*.debugStream=*/ QtPrivate::QDebugStreamOperatorForType<T>::debugStream,
+                /*.dataStreamOutFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamOut,
+                /*.dataStreamInFn=*/ QtPrivate::QDataStreamOperatorForType<T>::dataStreamIn,
+                /*.legacyRegisterOp=*/ QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::legacyRegisterOp
+            };
+            metaType = QMetaType(&metaTypeInterface);
+            metaType.id(); // registers the meta type in Qt
+            QtPrivate::SequentialContainerTransformationHelper<T>::registerConverter();
+            QtPrivate::AssociativeContainerTransformationHelper<T>::registerConverter();
+            QtPrivate::SequentialContainerTransformationHelper<T>::registerMutableView();
+            QtPrivate::AssociativeContainerTransformationHelper<T>::registerMutableView();
+            QtPrivate::MetaTypePairHelper<T>::registerConverter();
+            QtPrivate::MetaTypeSmartPointerHelper<T>::registerConverter();
+        }
+        return metaType;
+    }
+}
+
+// QMetaType of a class: the one declared by Q_DECLARE_METATYPE or otherwise one with the class' own constructors
+template<typename T>
+QMetaType registeredMetaTypeOf(const StaticTypeEntry& entry){
+    if constexpr(QMetaTypeId<T>::Defined){
+        Q_UNUSED(entry)
+        return QMetaType(QMetaTypeId<T>::qt_metatype_id());
+    }else{
+        return customMetaTypeOf<T,
+                                QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::defaultCtr,
+                                QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::copyCtr,
+                                QtJambiPrivate::QMetaTypeInterfaceFunctions<T>::moveCtr>(entry);
+    }
+}
+
+// NewContainerAccessFunction of a container access class: Access::newInstance returns Access*,
+// a cast of &Access::newInstance would not be a constant expression
+template<typename Access>
+AbstractContainerAccess* newContainerAccess(){
+    return Access::newInstance();
+}
+
+// kind of a functional type: function pointer or std::function
+template<typename T>
+constexpr StaticTypeKind functionalKindOf(){
+    return std::is_function_v<std::remove_pointer_t<T>> ? StaticTypeKind::FunctionPointerType : StaticTypeKind::StdFunctionType;
+}
+
+
+// polymorphy handler testing an object of Super for being a Class by dynamic_cast
+template<typename Super, typename Class>
+bool defaultPolymorphyHandler(void *ptr, qintptr& offset){
+    Super* object = reinterpret_cast<Super*>(ptr);
+    Q_ASSERT(object);
+    offset = 0;
+    bool _result = false;
+    try{
+        _result = dynamic_cast<Class*>(object);
+    }catch(...){
+    }
+    return _result;
+}
+
+// offset of the interface I in an object of T
+template<typename T, typename I>
+int interfaceOffsetOf(){
+    return int(reinterpret_cast<quintptr>(static_cast<I*>(reinterpret_cast<T*>(0x10000000)))) - 0x10000000;
+}
+}
+
+// QMetaType of a further type of the type's details: the one declared by Q_DECLARE_METATYPE
+// or otherwise one with the type's own constructors (static interface per type, created without accessing the registry).
+// qtName has to be persistent (string literal), it is used as name of the interface.
+template<typename T>
+void TypeRegistry::addMetaType(const char* qtName){
+    QMetaType metaType = Private::namedMetaTypeOf<T>(qtName);
+    metaType.id(); // registers the meta type in Qt
+    addMetaType(typeid(T), metaType, Private::hashFunctionOf<T>());
+}
+
+/**
+ * Registers all types of a module with one single lock and subsequently calls the entries' initializers.
+ */
+QTJAMBI_EXPORT void registerModuleTypes(const char* moduleName, const StaticTypeEntry* const* entries, size_t count);
 
 } // end of namespace RegistryAPI
 

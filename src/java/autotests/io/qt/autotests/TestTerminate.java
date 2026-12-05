@@ -31,9 +31,10 @@ package io.qt.autotests;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.Nullable;
 import io.qt.autotests.generated.General;
@@ -49,8 +50,8 @@ import io.qt.widgets.QMainWindow;
 
 public class TestTerminate extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
     	QLogging.qInstallMessageHandler((t, c, m)->System.out.println(m));
     }
@@ -90,7 +91,7 @@ public class TestTerminate extends ApplicationInitializer {
     @Test
     public void test() {
     	int terminationMode = Integer.getInteger("termination.mode", 0);
-    	Assume.assumeTrue(terminationMode!=0);
+    	Assumptions.assumeTrue(terminationMode!=0);
     	QMainWindow mainWindow = new QMainWindow();
     	List<QObject> objects = new ArrayList<>();
     	List<QThread> threads = new ArrayList<>();
@@ -134,9 +135,5 @@ public class TestTerminate extends ApplicationInitializer {
     			thread.quit();
 			}
     	}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestTerminate.class.getName());
     }
 }

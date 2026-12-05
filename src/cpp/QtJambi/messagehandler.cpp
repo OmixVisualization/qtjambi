@@ -40,18 +40,29 @@ void qtjambi_messagehandler_proxy(QtMsgType type, const QMessageLogContext & con
             if(!storage->supportedMessageTypes().contains(type))
                 return;
         }
-        if(JniEnvironmentExceptionInhibitor env{500}){
-            try{
-                jobject msgType = qtjambi_cast<jobject>(env, type);
-                jobject _context = qtjambi_cast<jobject>(env, &context);
-                QTJAMBI_INVALIDATE_AFTER_USE(env, _context);
-                jobject msg = qtjambi_cast<jstring>(env, message);
-                Java::QtCore::QLogging::acceptInstalled(env, msgType, _context, msg);
-            }catch(const JavaException& exn){
-                env.handleException(exn, nullptr);
+        if(JniEnvironment env{500}){
+            // Same exception handling as the generated QtMessageHandler shell: a pending exception
+            // and an exception thrown by the handler are raised in Java when control returns there
+            // (e.g. qInstallExceptionMessageHandler expects the exception at the logging call).
+            JavaException throwable;
+            if(env->ExceptionCheck()){
+                jthrowable t = env->ExceptionOccurred();
+                env->ExceptionClear();
+                throwable = JavaException(env, t);
             }
+            QTJAMBI_TRY{
+                jobject msg = qtjambi_cast<jstring>(env, message);
+                // Java resolves the message type and creates the QMessageLogContext wrapper itself,
+                // and disposes it when the handler returned (the context only lives during this call).
+                Java::QtCore::QLogging::acceptInstalled(env, jint(type), jlong(&context), msg);
+            }QTJAMBI_CATCH(const JavaException& exn){
+                throwable.addSuppressed(env, exn);
+            }QTJAMBI_TRY_END
+            throwable.raiseInJava(env);
+            return;
         }
     }
+    // no JNI environment available (e.g. during shutdown): print the message like the generated handler shell
     switch(type){
     case QtMsgType::QtCriticalMsg:
         printf("CRITICAL: %s\n", qPrintable(message));
@@ -80,11 +91,30 @@ jobject CoreAPI::installMessageHandler(JNIEnv *env, jobject supportedMessageType
             enabledMessages.insert(qtjambi_cast<QtMsgType>(env, supportedMessageType));
         }
     }
-    QtMessageHandler messageHandler = qtjambi_cast<QtMessageHandler>(env, handler, "QtMessageHandler");
     QtMessageHandler oldHandler;
     jobject result{nullptr};
     QtJambiStorage* storage = getQtJambiStorage();
     {
+        if(handler && !Java::QtCore::QtMessageHandler$Impl$ConcreteWrapper::isInstanceOf(env, handler)){
+            // Handler implemented in Java: always install the proxy. It passes type and context pointer
+            // to QLogging.acceptInstalled, which creates and disposes the QMessageLogContext in Java.
+            // Converting the handler to a function pointer would need a JNI round trip per message
+            // and occupy one of the limited function pointer slots.
+            {
+                QWriteLocker locker(storage->lock());
+                storage->supportedMessageTypes().swap(enabledMessages);
+                messageHandlerInstalled = true;
+            }
+            oldHandler = qInstallMessageHandler(&qtjambi_messagehandler_proxy);
+            if(oldHandler==&qtjambi_messagehandler_proxy){
+                result = nullptr;
+            }else{
+                result = qtjambi_cast<jobject>(env, oldHandler, "QtMessageHandler");
+            }
+            return result;
+        }
+        // null or a Java wrapper of a native handler: install the native function directly
+        QtMessageHandler messageHandler = qtjambi_cast<QtMessageHandler>(env, handler, "QtMessageHandler");
         if(enabledMessages.size()==5){
             {
                 QWriteLocker locker(storage->lock());

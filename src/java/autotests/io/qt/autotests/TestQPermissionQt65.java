@@ -28,20 +28,23 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-import static org.junit.Assume.*;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assumptions.*;
 
 import java.lang.reflect.InvocationTargetException;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.*;
 
 public class TestQPermissionQt65 extends ApplicationInitializer {
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		assumeTrue("Can only run on macOS, IOS or Android.", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS, QOperatingSystemVersion.OSType.Android, QOperatingSystemVersion.OSType.IOS));
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeTrue(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS, QOperatingSystemVersion.OSType.Android, QOperatingSystemVersion.OSType.IOS), "Can only run on macOS, IOS or Android.");
         ApplicationInitializer.testInitializeWithWidgets();
     }
 	
@@ -54,7 +57,7 @@ public class TestQPermissionQt65 extends ApplicationInitializer {
 			permissionClass = pc;
 		} catch (ClassNotFoundException e) {
 		}
-		assumeTrue("Permission class required", permissionClass!=null);
+		assumeTrue(permissionClass!=null, "Permission class required");
 		Object[] results = {null,null};
 		QEventLoop loop = new QEventLoop();
 		QCoreApplication.instance().requestPermission(permissionClass, (permission,status)->{
@@ -65,8 +68,8 @@ public class TestQPermissionQt65 extends ApplicationInitializer {
 		});
 		QTimer.singleShot(java.time.Duration.ofSeconds(20), loop, "quit()");
 		loop.exec();
-		assertTrue("permission has not been requested", results[1]!=null);
-		assertTrue("permission result = "+results[1], results[1] instanceof Qt.PermissionStatus);
-		assertTrue("permission type does not match. Expected: "+permissionClass.getName()+", got: "+(results[0]==null ? "null" : results[0].getClass().getName()), permissionClass.isInstance(results[0]));
+		assertNotNull(results[1], "permission has not been requested");
+		assertInstanceOf(Qt.PermissionStatus.class, results[1], "permission result = "+results[1]);
+		assertTrue(permissionClass.isInstance(results[0]), "permission type does not match. Expected: "+permissionClass.getName()+", got: "+(results[0]==null ? "null" : results[0].getClass().getName()));
     }
 }

@@ -28,11 +28,13 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QMetaObject;
@@ -49,12 +51,8 @@ import io.qt.gui.nativeinterface.QWindowsWindow;
 import io.qt.opengl.QOpenGLWindow;
 import io.qt.widgets.QApplication;
 
+@QtApplication(AppType.QApplication)
 public class TestNativeInterfacesQt62 extends ApplicationInitializer {
-	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-	}
 	
     @Test
     public void test() {
@@ -66,20 +64,16 @@ public class TestNativeInterfacesQt62 extends ApplicationInitializer {
     	assertEquals(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows), winapp!=null);
     	assertEquals(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows), winwin!=null);
     	QCocoaWindow cocoawin = window.nativeInterface(QCocoaWindow.class);
-    	assertEquals("QWindow's nativeInterface is not QCocoaWindow on macOS", 
-    			QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS), cocoawin!=null);
-    	assertEquals(null, QApplication.instance().nativeInterface(QWindowsWindow.class));
-    	try {
-			QApplication.instance().nativeInterface(QObject.class);
-			fail("IllegalArgumentException expected to be thrown.");
-		} catch (IllegalArgumentException e) {
-			assertEquals("Class io.qt.core.QObject is not a native interface type.", e.getMessage());
-		}
+    	assertEquals(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS), 
+    			cocoawin!=null, "QWindow's nativeInterface is not QCocoaWindow on macOS");
+    	assertNull(QApplication.instance().nativeInterface(QWindowsWindow.class));
+    	IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> QApplication.instance().nativeInterface(QObject.class));
+    	assertEquals("Class io.qt.core.QObject is not a native interface type.", e.getMessage());
     	QOpenGLContext context = window.context();
     	if(cocoawin!=null) {
     		assertFalse(cocoawin instanceof QObject);
     		QObject cocoawinobject = QMetaObject.cast(QObject.class, cocoawin);
-    		assertTrue(cocoawinobject!=null);
+    		assertNotNull(cocoawinobject);
     	}
     	if(context!=null) {
 	    	QGLXContext glxContext = context.nativeInterface(QGLXContext.class);
@@ -87,23 +81,19 @@ public class TestNativeInterfacesQt62 extends ApplicationInitializer {
 	    	QEGLContext eglContext = context.nativeInterface(QEGLContext.class);
 	    	QCocoaGLContext cocoaContext = context.nativeInterface(QCocoaGLContext.class);
 	    	assertEquals(
-	    			"QOpenGLContext's nativeInterface is QGLXContext or QEGLContext",
 	    			!QOperatingSystemVersion.current().isAnyOfType(
 	    			QOperatingSystemVersion.OSType.MacOS,
 	    			QOperatingSystemVersion.OSType.IOS,
 	    			QOperatingSystemVersion.OSType.TvOS,
 	    			QOperatingSystemVersion.OSType.WatchOS,
-	    			QOperatingSystemVersion.OSType.Windows), glxContext!=null || eglContext!=null);
-	    	assertEquals(context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
+	    			QOperatingSystemVersion.OSType.Windows),
+	    			glxContext!=null || eglContext!=null, "QOpenGLContext's nativeInterface is QGLXContext or QEGLContext");
+	    	assertEquals(!context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows), wglContext!=null, context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
 	    			? "QOpenGLContext's nativeInterface is QWGLContext although it is OpenGLES on Windows"
-					: "QOpenGLContext's nativeInterface is not QWGLContext", !context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows), wglContext!=null);
-	    	assertEquals(context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
+					: "QOpenGLContext's nativeInterface is not QWGLContext");
+	    	assertEquals(!context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS), cocoaContext!=null, context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
 	    			? "QOpenGLContext's nativeInterface is QCocoaGLContext although it is OpenGLES on macOS"
-					: "QOpenGLContext's nativeInterface is not QCocoaGLContext", !context.isOpenGLES() && QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS), cocoaContext!=null);
+					: "QOpenGLContext's nativeInterface is not QCocoaGLContext");
     	}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNativeInterfacesQt62.class.getName());
     }
 }

@@ -33,9 +33,9 @@ import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.List;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorQObjectType;
 import io.qt.autotests.generated.QObjectType;
@@ -138,9 +138,6 @@ public class TestMemoryManagementQObjectTypeInterfaces extends MemoryManagement 
     	super.invalidate_CreatedInJava_DefaultOwnership();
     }
     
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementQObjectTypeInterfaces.class.getName());
-    }
 }
 
 class QObjectTypeInterface extends QObjectType implements QFactoryInterface, QRunnable{

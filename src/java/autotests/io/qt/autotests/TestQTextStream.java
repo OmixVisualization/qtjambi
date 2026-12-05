@@ -29,16 +29,16 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.CharBuffer;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QDebug;
 import io.qt.core.QFile;
@@ -57,23 +57,23 @@ public class TestQTextStream extends ApplicationInitializer {
             stream.writeString("Hei");
             stream.seek(0);
 
-            Assert.assertEquals("TestString", stream.readString());
-            Assert.assertEquals(55, stream.readInt());
-            Assert.assertEquals("Hei", stream.readString());
-            Assert.assertEquals("TestString\n55 Hei", s.toString());
-            Assert.assertTrue(stream.string()==s);
+            Assertions.assertEquals("TestString", stream.readString());
+            Assertions.assertEquals(55, stream.readInt());
+            Assertions.assertEquals("Hei", stream.readString());
+            Assertions.assertEquals("TestString\n55 Hei", s.toString());
+            Assertions.assertSame(stream.string(),s);
             CharBuffer buffer = ByteBuffer.allocateDirect(1024).order(ByteOrder.nativeOrder()).asCharBuffer();
             ((Buffer)buffer).limit(12);
             buffer.append("DataAsBuffer");
             ((Buffer)buffer).position(0);
-            Assert.assertEquals('D', buffer.get());
+            Assertions.assertEquals('D', buffer.get());
             ((Buffer)buffer).position(4);
             stream.dispose();
             stream = new QTextStream(s, new QIODevice.OpenMode(QIODevice.OpenModeFlag.ReadWrite));
             stream.writeString(buffer);
             stream.qSetRealNumberPrecision(2);
             stream.flush();
-            Assert.assertEquals("TestString\n55 HeiAsBuffer", s.toString());
+            Assertions.assertEquals("TestString\n55 HeiAsBuffer", s.toString());
             stream.dispose();
         }
 
@@ -115,10 +115,10 @@ public class TestQTextStream extends ApplicationInitializer {
             assertEquals(26l, stream.readLong());
             stream.skipWhiteSpace();
 
-            assertTrue((float) 24.5 == stream.readFloat());
+			assertEquals((float)24.5, stream.readFloat());
             stream.skipWhiteSpace();
 
-            assertTrue(26.4 == stream.readDouble());
+			assertEquals(26.4, stream.readDouble());
         }
     }
 
@@ -172,7 +172,7 @@ public class TestQTextStream extends ApplicationInitializer {
             f.open(QFile.OpenModeFlag.ReadOnly);
             QTextStream stream = new QTextStream(f);
 
-            assertTrue(stream.readInt() == 1);
+			assertEquals(1, stream.readInt());
             stream.skipWhiteSpace();
 
             assertEquals((byte) 'u', stream.readByte());
@@ -224,7 +224,7 @@ public class TestQTextStream extends ApplicationInitializer {
             f.open(QFile.OpenModeFlag.ReadOnly);
             QTextStream stream = new QTextStream(f);
 
-            assertTrue(stream.readInt() == 1);
+			assertEquals(1, stream.readInt());
             stream.skipWhiteSpace();
 
             assertEquals((byte) 'u', stream.readByte());
@@ -250,9 +250,5 @@ public class TestQTextStream extends ApplicationInitializer {
         }
         f.remove();
         f.dispose();
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQTextStream.class.getName());
     }
 }

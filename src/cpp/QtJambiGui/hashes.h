@@ -32,9 +32,42 @@
 #ifndef QTJAMBIGUI_HASHES_H
 #define QTJAMBIGUI_HASHES_H
 
-#include <QtCore/QtCore>
-#include <QtGui/QtGui>
 #include <QtJambi/Global>
+#include <QtCore/QPointF>
+#include <QtGui/QColor>
+#include <QtGui/QPixmap>
+#include <QtGui/QCursor>
+#include <QtGui/QBrush>
+#include <QtGui/QGradient>
+#include <QtGui/QPolygon>
+#include <QtGui/QPalette>
+#include <QtGui/QPen>
+#include <QtGui/QAccessible>
+#include <QtGui/QFont>
+#include <QtGui/QFontMetrics>
+#include <QtGui/QTextLayout>
+#include <QtGui/QIconEngine>
+#include <QtGui/QAbstractTextDocumentLayout>
+#include <QtGui/QTextTableCell>
+#include <QtGui/QTextFragment>
+#include <QtGui/QSurfaceFormat>
+#include <QtGui/QColorSpace>
+#include <QtGui/QStaticText>
+#include <QtGui/QPainterPath>
+#include <QtGui/QPageSize>
+#include <QtGui/QPageRanges>
+#include <QtGui/QPageLayout>
+#include <QtGui/QMatrix2x2>
+#include <QtGui/QMatrix4x4>
+#include <QtGui/QQuaternion>
+#include <QtGui/QPolygon>
+#if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
+#include <QtGui/QVector2D>
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+#include <QtGui/QFontVariableAxis>
+#endif
+#include <QtCore/QExplicitlySharedDataPointer>
 
 #include <QtJambiCore/hashes.h>
 
@@ -76,24 +109,20 @@ inline size_t qHash(const QPixmap &value, size_t seed = 0)
 
 inline size_t qHash(const QCursor &cursor, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(cursor.shape()));
     if(cursor.shape()==Qt::BitmapCursor){
+        return qHashMulti(seed, int(cursor.shape()),
 #if QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
-        seed = hash(seed, cursor.bitmap(Qt::ReturnByValue));
-        seed = hash(seed, cursor.mask(Qt::ReturnByValue));
+            cursor.bitmap(Qt::ReturnByValue),
+            cursor.mask(Qt::ReturnByValue),
 #else
-        seed = hash(seed, cursor.bitmap());
-        seed = hash(seed, cursor.mask());
+            cursor.bitmap(),
+            cursor.mask(),
 #endif
-        seed = hash(seed, cursor.pixmap());
-        seed = hash(seed, cursor.hotSpot());
+            cursor.pixmap(),
+            cursor.hotSpot());
+    }else{
+        return qHash(int(cursor.shape()), seed);
     }
-    return seed;
 }
 
 inline size_t qHash(const QPixelFormat &value, size_t seed = 0)
@@ -108,120 +137,65 @@ inline size_t qHash(const QColor &color, size_t seed = 0)
 
 inline size_t qHash(const QBrush &brush, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(brush.style()));
-    seed = hash(seed, brush.color());
-    return seed;
+    return qHashMulti(seed, int(brush.style()),
+                      brush.color());
 }
 
 inline size_t qHash(const QGradient &gradient, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-    seed = hash(seed, int(gradient.interpolationMode()));
-    seed = hash(seed, int(gradient.type()));
-    seed = hash(seed, int(gradient.spread()));
-    seed = hash(seed, int(gradient.coordinateMode()));
-    for(const QGradientStop& stop : gradient.stops()){
-        seed = hash(seed, stop.first);
-        seed = hash(seed, stop.second);
-    }
-    return seed;
+    QGradientStops stops = gradient.stops();
+    return qHashRange(stops.begin(), stops.end(), qHashMulti(seed, int(gradient.interpolationMode()), int(gradient.type()), int(gradient.spread()), int(gradient.coordinateMode())));
 }
 
 inline size_t qHash(const QLinearGradient &gradient, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, gradient.start().x());
-    seed = hash(seed, gradient.start().y());
-    seed = hash(seed, gradient.finalStop().x());
-    seed = hash(seed, gradient.finalStop().y());
-    seed = hash(seed, static_cast<const QGradient &>(gradient));
-    return seed;
+    return qHashMulti(seed, gradient.start().x(),
+                      gradient.start().y(),
+                      gradient.finalStop().x(),
+                      gradient.finalStop().y(),
+                      static_cast<const QGradient &>(gradient));
 }
 
 inline size_t qHash(const QRadialGradient &gradient, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, gradient.center().x());
-    seed = hash(seed, gradient.center().y());
-    seed = hash(seed, gradient.centerRadius());
-    seed = hash(seed, gradient.focalPoint().x());
-    seed = hash(seed, gradient.focalPoint().y());
-    seed = hash(seed, gradient.focalRadius());
-    seed = hash(seed, gradient.radius());
-    seed = hash(seed, static_cast<const QGradient &>(gradient));
-    return seed;
+    return qHashMulti(seed, gradient.center().x(),
+                      gradient.center().y(),
+                      gradient.centerRadius(),
+                      gradient.focalPoint().x(),
+                      gradient.focalPoint().y(),
+                      gradient.focalRadius(),
+                      gradient.radius(),
+                      static_cast<const QGradient &>(gradient));
 }
 
 inline size_t qHash(const QConicalGradient &gradient, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-    seed = hash(seed, gradient.angle());
-    seed = hash(seed, gradient.center().x());
-    seed = hash(seed, gradient.center().y());
-    seed = hash(seed, static_cast<const QGradient &>(gradient));
-    return seed;
+    return qHashMulti(seed, gradient.angle(),
+                      gradient.center().x(),
+                      gradient.center().y(),
+                      static_cast<const QGradient &>(gradient));
 }
 
 inline size_t qHash(const QRegion &region, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, region.rectCount());
-    for(const QRect& rect : region)
-        seed = hash(seed, rect);
-    return seed;
+    return qHashMulti(qHashRange(region.begin(), region.end(), seed), region.rectCount());
 }
 
 inline size_t qHash(const QPolygon &polygon, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, polygon.size());
-    for (int i=0; i<polygon.size(); ++i)
-        seed = hash(seed, polygon.at(i));
-    return seed;
+    return qHashMulti(qHashRange(polygon.begin(), polygon.end(), seed), polygon.size());
 }
 
 inline size_t qHash(const QPalette &palette, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+    QList<QBrush> brushes;
+    brushes.reserve(int(QPalette::NColorRoles) * int(QPalette::NColorGroups));
     for (int role=0;role<int(QPalette::NColorRoles);++role) {
         for (int group=0;group<int(QPalette::NColorGroups);++group) {
-            seed = hash(seed, palette.color(QPalette::ColorGroup(group), QPalette::ColorRole(role)));
+            brushes << palette.brush(QPalette::ColorGroup(group), QPalette::ColorRole(role));
         }
     }
-    return seed;
+    return qHash(brushes, seed);
 }
 
 inline size_t qHash(const QImage &image, size_t seed = 0)
@@ -233,27 +207,17 @@ inline size_t qHash(const QImage &image, size_t seed = 0)
 
 inline size_t qHash(const QPen &pen, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(pen.style()));
-    seed = hash(seed, int(pen.capStyle()));
-    seed = hash(seed, int(pen.joinStyle()));
-    seed = hash(seed, pen.width());
-    seed = hash(seed, pen.brush());
-    seed = hash(seed, pen.isCosmetic());
-    return seed;
+    return qHashMulti(seed, int(pen.style()),
+                      int(pen.capStyle()),
+                      int(pen.joinStyle()),
+                      pen.width(),
+                      pen.brush(),
+                      pen.isCosmetic());
 }
 
 inline size_t qHash(const QPolygonF &polygon, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+    HASHCOMBINE(hash,seed);
     seed = hash(seed, polygon.size());
     for (int i=0; i<polygon.size(); ++i){
         seed = hash(seed, polygon.at(i).x());
@@ -265,41 +229,23 @@ inline size_t qHash(const QPolygonF &polygon, size_t seed = 0)
 #if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
 inline size_t qHash(const QVector2D &vec, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, vec.x());
-    seed = hash(seed, vec.y());
-    return seed;
+    return qHashMulti(seed, vec.x(),
+                      vec.y());
 }
 
 inline size_t qHash(const QVector3D &vec, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, vec.x());
-    seed = hash(seed, vec.y());
-    seed = hash(seed, vec.z());
-    return seed;
+    return qHashMulti(seed, vec.x(),
+                      vec.y(),
+                      vec.z());
 }
 
 inline size_t qHash(const QVector4D &vec, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, vec.x());
-    seed = hash(seed, vec.y());
-    seed = hash(seed, vec.z());
-    seed = hash(seed, vec.w());
-    return seed;
+    return qHashMulti(seed, vec.x(),
+                      vec.y(),
+                      vec.z(),
+                      vec.w());
 }
 #endif
 
@@ -319,13 +265,8 @@ inline size_t qHash(const QFontMetricsF &value, size_t seed = 0)
     return qHash(quintptr(reinterpret_cast<const FontMetrics&>(value).p.constData()), seed);
 }
 
-inline size_t qHash(const QGlyphRun &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+inline size_t qHash(const QGlyphRun &value, size_t seed = 0){
+    HASHCOMBINE(hash,seed);
     seed = hash(seed, value.rawFont());
     seed = hash(seed, value.glyphIndexes());
     auto positions = value.positions();
@@ -396,51 +337,45 @@ inline size_t qHash(const QMatrix4x4 &value, size_t seed = 0)
 
 inline size_t qHash(const QEventPoint &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, quintptr(value.device()));
-    seed = hash(seed, value.ellipseDiameters());
-    seed = hash(seed, value.globalGrabPosition().x());
-    seed = hash(seed, value.globalGrabPosition().y());
-    seed = hash(seed, value.globalLastPosition().x());
-    seed = hash(seed, value.globalLastPosition().y());
-    seed = hash(seed, value.globalPosition().x());
-    seed = hash(seed, value.globalPosition().y());
-    seed = hash(seed, value.globalPressPosition().x());
-    seed = hash(seed, value.globalPressPosition().y());
-    seed = hash(seed, value.grabPosition().x());
-    seed = hash(seed, value.grabPosition().y());
-    seed = hash(seed, value.id());
-    seed = hash(seed, value.isAccepted());
-    seed = hash(seed, value.lastPosition().x());
-    seed = hash(seed, value.lastPosition().y());
-    seed = hash(seed, value.lastTimestamp());
-    seed = hash(seed, value.normalizedPosition().x());
-    seed = hash(seed, value.normalizedPosition().y());
-    seed = hash(seed, value.position().x());
-    seed = hash(seed, value.position().y());
-    seed = hash(seed, value.pressPosition().x());
-    seed = hash(seed, value.pressPosition().y());
-    seed = hash(seed, value.pressTimestamp());
-    seed = hash(seed, value.pressure());
-    seed = hash(seed, value.rotation());
-    seed = hash(seed, value.sceneGrabPosition().x());
-    seed = hash(seed, value.sceneGrabPosition().y());
-    seed = hash(seed, value.sceneLastPosition().x());
-    seed = hash(seed, value.sceneLastPosition().y());
-    seed = hash(seed, value.scenePosition().x());
-    seed = hash(seed, value.scenePosition().y());
-    seed = hash(seed, value.scenePressPosition().x());
-    seed = hash(seed, value.scenePressPosition().y());
-    seed = hash(seed, value.state());
-    seed = hash(seed, value.timeHeld());
-    seed = hash(seed, value.timestamp());
-    seed = hash(seed, value.uniqueId());
-    seed = hash(seed, value.velocity());
-    return seed;
+    return qHashMulti(seed, quintptr(value.device()),
+                      value.ellipseDiameters(),
+                      value.globalGrabPosition().x(),
+                      value.globalGrabPosition().y(),
+                      value.globalLastPosition().x(),
+                      value.globalLastPosition().y(),
+                      value.globalPosition().x(),
+                      value.globalPosition().y(),
+                      value.globalPressPosition().x(),
+                      value.globalPressPosition().y(),
+                      value.grabPosition().x(),
+                      value.grabPosition().y(),
+                      value.id(),
+                      value.isAccepted(),
+                      value.lastPosition().x(),
+                      value.lastPosition().y(),
+                      value.lastTimestamp(),
+                      value.normalizedPosition().x(),
+                      value.normalizedPosition().y(),
+                      value.position().x(),
+                      value.position().y(),
+                      value.pressPosition().x(),
+                      value.pressPosition().y(),
+                      value.pressTimestamp(),
+                      value.pressure(),
+                      value.rotation(),
+                      value.sceneGrabPosition().x(),
+                      value.sceneGrabPosition().y(),
+                      value.sceneLastPosition().x(),
+                      value.sceneLastPosition().y(),
+                      value.scenePosition().x(),
+                      value.scenePosition().y(),
+                      value.scenePressPosition().x(),
+                      value.scenePressPosition().y(),
+                      value.state(),
+                      value.timeHeld(),
+                      value.timestamp(),
+                      value.uniqueId(),
+                      value.velocity());
 }
 
 inline size_t qHash(const QPageRanges::Range &value, size_t seed = 0)
@@ -457,78 +392,49 @@ size_t qHash(const QTextFormat &value, size_t seed = 0);
 
 inline size_t qHash(const QTextLayout::FormatRange &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.start);
-    seed = hash(seed, value.length);
-    seed = hash(seed, value.format);
-    return seed;
+    return qHashMulti(seed, value.start,
+                      value.length,
+                      value.format);
 }
 
 inline size_t qHash(const QPageSize &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.key());
-    seed = hash(seed, int(value.id()));
-    seed = hash(seed, int(value.definitionUnits()));
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.windowsId());
-    seed = hash(seed, value.definitionSize());
-    seed = hash(seed, value.sizePoints());
-    seed = hash(seed, value.rectPoints());
-    return seed;
+    return qHashMulti(seed, value.isValid(),
+                      value.key(),
+                      int(value.id()),
+                      int(value.definitionUnits()),
+                      value.name(),
+                      value.windowsId(),
+                      value.definitionSize(),
+                      value.sizePoints(),
+                      value.rectPoints());
 }
 
 inline size_t qHash(const QPageLayout &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.pageSize());
-    seed = hash(seed, int(value.mode()));
-    seed = hash(seed, int(value.orientation()));
-    seed = hash(seed, int(value.units()));
-    seed = hash(seed, value.margins());
-    seed = hash(seed, value.marginsPoints());
-    seed = hash(seed, value.minimumMargins());
-    seed = hash(seed, value.fullRect());
-    seed = hash(seed, value.fullRectPoints());
-    seed = hash(seed, value.paintRect());
-    seed = hash(seed, value.paintRectPoints());
-    return seed;
+    return qHashMulti(seed, value.isValid(),
+                      value.pageSize(),
+                      int(value.mode()),
+                      int(value.orientation()),
+                      int(value.units()),
+                      value.margins(),
+                      value.marginsPoints(),
+                      value.minimumMargins(),
+                      value.fullRect(),
+                      value.fullRectPoints(),
+                      value.paintRect(),
+                      value.paintRectPoints());
 }
 
 inline size_t qHash(const QPainterPath::Element &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.type));
-    seed = hash(seed, value.x);
-    seed = hash(seed, value.y);
-    return seed;
+    return qHashMulti(seed, int(value.type),
+                      value.x,
+                      value.y);
 }
 
-inline size_t qHash(const QPainterPath &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+inline size_t qHash(const QPainterPath &value, size_t seed = 0){
+    HASHCOMBINE(hash,seed);
     seed = hash(seed, int(value.fillRule()));
     seed = hash(seed, value.elementCount());
     for(int i=0; i<value.elementCount(); ++i){
@@ -544,68 +450,36 @@ inline size_t qHash(const QTextOption::Tab &value, size_t seed = 0)
 
 inline size_t qHash(const QTextOption &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.alignment()));
-    seed = hash(seed, int(value.textDirection()));
-    seed = hash(seed, int(value.wrapMode()));
-    seed = hash(seed, int(value.flags()));
-    seed = hash(seed, int(value.useDesignMetrics()));
-    seed = hash(seed, value.tabStopDistance());
-    seed = hash(seed, value.tabArray());
-    seed = hash(seed, value.tabs());
-    return seed;
+    return qHashMulti(seed, int(value.alignment()),
+                      int(value.textDirection()),
+                      int(value.wrapMode()),
+                      int(value.flags()),
+                      int(value.useDesignMetrics()),
+                      value.tabStopDistance(),
+                      value.tabArray(),
+                      value.tabs());
 }
 
 inline size_t qHash(const QStaticText &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.textFormat()));
-    seed = hash(seed, int(value.performanceHint()));
-    seed = hash(seed, value.text());
-    seed = hash(seed, value.textWidth());
-    seed = hash(seed, value.textOption());
-    seed = hash(seed, value.size());
-    return seed;
+    return qHashMulti(seed, int(value.textFormat()),
+                      int(value.performanceHint()),
+                      value.text(),
+                      value.textWidth(),
+                      value.textOption(),
+                      value.size());
 }
 
 inline size_t qHash(const QColorSpace &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, size_t(value.primaries()));
-    seed = hash(seed, size_t(value.transferFunction()));
-    seed = hash(seed, value.gamma());
-    seed = hash(seed, value.isValid());
-    return seed;
+    return qHashMulti(seed, size_t(value.primaries()), size_t(value.transferFunction()), value.gamma(), value.isValid());
 }
 #if QT_VERSION >= QT_VERSION_CHECK(6,9,0)
 inline size_t qHash(const QColorSpace::PrimaryPoints &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
     if(value.isValid()){
-        seed = hash(seed, value.redPoint.x());
-        seed = hash(seed, value.redPoint.y());
-        seed = hash(seed, value.greenPoint.x());
-        seed = hash(seed, value.greenPoint.y());
-        seed = hash(seed, value.bluePoint.x());
-        seed = hash(seed, value.bluePoint.y());
-        seed = hash(seed, value.whitePoint.x());
-        seed = hash(seed, value.whitePoint.y());
+        return qHashMulti(seed, value.redPoint.x(), value.redPoint.y(), value.greenPoint.x(), value.greenPoint.y(),
+                          value.bluePoint.x(), value.bluePoint.y(), value.whitePoint.x(), value.whitePoint.y());
     }
     return seed;
 }
@@ -613,29 +487,10 @@ inline size_t qHash(const QColorSpace::PrimaryPoints &value, size_t seed = 0)
 
 inline size_t qHash(const QSurfaceFormat &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.swapBehavior()));
-    seed = hash(seed, int(value.profile()));
-    seed = hash(seed, int(value.renderableType()));
-    seed = hash(seed, int(value.options()));
-    seed = hash(seed, value.colorSpace());
-    seed = hash(seed, value.depthBufferSize());
-    seed = hash(seed, value.stencilBufferSize());
-    seed = hash(seed, value.redBufferSize());
-    seed = hash(seed, value.greenBufferSize());
-    seed = hash(seed, value.blueBufferSize());
-    seed = hash(seed, value.alphaBufferSize());
-    seed = hash(seed, value.samples());
-    seed = hash(seed, value.hasAlpha());
-    seed = hash(seed, value.majorVersion());
-    seed = hash(seed, value.minorVersion());
-    seed = hash(seed, value.stereo());
-    seed = hash(seed, value.swapInterval());
-    return seed;
+    return qHashMulti(seed, int(value.swapBehavior()), int(value.profile()), int(value.renderableType()),
+                      int(value.options()), value.colorSpace(), value.depthBufferSize(), value.stencilBufferSize(),
+                      value.redBufferSize(), value.greenBufferSize(), value.blueBufferSize(), value.alphaBufferSize(),
+                      value.samples(), value.hasAlpha(), value.majorVersion(), value.minorVersion(), value.stereo(), value.swapInterval());
 }
 
 inline size_t qHash(const QQuaternion &value, size_t seed = 0)
@@ -652,14 +507,7 @@ inline size_t qHash(const QPixmapCache::Key &value, size_t seed = 0)
 
 inline size_t qHash(const QTextFragment &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.position());
-    seed = hash(seed, value.length());
-    return seed;
+    return qHashMulti(seed, value.position(), value.length());
 }
 
 inline size_t qHash(const QTextBlock::iterator &value, size_t seed = 0)
@@ -669,38 +517,40 @@ inline size_t qHash(const QTextBlock::iterator &value, size_t seed = 0)
 
 inline size_t qHash(const QTextBlock &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.position());
-    seed = hash(seed, value.blockNumber());
-    return seed;
+    return qHashMulti(seed, value.position(), value.blockNumber());
 }
 
 inline size_t qHash(const QTextCursor &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.position());
-    seed = hash(seed, value.anchor());
-    seed = hash(seed, value.selectedText());
-    return seed;
+    return qHashMulti(seed, value.position(), value.anchor(), value.selectedText());
 }
 
 size_t qHash(const QTextLength &value, size_t seed = 0);
 
+inline size_t qHash(const QTextFrame &value, size_t seed = 0)
+{
+    return qHashMulti(seed, value.parentFrame(), value.firstPosition(), value.lastPosition());
+}
+
+inline size_t qHash(const QTextFrame::iterator &value, size_t seed = 0)
+{
+    return genericHash(value, seed);
+}
+
+inline size_t qHash(const QTextLength &value, size_t seed)
+{
+    return qHashMulti(seed, value.type(), value.rawValue());
+}
+
+inline size_t qHash(const QTextTableCell &value, size_t seed = 0)
+{
+    return qHashMulti(seed, value.firstPosition(), value.lastPosition(), value.row(),
+                      value.column(), value.rowSpan(), value.columnSpan(), value.tableCellFormatIndex());
+}
+
 inline size_t qHash(const QTextFormat &value, size_t seed)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
+    HASHCOMBINE(hash,seed);
     seed = hash(seed, value.type());
     seed = hash(seed, value.objectIndex());
     seed = hash(seed, value.objectType());
@@ -744,63 +594,9 @@ inline size_t qHash(const QTextFormat &value, size_t seed)
     return seed;
 }
 
-inline size_t qHash(const QTextFrame &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.parentFrame());
-    seed = hash(seed, value.firstPosition());
-    seed = hash(seed, value.lastPosition());
-    return seed;
-}
-
-inline size_t qHash(const QTextFrame::iterator &value, size_t seed = 0)
-{
-    return genericHash(value, seed);
-}
-
-inline size_t qHash(const QTextLength &value, size_t seed)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.type());
-    seed = hash(seed, value.rawValue());
-    return seed;
-}
-
-inline size_t qHash(const QTextTableCell &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.firstPosition());
-    seed = hash(seed, value.lastPosition());
-    seed = hash(seed, value.row());
-    seed = hash(seed, value.column());
-    seed = hash(seed, value.rowSpan());
-    seed = hash(seed, value.columnSpan());
-    seed = hash(seed, value.tableCellFormatIndex());
-    return seed;
-}
-
 inline size_t qHash(const QAbstractTextDocumentLayout::Selection &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.cursor);
-    seed = hash(seed, value.format);
-    return seed;
+    return qHashMulti(seed, value.cursor, value.format);
 }
 
 inline bool operator==(const QAbstractTextDocumentLayout::Selection &v1, const QAbstractTextDocumentLayout::Selection &v2){
@@ -821,16 +617,7 @@ inline bool operator==(const QRgba64 &v1, const QRgba64 &v2){
 
 inline size_t qHash(const QAbstractTextDocumentLayout::PaintContext &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.cursorPosition);
-    seed = hash(seed, value.palette);
-    seed = hash(seed, value.clip);
-    seed = hash(seed, value.selections);
-    return seed;
+    return qHashMulti(seed, value.cursorPosition, value.palette, value.clip, value.selections);
 }
 
 inline bool operator==(const QAbstractTextDocumentLayout::PaintContext &v1, const QAbstractTextDocumentLayout::PaintContext &v2){
@@ -850,22 +637,10 @@ inline bool operator==(const QIconEngine::ScaledPixmapArgument &v1, const QIconE
 
 inline size_t qHash(const QIconEngine::ScaledPixmapArgument &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.size);
-    seed = hash(seed, value.mode);
-    seed = hash(seed, value.state);
-    seed = hash(seed, value.scale);
-    seed = hash(seed, value.pixmap);
-    return seed;
+    return qHashMulti(seed, value.size, value.mode, value.state, value.scale, value.pixmap);
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
-
-#include <QtGui/QFontVariableAxis>
 inline size_t qHash(const QFontVariableAxis& value, size_t seed = 0){
     return qHashMulti(seed, value.defaultValue(), value.maximumValue(), value.minimumValue(), value.name(), value.tag());
 }
@@ -919,4 +694,16 @@ size_t qHash(const QColorTransform &value, size_t seed = 0);
 
 #endif
 
-#endif // HASHES_H
+// interface IDs of plugin classes, used by their static type entries (QtJambiPrivate::interfaceIID<T>())
+#if QT_CONFIG(accessibility)
+#include <QtGui/qaccessiblebridge.h>
+template <> constexpr const char *qobject_interface_iid<QAccessibleBridgePlugin *>() { return QAccessibleBridgeFactoryInterface_iid; }
+#endif
+#include <QtGui/qiconengineplugin.h>
+template <> constexpr const char *qobject_interface_iid<QIconEnginePlugin *>() { return QIconEngineFactoryInterface_iid; }
+#include <QtGui/qimageiohandler.h>
+template <> constexpr const char *qobject_interface_iid<QImageIOPlugin *>() { return QImageIOHandlerFactoryInterface_iid; }
+#include <QtGui/qgenericplugin.h>
+template <> constexpr const char *qobject_interface_iid<QGenericPlugin *>() { return QGenericPluginFactoryInterface_iid; }
+
+#endif // QTJAMBIGUI_HASHES_H

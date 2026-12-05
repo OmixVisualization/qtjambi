@@ -30,7 +30,6 @@
 #ifndef UTILS_P_H
 #define UTILS_P_H
 
-#include <QtJambi/QtJambiAPI>
 #include <QtJambi/JavaAPI>
 
 namespace Java{

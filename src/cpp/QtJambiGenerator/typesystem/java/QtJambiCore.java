@@ -16341,12 +16341,13 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise extends java.io.Serializable{
+     public interface RunnableWithVoidPromise extends RunnableWithPromise<@QtPrimitiveType Void>{
          /**
           * @see Runnable#run()
           * @param promise void promise
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise) throws Throwable;
      }
 
@@ -16357,13 +16358,14 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise1<A> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise1<A> extends RunnableWithPromise1<@QtPrimitiveType Void, A>{
          /**
           * @see Runnable#run()
           * @param promise void promise
           * @param a
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a) throws Throwable;
      }
 
@@ -16375,7 +16377,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise2<A, B> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise2<A, B> extends RunnableWithPromise2<@QtPrimitiveType Void, A, B>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16383,6 +16385,7 @@ class QtFuture___ {
           * @param b
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b) throws Throwable;
      }
 
@@ -16395,7 +16398,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise3<A, B, C> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise3<A, B, C> extends RunnableWithPromise3<@QtPrimitiveType Void, A, B, C>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16404,6 +16407,7 @@ class QtFuture___ {
           * @param c
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c) throws Throwable;
      }
 
@@ -16417,7 +16421,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise4<A, B, C, D> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise4<A, B, C, D> extends RunnableWithPromise4<@QtPrimitiveType Void, A, B, C, D>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16427,6 +16431,7 @@ class QtFuture___ {
           * @param d
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c, D d) throws Throwable;
      }
 
@@ -16441,7 +16446,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise5<A, B, C, D, E> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise5<A, B, C, D, E> extends RunnableWithPromise5<@QtPrimitiveType Void, A, B, C, D, E>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16452,6 +16457,7 @@ class QtFuture___ {
           * @param e
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c, D d, E e) throws Throwable;
      }
 
@@ -16467,7 +16473,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise6<A, B, C, D, E, F> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise6<A, B, C, D, E, F> extends RunnableWithPromise6<@QtPrimitiveType Void, A, B, C, D, E, F>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16479,6 +16485,7 @@ class QtFuture___ {
           * @param f
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c, D d, E e, F f) throws Throwable;
      }
 
@@ -16495,7 +16502,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise7<A, B, C, D, E, F, G> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise7<A, B, C, D, E, F, G> extends RunnableWithPromise7<@QtPrimitiveType Void, A, B, C, D, E, F, G>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16508,6 +16515,7 @@ class QtFuture___ {
           * @param g
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c, D d, E e, F f, G g) throws Throwable;
      }
 
@@ -16525,7 +16533,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise8<A, B, C, D, E, F, G, H> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise8<A, B, C, D, E, F, G, H> extends RunnableWithPromise8<@QtPrimitiveType Void, A, B, C, D, E, F, G, H>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16539,6 +16547,7 @@ class QtFuture___ {
           * @param h
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c, D d, E e, F f, G g, H h) throws Throwable;
      }
 
@@ -16557,7 +16566,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithVoidPromise9<A, B, C, D, E, F, G, H, I> extends java.io.Serializable{
+     public interface RunnableWithVoidPromise9<A, B, C, D, E, F, G, H, I> extends RunnableWithPromise9<@QtPrimitiveType Void, A, B, C, D, E, F, G, H, I>{
          /**
           * @see Runnable#run()
           * @param promise void promise
@@ -16572,6 +16581,7 @@ class QtFuture___ {
           * @param i
           * @throws Throwable
           */
+         @Override
          public void run(@StrictNonNull QPromise<@QtPrimitiveType Void> promise, A a, B b, C c, D d, E e, F f, G g, H h, I i) throws Throwable;
      }
 
@@ -16581,12 +16591,13 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise<T> extends java.io.Serializable{
+     public interface RunnableWithPromise<T> extends Runnable1<QPromise<T>>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise) throws Throwable;
      }
 
@@ -16597,13 +16608,14 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise1<T, A> extends java.io.Serializable{
+     public interface RunnableWithPromise1<T, A> extends Runnable2<QPromise<T>, A>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
           * @param a
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a) throws Throwable;
      }
 
@@ -16615,7 +16627,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise2<T, A, B> extends java.io.Serializable{
+     public interface RunnableWithPromise2<T, A, B> extends Runnable3<QPromise<T>, A, B>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16623,6 +16635,7 @@ class QtFuture___ {
           * @param b
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b) throws Throwable;
      }
 
@@ -16635,7 +16648,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise3<T, A, B, C> extends java.io.Serializable{
+     public interface RunnableWithPromise3<T, A, B, C> extends Runnable4<QPromise<T>, A, B, C>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16644,6 +16657,7 @@ class QtFuture___ {
           * @param c
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b, C c) throws Throwable;
      }
 
@@ -16657,7 +16671,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise4<T, A, B, C, D> extends java.io.Serializable{
+     public interface RunnableWithPromise4<T, A, B, C, D> extends Runnable5<QPromise<T>, A, B, C, D>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16667,6 +16681,7 @@ class QtFuture___ {
           * @param d
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b, C c, D d) throws Throwable;
      }
 
@@ -16681,7 +16696,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise5<T, A, B, C, D, E> extends java.io.Serializable{
+     public interface RunnableWithPromise5<T, A, B, C, D, E> extends Runnable6<QPromise<T>, A, B, C, D, E>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16692,6 +16707,7 @@ class QtFuture___ {
           * @param e
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b, C c, D d, E e) throws Throwable;
      }
 
@@ -16707,7 +16723,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise6<T, A, B, C, D, E, F> extends java.io.Serializable{
+     public interface RunnableWithPromise6<T, A, B, C, D, E, F> extends Runnable7<QPromise<T>, A, B, C, D, E, F>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16719,6 +16735,7 @@ class QtFuture___ {
           * @param f
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b, C c, D d, E e, F f) throws Throwable;
      }
 
@@ -16735,7 +16752,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise7<T, A, B, C, D, E, F, G> extends java.io.Serializable{
+     public interface RunnableWithPromise7<T, A, B, C, D, E, F, G> extends Runnable8<QPromise<T>, A, B, C, D, E, F, G>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16748,6 +16765,7 @@ class QtFuture___ {
           * @param g
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b, C c, D d, E e, F f, G g) throws Throwable;
      }
 
@@ -16765,7 +16783,7 @@ class QtFuture___ {
       * @serial exclude
       */
      @FunctionalInterface
-     public interface RunnableWithPromise8<T, A, B, C, D, E, F, G, H> extends java.io.Serializable{
+     public interface RunnableWithPromise8<T, A, B, C, D, E, F, G, H> extends Runnable9<QPromise<T>, A, B, C, D, E, F, G, H>{
          /**
           * @see Runnable#run()
           * @param promise typed promise to receive the method result
@@ -16779,6 +16797,7 @@ class QtFuture___ {
           * @param h
           * @throws Throwable
           */
+         @Override
          public void run(io.qt.core.@StrictNonNull QPromise<T> promise, A a, B b, C c, D d, E e, F f, G g, H h) throws Throwable;
      }
 
@@ -48813,6 +48832,8 @@ class QThread___ {
         Object ass = QtJambi_LibraryUtilities.internal.findAssociation(thread);
         if (ass instanceof QThread)
             return (QThread) ass;
+       if(thread==Thread.currentThread())
+            return currentThread();
         return null;
     }
 
@@ -49196,15 +49217,141 @@ class QLoggingCategory__ {
 }// class
 
 class QFunctionPointer__ {
+    // owner of the native closure this object refers to (QFunctionPointer created by of() or a Java function), kept alive by this object
+    @NativeAccess
+    Object __rcOwner;
+    // Java implementation and functional interface of a function pointer created by of()
+    @NativeAccess
+    Object __rcFunction;
+    @NativeAccess
+    Class<?> __rcInterface;
+    // signature of a function pointer created by of()
+    QGenericReturnType<?> __returnType;
+    QGenericReturnType<?>[] __argumentTypes;
+
+    /**
+     * <p>Creates a native function pointer calling the given Java function.</p>
+     * <p>The native signature is taken from the single abstract method of <code>functionalInterface</code>
+     * (parameter and return types, annotated by {@link io.qt.QtMetaType}, {@link io.qt.QtPointerType} and
+     * {@link io.qt.QtReferenceType} where needed). Variadic signatures are not supported.</p>
+     * <p>The returned object owns the native function like any other QtJambi object:</p>
+     * <ul>
+     * <li>Java ownership (default): the native function is released when this object is garbage collected,</li>
+     * <li>C++ ownership (e.g. after being passed to a native function taking ownership): kept until {@link #dispose()}
+     * or the end of the process,</li>
+     * <li>{@link #dispose()}: released immediately.</li>
+     * </ul>
+     * <p>A released function pointer stays callable from native code: it issues a warning and returns
+     * the default value of the return type. Objects derived from this function pointer
+     * ({@link #cast(Class)}, addresses returned by native code, <code>std::function</code> in C++)
+     * keep it alive. Everything captured by <code>function</code> lives as long as the function pointer.</p>
+     * <p>The function may be called from any native thread. Exceptions are not propagated to the native caller:
+     * they are reported and the caller receives the default value of the return type.</p>
+     * <p>Requires executable memory, i.e. not supported on iOS.</p>
+     *
+     * @param functionalInterface functional interface describing the native signature
+     * @param function implementation
+     * @return new function pointer
+     * @throws IllegalArgumentException if <code>functionalInterface</code> is not a functional interface or <code>function</code> does not implement it
+     * @throws QUnsuccessfulInvocationException if the signature is not supported on this platform
+     */
+    @QtUninvokable
+    public static <T> @NonNull QFunctionPointer of(@StrictNonNull Class<T> functionalInterface, @StrictNonNull T function) {
+        return QFunctionPointerUtil.create(new QFunctionPointer((QPrivateConstructor)null), functionalInterface, function);
+    }
+
+    /**
+     * Native address of this function pointer. Whoever keeps the address beyond this object (e.g. in a
+     * {@link io.qt.QNativePointer}) has to keep this object alive as well.
+     * @return address
+     */
+    @QtUninvokable
+    public final long address() {
+        return QNativePointer.fromObject(this).pointerAt(0).pointer();
+    }
+
+    /**
+     * <p>Creates a copy of this function pointer referring to the same native function.</p>
+     * <p>A copy of a function pointer created by {@link #of(Class, Object)} shares the native function and its
+     * signature with the original: the native function is released when the original and all copies are
+     * released (garbage collected or {@link #dispose() disposed}); each of them follows the ownership rules on its own.
+     * A copy of a function pointer derived from one created by {@link #of(Class, Object)} keeps the owner alive.</p>
+     * @return copy
+     */
+    @Override
+    @QtUninvokable
+    public final @NonNull QFunctionPointer clone() {
+        QFunctionPointer copy = new QFunctionPointer((QPrivateConstructor)null);
+        clone_native(this, copy);
+        if(!copy.isDisposed()) {
+            if(__argumentTypes!=null) {
+                // created by of() (or a copy of it): the copy shares the closure and its signature
+                copy.__rcFunction = __rcFunction;
+                copy.__rcInterface = __rcInterface;
+                copy.__returnType = __returnType;
+                copy.__argumentTypes = __argumentTypes;
+            }else {
+                // derived from a closure: keeps its owner
+                copy.__rcOwner = __rcOwner;
+            }
+        }
+        return copy;
+    }
+
+    // links copy to the address of function: a closure created by of() is shared, otherwise the address is copied
+    @QtUninvokable
+    private static native void clone_native(QtObjectInterface function, QFunctionPointer copy);
+
+    // object carrying the signature: this one, or the owner of a function pointer derived from it
+    private QFunctionPointer typed() {
+        if(__argumentTypes!=null)
+            return this;
+        if(__rcOwner instanceof QFunctionPointer && ((QFunctionPointer)__rcOwner).__argumentTypes!=null)
+            return (QFunctionPointer)__rcOwner;
+        return null;
+    }
+
+    /**
+     * Return type of the native function if known, i.e. for function pointers created by {@link #of(Class, Object)}
+     * and objects derived from them.
+     * @return return type or null for untyped function pointers
+     */
+    @QtUninvokable
+    public final @Nullable QGenericReturnType<?> returnType() {
+        QFunctionPointer typed = typed();
+        return typed==null ? null : typed.__returnType;
+    }
+
+    /**
+     * Parameter types of the native function if known, i.e. for function pointers created by {@link #of(Class, Object)}
+     * and objects derived from them.
+     * @return parameter types or null for untyped function pointers
+     */
+    @QtUninvokable
+    public final QGenericReturnType<?> @Nullable[] argumentTypes() {
+        QFunctionPointer typed = typed();
+        return typed==null ? null : typed.__argumentTypes.clone();
+    }
+
+    // typed function pointers convert the arguments according to their signature
+    private <R> R invokeImpl(Object returnType, Object[] arguments) {
+        QFunctionPointer typed = typed();
+        if(typed!=null) {
+            Object result = invoke_native(this, typed.__returnType, QFunctionPointerUtil.typedArguments(typed, arguments));
+            return QFunctionPointerUtil.typedReturn(result, returnType);
+        }
+        return invoke_native(this, returnType, arguments);
+    }
+
     /**
      * Overloaded function for <code>invoke(void.class, arguments)</code>.
-     * 
+     *
      * @param arguments
      */
     @QtDeclaredFinal
     @QtUninvokable
     public final void invoke(Object... arguments) throws QUnsuccessfulInvocationException {
-        invoke_native(this, void.class, arguments);
+        invokeImpl(void.class, arguments);
     }
 
     /**
@@ -49218,7 +49365,7 @@ class QFunctionPointer__ {
     @QtUninvokable
     public final <R> R invoke(@NonNull Class<R> returnType, Object... arguments)
             throws QUnsuccessfulInvocationException {
-        return invoke_native(this, returnType, arguments);
+        return invokeImpl(returnType, arguments);
     }
 
     /**
@@ -49235,21 +49382,31 @@ class QFunctionPointer__ {
      * <code>const QString&amp;</code>
      * </p>
      * <p>
-     * Requires Java Native Access library (JNA) in class path.
+     * Calling a variadic function (e.g. <code>printf</code>) requires the first
+     * variadic argument to be marked by {@link QGenericArgument#asVariadic()}.
+     * All arguments following it are variadic as well.
      * </p>
-     * 
-     * @see https://github.com/java-native-access/jna
+     * <p>
+     * The call is performed natively according to the calling convention of the
+     * platform. Java implementations of functional interfaces are passed as native
+     * callbacks (requires executable memory, i.e. not supported on iOS).
+     * </p>
+     * <p>
+     * Function pointers created by {@link #of(Class, Object)} know their signature: arguments are
+     * converted accordingly (numbers like a C cast, values by their meta type) and checked;
+     * {@link QGenericArgument} is not needed then (accepted as wrapper unless it contradicts
+     * the signature). Wrong argument count or inconvertible arguments cause an
+     * {@link IllegalArgumentException}. For untyped function pointers prefer
+     * {@link #cast(Class)} with a functional interface describing the signature.
+     * </p>
+     *
      * @param returnType
      * @param arguments  argument values or wrapped as QGenericArgument
      */
     @QtUninvokable
     public final <R> R invoke(@NonNull QGenericReturnType<R> returnType, Object... arguments)
             throws QUnsuccessfulInvocationException {
-        if (arguments == null) {
-            return invoke_native(this, returnType, null);
-        } else {
-            return invoke_native(this, returnType, arguments);
-        }
+        return invokeImpl(returnType, arguments);
     }
 
     /**
@@ -49265,7 +49422,12 @@ class QFunctionPointer__ {
 
     /**
      * Converts the given function into given functional interface type.
-     * 
+     * <p>For function pointers created by {@link #of(Class, Object)} (and objects derived from them) the
+     * result shares the native function like a {@link #clone() copy}: it stays callable after the function
+     * pointer has been garbage collected or disposed. Casting to the interface it was created with returns the
+     * Java implementation itself. Other interfaces need the same native signature, otherwise an
+     * {@link IllegalArgumentException} is thrown.</p>
+     *
      * @param functionalInterface
      * @return converted function pointer
      */
@@ -50774,14 +50936,6 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_QMutexLocker_initialize_1nativ
 
 }// class
 
-class QMutexLocker_metainfo__ {
-const std::type_info&typeId2=registerObjectTypeInfo<QMutexLocker<QRecursiveMutex>>("QMutexLocker<QRecursiveMutex>","io/qt/core/QMutexLocker");
-registerDeleter(typeId2, &__qt_delete_QMutexLocker_QRecursiveMutex_);
-registerConstructorInfos(typeId2, 0, &__qt_destruct_QMutexLocker_QRecursiveMutex_, {
-    ConstructorInfo{&__qt_construct_QMutexLocker_QRecursiveMutex__QRecursiveMutex_ptr, "Lio/qt/core/QRecursiveMutex;"}
-});
-}// class
-
 class QRangeModel__ {
     /**
      * Interface to be used to implement tree model content for {@link QRangeModel}.
@@ -51979,3 +52133,11 @@ class QNativeEvent__ {
      private static native QNativePointer messagePointer(long __this__directLink);
 }// class
 
+class QMessageLogContext__ {
+     static QMessageLogContext create(long directLink) {
+         return new QMessageLogContext(directLink);
+     }
+     void dispose() {
+         __qt_directLink = 0;
+     }
+}// class

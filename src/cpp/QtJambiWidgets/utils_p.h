@@ -30,10 +30,13 @@
 #ifndef UTILS_P_H
 #define UTILS_P_H
 
-#include <QtWidgets/QtWidgets>
+#include <QtWidgets/QGraphicsItem>
+#include <QtWidgets/QGraphicsLayoutItem>
+#include <QtWidgets/QTreeWidget>
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QTableWidget>
 #include <QtJambi/Global>
 #include <QtJambi/JavaAPI>
-#include <QtJambi/Cast>
 
 namespace Java{
 namespace QtWidgets{
@@ -64,6 +67,12 @@ const QObject* getPointerOwner(const QTreeWidgetItem* __qt_this);
 const QObject* getPointerOwner(const QListWidgetItem* __qt_this);
 const QObject* getPointerOwner(const QTableWidgetItem* __qt_this);
 
+// Items of QToolBar's private layout do not report their deletion by themselves.
+// trackToolBarItem declares such an item as deletion reporting (called before it is converted to Java),
+// untrackToolBarItem withdraws this when the item leaves the layout to Java (takeAt).
+void trackToolBarItem(const QLayout* layout, QLayoutItem* item);
+void untrackToolBarItem(const QLayout* layout, QLayoutItem* item);
+
 #if QT_VERSION < QT_VERSION_CHECK(6, 2, 0)
 namespace QtJambiPrivate{
 template<>
@@ -71,68 +80,5 @@ struct supports_qHash<const QList<QPair<qreal,qreal>>&> : std::false_type{};
 }
 #endif
 
-extern template jobject qtjambi_cast<jobject,QPaintDevice::PaintDeviceMetric&>(JNIEnv *, QPaintDevice::PaintDeviceMetric&);
-
-extern template jobject qtjambi_cast<jobject,QInputMethodEvent*&>(JNIEnv *, QInputMethodEvent*&);
-extern template jobject qtjambi_cast<jobject,QActionEvent*&>(JNIEnv *, QActionEvent*&);
-extern template jobject qtjambi_cast<jobject,QCloseEvent*&>(JNIEnv *, QCloseEvent*&);
-extern template jobject qtjambi_cast<jobject,QContextMenuEvent*&>(JNIEnv *, QContextMenuEvent*&);
-extern template jobject qtjambi_cast<jobject,QDragEnterEvent*&>(JNIEnv *, QDragEnterEvent*&);
-extern template jobject qtjambi_cast<jobject,QDragLeaveEvent*&>(JNIEnv *, QDragLeaveEvent*&);
-extern template jobject qtjambi_cast<jobject,QDragMoveEvent*&>(JNIEnv *, QDragMoveEvent*&);
-extern template jobject qtjambi_cast<jobject,QDropEvent*&>(JNIEnv *, QDropEvent*&);
-extern template jobject qtjambi_cast<jobject,QEnterEvent*&>(JNIEnv *, QEnterEvent*&);
-extern template jobject qtjambi_cast<jobject,QHideEvent*&>(JNIEnv *, QHideEvent*&);
-extern template jobject qtjambi_cast<jobject,QKeyEvent*&>(JNIEnv *, QKeyEvent*&);
-extern template jobject qtjambi_cast<jobject,QMouseEvent*&>(JNIEnv *, QMouseEvent*&);
-extern template jobject qtjambi_cast<jobject,QMoveEvent*&>(JNIEnv *, QMoveEvent*&);
-extern template jobject qtjambi_cast<jobject,QPaintEvent*&>(JNIEnv *, QPaintEvent*&);
-extern template jobject qtjambi_cast<jobject,QResizeEvent*&>(JNIEnv *, QResizeEvent*&);
-extern template jobject qtjambi_cast<jobject,QShowEvent*&>(JNIEnv *, QShowEvent*&);
-extern template jobject qtjambi_cast<jobject,QTabletEvent*&>(JNIEnv *, QTabletEvent*&);
-extern template jobject qtjambi_cast<jobject,QPainter*&>(JNIEnv *, QPainter*&);
-extern template jobject qtjambi_cast<jobject,QPaintEngine*&>(JNIEnv *, QPaintEngine*&);
-
-extern template jobject qtjambi_cast<jobject,QIcon>(JNIEnv *, QIcon&&);
-extern template jobject qtjambi_cast<jobject,const QIcon&>(JNIEnv *, const QIcon&);
-extern template jobject qtjambi_cast<jobject,QColor>(JNIEnv *, QColor&&);
-extern template jobject qtjambi_cast<jobject,const QColor&>(JNIEnv *, const QColor&);
-extern template jobject qtjambi_cast<jobject,QTransform>(JNIEnv *, QTransform&&);
-extern template jobject qtjambi_cast<jobject,const QTransform&>(JNIEnv *, const QTransform&);
-extern template jobject qtjambi_cast<jobject,QCursor>(JNIEnv *, QCursor&&);
-extern template jobject qtjambi_cast<jobject,const QCursor&>(JNIEnv *, const QCursor&);
-extern template jobject qtjambi_cast<jobject,QPainterPath>(JNIEnv *, QPainterPath&&);
-extern template jobject qtjambi_cast<jobject,const QPainterPath&>(JNIEnv *, const QPainterPath&);
-extern template jobject qtjambi_cast<jobject,QRegion>(JNIEnv *, QRegion&&);
-extern template jobject qtjambi_cast<jobject,const QRegion&>(JNIEnv *, const QRegion&);
-extern template jobject qtjambi_cast<jobject,QBrush>(JNIEnv *, QBrush&&);
-extern template jobject qtjambi_cast<jobject,const QBrush&>(JNIEnv *, const QBrush&);
-
-extern template jobject qtjambi_cast<jobject,QGraphicsItem::Extension&>(JNIEnv *, QGraphicsItem::Extension&);
-extern template jobject qtjambi_cast<jobject,QGraphicsItem::GraphicsItemChange&>(JNIEnv *, QGraphicsItem::GraphicsItemChange&);
-
-extern template jobject qtjambi_cast<jobject,QGraphicsItemGroup*&>(JNIEnv *, QGraphicsItemGroup*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsItem*&>(JNIEnv *, QGraphicsItem*&);
-extern template jobject qtjambi_cast<jobject,const QGraphicsItem*&>(JNIEnv *, const QGraphicsItem*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsEffect*&>(JNIEnv *, QGraphicsEffect*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsSceneWheelEvent*&>(JNIEnv *, QGraphicsSceneWheelEvent*&);
-extern template jobject qtjambi_cast<jobject,const QStyleOptionGraphicsItem*&>(JNIEnv *, const QStyleOptionGraphicsItem*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsSceneMouseEvent*&>(JNIEnv *, QGraphicsSceneMouseEvent*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsSceneHoverEvent*&>(JNIEnv *, QGraphicsSceneHoverEvent*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsSceneDragDropEvent*&>(JNIEnv *, QGraphicsSceneDragDropEvent*&);
-extern template jobject qtjambi_cast<jobject,QGraphicsSceneContextMenuEvent*&>(JNIEnv *, QGraphicsSceneContextMenuEvent*&);
-
-extern template QList<QAction*> qtjambi_cast<QList<QAction*>,jobject&>(JNIEnv *, jobject&);
-extern template jobject qtjambi_cast<jobject,QList<QAction*>>(JNIEnv *, QList<QAction*>&&);
-extern template jobject qtjambi_cast<jobject,const QList<QAction*>&>(JNIEnv *, const QList<QAction*>&);
-
-extern template jobject qtjambi_cast<jobject,QImage>(JNIEnv *, QImage&&);
-extern template jobject qtjambi_cast<jobject,const QImage&>(JNIEnv *, const QImage&);
-
-extern template jobject qtjambi_cast<jobject,QPixmap>(JNIEnv *, QPixmap&&);
-extern template jobject qtjambi_cast<jobject,const QPixmap&>(JNIEnv *, const QPixmap&);
-
-extern template jobject qtjambi_cast<jobject,QFont>(JNIEnv *, QFont&&);
-extern template jobject qtjambi_cast<jobject,const QFont&>(JNIEnv *, const QFont&);
 
 #endif // UTILS_P_H

@@ -34,12 +34,15 @@
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QReadWriteLock>
 #include <QtCore/QMutex>
+#include <atomic>
+#include <list>
+#include <memory>
+#include <QtCore/QProperty>
 #include "qtjambiapi.h"
 #include "qmlapi.h"
 #include "javaapi.h"
 #include "javaarrays.h"
 #include "containerutils.h"
-#include "containeraccess_p.h"
 #include "supertypeinfo_p.h"
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
@@ -49,6 +52,8 @@
 #endif
 
 class QtJambiMetaObject;
+enum class AssociativeContainerType;
+enum class SequentialContainerType;
 
 struct VariantUtility{
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
@@ -109,51 +114,17 @@ class QtJambiLink;
 
 namespace DebugAPI{
 
-struct PrinterPrivate;
-
-class Printer{
-    typedef void(*Deleter)(void*);
-    typedef void(*Invoker)(void*,QDebug&);
+// Printer based on std::function. Unlike std::function, invoking an empty Printer does nothing.
+class Printer : public std::function<void(QDebug&)>{
+    typedef std::function<void(QDebug&)> Base;
 public:
     typedef void(*FunctionPointer)(QDebug&);
-
-private:
-    explicit Printer(void* data, Invoker invoker, Deleter deleter) noexcept;
-public:
-    Printer() noexcept;
-    ~Printer() noexcept;
-    Printer(const Printer& other) noexcept;
-    Printer(Printer&& other) noexcept;
-    Printer(FunctionPointer functor) noexcept;
-    inline Printer(std::nullptr_t) noexcept : Printer(FunctionPointer(nullptr)) {}
-
-    Printer& operator=(const Printer& other) noexcept;
-    Printer& operator=(Printer&& other) noexcept;
-
-    template<typename Functor, std::enable_if_t<!std::is_pointer_v<Functor>, bool> = true
-             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, Printer>, bool> = true
-             , std::enable_if_t<!std::is_null_pointer_v<std::remove_cv_t<std::remove_reference_t<Functor>>>, bool> = true
-             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, FunctionPointer>, bool> = true
-             , std::enable_if_t<std::is_invocable_v<Functor,QDebug&>, bool> = true
-             >
-    Printer(Functor&& functor) noexcept
-        : Printer(
-            new std::remove_cv_t<std::remove_reference_t<Functor>>(std::move(functor)),
-            [](void* data, QDebug& d){
-                std::remove_cv_t<std::remove_reference_t<Functor>>* fct = reinterpret_cast<std::remove_cv_t<std::remove_reference_t<Functor>>*>(data);
-                (*fct)(d);
-            },
-            [](void* data){
-                delete reinterpret_cast<std::remove_cv_t<std::remove_reference_t<Functor>>*>(data);
-            }
-            ){}
-    bool operator==(const Printer& other) const noexcept;
-    void operator()(QDebug&) const;
-    operator bool() const noexcept;
-    bool operator !() const noexcept;
-private:
-    friend PrinterPrivate;
-    QExplicitlySharedDataPointer<PrinterPrivate> d;
+    using Base::Base;
+    Printer() noexcept = default;
+    void operator()(QDebug& d) const{
+        if(*this)
+            Base::operator()(d);
+    }
 };
 
 Q_DECLARE_LOGGING_CATEGORY(internalCategory)
@@ -198,17 +169,9 @@ void print(const char *file, int line, const char *function, Printer&& printer);
 #define QTJAMBI_INTERNAL_METHOD_CALL_PRINT(printer) DebugAPI::MethodPrintFromSupplier __debug_method_print(DebugAPI::debugAPIInternalMethodsCategory(), __FILE__, __LINE__, Q_FUNC_INFO, printer);
 #endif
 
-
-class QtJambiExceptionUnraiser{
-public:
-    QtJambiExceptionUnraiser();
-    ~QtJambiExceptionUnraiser();
-private:
-    quint8 data;
-    Q_DISABLE_COPY_MOVE(QtJambiExceptionUnraiser)
-};
-
 void reinitializeResettableFlag(JNIEnv * env, const char* property);
+void initializeMethodTraceState(JNIEnv * env);
+void setMethodTraceEnabled(bool enabled);
 bool avoidJNIGlobalRefs(JNIEnv * env = nullptr);
 
 struct ResettableBoolFlag{
@@ -266,11 +229,14 @@ public:
         );
     ParameterTypeInfo(const ParameterTypeInfo& other);
     ParameterTypeInfo& operator=(const ParameterTypeInfo& other);
-    ParameterTypeInfo(ParameterTypeInfo&& other);
-    ParameterTypeInfo& operator=(ParameterTypeInfo&& other);
+    ParameterTypeInfo(ParameterTypeInfo&& other) noexcept;
+    ParameterTypeInfo& operator=(ParameterTypeInfo&& other) noexcept;
 
     bool convertInternalToExternal(JNIEnv* env, QtJambiScope* scope, const void* in, jvalue& out, bool forceBoxedType) const;
     bool convertExternalToInternal(JNIEnv* env, QtJambiScope* scope, jvalue in,void* & out, jValueType valueType) const;
+    // the converters, resolved on first use like by convertInternalToExternal/convertExternalToInternal
+    const QtJambiUtils::InternalToExternalConverter& internalToExternalConverter(JNIEnv* env) const;
+    const QtJambiUtils::ExternalToInternalConverter& externalToInternalConverter(JNIEnv* env) const;
     jclass javaClass() const;
     const QMetaType& metaType() const;
     static QtJambiUtils::InternalToExternalConverter default_internalToExternalConverter();
@@ -301,7 +267,7 @@ class JObjectValueWrapper : public JObjectWrapper{
 public:
     JObjectValueWrapper();
     JObjectValueWrapper(const JObjectValueWrapper& other);
-    JObjectValueWrapper(JObjectValueWrapper&& other);
+    JObjectValueWrapper(JObjectValueWrapper&& other) noexcept;
     ~JObjectValueWrapper();
     void assign(const JObjectWrapper &wrapper);
     void assign(JObjectWrapper &&wrapper);
@@ -445,9 +411,24 @@ struct QtJambiStorage{
     typedef QMap<const QtPrivate::QMetaTypeInterface *,QExplicitlySharedDataPointer<JObjectValueWrapperPrivate>> MetaTypeInterfacesHash;
     typedef QMap<const QtPrivate::QMetaTypeInterface *,jclass> MetaTypeEnumClassesHash;
     typedef QList<void**> GlobalClassPointers;
+    struct StaticDetailRef{
+        const RegistryAPI::StaticTypeEntry* entry = nullptr;
+        std::atomic<quint8>* state = nullptr; // 0: not loaded, 1: loading, 2: loaded
+    };
+    typedef QHash<size_t, StaticDetailRef> PendingDetailsByUidHash;
+    typedef QHash<const QMetaObject*, StaticDetailRef> PendingDetailsByMetaObjectHash;
+    typedef QVector<const RegistryAPI::StaticTypeEntry*> StaticTypeEntryList;
+    typedef std::list<std::unique_ptr<std::atomic<quint8>[]>> StaticDetailStateList;
+    typedef std::atomic<bool> AtomicFlag;
+    typedef QSet<const void*> DeletionReportingObjectSet;
+    typedef QAtomicInt AtomicCounter;
 
     CACHE_MEMBER(BindableInterfacesHash, bindableInterfacesHash);
     CACHE_MEMBER(MetaTypesByPointerHash, metaTypesByPointer);
+    // native non-QObject objects reporting their deletion (CoreAPI::reportDeletion): guarded by deletionReportingLock()
+    CACHE_MEMBER(DeletionReportingObjectSet, deletionReportingObjects);
+    // number of entries in deletionReportingObjects, readable without lock
+    CACHE_MEMBER(AtomicCounter, deletionReportingObjectCount);
     CACHE_MEMBER(CreatorFunctionMetaDataHash, creatorFunctionMetaDataHash);
     CACHE_MEMBER(EnumClassValuesHash, enumClassValuesFields);
     CACHE_MEMBER(EnumClassExtensibleHash, enumClassExtensible);
@@ -474,7 +455,52 @@ struct QtJambiStorage{
     CACHE_MEMBER(DependencyHash, conDestroyedDependencies);
     CACHE_MEMBER(FinalizationDataHash, finalizationData);
     CACHE_MEMBER(FinalizationHash, finalizations);
-    CACHE_MEMBER(UserObjectHash, userObjectCache);
+    // The pointer table is split into shards, each guarded by its own lock instead of linkLock().
+    // Lookups of different pointers then neither contend with each other nor with the
+    // unregistration on the cleanup thread. Aligned to a cache line to avoid false sharing.
+    // Like the other locks, the shard locks are only created by setupLocks(). In a replacement
+    // storage (created after the original one has been deleted) and before setup, lock is null
+    // and the lockers do nothing.
+    struct alignas(64) PointerShardLock{
+        QReadWriteLock lock;
+    };
+    struct alignas(64) PointerShard{
+        QReadWriteLock* lock = nullptr;
+        UserObjectHash cache;
+    };
+    static constexpr int PointerShardBits = 6;
+    static constexpr int PointerShardCount = 1 << PointerShardBits;
+private:
+    PointerShard m_pointerShards[PointerShardCount];
+    PointerShardLock* m_pointerShardLocks = nullptr;
+public:
+    inline PointerShard& pointerShard(const void* ptr){
+        // Fibonacci hashing: the multiplication mixes the low alignment bits into the top bits.
+        return m_pointerShards[(quint64(quintptr(ptr)) * Q_UINT64_C(0x9E3779B97F4A7C15)) >> (64 - PointerShardBits)];
+    }
+    // Number of entries of the pointer table, including expired ones (for tests: TestUtility.pointerCacheSize()).
+    inline qsizetype pointerCacheSize(){
+        qsizetype result = 0;
+        for(PointerShard& shard : m_pointerShards){
+            QReadLocker locker(shard.lock);
+            result += shard.cache.size();
+        }
+        return result;
+    }
+    // Guard the native pointer members of a single link against concurrent writers of the same link.
+    // Striped by link address and independent of linkLock(), so deleting native objects (e.g. on the
+    // cleanup thread) does not block readers of QObject user data.
+    // Created by setupLocks(); null in a replacement storage and before setup.
+    struct alignas(64) LinkPointerLock{
+        QMutex mutex;
+    };
+    static constexpr int LinkPointerLockBits = 6;
+    static constexpr int LinkPointerLockCount = 1 << LinkPointerLockBits;
+private: LinkPointerLock* m_linkPointerLocks = nullptr;
+public:
+    inline QMutex* linkPointerLock(const void* link){
+        return m_linkPointerLocks ? &m_linkPointerLocks[(quint64(quintptr(link)) * Q_UINT64_C(0x9E3779B97F4A7C15)) >> (64 - LinkPointerLockBits)].mutex : nullptr;
+    }
     CACHE_MEMBER(QObjectHash, qObjectCache);
     CACHE_MEMBER(TypeStringHash, typeQtNameHash)
     CACHE_MEMBER(TypeEntryTypesHash, entryTypesHash)
@@ -545,6 +571,14 @@ struct QtJambiStorage{
     CACHE_MEMBER(MetaTypeInterfacesHash, metaTypeInterfaces)
     CACHE_MEMBER(MetaTypeEnumClassesHash, metaTypeEnumClasses)
     CACHE_MEMBER(GlobalClassPointers, globalClassPointers)
+    // static type registration (registerModuleTypes): guarded by registryLock()
+    CACHE_MEMBER(PendingDetailsByUidHash, pendingDetailsByUid)
+    CACHE_MEMBER(PendingDetailsByMetaObjectHash, pendingDetailsByMetaObject)
+    CACHE_MEMBER(StaticTypeEntryList, pendingTypeAliases)
+    // owns the state bytes referenced by StaticDetailRef::state; never shrinks before destruction
+    CACHE_MEMBER(StaticDetailStateList, staticDetailStates)
+    // readable without lock
+    CACHE_MEMBER(AtomicFlag, hasPendingTypeAliases)
 
 #if !defined(QTJAMBI_NO_GLOBALREFS)
     typedef QHash<const QMetaObject *, jweak> JavaMetaObjectHash;
@@ -572,8 +606,11 @@ struct QtJambiStorage{
     QReadWriteLock* lock() const;
     QReadWriteLock* linkLock() const;
     QReadWriteLock* registryLock() const;
+    // Own lock of deletionReportingObjects: written whenever a layout item is created or deleted,
+    // which must not block the readers of lock().
+    QReadWriteLock* deletionReportingLock() const;
 private:
-    explicit QtJambiStorage(bool init = false);
+    explicit QtJambiStorage();
     bool ref();
     void deref();
     void cleanup(GlobalClassPointers& globalClassPointers,
@@ -591,11 +628,13 @@ private:
                  ObjectsByFunctionPointerHash& objectsByFunctionPointers,
                  SuperTypeInfoHash& superTypeInfos);
     ~QtJambiStorage();
+    void setupLocks();
     int hash = QtJambiPrivate::CACHE_HASH;
     QAtomicInt c{1};
     QReadWriteLock* m_lock = nullptr;
     QReadWriteLock* m_linkLock = nullptr;
     QReadWriteLock* m_registryLock = nullptr;
+    QReadWriteLock* m_deletionReportingLock = nullptr;
 
     static QtJambiStorage* INSTANCE;
 
@@ -604,6 +643,7 @@ private:
     template<typename Cache>
     friend struct CacheOptional;
     friend void clearQtJambiStorage(JNIEnv*, bool);
+    friend jint setup(JavaVM *vm);
 };
 
 #undef CACHE_MEMBER
@@ -622,9 +662,9 @@ struct CacheOptional{
         if(Q_LIKELY(cache))
             cache->deref();
     }
-    inline operator bool() const {return cache;}
-    inline bool operator !() const {return !cache;}
-    inline Cache* get() {return cache;}
+    inline operator bool() const noexcept {return cache;}
+    inline bool operator !() const noexcept {return !cache;}
+    inline Cache* get() noexcept {return cache;}
     inline Cache* operator->() {return cache;}
     inline Cache& operator()() {return *cache;}
     inline Cache& operator*() {return *cache;}

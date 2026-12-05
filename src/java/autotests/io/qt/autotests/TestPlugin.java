@@ -28,10 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.*;
 import io.qt.autotests.generated.General;
@@ -41,6 +40,7 @@ import io.qt.core.internal.*;
 import io.qt.gui.*;
 import io.qt.widgets.*;
 
+@QtApplication(AppType.QApplication)
 public class TestPlugin extends ApplicationInitializer {
 	
 	public interface GraphicsPluginFactory extends io.qt.QtObjectInterface{
@@ -55,20 +55,15 @@ public class TestPlugin extends ApplicationInitializer {
 		}
 	}
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-        ApplicationInitializer.testInitializeWithWidgets();
-    }
-	
 	@Test
     public void testGenericPlugin() {
-		Assume.assumeFalse("not android", QOperatingSystemVersion.current().isAnyOfType(OSType.Android));
-		Assume.assumeTrue("QtNetwork unavailable", QtUtilities.initializePackage("io.qt.network"));
+		Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(OSType.Android), "Qt does not provide the generic plugin TuioTouch for Android");
+		Assumptions.assumeTrue(QtUtilities.initializePackage("io.qt.network"), "QtNetwork unavailable");
 		QFactoryLoader loader = new QFactoryLoader(QGenericPlugin.class, "/generic");
 		QObject plugin = loader.loadPlugin(QGenericPlugin::create, "TuioTouch", "");
 		try {
-			Assert.assertTrue(plugin!=null);
-			Assert.assertEquals("QTuioHandler", plugin.metaObject().className());
+			Assertions.assertNotNull(plugin);
+			Assertions.assertEquals("QTuioHandler", plugin.metaObject().className());
 		}finally {
 	        plugin.dispose();
 	        loader.dispose();
@@ -77,15 +72,15 @@ public class TestPlugin extends ApplicationInitializer {
     
     @Test
     public void testStylePlugin() {
-    	Assume.assumeTrue("windows or macos", QOperatingSystemVersion.current().isAnyOfType(OSType.Windows, OSType.MacOS));
+    	Assumptions.assumeTrue(QOperatingSystemVersion.current().isAnyOfType(OSType.Windows, OSType.MacOS), "windows or macos");
 		QFactoryLoader loader = new QFactoryLoader(QStylePlugin.class, "/styles");
 		try {
-			Assert.assertFalse(loader.keyMap().isEmpty());
-	        Assert.assertFalse(loader.keyMap().get(0).isEmpty());
+			Assertions.assertFalse(loader.keyMap().isEmpty());
+	        Assertions.assertFalse(loader.keyMap().get(0).isEmpty());
 			QStyle plugin = loader.loadPlugin(QStylePlugin::create, loader.keyMap().get(0).get(0), loader.keyMap().get(0).get(0));
 			//Assert.assertEquals("QTuioHandler", plugin.metaObject().className());
 			try{
-				Assert.assertTrue(plugin!=null);
+				Assertions.assertNotNull(plugin);
 			}finally {
 				plugin.dispose();
 			}
@@ -100,7 +95,7 @@ public class TestPlugin extends ApplicationInitializer {
 		QImageIOHandler plugin = loader.loadPlugin((QMetaObject.Method2<QImageIOPlugin,QIODevice,QImageIOHandler>)QImageIOPlugin::create, "jpeg", null);
 		try {
 //			System.out.println(loader.keyMap());
-			Assert.assertTrue(plugin!=null);
+			Assertions.assertNotNull(plugin);
 			//Assert.assertEquals("QTuioHandler", plugin.metaObject().className());
 		}finally {
 			plugin.dispose();
@@ -114,7 +109,7 @@ public class TestPlugin extends ApplicationInitializer {
 		QIconEngine plugin = loader.loadPlugin((QMetaObject.Method2<QIconEnginePlugin,String,QIconEngine>)QIconEnginePlugin::create, "svg", ":io/qt/autotests/svg-cards.svg");
 		try{
 //			System.out.println(loader.keyMap());
-			Assert.assertTrue(plugin!=null);
+			Assertions.assertNotNull(plugin);
 		}finally {
 			plugin.dispose();
 			loader.dispose();
@@ -127,14 +122,14 @@ public class TestPlugin extends ApplicationInitializer {
 		QPluginLoader.qRegisterStaticPluginFunction(GraphicsPlugin.class);
 		QFactoryLoader loader = new QFactoryLoader(GraphicsPluginFactory.class, "/static");
 		try {
-			Assert.assertEquals(0, loader.indexOf("InterfacePlugin"));
+			Assertions.assertEquals(0, loader.indexOf("InterfacePlugin"));
 			QGraphicsItem parent = new QGraphicsWidget();
 			QGraphicsObject plugin = loader.loadPlugin(GraphicsPluginFactory::create, "InterfacePlugin", parent);
 			try {
-				Assert.assertTrue("InterfacePlugin not a QGraphicsWidget: "+(plugin==null ? "null" : plugin.getClass()), plugin instanceof QGraphicsWidget);
+				Assertions.assertInstanceOf(QGraphicsWidget.class, plugin, "InterfacePlugin not a QGraphicsWidget: "+(plugin==null ? "null" : plugin.getClass()));
 				plugin.dispose();
 				plugin = loader.loadPlugin(QGraphicsObject.class, "InterfacePlugin", parent);
-				Assert.assertTrue(plugin instanceof QGraphicsWidget);
+				Assertions.assertInstanceOf(QGraphicsWidget.class, plugin);
 			}finally {
 				plugin.dispose();
 				parent.dispose();
@@ -147,14 +142,15 @@ public class TestPlugin extends ApplicationInitializer {
     
     @Test
     public void testLoadPluginLibrary() {
-		Assume.assumeTrue("macos only", QOperatingSystemVersion.current().isAnyOfType(OSType.MacOS));
+		Assumptions.assumeTrue(QOperatingSystemVersion.current().isAnyOfType(OSType.MacOS), "macos only");
 		for(String path : QCoreApplication.libraryPaths()) {
 			QFileInfo file = new QFileInfo(path+"/designer/libcustomwidgets.dylib");
 			if(file.exists()) {
+				assertCodeSignatureValid(file.absoluteFilePath());
 				QLibrary library = new QLibrary(file.absoluteFilePath());
 				try {
 					boolean loaded = library.load();
-					Assert.assertTrue(library.errorString(), loaded);
+					Assertions.assertTrue(loaded, library.errorString());
 				}finally {
 					library.dispose();
 				}
@@ -162,17 +158,48 @@ public class TestPlugin extends ApplicationInitializer {
 		}
 	}
     
+    /**
+     * The deployer creates plugins by patching the prebuilt QtJambiPlugin library and updates the code signature.
+     * A broken signature would get the test process killed by the kernel when loading the library,
+     * thus, it is verified with codesign beforehand to get a proper failure message.
+     * An unsigned slice (e.g. x86_64 of the template library) is accepted.
+     */
+    private static void assertCodeSignatureValid(String path) {
+    	if(!new QFileInfo("/usr/bin/codesign").isExecutable())
+    		return;
+    	String arch;
+    	switch(System.getProperty("os.arch").toLowerCase()) {
+    	case "arm64":
+    	case "aarch64": arch = "arm64"; break;
+    	case "x86_64":
+    	case "amd64":
+    	case "x64": arch = "x86_64"; break;
+    	default: return;
+    	}
+    	QProcess process = new QProcess();
+    	try {
+    		process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels);
+    		process.start("/usr/bin/codesign", new QStringList("--verify", "--arch", arch, path));
+    		Assertions.assertTrue(process.waitForFinished(30000), "codesign did not finish");
+    		String output = process.readAll().toString();
+    		Assertions.assertTrue(process.exitCode()==0 || output.contains("not signed at all"),
+    				"Invalid code signature of " + path + " (" + arch + "): " + output);
+    	}finally {
+    		process.dispose();
+    	}
+    }
+
     @Test
     public void testMacOSUtilsPlugins() {
-    	Assume.assumeTrue("macos only", QOperatingSystemVersion.current().isAnyOfType(OSType.MacOS));
+    	Assumptions.assumeTrue(QOperatingSystemVersion.current().isAnyOfType(OSType.MacOS), "macos only");
     	QFactoryLoader fl = new QFactoryLoader(QGenericPlugin.class);
     	try {
 	    	QObject macOSUtils = fl.loadPlugin(QGenericPlugin::create, "NSWindowUtils", "");
-			Assert.assertTrue(macOSUtils!=null);
+			Assertions.assertNotNull(macOSUtils);
 			try {
-				Assert.assertTrue(General.internalAccess.isJavaOwnership(macOSUtils));
+				Assertions.assertTrue(General.internalAccess.isJavaOwnership(macOSUtils));
 		    	QMetaMethod isOnActiveSpace = macOSUtils.metaObject().method("isOnActiveSpace", QWindow.class);
-				Assert.assertTrue(isOnActiveSpace.isValid());
+				Assertions.assertTrue(isOnActiveSpace.isValid());
 				QWindow window = new QWindow();
 				window.show();
 				Object[] result = {null};
@@ -187,16 +214,12 @@ public class TestPlugin extends ApplicationInitializer {
 				});
 				QApplication.exec();
 				window.dispose();
-				Assert.assertEquals("Window is not on current space", Boolean.TRUE, result[0]);
+				Assertions.assertEquals(Boolean.TRUE, result[0], "Window is not on current space");
 			}finally {
 				macOSUtils.dispose();
 			}
 		}finally {
 			fl.dispose();
 		}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPlugin.class.getName());
     }
 }

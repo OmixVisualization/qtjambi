@@ -28,10 +28,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.junit.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
@@ -49,22 +54,22 @@ import io.qt.widgets.QWidget;
 
 public class TestPaintOnWidget extends ApplicationInitializer{
 	
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
     
-    @AfterClass
-    public static void testDispose() throws Exception {
+    @AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
     	ApplicationInitializer.testDispose();
 	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testPaintingOnPixmapViaConstructor() {
     	QPixmap device = new QPixmap(128, 128);
     	QPainter painter = new QPainter(device);
@@ -78,7 +83,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	}
     }
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testPaintingOnPixmapViaBegin() {
     	QPixmap device = new QPixmap(128, 128);
     	QPainter painter = new QPainter();
@@ -93,21 +98,23 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	}
     }
 	
-	@Test(expected=QPaintingOutsidePaintEventException.class)
+	@org.junit.jupiter.api.Test
     public void testPaintingOutsideViaConstructor() {
-    	QWidget widget = new QWidget();
-    	widget.setVisible(true);
-    	try {
-	    	QPainter painter = new QPainter(widget);
-	    	painter.drawLine(1, 1, 5, 5);
-	    	painter.end();
-    	}finally {
-        	widget.setVisible(false);
-    		widget.dispose();
-    	}
-    }
+		assertThrows(QPaintingOutsidePaintEventException.class, () -> {
+			QWidget widget = new QWidget();
+			widget.setVisible(true);
+			try {
+				QPainter painter = new QPainter(widget);
+				painter.drawLine(1, 1, 5, 5);
+				painter.end();
+			} finally {
+				widget.setVisible(false);
+				widget.dispose();
+			}
+		});
+	}
 	
-	@Test
+	@org.junit.jupiter.api.Test
     public void testPaintingOutsideViaBegin() {
     	QWidget widget = new QWidget();
     	widget.setVisible(true);
@@ -123,71 +130,75 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	}
     }
     
-    @Test(expected=QThreadAffinityException.class)
+    @org.junit.jupiter.api.Test
     public void testPaintingInThreadViaConstructor() {
-    	QThreadAffinityException[] exn = {null};
-    	QEventLoop loop = new QEventLoop();
-    	QWidget widget = new QWidget() {
-    		@Override
-			protected void paintEvent(QPaintEvent event) {
-    	    	QThread t = QThread.create(()->{
-    	    		try {
-    					new QPainter(this);
-    				} catch (QThreadAffinityException e) {
-    					exn[0] = e;
-    				}
-    	    	});
-    	    	t.start();
-    	    	t.join(2000);
-    	    	loop.quit();
-    	    	t.dispose();
-    		}
-    	};
-    	widget.setVisible(true);
-    	QTimer.singleShot(15000, loop::quit);
-    	loop.exec();
-    	widget.setVisible(false);
-    	widget.dispose();
-    	loop.dispose();
-    	if(exn[0]!=null)
-    		throw exn[0];
-    }
-    
-    @Test(expected=QThreadAffinityException.class)
-    public void testPaintingInThreadViaBegin() {
-    	QThreadAffinityException[] exn = {null};
-    	{
-	    	QEventLoop loop = new QEventLoop();
-	    	QWidget widget = new QWidget() {
-	    		@Override
+		assertThrows(QThreadAffinityException.class, () -> {
+			QThreadAffinityException[] exn = {null};
+			QEventLoop loop = new QEventLoop();
+			QWidget widget = new QWidget() {
+				@Override
 				protected void paintEvent(QPaintEvent event) {
-	    	    	QThread t = QThread.create(()->{
-	    	    		QPainter painter = new QPainter();
-	    	    		try {
-	    	    			painter.begin(this);
-	    				} catch (QThreadAffinityException e) {
-	    					exn[0] = e;
-	    				}
-	    	    	});
-	    	    	t.start();
-	    	    	t.join(2000);
-	    	    	loop.quit();
-	    	    	t.dispose();
-	    		}
-	    	};
-	    	widget.setVisible(true);
-	    	QTimer.singleShot(15000, loop::quit);
-	    	loop.exec();
-	    	widget.setVisible(false);
-	    	widget.dispose();
-	    	loop.dispose();
-	    }
-    	ApplicationInitializer.runGC();
-    	if(exn[0]!=null)
-    		throw exn[0];
-    }
+					QThread t = QThread.create(() -> {
+						try {
+							new QPainter(this);
+						} catch (QThreadAffinityException e) {
+							exn[0] = e;
+						}
+					});
+					t.start();
+					t.join(2000);
+					loop.quit();
+					t.dispose();
+				}
+			};
+			widget.setVisible(true);
+			QTimer.singleShot(15000, loop::quit);
+			loop.exec();
+			widget.setVisible(false);
+			widget.dispose();
+			loop.dispose();
+			if(exn[0] != null)
+				throw exn[0];
+		});
+	}
     
-    @Test
+    @org.junit.jupiter.api.Test
+    public void testPaintingInThreadViaBegin() {
+		assertThrows(QThreadAffinityException.class, () -> {
+			QThreadAffinityException[] exn = {null};
+			{
+				QEventLoop loop = new QEventLoop();
+				QWidget widget = new QWidget() {
+					@Override
+					protected void paintEvent(QPaintEvent event) {
+						QThread t = QThread.create(() -> {
+							QPainter painter = new QPainter();
+							try {
+								painter.begin(this);
+							} catch (QThreadAffinityException e) {
+								exn[0] = e;
+							}
+						});
+						t.start();
+						t.join(2000);
+						loop.quit();
+						t.dispose();
+					}
+				};
+				widget.setVisible(true);
+				QTimer.singleShot(15000, loop::quit);
+				loop.exec();
+				widget.setVisible(false);
+				widget.dispose();
+				loop.dispose();
+			}
+			ApplicationInitializer.runGC();
+			if(exn[0] != null)
+				throw exn[0];
+		});
+	}
+    
+    @org.junit.jupiter.api.Test
     public void testPaintingViaBeginUnended() {
     	QEventLoop loop = new QEventLoop();
     	QWidget widget = new QWidget() {
@@ -205,7 +216,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	loop.dispose();
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testPaintingInsideViaConstructor() {
     	QPainter[] activePainter = {null};
     	QEventLoop loop = new QEventLoop();
@@ -224,7 +235,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	loop.exec();
     	widget.setVisible(false);
     	try {
-	    	assertTrue(activePainter[0]!=null);
+	    	assertNotNull(activePainter[0]);
 	    	assertTrue(activePainter[0].isDisposed());
     	}finally {
 	    	widget.dispose();
@@ -232,7 +243,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	}
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testPaintingInsideViaBegin() {
     	QPainter[] activePainter = {null};
     	QEventLoop loop = new QEventLoop();
@@ -252,7 +263,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	loop.exec();
     	widget.setVisible(false);
     	try {
-	    	assertTrue(activePainter[0]!=null);
+	    	assertNotNull(activePainter[0]);
 	    	assertTrue(activePainter[0].isDisposed());
     	}finally {
 	    	widget.dispose();
@@ -260,7 +271,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	}
 	}
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testPaintingInWidgetPaintGLViaBegin() {
     	QPainter[] activePainter = {null};
     	QEventLoop loop = new QEventLoop();
@@ -281,11 +292,11 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	QTimer.singleShot(5000, loop::quit);
     	loop.exec();
     	widget.setVisible(false);
-    	assertTrue("paintGL() not called", activePainter[0]!=null);
+    	assertNotNull(activePainter[0], "paintGL() not called");
     	assertTrue(activePainter[0].isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testPaintingInWidgetPaintGLViaConstructor() {
     	QPainter[] activePainter = {null};
     	QEventLoop loop = new QEventLoop();
@@ -305,11 +316,11 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	QTimer.singleShot(5000, loop::quit);
     	loop.exec();
     	widget.setVisible(false);
-    	assertTrue("paintGL() not called", activePainter[0]!=null);
+    	assertNotNull(activePainter[0], "paintGL() not called");
     	assertTrue(activePainter[0].isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testPaintingInWindowPaintGLViaBegin() {
     	QPainter[] activePainter = {null};
     	QEventLoop loop = new QEventLoop();
@@ -330,11 +341,11 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	QTimer.singleShot(5000, loop::quit);
     	loop.exec();
     	widget.setVisible(false);
-    	assertTrue("paintGL() not called", activePainter[0]!=null);
+    	assertNotNull(activePainter[0], "paintGL() not called");
     	assertTrue(activePainter[0].isDisposed());
     }
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void testPaintingInWindowPaintGLViaConstructor() {
     	QPainter[] activePainter = {null};
     	QEventLoop loop = new QEventLoop();
@@ -354,11 +365,7 @@ public class TestPaintOnWidget extends ApplicationInitializer{
     	QTimer.singleShot(5000, loop::quit);
     	loop.exec();
     	widget.setVisible(false);
-    	assertTrue("paintGL() not called", activePainter[0]!=null);
+    	assertNotNull(activePainter[0], "paintGL() not called");
     	assertTrue(activePainter[0].isDisposed());
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestPaintOnWidget.class.getName());
     }
 }

@@ -30,10 +30,11 @@ package io.qt.autotests;
 
 import static io.qt.autotests.TestPerformance.*;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtInvokable;
 import io.qt.QtObject;
@@ -52,13 +53,11 @@ import io.qt.widgets.*;
 public class TestSignalPerformance extends ApplicationInitializer {
 	
 	static final int count = 25000;
-	private static boolean hasSerializableLambdas;
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-		Assume.assumeTrue("Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.", Boolean.getBoolean("enable-performance-tests"));
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		Assumptions.assumeTrue(Boolean.getBoolean("enable-performance-tests"), "Performance tests are disabled. Specify -Denable-performance-tests=true to enable them.");
     	ApplicationInitializer.testInitializeWithWidgets();
-    	hasSerializableLambdas = General.internalAccess.serializeLambdaExpression((QMetaObject.Slot0)ApplicationInitializer::testInitializeWithWidgets) != null;
     }
 	
 	static class Widget extends QWidget{
@@ -68,7 +67,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testNativeObjectMethodHandleConnection() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QAction[] actions = new QAction[count];
 		QMetaObject.Connection[] connections = new QMetaObject.Connection[count];
 		for (int i = 0; i < actions.length; i++) {
@@ -81,7 +80,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		}
 		long t2 = System.currentTimeMillis();
 		for (int i = 0; i < connections.length; i++) {
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		System.out.println("Connecting C++ object method handle took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		for (int i = 0; i < connections.length; i++) {
@@ -98,7 +97,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testNativeClassMethodHandleConnection() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QAction[] actions = new QAction[count];
 		QMetaObject.Connection[] connections = new QMetaObject.Connection[count];
 		for (int i = 0; i < actions.length; i++) {
@@ -111,7 +110,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		}
 		long t2 = System.currentTimeMillis();
 		for (int i = 0; i < connections.length; i++) {
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		System.out.println("Connecting C++ class method handle took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		for (int i = 0; i < connections.length; i++) {
@@ -140,7 +139,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		}
 		long t2 = System.currentTimeMillis();
 		for (int i = 0; i < connections.length; i++) {
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		System.out.println("Connecting C++ method signature took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		for (int i = 0; i < connections.length; i++) {
@@ -157,7 +156,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testJavaObjectMethodHandleConnection() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QAction[] actions = new QAction[count];
 		QMetaObject.Connection[] connections = new QMetaObject.Connection[count];
 		for (int i = 0; i < actions.length; i++) {
@@ -170,7 +169,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		}
 		long t2 = System.currentTimeMillis();
 		for (int i = 0; i < connections.length; i++) {
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		System.out.println("Connecting Java object method handle took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		for (int i = 0; i < connections.length; i++) {
@@ -187,7 +186,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testJavaClassMethodHandleConnection() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QAction[] actions = new QAction[count];
 		QMetaObject.Connection[] connections = new QMetaObject.Connection[count];
 		for (int i = 0; i < actions.length; i++) {
@@ -200,7 +199,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		}
 		long t2 = System.currentTimeMillis();
 		for (int i = 0; i < connections.length; i++) {
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		System.out.println("Connecting Java class method handle took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		for (int i = 0; i < connections.length; i++) {
@@ -229,7 +228,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		}
 		long t2 = System.currentTimeMillis();
 		for (int i = 0; i < connections.length; i++) {
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		System.out.println("Connecting Java method signature took "+format.format((t2-t1)*1000.)+"\u00b5s");
 		for (int i = 0; i < connections.length; i++) {
@@ -246,13 +245,13 @@ public class TestSignalPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testNativeMethodHandleEmit() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QAction action = new QAction();
 		QMetaObject.Connection[] connections = new QMetaObject.Connection[count];
 		QWidget widget = new QWidget();
 		for (int i = 0; i < connections.length; i++) {
 			connections[i] = action.toggled.connect(widget::setEnabled);
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		long t1 = System.currentTimeMillis();
 		action.toggled.emit(true);
@@ -273,7 +272,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		QWidget widget = new QWidget();
 		for (int i = 0; i < connections.length; i++) {
 			connections[i] = action.toggled.connect(widget, "setEnabled(boolean)");
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		long t1 = System.currentTimeMillis();
 		action.toggled.emit(true);
@@ -290,13 +289,13 @@ public class TestSignalPerformance extends ApplicationInitializer {
 	
 	@Test
     public void testJavaMethodHandleEmit() {
-		Assume.assumeTrue("The JVM does not support lambda serialization", hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
 		QAction action = new QAction();
 		QMetaObject.Connection[] connections = new QMetaObject.Connection[count];
 		Widget widget = new Widget();
 		for (int i = 0; i < connections.length; i++) {
 			connections[i] = action.toggled.connect(widget::setEnabled2);
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		long t1 = System.currentTimeMillis();
 		action.toggled.emit(true);
@@ -318,7 +317,7 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		Widget widget = new Widget();
 		for (int i = 0; i < connections.length; i++) {
 			connections[i] = action.toggled.connect(widget, "setEnabled2(boolean)");
-			Assert.assertTrue(connections[i].isConnected());
+			Assertions.assertTrue(connections[i].isConnected());
 		}
 		long t1 = System.currentTimeMillis();
 		action.toggled.emit(true);
@@ -338,11 +337,11 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		SenderObject1 o1 = new SenderObject1();
 		ReceiverObject1 r1 = new ReceiverObject1();
 		Connection connection1 = o1.change1.connect(r1::receive);
-		Assert.assertTrue(connection1 instanceof QtObject);
+		Assertions.assertInstanceOf(QtObject.class, connection1);
 		SenderObject2 o2 = new SenderObject2();
 		ReceiverObject2 r2 = new ReceiverObject2();
 		Connection connection2 = o2.change1.connect(r2::receive);
-		Assert.assertFalse(connection2 instanceof QtObject);
+		Assertions.assertFalse(connection2 instanceof QtObject);
 		UnregisteredType1 t = new UnregisteredType1();
 		int count = 1000;
 		long time11 = System.currentTimeMillis();
@@ -371,8 +370,4 @@ public class TestSignalPerformance extends ApplicationInitializer {
 		System.out.println("    native connection takes "+(time22-time12)+"ms");
 		System.out.println("reflective connection takes "+(time32-time22)+"ms");
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestSignalPerformance.class.getName());
-    }
 }

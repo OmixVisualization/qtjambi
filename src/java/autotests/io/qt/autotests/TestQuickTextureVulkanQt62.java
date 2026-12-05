@@ -29,10 +29,12 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QEventLoop;
@@ -52,24 +54,39 @@ import io.qt.quick.QSGTexture;
 import io.qt.quick.nativeinterface.QSGVulkanTexture;
 
 public class TestQuickTextureVulkanQt62 extends ApplicationInitializer {
-	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+
+	/** Kept for the whole test: the window refers to it, a garbage collected instance would be destroyed. */
+	private static QVulkanInstance vulkanInstance;
+
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
-		Assume.assumeTrue("Qt build has no Vulkan support.", General.canVulkan());
-		Assume.assumeTrue("Qt cannot create QVulkanInstance.", General.canCreateVulkanInstance());
+		Assumptions.assumeTrue(General.canVulkan(), "Qt build has no Vulkan support.");
+		Assumptions.assumeTrue(General.canCreateVulkanInstance(), "Qt cannot create QVulkanInstance.");
 		QVulkanInstance vi = new QVulkanInstance();
-		Assume.assumeTrue("Qt cannot create QVulkanInstance.", vi.create());
+		Assumptions.assumeTrue(vi.create(), "Qt cannot create QVulkanInstance.");
+		vulkanInstance = vi;
 	}
-	
+
+	/** Runs ahead of ApplicationInitializer's application disposal (@AfterAll of subclasses first). */
+	@AfterAll
+	public static void disposeVulkanInstance() {
+		if(vulkanInstance!=null) {
+			vulkanInstance.dispose();
+			vulkanInstance = null;
+		}
+	}
+
 	@Test
     public void testVulkanTecture() {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan);
 		QQuickWindow window = new QQuickWindow();
-		Assume.assumeTrue("Window needs Vulkan support.", window.surfaceType()==QSurface.SurfaceType.VulkanSurface);
-		Assume.assumeTrue("Window is missing QVulkanInstance.", window.vulkanInstance()!=null);
+		Assumptions.assumeTrue(window.surfaceType()==QSurface.SurfaceType.VulkanSurface, "Window needs Vulkan support.");
+		// a QQuickWindow has no QVulkanInstance of its own before its scene graph is initialized: the test's instance
+		window.setVulkanInstance(vulkanInstance);
+		Assertions.assertEquals(vulkanInstance, window.vulkanInstance());
 		try {
 			QEventLoop loop = new QEventLoop();
 			QSGTexture[] texture = {null};
@@ -89,11 +106,11 @@ public class TestQuickTextureVulkanQt62 extends ApplicationInitializer {
 		    QTimer.singleShot(20000, loop::quit);
 		    loop.exec();
 		    item.isDisposed();
-			Assert.assertTrue(texture[0]!=null);
+			Assertions.assertNotNull(texture[0]);
 			QSGVulkanTexture openglTexture = texture[0].nativeInterface(QSGVulkanTexture.class);
-			Assert.assertTrue(openglTexture!=null);
+			Assertions.assertNotNull(openglTexture);
 			QQuickRenderTarget target = QQuickRenderTarget.fromVulkanImage(openglTexture.nativeImage(), openglTexture.nativeImageLayout(), new QSize(100, 100));
-			Assert.assertTrue(target!=null);
+			Assertions.assertNotNull(target);
 		}finally {
 		    window.close();
 			window.dispose();

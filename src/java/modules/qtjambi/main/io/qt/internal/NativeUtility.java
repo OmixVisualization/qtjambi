@@ -274,8 +274,18 @@ public abstract class NativeUtility {
 			super(object);
 		}
 
-		private long native__id = 0;
-		private ObjectInterface referent__strong;
+		/**
+		 * volatile: read without lock in {@link #nativeId()} and {@link #isDisposed()}.
+		 * Writes to 0 (detach, reset, and the native side within {@link #clean()}) remain synchronized.
+		 * The lock never protected against dangling pointers anyway: an id read before a concurrent
+		 * dispose/delete is used unprotected during the whole native call.
+		 */
+		private volatile long native__id = 0;
+		/**
+		 * volatile: read without lock in {@link #get()}.
+		 * Writes (detach, reset, clean, takeOwnership, releaseOwnership) remain synchronized.
+		 */
+		private volatile ObjectInterface referent__strong;
 
 		@NativeAccess
 		private final void detach(long native__id, boolean hasDisposedSignal) {
@@ -287,18 +297,72 @@ public abstract class NativeUtility {
 					return;
 				}
 			}
-			if (hasDisposedSignal) {
-				QMetaObject.DisposedSignal disposed = takeSignalOnDispose(native__id);
-				if (disposed != null) {
-					try {
-						disposed.emitSignal();
-					} catch (Throwable e) {
-						CLEANUP_LOGGER.log(Level.WARNING, "Exception occurred during DisposedSignal emit.", e);
-					}
-					disposed.disconnect();
+			if (hasDisposedSignal)
+				emitDisposed(native__id);
+			// clean() has nothing to do with native__id 0. enqueue() would wake the cleanup thread
+			// for each dispose (measured: 0.5-1 us in the caller, 0.75-1.2 us in the cleanup thread).
+			if (needsCleanupAfterDetach()) {
+				enqueue();
+			} else {
+				releaseAfterDetach();
+				clear();
+			}
+		}
+
+		/**
+		 * Releases in {@link #detach(long, boolean)} what {@link #clean()} would release,
+		 * because the link is not passed to the cleanup thread.
+		 */
+		void releaseAfterDetach() {
+		}
+
+		/**
+		 * Detach of a wrapper created for an argument that is invalidated after use.
+		 * After detach, {@link #clean()} has nothing to do (native__id is 0), so the link
+		 * is not passed to the cleanup thread unless a subclass needs it.
+		 * Clearing the referent prevents a later enqueue by the garbage collector.
+		 */
+		@NativeAccess
+		private final void detachBorrowed(long native__id, boolean hasDisposedSignal) {
+			synchronized (this) {
+				if (this.native__id == native__id) {
+					this.native__id = 0;
+					this.referent__strong = null;
+				}else {
+					return;
 				}
 			}
-			enqueue();
+			if (hasDisposedSignal)
+				emitDisposed(native__id);
+			if (needsCleanupAfterDetach())
+				enqueue();
+			else
+				clear();
+		}
+		@NativeAccess
+		private static void detachBorrowedForID(long native__id, boolean hasDisposedSignal) {
+			java.lang.Object object = getGlobalReference(native__id);
+			if(object instanceof NativeLink)
+				((NativeLink)object).detachBorrowed(native__id, hasDisposedSignal);
+		}
+
+		/**
+		 * Whether {@link #clean()} has to run after detach although native__id is 0.
+		 */
+		boolean needsCleanupAfterDetach() {
+			return false;
+		}
+
+		private static void emitDisposed(long native__id) {
+			QMetaObject.DisposedSignal disposed = takeSignalOnDispose(native__id);
+			if (disposed != null) {
+				try {
+					disposed.emitSignal();
+				} catch (Throwable e) {
+					CLEANUP_LOGGER.log(Level.WARNING, "Exception occurred during DisposedSignal emit.", e);
+				}
+				disposed.disconnect();
+			}
 		}
 		@NativeAccess
 		private static void detachForID(long native__id, boolean hasDisposedSignal) {
@@ -310,6 +374,13 @@ public abstract class NativeUtility {
 		@Override
 		public synchronized void clean() {
 			if (native__id != 0) {
+				// The native side relies on this: it marks the Java object as released and,
+				// without disposed signal, sets native__id = 0 itself instead of calling
+				// releaseOwnership/detach/reset. After the garbage collector cleared the referent
+				// referent__strong is null anyway (it would have kept the referent reachable),
+				// but a link enqueued by detach and re-linked afterwards may still have it set.
+				if (referent__strong != null)
+					referent__strong = null;
 				clean(native__id);
 			}
 		}
@@ -350,7 +421,7 @@ public abstract class NativeUtility {
 			}
 		}
 
-		final synchronized boolean isDisposed() {
+		final boolean isDisposed() {
 			return native__id == 0;
 		}
 
@@ -372,7 +443,7 @@ public abstract class NativeUtility {
 				return AccessUtility.instance.getClass(o).getName() + "@" + Integer.toHexString(System.identityHashCode(o));
 			} else {
 				String qtTypeName = null;
-				synchronized (this) {
+				synchronized(this) {
 					if (native__id != 0) {
 						qtTypeName = qtTypeName(native__id);
 					}
@@ -384,7 +455,7 @@ public abstract class NativeUtility {
 		}
 
 		@Override
-		public synchronized int hashCode() {
+		public int hashCode() {
 			return Long.hashCode(native__id);
 		}
 
@@ -397,12 +468,12 @@ public abstract class NativeUtility {
 			return false;
 		}
 		
-		synchronized boolean equals(NativeLink other) {
+		boolean equals(NativeLink other) {
 			return native__id == other.native__id;
 		}
 
 		@NativeAccess
-		public final synchronized long nativeId() {
+		public final long nativeId() {
 			return native__id;
 		}
 		
@@ -414,8 +485,13 @@ public abstract class NativeUtility {
 
 		@Override
 		@NativeAccess
-		public final synchronized ObjectInterface get() {
-			return referent__strong==null ? super.get() : referent__strong;
+		public final ObjectInterface get() {
+			// read the field exactly once: a concurrent releaseOwnership/detach must not
+			// turn a non-null check into a null result.
+			// While referent__strong is set the referent is strongly reachable,
+			// so super.get() cannot have been cleared by the GC.
+			ObjectInterface strong = referent__strong;
+			return strong==null ? super.get() : strong;
 		}
 		@NativeAccess
 		private static ObjectInterface getForID(long native__id) {
@@ -426,7 +502,7 @@ public abstract class NativeUtility {
 			return null;
 		}
 		
-		final synchronized ObjectInterface weak() {
+		final ObjectInterface weak() {
 			return super.get();
 		}
 
@@ -446,7 +522,11 @@ public abstract class NativeUtility {
 		
 		@NativeAccess
 		private final synchronized void takeOwnership() {
-			this.referent__strong = super.get();
+			// detach/reset clear native__id and referent__strong in the same synchronized block,
+			// but enqueue() clears the weak referent only afterwards.
+			// Without this check a takeOwnership in between would restore the strong reference.
+			if (native__id != 0)
+				this.referent__strong = super.get();
 		}
 		@NativeAccess
 		private static boolean takeOwnershipForID(long native__id) {
@@ -562,6 +642,11 @@ public abstract class NativeUtility {
 			super.clean();
 		}
 
+		@Override
+		synchronized void releaseAfterDetach() {
+			referenceCounts = null;
+		}
+
 		void initialize(NativeUtility.Object obj) {
 			initializeNativeObject(obj, this);
 		}
@@ -647,6 +732,11 @@ public abstract class NativeUtility {
 		}
 
 		@Override
+		boolean needsCleanupAfterDetach() {
+			return true; // clean() removes the entry in interfaceLinks
+		}
+
+		@Override
 		public synchronized void clean() {
 			super.clean();
 			interfaceLinks.remove(ownerHashCode);
@@ -692,6 +782,11 @@ public abstract class NativeUtility {
 			super(object);
 			ownerHashCode = System.identityHashCode(object);
 			interfaceLinks.put(ownerHashCode, this);
+		}
+
+		@Override
+		boolean needsCleanupAfterDetach() {
+			return true; // clean() removes the entry in interfaceLinks
 		}
 
 		@Override
@@ -840,6 +935,75 @@ public abstract class NativeUtility {
 
 	private static QMetaObject.DisposedSignal takeSignalOnDispose(long native__id) {
 		return disposedSignals.remove(native__id);
+	}
+
+	/**
+	 * Per-class slot for the interface infos (an unmodifiable map or null).
+	 */
+	private static final class InterfaceInfosSlot {
+		volatile boolean resolved;
+		Map<Class<? extends ObjectInterface>, Function<ObjectInterface,io.qt.MemberAccess<?>>> interfaceInfos;
+	}
+
+	/**
+	 * Interface infos depend on the object's class only.
+	 * The native lookup costs several JNI upcalls and a global read lock, so it is done once per class.
+	 * The lookup runs outside of ClassValue.computeValue: ClassValue would wrap exceptions
+	 * of the lookup (e.g. QInterfaceCannotBeSubclassedException from the implementation check) in an Error.
+	 * A failed lookup leaves the slot unresolved, so later wrappers of that class throw again.
+	 * Concurrent first lookups may both call native code; both get the same map.
+	 * ClassValue does not keep the class alive.
+	 * Android has ClassValue only from API 34 (Android 14) on: below, a synchronized WeakHashMap (weak keys,
+	 * so the classes are not kept alive either). ClassValue is only referenced by ClassValueSlots, which is
+	 * loaded only if java.lang.ClassValue exists.
+	 */
+	private static final InterfaceInfosSlots interfaceInfosByClass = InterfaceInfosSlots.create();
+
+	/** Per-class slots: ClassValue where available, otherwise a weak map. */
+	private interface InterfaceInfosSlots {
+		InterfaceInfosSlot get(Class<?> type);
+
+		static InterfaceInfosSlots create() {
+			try {
+				Class.forName("java.lang.ClassValue");
+				return new ClassValueSlots();
+			} catch (Throwable t) {
+				return new WeakMapSlots();
+			}
+		}
+	}
+
+	private static final class ClassValueSlots implements InterfaceInfosSlots {
+		private final ClassValue<InterfaceInfosSlot> value = new ClassValue<InterfaceInfosSlot>() {
+			@Override
+			protected InterfaceInfosSlot computeValue(Class<?> type) {
+				return new InterfaceInfosSlot();
+			}
+		};
+		@Override
+		public InterfaceInfosSlot get(Class<?> type) {
+			return value.get(type);
+		}
+	}
+
+	private static final class WeakMapSlots implements InterfaceInfosSlots {
+		private final Map<Class<?>, InterfaceInfosSlot> slots = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+		@Override
+		public InterfaceInfosSlot get(Class<?> type) {
+			return slots.computeIfAbsent(type, t->new InterfaceInfosSlot());
+		}
+	}
+
+	private static Map<Class<? extends ObjectInterface>, Function<ObjectInterface,io.qt.MemberAccess<?>>> getInterfaceInfos(ObjectInterface object){
+		if(object==null)
+			return null;
+		Class<?> cls = object.getClass();
+		InterfaceInfosSlot slot = interfaceInfosByClass.get(cls);
+		if(!slot.resolved) {
+			slot.interfaceInfos = getClassInterfaceInfos(cls);
+			slot.resolved = true; // volatile write publishes interfaceInfos
+		}
+		return slot.interfaceInfos;
 	}
 
 	private static Map<Class<? extends ObjectInterface>, io.qt.MemberAccess<?>> findMemberAccesses(ObjectInterface object){
@@ -1155,6 +1319,29 @@ public abstract class NativeUtility {
 
 	static Cleanable registerCleaner(java.lang.Object object, Runnable action) {
 		return new CleaningReference(object, action);
+	}
+
+	/**
+	 * Keeps keepAlive reachable as long as object is reachable. Used for direct buffers without attachment field
+	 * (Android): the buffer keeps a copy of the container whose data it accesses.
+	 */
+	@NativeAccess
+	private static void keepAliveWhileReachable(java.lang.Object object, java.lang.Object keepAlive) {
+		registerCleaner(object, new KeepAlive(keepAlive));
+	}
+
+	private static final class KeepAlive implements Runnable {
+		private java.lang.Object object;
+
+		KeepAlive(java.lang.Object object) {
+			this.object = object;
+		}
+
+		@Override
+		public void run() {
+			// the referent is gone: the kept object becomes collectable
+			object = null;
+		}
 	}
 
 	protected static void loadQtJambiLibrary(Class<?> callerClass, String library) {
@@ -1486,5 +1673,5 @@ public abstract class NativeUtility {
 
 	private native static void unregisterConDestroyedObject(long dependentObject, long owner);
 	
-	private native static Map<Class<? extends ObjectInterface>, Function<ObjectInterface,io.qt.MemberAccess<?>>> getInterfaceInfos(ObjectInterface object);
+	private native static Map<Class<? extends ObjectInterface>, Function<ObjectInterface,io.qt.MemberAccess<?>>> getClassInterfaceInfos(Class<?> cls);
 }

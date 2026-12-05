@@ -28,15 +28,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.Nullable;
 import io.qt.autotests.generated.General;
@@ -71,9 +73,8 @@ public class TestQmlVariant extends ApplicationInitializer{
 			text = parent==null ? ownership : "C++-ownership";
 			String strg = toString().substring(TestQmlVariant.class.getName().replace(".", "::").length()+2);
 			String _text = text;
-			General.internalAccess.registerCleaner(this, ()->{
-				System.out.println("disposing " + strg+" "+_text);
-			});
+			General.internalAccess.registerCleaner(this, ()->
+				System.out.println("disposing " + strg+" "+_text));
 		}
 
 		public String getText() {
@@ -91,9 +92,8 @@ public class TestQmlVariant extends ApplicationInitializer{
 		
 		Context(){
 			String strg = toString().substring(TestQmlVariant.class.getName().replace(".", "::").length()+2);
-			General.internalAccess.registerCleaner(this, ()->{
-				System.out.println("disposing " + strg);
-			});
+			General.internalAccess.registerCleaner(this, ()->
+				System.out.println("disposing " + strg));
 		}
 		
 		public String getText() {
@@ -240,7 +240,7 @@ public class TestQmlVariant extends ApplicationInitializer{
 			QQmlComponent component = new QQmlComponent(engine);
 			component.setData(data, "");
 			QObject object = component.create();
-			assertTrue(component.errorString(), object!=null);
+			assertNotNull(object, component.errorString());
 			QMetaMethod testMethod = object.metaObject().method("test");
 			object.metaObject().properties().forEach(p->System.out.println(p.typeName()+" "+p.name()));
 			testMethod.invoke(object);
@@ -252,37 +252,37 @@ public class TestQmlVariant extends ApplicationInitializer{
 			Object variantI = variants.get(i++);
 			assertEquals(context.data(0), variantI);
 			variantI = variants.get(i++);
-			assertNotEquals("C++-owned object expected not to be disposed", null, variantI);
-			assertTrue("Expected instance of Custom but was "+(variantI==null ? "null (deleted, C++ ownership)" : variantI.getClass().getTypeName()), variantI instanceof Custom);
+			assertNotEquals(null, variantI, "C++-owned object expected not to be disposed");
+			assertInstanceOf(Custom.class, variantI, "Expected instance of Custom but was "+(variantI==null ? "null (deleted, C++ ownership)" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("C++-ownership", variantI);
 			variantI = variants.get(i++);
-			assertNotEquals("JavaScript-owned object expected not to be disposed", null, variantI);
-			assertTrue("Expected instance of Custom but was "+(variantI==null ? "null (deleted, JavaScript ownership)" : variantI.getClass().getTypeName()), variantI instanceof Custom);
+			assertNotEquals(null, variantI, "JavaScript-owned object expected not to be disposed");
+			assertInstanceOf(Custom.class, variantI, "Expected instance of Custom but was "+(variantI==null ? "null (deleted, JavaScript ownership)" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("JavaScript-ownership", variantI);
 			variantI = variants.get(i++);
-			assertNotEquals("Java-owned object expected not to be disposed", null, variantI);
-			assertTrue("Expected instance of Custom but was "+(variantI==null ? "null (deleted, Java ownership)" : variantI.getClass().getTypeName()), variantI instanceof Custom);
+			assertNotEquals(null, variantI, "Java-owned object expected not to be disposed");
+			assertInstanceOf(Custom.class, variantI, "Expected instance of Custom but was "+(variantI==null ? "null (deleted, Java ownership)" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("Java-ownership", variantI);
 			variantI = variants.get(i++);
-			assertNotEquals("C++-owned object expected not to be disposed", null, variantI);
-			assertTrue("Expected instance of Custom but was "+(variantI==null ? "null (deleted, C++ ownership)" : variantI.getClass().getTypeName()), variantI instanceof Custom);
+			assertNotEquals(null, variantI, "C++-owned object expected not to be disposed");
+			assertInstanceOf(Custom.class, variantI, "Expected instance of Custom but was "+(variantI==null ? "null (deleted, C++ ownership)" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("C++-ownership", variantI);
 			variantI = variants.get(i++);
-			assertNotEquals("JavaScript-owned object expected not to be disposed", null, variantI);
-			assertTrue("Expected instance of Custom but was "+(variantI==null ? "null (deleted, JavaScript ownership)" : variantI.getClass().getTypeName()), variantI instanceof Custom);
+			assertNotEquals(null, variantI, "JavaScript-owned object expected not to be disposed");
+			assertInstanceOf(Custom.class, variantI, "Expected instance of Custom but was "+(variantI==null ? "null (deleted, JavaScript ownership)" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("JavaScript-ownership", variantI);
 			variantI = variants.get(i++);
-			assertNotEquals("Java-owned object expected not to be disposed", null, variantI);
-			assertTrue("Expected instance of Custom but was "+(variantI==null ? "null (deleted, Java ownership)" : variantI.getClass().getTypeName()), variantI instanceof Custom);
+			assertNotEquals(null, variantI, "Java-owned object expected not to be disposed");
+			assertInstanceOf(Custom.class, variantI, "Expected instance of Custom but was "+(variantI==null ? "null (deleted, Java ownership)" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("Java-ownership", variantI);
 			variantI = variants.get(i++);
-			assertTrue("Expected instance of QPlaceUser but was "+(variantI==null ? "null" : variantI.getClass().getTypeName()), variantI instanceof QPlaceUser);
+			assertInstanceOf(QPlaceUser.class, variantI, "Expected instance of QPlaceUser but was "+(variantI==null ? "null" : variantI.getClass().getTypeName()));
 			variantI = variants.get(i++);
 			assertEquals("PlaceUserName", variantI);
 			variantI = variants.get(i++);
@@ -292,52 +292,44 @@ public class TestQmlVariant extends ApplicationInitializer{
 			assertEquals(6, objects.count());
 			i = 0;
 			Object c1 = objects.at(i++);
-			assertTrue(c1 instanceof Custom);
+			assertInstanceOf(Custom.class, c1);
 			assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership((QObject)c1));
 			assertTrue(General.internalAccess.isCppOwnership((QObject)c1));
 			Object c2 = objects.at(i++);
-			assertTrue(c2 instanceof Custom);
+			assertInstanceOf(Custom.class, c2);
 			assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership((QObject)c2));
 			assertTrue(General.internalAccess.isCppOwnership((QObject)c2));
 			Object c3 = objects.at(i++);
-			assertTrue(c3 instanceof Custom);
+			assertInstanceOf(Custom.class, c3);
 			assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership((QObject)c3));
 			assertTrue(General.internalAccess.isJavaOwnership((QObject)c3));
 			Object c4 = objects.at(i++);
-			assertTrue(c4 instanceof Custom);
+			assertInstanceOf(Custom.class, c4);
 			assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership((QObject)c4));
 			assertTrue(General.internalAccess.isCppOwnership((QObject)c4));
 			Object c5 = objects.at(i++);
-			assertTrue(c5 instanceof Custom);
+			assertInstanceOf(Custom.class, c5);
 			assertEquals(QJSEngine.ObjectOwnership.JavaScriptOwnership, QJSEngine.objectOwnership((QObject)c5));
 			assertTrue(General.internalAccess.isCppOwnership((QObject)c5));
 			Object c6 = objects.at(i++);
-			assertTrue(c6 instanceof Custom);
+			assertInstanceOf(Custom.class, c6);
 			assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership((QObject)c6));
 			assertTrue(General.internalAccess.isJavaOwnership((QObject)c6));
 			assertTrue(objects.canAppend());
 			objects.append(new QObject(object));
 			assertEquals(7, objects.count());
 			c6 = object.property("object");
-			assertTrue(c6 instanceof Custom);
+			assertInstanceOf(Custom.class, c6);
 			assertEquals(QJSEngine.ObjectOwnership.JavaOwnership, QJSEngine.objectOwnership((QObject)c6));
 			assertTrue(General.internalAccess.isJavaOwnership((QObject)c6));
 			@SuppressWarnings("unchecked")
 			QQmlListProperty<QObject> items = (QQmlListProperty<QObject>)object.property("items");
 			assertEquals(0, items.count());
 			assertTrue(items.canAppend());
-			try {
-				items.append(new QObject(object));
-				Assert.fail("IllegalArgumentException expected to be thrown");
-			} catch (IllegalArgumentException e) {
-			}
+			Assertions.assertThrows(IllegalArgumentException.class, () -> items.append(new QObject(object)));
 			items.append(item);
 			assertEquals(1, items.count());
-			try {
-				items.replace(0, new QObject(object));
-				Assert.fail("IllegalArgumentException expected to be thrown");
-			} catch (IllegalArgumentException e) {
-			}
+			Assertions.assertThrows(IllegalArgumentException.class, () -> items.replace(0, new QObject(object)));
 			items.removeLast();
 			assertEquals(0, items.count());
 		}finally {

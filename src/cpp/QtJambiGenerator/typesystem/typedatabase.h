@@ -39,6 +39,8 @@
 
 #include <QList>
 #include <QSet>
+#include <QHash>
+#include <QRegularExpression>
 #include <qstringlist.h>
 #include <QVersionNumber>
 
@@ -139,6 +141,10 @@ public:
     void setSuppressWarnings(bool on) {
         m_suppressWarnings = on;
     }
+
+    // feature (as used in QT_CONFIG(feature)) -> path of the header defining it (e.g. .../qtsql-config.h)
+    void setFeatures(const QMap<QString,QString>& features) { m_features = features; }
+    const QMap<QString,QString>& features() const { return m_features; }
     void addSuppressedWarning(const QString &s) {
         m_suppressedWarnings.append(s);
     }
@@ -164,6 +170,10 @@ public:
     const QMap<QString,TypeSystemTypeEntry*>& typeSystemsByQtLibrary() const { return m_typeSystemsByQtLibrary; }
 
     QList<TypeSystemTypeEntry*> typeSystems() const;
+
+    // the type systems available in the native library of a type system:
+    // the type system itself and its required type systems and mandatory Qt libraries (transitive)
+    QSet<const TypeSystemTypeEntry*> availableTypeSystems(const TypeSystemTypeEntry* typeSystem) const;
 
     inline const QVersionNumber& qtVersion() const {return m_qtVersion;}
 
@@ -197,9 +207,25 @@ private:
     TypeTemplateHash m_templateTypes;
     QStringList m_suppressedWarnings;
 
+    // Rejections of class members (functions, fields or enums) of one class name.
+    // Exact names are looked up in a hash, wildcard names are matched by precompiled expressions.
+    struct MemberRejections{
+        QSet<QString> exactNames;
+        QList<QRegularExpression> wildcardNames;
+        bool matches(const QString& name) const;
+    };
+    typedef QHash<QString,MemberRejections> MemberRejectionsByClass;
+    static bool isMemberRejected(const MemberRejectionsByClass& rejections, const QString &class_name, const QString &member_name);
+
     QList<TypeRejection> m_rejections;
+    // index of m_rejections, filled by addRejection
+    QSet<QString> m_rejectedClassNames;
+    QList<QRegularExpression> m_rejectedClassWildcards;
+    MemberRejectionsByClass m_functionRejections;
+    MemberRejectionsByClass m_fieldRejections;
+    MemberRejectionsByClass m_enumRejections;
     QStringList m_rebuildClasses;
-    QMap<QString,bool> m_rejectedClasses;
+    QHash<QString,bool> m_rejectedClasses;
 
     DefinedPtr m_defined;
     QMap<QString,TypeSystemTypeEntry*> m_typeSystemsByQtLibrary;
@@ -211,6 +237,7 @@ private:
     ComplexTypeEntry * m_qvariantType;
     ComplexTypeEntry * m_qcharType;
     bool m_useNativeIds = true;
+    QMap<QString,QString> m_features;
 };
 
 }

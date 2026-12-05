@@ -371,11 +371,167 @@ TypeSystem{
             }
         }
     }
+    CodeTemplate{
+        name: "canvaspainter.GrabCallback"
+        Text{content: String.raw`
+/**
+ * <p>Callback receiving the image of an offscreen canvas grabbed by <code>grabCanvas</code>.</p>
+ * <p>Java counterpart of the functor prototype <code>void(const QImage&amp;)</code>.
+ * Depending on the graphics backend the callback is invoked before <code>grabCanvas</code> returns or later.
+ * The given image is a copy of the readback data and remains valid after the callback returns.</p>
+ * @serial exclude
+ */
+public interface GrabCallback extends java.util.function.@StrictNonNull Consumer<io.qt.gui.@NonNull QImage>, java.io.Serializable{
+}`}
+    }
+    CodeTemplate{
+        name: "canvaspainter.convertGrabCallback"
+        Text{content: String.raw`
+// Wraps a Java GrabCallback into a functor of prototype void(const QImage&).
+inline auto convertGrabCallback(JNIEnv* _env, jobject _callback){
+    return [callback = JObjectWrapper(_env, _callback)](const QImage& image){
+                    if(JniEnvironment env{200}){
+                        QTJAMBI_TRY{
+                            // The image references the readback data which is released after the callback returns.
+                            // Therefore, Java receives a deep copy.
+                            jobject _image = qtjambi_cast<jobject>(env, image.copy());
+                            Java::Runtime::Consumer::accept(env, callback.object(env), _image);
+                        }QTJAMBI_CATCH(const JavaException& exn){
+                            exn.report(env);
+                        }QTJAMBI_TRY_END
+                    }
+                };
+}`}
+    }
     ObjectType{
         name: "QCanvasPainterItemRenderer"
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambi/JavaAPI"
+                location: Include.Global
+            }
+            Include{
+                fileName: "QtJambi/JObjectWrapper"
+                location: Include.Global
+            }
+        }
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.Beginning
+            InsertTemplate{name: "canvaspainter.convertGrabCallback"}
+        }
+        FunctionalType{
+            name: "GrabCallback"
+            using: "std::function<void(const QImage&)>"
+            generate: false
+        }
+        InjectCode{
+            target: CodeClass.Java
+            InsertTemplate{name: "canvaspainter.GrabCallback"}
+        }
+        ModifyFunction{
+            signature: "grabCanvas(const QCanvasOffscreenCanvas&,std::function<void(const QImage&)>)"
+            ModifyArgument{
+                index: 2
+                ReplaceType{
+                    modifiedType: "io.qt.canvaspainter.QCanvasPainterItemRenderer.@StrictNonNull GrabCallback"
+                }
+                NoNullPointer{}
+                ConversionRule{
+                    codeClass: CodeClass.Native
+                    Text{content: "auto %out = convertGrabCallback(%env, %in);"}
+                }
+            }
+            until: [6, 11]
+        }
+        ModifyFunction{
+            signature: "grabCanvas<Functor>(const QCanvasOffscreenCanvas&,const QtPrivate::ContextTypeForFunctor::ContextType<Functor>*,Functor&&)"
+            since: [6, 12]
+            Instantiation{
+                Argument{
+                    type: "std::function<void(const QImage&)>"
+                    isImplicit: true
+                }
+                ModifyArgument{
+                    index: 3
+                    NoNullPointer{}
+                    AsSlot{
+                        targetType: "io.qt.canvaspainter.QCanvasPainterItemRenderer$GrabCallback"
+                        contextParameter: 2
+                    }
+                    ConversionRule{
+                        codeClass: CodeClass.Native
+                        Text{content: "auto %out = convertGrabCallback(%env, %in);"}
+                    }
+                }
+            }
+        }
     }
     ObjectType{
         name: "QCanvasPainterWidget"
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambi/JavaAPI"
+                location: Include.Global
+            }
+            Include{
+                fileName: "QtJambi/JObjectWrapper"
+                location: Include.Global
+            }
+        }
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.Beginning
+            InsertTemplate{name: "canvaspainter.convertGrabCallback"}
+        }
+        FunctionalType{
+            name: "GrabCallback"
+            using: "std::function<void(const QImage&)>"
+            generate: false
+        }
+        InjectCode{
+            target: CodeClass.Java
+            InsertTemplate{name: "canvaspainter.GrabCallback"}
+        }
+        ModifyFunction{
+            signature: "grabCanvas(const QCanvasOffscreenCanvas&,std::function<void(const QImage&)>)"
+            ModifyArgument{
+                index: 2
+                ReplaceType{
+                    modifiedType: "io.qt.canvaspainter.QCanvasPainterWidget.@StrictNonNull GrabCallback"
+                }
+                NoNullPointer{}
+                ConversionRule{
+                    codeClass: CodeClass.Native
+                    Text{content: "auto %out = convertGrabCallback(%env, %in);"}
+                }
+            }
+            threadAffinity: true
+            until: [6, 11]
+        }
+        ModifyFunction{
+            signature: "grabCanvas<Functor>(const QCanvasOffscreenCanvas&,const QtPrivate::ContextTypeForFunctor::ContextType<Functor>*,Functor&&)"
+            since: [6, 12]
+            threadAffinity: true
+            Instantiation{
+                Argument{
+                    type: "std::function<void(const QImage&)>"
+                    isImplicit: true
+                }
+                ModifyArgument{
+                    index: 3
+                    NoNullPointer{}
+                    AsSlot{
+                        targetType: "io.qt.canvaspainter.QCanvasPainterWidget$GrabCallback"
+                        contextParameter: 2
+                    }
+                    ConversionRule{
+                        codeClass: CodeClass.Native
+                        Text{content: "auto %out = convertGrabCallback(%env, %in);"}
+                    }
+                }
+            }
+        }
     }
     ValueType{
         name: "QCanvasPath"
@@ -394,8 +550,70 @@ TypeSystem{
         EnumType{
             name: "EndPaintFlag"
         }
+        ExtraIncludes{
+            Include{
+                fileName: "QtJambi/JavaAPI"
+                location: Include.Global
+            }
+            Include{
+                fileName: "QtJambi/JObjectWrapper"
+                location: Include.Global
+            }
+        }
+        InjectCode{
+            target: CodeClass.Native
+            position: Position.Beginning
+            InsertTemplate{name: "canvaspainter.convertGrabCallback"}
+        }
+        FunctionalType{
+            name: "GrabCallback"
+            using: "std::function<void(const QImage&)>"
+            generate: false
+        }
+        InjectCode{
+            target: CodeClass.Java
+            InsertTemplate{name: "canvaspainter.GrabCallback"}
+        }
+        ModifyFunction{
+            signature: "grabCanvas(const QCanvasOffscreenCanvas&,std::function<void(const QImage&)>)"
+            ModifyArgument{
+                index: 2
+                ReplaceType{
+                    modifiedType: "io.qt.canvaspainter.QCanvasRhiPaintDriver.@StrictNonNull GrabCallback"
+                }
+                NoNullPointer{}
+                ConversionRule{
+                    codeClass: CodeClass.Native
+                    Text{content: "auto %out = convertGrabCallback(%env, %in);"}
+                }
+            }
+            until: [6, 11]
+        }
+        ModifyFunction{
+            signature: "grabCanvas<Functor>(const QCanvasOffscreenCanvas&,const QtPrivate::ContextTypeForFunctor::ContextType<Functor>*,Functor&&)"
+            since: [6, 12]
+            Instantiation{
+                Argument{
+                    type: "std::function<void(const QImage&)>"
+                    isImplicit: true
+                }
+                ModifyArgument{
+                    index: 3
+                    NoNullPointer{}
+                    AsSlot{
+                        targetType: "io.qt.canvaspainter.QCanvasRhiPaintDriver$GrabCallback"
+                        contextParameter: 2
+                    }
+                    ConversionRule{
+                        codeClass: CodeClass.Native
+                        Text{content: "auto %out = convertGrabCallback(%env, %in);"}
+                    }
+                }
+            }
+        }
     }
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: Final class 'QCanvasGradient' set to non-final, as it is extended by other classes"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QCanvasPainter::setStencilClip(const QVectorPath&) -> void', unmatched parameter type 'const QVectorPath&'"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: Class 'QCanvas*' has equals operators but no qHash() function. Hashcode of objects will consistently be 0."}
+    SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: template baseclass 'QtPrivate::ContextTypeForFunctor::ContextType<Functor>' of '' is not known"}
 }

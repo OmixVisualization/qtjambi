@@ -29,11 +29,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtObject;
 import io.qt.QtSignalEmitterInterface;
@@ -50,12 +49,8 @@ import io.qt.widgets.QSlider;
 import io.qt.widgets.QStyleOptionGraphicsItem;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestSignalSlotWithCustomTypes extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	public static class UnregisteredType1{}
 	
@@ -138,11 +133,11 @@ public class TestSignalSlotWithCustomTypes extends ApplicationInitializer {
 		}
 	}
 	
-	@Before
+	@BeforeEach
     public void setUp() {
 	}
 	
-	@After
+	@AfterEach
     public void tearDown() {
 	}
 	
@@ -150,7 +145,7 @@ public class TestSignalSlotWithCustomTypes extends ApplicationInitializer {
     public void testArgumentConversion() {
 		ReceiverObject1 o1 = new ReceiverObject1();
 		QMetaMethod method = o1.metaObject().method("testMethod", UnregisteredType1.class, UnregisteredType2.class, String.class, int.class, QGraphicsItem.class, QIcon.class, QObject.class);
-		Assert.assertTrue(method!=null);
+		Assertions.assertNotNull(method);
 		UnregisteredType1 a1 = new UnregisteredType1();
 		UnregisteredType2 a2 = new UnregisteredType2();
 		String a3 = "test";
@@ -175,7 +170,7 @@ public class TestSignalSlotWithCustomTypes extends ApplicationInitializer {
 		QObject a7 = new QObject();
 		a7.setObjectName("a7");
 		Object result = method.invoke(o1, a1, a2, a3, a4, a5, a6, a7);
-		Assert.assertEquals(a2, result);
+		Assertions.assertEquals(a2, result);
 		method = o1.metaObject().method("testMethod", int.class);
 		method.invoke(o1, a4);
 		method = o1.metaObject().method("testMethod", String.class);
@@ -199,16 +194,16 @@ public class TestSignalSlotWithCustomTypes extends ApplicationInitializer {
 		SenderObject1 o1 = new SenderObject1();
 		ReceiverObject1 r1 = new ReceiverObject1();
 		Connection connection = o1.change1.connect(r1::receive);
-		Assert.assertTrue(connection instanceof QtObject);
+		Assertions.assertInstanceOf(QtObject.class, connection);
 		UnregisteredType1 t1 = new UnregisteredType1();
 		o1.change1.emit(t1);
-		Assert.assertEquals(t1, r1.received1);
+		Assertions.assertEquals(t1, r1.received1);
 		t1 = new UnregisteredSubType1();
 		o1.change1.emit(t1);
-		Assert.assertEquals(t1, r1.received1);
+		Assertions.assertEquals(t1, r1.received1);
 		t1 = null;
 		o1.change1.emit(t1);
-		Assert.assertEquals(t1, r1.received1);
+		Assertions.assertEquals(t1, r1.received1);
 	}
     
     @Test
@@ -220,8 +215,8 @@ public class TestSignalSlotWithCustomTypes extends ApplicationInitializer {
         QSlider slider = new QSlider();
         Foobar foo = new Foobar();
         QMetaObject.Connection connection = slider.valueChanged.connect(foo::onChanged);
-        Assert.assertTrue(connection.isConnected());
+        Assertions.assertTrue(connection.isConnected());
         slider.setValue(5);
-        Assert.assertEquals(5, result[0]);
+        Assertions.assertEquals(5, result[0]);
     }
 }

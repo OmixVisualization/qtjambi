@@ -29,15 +29,17 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.lang.reflect.Method;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.AbstractClass;
 import io.qt.autotests.generated.AnotherNonAbstractSubclass;
@@ -63,13 +65,9 @@ import io.qt.widgets.QSpacerItem;
 import io.qt.widgets.QVBoxLayout;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestVirtualFunctions extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-
 	static class JavaNonAbstractSubclass extends AbstractClass {
 	    @Override
 	    public void abstractFunction(String something) {
@@ -121,7 +119,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 	
 	static class WidgetClass1 extends QWidget {
     	{
-    		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     	}
         public void setJavaSizeHint(QSize size) {
             m_size = size;
@@ -137,7 +135,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
 	static class WidgetClass2 extends QWidget {
     	{
-    		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     	}
         public void setJavaSizeHint(QSize size) {
             m_size = size;
@@ -149,7 +147,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
     @Test
     public void run_testOverridingMethodsThatReturnInterfaceTypes() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         QWidget topLevel = new QWidget();
         QPushButton button1 = new QPushButton("Test", topLevel);
 
@@ -161,7 +159,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
     @Test
     public void run_testNonQObjectsInCustomLayout() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         QWidget topLevel = new QWidget();
         QSpacerItem spacer = new QSpacerItem(10, 10);
 
@@ -174,7 +172,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
     @Test
     public void run_testNonQObjectsInCustomLayoutAddedFromCpp() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         QWidget topLevel = new QWidget();
         MyLayout layout = new MyLayout();
         topLevel.setLayout(layout);
@@ -372,12 +370,12 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
         cls.abstractFunction("my super-string");
         assertEquals(cls.getS(), "my super-string");
-        assertEquals(cls.getAbstractClass(), null);
+        assertNull(cls.getAbstractClass());
         obj.doVirtualCall(cls, "my non-super string");
         assertEquals(cls.getS(), "my non-super string");
 
         JavaNonAbstractSubclass foo = new JavaNonAbstractSubclass();
-        assertTrue(foo.getAbstractClass() instanceof JavaNonAbstractSubclass);
+        assertInstanceOf(JavaNonAbstractSubclass.class, foo.getAbstractClass());
 
         foo.abstractFunction("of my super strings");
         assertEquals(foo.getS(), "Even more of my super strings");
@@ -420,35 +418,43 @@ public class TestVirtualFunctions extends ApplicationInitializer {
     	ft2.dispose();
     }
     
-    @Test(expected=RuntimeException.class)
+    @Test
     public void functionalTestWithException() {
-    	FunctionalTest functionalTest = new FunctionalTest();
-    	FunctionalTest.TestFunction1 f1 = null;
-    	try {
-    		functionalTest.convert(f1 = (i,b)->{throw new RuntimeException();});
-    	}finally{
-	//    	instances.add(new WeakReference<>(f1));
-	    	f1.dispose();
-    	}
-    }
+		assertThrows(RuntimeException.class, () -> {
+			FunctionalTest functionalTest = new FunctionalTest();
+			FunctionalTest.TestFunction1 f1 = null;
+			try {
+				functionalTest.convert(f1 = (i, b) -> {
+					throw new RuntimeException();
+				});
+			} finally {
+				//    	instances.add(new WeakReference<>(f1));
+				f1.dispose();
+			}
+		});
+	}
     
-    @Test(expected=RuntimeException.class)
+    @Test
     public void functionalTestWithException2() {
-    	FunctionalTest functionalTest = new FunctionalTest();
-    	FunctionalTest.TestFunction1 f1 = null;
-    	try {
-			functionalTest.convert(f1 = (i,b)->{throw new RuntimeException();});
-			Assert.assertFalse(true);
-		} catch (Throwable e) {
-			Assert.assertTrue(e instanceof RuntimeException);
-		}
-    	try {
-	    	functionalTest.last1().applyAsInt(4, true);
-    	}finally {
-    		//    	instances.add(new WeakReference<>(f1));
-    		f1.dispose();
-    	}
-    }
+		assertThrows(RuntimeException.class, () -> {
+			FunctionalTest functionalTest = new FunctionalTest();
+			FunctionalTest.TestFunction1 f1 = null;
+			try {
+				functionalTest.convert(f1 = (i, b) -> {
+					throw new RuntimeException();
+				});
+				Assertions.fail();
+			} catch (Throwable e) {
+				Assertions.assertInstanceOf(RuntimeException.class, e);
+			}
+			try {
+				functionalTest.last1().applyAsInt(4, true);
+			} finally {
+				//    	instances.add(new WeakReference<>(f1));
+				f1.dispose();
+			}
+		});
+	}
     
     static class Style extends QProxyStyle{
     }
@@ -488,7 +494,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
     @Test 
     public void testVirtualCallToFixup() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         MySpinBox spinBox = new MySpinBox();
         SpinBoxHandler handler = new SpinBoxHandler();
 
@@ -500,7 +506,7 @@ public class TestVirtualFunctions extends ApplicationInitializer {
 
     @Test 
     public void testVirtualCallToValidate() {
-    	Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
         MySpinBox spinBox = new MySpinBox();
         SpinBoxHandler handler = new SpinBoxHandler();
 
@@ -510,9 +516,5 @@ public class TestVirtualFunctions extends ApplicationInitializer {
         assertEquals("The love where Death has set his seal", handler.my_returned_string());
         assertEquals(28, handler.my_returned_pos());
         assertEquals(QValidator.State.Acceptable, handler.my_returned_state());
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestVirtualFunctions.class.getName());
     }
 }

@@ -32,12 +32,12 @@
 
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import io.qt.xml.QDomDocument;
+
+import org.junit.jupiter.api.Test;
 import io.qt.xml.QDomElement;
 
 public class TestXmlInjectedCode extends ApplicationInitializer {
@@ -46,12 +46,8 @@ public class TestXmlInjectedCode extends ApplicationInitializer {
     public void testQDomElement_setAttributeNS() {
         QDomDocument document = new QDomDocument();
         QDomElement element = document.createElement("tag");
-        assertTrue(element!=null);
+        assertNotNull(element);
         element.setAttributeNS("something", "foo", "bar");
         assertEquals("bar", element.attributeNS("something", "foo"));
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestXmlInjectedCode.class.getName());
     }
 }

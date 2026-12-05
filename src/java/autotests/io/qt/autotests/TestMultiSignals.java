@@ -28,13 +28,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QNoSuchSignalException;
 import io.qt.QtObject;
@@ -260,7 +262,7 @@ public class TestMultiSignals extends ApplicationInitializer {
     
     @Test
     public void testCustomMultiSender_QObjectSignals(){
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+    	Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
     	CustomMultiQSender sender = new CustomMultiQSender();
 //    	sender.metaObject().methods().forEach(m->System.out.println(m.cppMethodSignature()));
     	Object[] received = {null};
@@ -280,7 +282,7 @@ public class TestMultiSignals extends ApplicationInitializer {
     
     @Test
     public void testCustomMultiSender_InstanceSignals(){
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+    	Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
     	CustomMultiSender sender = new CustomMultiSender();
     	Object[] received = {null};
     	QMetaObject.Connection con;
@@ -301,7 +303,7 @@ public class TestMultiSignals extends ApplicationInitializer {
     
     @Test
     public void testCustomMultiSender_StaticSignals(){
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+    	Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
     	Object[] received = {null};
     	QMetaObject.Connection con;
     	con = CustomStaticMultiSender.multiSignal.connect((Integer i)->{received[0] = i;});
@@ -377,11 +379,7 @@ public class TestMultiSignals extends ApplicationInitializer {
 	    	assertTrue(sender.multiSignal1.overload(int.class, String.class).disconnect(connection));
 	    	receiver.reset();
 	    	
-	    	try {
-				sender.multiSignal1.overload(boolean.class).connect(receiver::receive0);
-				assertTrue("should throw QNoSuchSignalException", false);
-			} catch (QNoSuchSignalException e) {
-			}
+	    	assertThrows(QNoSuchSignalException.class, () -> sender.multiSignal1.overload(boolean.class).connect(receiver::receive0), "should throw QNoSuchSignalException");
 	
 	    	connection = sender.multiSignal1.overload(int.class).connect(receiver::receiveI);
 	    	assertTrue(connection!=null && connection.isConnected());
@@ -2195,11 +2193,7 @@ public class TestMultiSignals extends ApplicationInitializer {
 	    	assertTrue(sender.multiSignal1.overload(int.class, String.class).disconnect(receiver, "receive0()"));
 	    	receiver.reset();
 	    	
-	    	try {
-				sender.multiSignal1.overload(boolean.class).connect(receiver, "receive0()");
-				assertTrue("should throw QNoSuchSignalException", false);
-			} catch (QNoSuchSignalException e) {
-			}
+	    	assertThrows(QNoSuchSignalException.class, () -> sender.multiSignal1.overload(boolean.class).connect(receiver, "receive0()"), "should throw QNoSuchSignalException");
 	
 	    	connection = sender.multiSignal1.overload(int.class).connect(receiver::receiveI);
 	    	receiver.reset();
@@ -3929,7 +3923,7 @@ public class TestMultiSignals extends ApplicationInitializer {
 	    	assertFalse(receiver.received);
 	    	
 	    	QMetaObject.Connection connection;
-	    	if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)) {
+	    	if(hasSerializableLambdas) {
 		    	connection = sender.multiSignal1.connect(receiver::receiveI); 
 		    	assertTrue(connection!=null && connection.isConnected());
 		    	receiver.reset();
@@ -5825,7 +5819,7 @@ public class TestMultiSignals extends ApplicationInitializer {
 	    	assertNull(receiver.receivedB);
 	    	assertFalse(receiver.received);
 	    	
-	    	assertTrue(sender.multiSignal1.connect(signalReceiver.receiveI)!=null);
+	    	assertNotNull(sender.multiSignal1.connect(signalReceiver.receiveI));
 	    	receiver.reset();
 	    	sender.emit_multiSignal1(648);
 	    	assertNull(receiver.receivedS);
@@ -6913,7 +6907,7 @@ public class TestMultiSignals extends ApplicationInitializer {
     	MultiSignalTest sender = new MultiSignalTest();
     	SignalQReceiver signalReceiver = new SignalQReceiver();
     	try {
-	    	assertTrue(signalReceiver.receive0.connect(signalReceiver.receiveColor)!=null);
+	    	assertNotNull(signalReceiver.receive0.connect(signalReceiver.receiveColor));
 	    	{
 	    		QColor[] colors = {null};
 	    		signalReceiver.receiveColor.connect(c->colors[0]=c);
@@ -6928,7 +6922,7 @@ public class TestMultiSignals extends ApplicationInitializer {
 	    	assertNull(receiver.receivedB);
 	    	assertFalse(receiver.received);
 	    	
-	    	assertTrue(sender.multiSignal1.connect(signalReceiver.receiveI)!=null);
+	    	assertNotNull(sender.multiSignal1.connect(signalReceiver.receiveI));
 	    	receiver.reset();
 	    	sender.emit_multiSignal1(648);
 	    	assertNull(receiver.receivedS);
@@ -8014,7 +8008,7 @@ public class TestMultiSignals extends ApplicationInitializer {
     
     @Test
     public void testConnectToSyntheticMethods() {
-    	Assume.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+    	Assumptions.assumeTrue(hasSerializableLambdas, "The JVM does not support lambda serialization");
     	String[] result = {null};
     	QCompleter completer = new QCompleter();
     	EmbeddingClass object = new EmbeddingClass();
@@ -8037,9 +8031,5 @@ public class TestMultiSignals extends ApplicationInitializer {
     	private void onActivated(String text) {
 			
 		}
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMultiSignals.class.getName());
     }
 }

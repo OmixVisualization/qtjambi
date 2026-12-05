@@ -86,6 +86,7 @@ TypeSystem{
             signature: "QPdfDestination(int, QPointF, qreal)"
             remove: RemoveFlag.All
         }
+        until: [6, 3]
     }
     
     ObjectType{
@@ -141,6 +142,7 @@ TypeSystem{
                 }
             }
         }
+        until: [6, 3]
     }
     
     ObjectType{
@@ -188,6 +190,7 @@ TypeSystem{
             type: CustomConstructor.Move
             Text{content: "new(placement) QPdfSearchResult(std::move(*copy));"}
         }
+        until: [6, 3]
     }
     
     ValueType{

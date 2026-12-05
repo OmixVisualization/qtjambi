@@ -35,6 +35,9 @@ TypeSystem{
     qtLibrary: "QtDBus"
     module: "qtjambi.dbus"
     description: "Classes for inter-process communication over the D-Bus protocol."
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_QDBusReply"
+    }
     InjectCode{
         target: CodeClass.MetaInfo
         position: Position.Position1
@@ -45,7 +48,7 @@ TypeSystem{
         target: CodeClass.MetaInfo
         Text{content: "initialize_meta_info_QtDBus();"}
     }
-    
+
     Rejection{
         className: "QDBusReply<void>"
     }

@@ -47,6 +47,75 @@ struct Struct<Container,K,T,false>{\
 };
 #define UNSUPPORTED_VOID(Struct,msg) UNSUPPORTED_RETURN(Struct,void,msg)
 
+template<template<typename K, typename T> class Container>
+struct is_qmultimap : std::false_type{};
+template<>
+struct is_qmultimap<QMultiMap> : std::true_type{};
+
+#if QT_VERSION < QT_VERSION_CHECK(6,12,0)
+// Before Qt 6.12, QMultiMap looks up a single key with std::multimap::find() (find, take, value, replace
+// and remove(key,value)). The C++ standard lets find() return any element of the key's range, and libc++ 22
+// no longer returns the first one, so these functions miss the most recently inserted element documented
+// by Qt. Qt 6.12 uses lower_bound() instead (findIteratorByKey); the functions below do the same.
+#define QTJAMBI_MULTIMAP_KEY_LOOKUP 1
+
+template<typename K, typename T>
+typename QMultiMap<K,T>::const_iterator multiMapFindKey(const QMultiMap<K,T>& map, const typename QMultiMap<K,T>::key_type& key){
+    auto i = map.lowerBound(key);
+    if(i != map.cend() && !std::less<K>{}(key, i.key()))
+        return i;
+    return map.cend();
+}
+
+template<typename K, typename T>
+typename QMultiMap<K,T>::iterator multiMapFindKey(QMultiMap<K,T>& map, const typename QMultiMap<K,T>::key_type& key){
+    auto i = map.lowerBound(key); // detaches like QMultiMap::find
+    if(i != map.end() && !std::less<K>{}(key, i.key()))
+        return i;
+    return map.end();
+}
+
+template<typename K, typename T>
+T multiMapTake(QMultiMap<K,T>& map, const typename QMultiMap<K,T>::key_type& key){
+    auto i = multiMapFindKey(map, key);
+    if(i == map.end())
+        return T();
+    T result(std::move(i.value()));
+    map.erase(i);
+    return result;
+}
+
+template<typename K, typename T>
+T multiMapValue(const QMultiMap<K,T>& map, const typename QMultiMap<K,T>::key_type& key, const typename QMultiMap<K,T>::mapped_type& defaultValue){
+    auto i = multiMapFindKey(map, key);
+    return i == map.cend() ? defaultValue : i.value();
+}
+
+template<typename K, typename T>
+void multiMapReplace(QMultiMap<K,T>& map, const typename QMultiMap<K,T>::key_type& key, const typename QMultiMap<K,T>::mapped_type& value){
+    auto i = multiMapFindKey(map, key);
+    if(i != map.end())
+        i.value() = value;
+    else
+        map.insert(key, value);
+}
+
+template<typename K, typename T>
+qsizetype multiMapRemove(QMultiMap<K,T>& map, const typename QMultiMap<K,T>::key_type& key, const typename QMultiMap<K,T>::mapped_type& value){
+    qsizetype result = 0;
+    auto i = map.lowerBound(key);
+    while(i != map.end() && !std::less<K>{}(key, i.key())){
+        if(i.value() == value){
+            i = map.erase(i);
+            ++result;
+        }else{
+            ++i;
+        }
+    }
+    return result;
+}
+#endif
+
 template<template<typename K, typename T> class Container, typename K, typename T, bool = supports_capacity_v<const Container<K,T>> && supports_map_sort_v<Container,K,T>>
 struct AssociativeContainerCapacity{
     static qsizetype function(JNIEnv *, const void* ptr) {
@@ -276,12 +345,26 @@ template<template<typename K, typename T> class Container, typename K, typename 
 struct AssociativeContainerValue{
     static jobject function(JNIEnv * env, const void* ptr, jobject key, jobject defaultValue) {
         const Container<K,T> *container = static_cast<const Container<K,T> *>(ptr);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+        if constexpr(is_qmultimap<Container>::value)
+            return ::qtjambi_cast<jobject>(env, multiMapValue(*container, ::qtjambi_cast<K>(env, key), ::qtjambi_cast<T>(env, defaultValue)));
+        else
+#endif
         return ::qtjambi_cast<jobject>(env, container->value(::qtjambi_cast<K>(env, key), ::qtjambi_cast<T>(env, defaultValue)));
     }
     static const void* function(const void* ptr, const void* key, const void* defaultValue) {
         const Container<K,T> &container = *static_cast<const Container<K,T> *>(ptr);
         const K& _key = *reinterpret_cast<const K*>(key);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+        auto iter = [&]{
+            if constexpr(is_qmultimap<Container>::value)
+                return multiMapFindKey(container, _key);
+            else
+                return container.find(_key);
+        }();
+#else
         auto iter = container.find(_key);
+#endif
         if(iter != container.end()){
             return &iter.value();
         }else{
@@ -384,12 +467,17 @@ template<template<typename K, typename T> class Container, typename K, typename 
 struct AssociativeContainerTake{
     static jobject function(JNIEnv * env, const ContainerInfo& ptr, jobject key) {
         Container<K,T> *container = static_cast<Container<K,T> *>(ptr.container);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+        if constexpr(is_qmultimap<Container>::value)
+            return ::qtjambi_cast<jobject>(env, multiMapTake(*container, qtjambi_cast<K>(env, key)));
+        else
+#endif
         return ::qtjambi_cast<jobject>(env, container->take(qtjambi_cast<K>(env, key)));
     }
 };
 UNSUPPORTED_RETURN(AssociativeContainerTake,jobject,take)
 
-template<template<typename K, typename T> class Container, typename K, typename T, IsAssociativeContainerAccessFunction isContainer, bool = supports_unite_v<const Container<K,T>, const Container<K,T>&> && supports_map_sort_v<Container,K,T>>
+template<template<typename K, typename T> class Container, typename K, typename T, IsAssociativeContainerAccessFunction isContainer, bool = supports_unite_v<Container<K,T>, const Container<K,T>&> && supports_map_sort_v<Container,K,T>>
 struct AssociativeContainerUnite{
     static void function(JNIEnv * env, const ContainerInfo& ptr, ContainerAndAccessInfo& other) {
         Container<K,T> *container = static_cast<Container<K,T> *>(ptr.container);
@@ -450,6 +538,11 @@ template<template<typename K, typename T> class Container, typename K, typename 
 struct AssociativeContainerRemovePair{
     static qsizetype function(JNIEnv * env, const ContainerInfo& ptr, jobject key, jobject object) {
         Container<K,T> *container = static_cast<Container<K,T> *>(ptr.container);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+        if constexpr(is_qmultimap<Container>::value)
+            return multiMapRemove(*container, qtjambi_cast<K>(env, key), qtjambi_cast<T>(env, object));
+        else
+#endif
         return container->remove(qtjambi_cast<K>(env, key), qtjambi_cast<T>(env, object));
     }
 };
@@ -459,6 +552,11 @@ template<template<typename K, typename T> class Container, typename K, typename 
 struct AssociativeContainerReplacePair{
     static void function(JNIEnv * env, const ContainerInfo& ptr, jobject key, jobject object) {
         Container<K,T> *container = static_cast<Container<K,T> *>(ptr.container);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+        if constexpr(is_qmultimap<Container>::value)
+            multiMapReplace(*container, qtjambi_cast<K>(env, key), qtjambi_cast<T>(env, object));
+        else
+#endif
         container->replace(qtjambi_cast<K>(env, key), qtjambi_cast<T>(env, object));
     }
 };
@@ -885,10 +983,7 @@ class QMapAccess : public QtJambiPrivate::AssociativeAccessSuperclassDecider<K,T
 protected:
     QMapAccess(){}
 public:
-    static QMapAccess<K, T>* newInstance(){
-        static QMapAccess<K, T> instance;
-        return &instance;
-    }
+    static QMapAccess<K, T>* newInstance();
 
     AbstractMapAccess* clone() override{
         return this;
@@ -1514,6 +1609,12 @@ public:
     }
 };
 
+template<typename K, typename T>
+QMapAccess<K, T>* QMapAccess<K, T>::newInstance(){
+    static QMapAccess<K, T> instance;
+    return &instance;
+}
+
 class QUrl;
 
 template<typename K, typename T>
@@ -1577,10 +1678,7 @@ class QMultiMapAccess : public QtJambiPrivate::AssociativeAccessSuperclassDecide
 protected:
     QMultiMapAccess(){}
 public:
-    static QMultiMapAccess<K, T>* newInstance(){
-        static QMultiMapAccess<K, T> instance;
-        return &instance;
-    }
+    static QMultiMapAccess<K, T>* newInstance();
 
     AbstractMultiMapAccess* clone() override{
         return this;
@@ -1834,7 +1932,11 @@ public:
     jobject find(JNIEnv * env, const ExtendedContainerInfo& ptr, jobject key) override {
         if constexpr(QtJambiPrivate::supports_find_v<Container,const K&> && supports_map_sort){
             Container &container = *static_cast<Container *>(ptr.container);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+            return convertIterator(env, ContainerIterator(QtJambiPrivate::multiMapFindKey(container, qtjambi_cast<K>(env, key)), container, ptr));
+#else
             return convertIterator(env, ContainerIterator(container.find(qtjambi_cast<K>(env, key)), container, ptr));
+#endif
         }else{
             Q_UNUSED(ptr)
             Q_UNUSED(key)
@@ -1857,7 +1959,11 @@ public:
     jobject constFind(JNIEnv * env, const ConstExtendedContainerInfo& ptr, jobject key) override {
         if constexpr(QtJambiPrivate::supports_find_v<const Container,const K&> && supports_map_sort){
             const Container &container = *static_cast<const Container *>(ptr.container);
+#ifdef QTJAMBI_MULTIMAP_KEY_LOOKUP
+            return convertIterator(env, ContainerIterator(QtJambiPrivate::multiMapFindKey(container, qtjambi_cast<K>(env, key)), container, ptr));
+#else
             return convertIterator(env, ContainerIterator(container.find(qtjambi_cast<K>(env, key)), container, ptr));
+#endif
         }else{
             Q_UNUSED(ptr)
             Q_UNUSED(key)
@@ -2326,6 +2432,12 @@ public:
 };
 
 template<typename K, typename T>
+QMultiMapAccess<K, T>* QMultiMapAccess<K, T>::newInstance(){
+    static QMultiMapAccess<K, T> instance;
+    return &instance;
+}
+
+template<typename K, typename T>
 class QHashAccess : public QtJambiPrivate::AssociativeAccessSuperclassDecider<K,T,AbstractHashAccess>::type{
     typedef typename QtJambiPrivate::AssociativeAccessSuperclassDecider<K,T,AbstractHashAccess>::type Super;
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QHash, QtJambiPrivate::AssociativeAccessExportTest<QtJambiPrivate::QHashExport, K,T,
@@ -2385,10 +2497,7 @@ class QHashAccess : public QtJambiPrivate::AssociativeAccessSuperclassDecider<K,
 protected:
     QHashAccess(){}
 public:
-    static QHashAccess<K, T>* newInstance(){
-        static QHashAccess<K, T> instance;
-        return &instance;
-    }
+    static QHashAccess<K, T>* newInstance();
 
     AbstractHashAccess* clone() override{
         return this;
@@ -2958,6 +3067,12 @@ public:
 };
 
 template<typename K, typename T>
+QHashAccess<K, T>* QHashAccess<K, T>::newInstance(){
+    static QHashAccess<K, T> instance;
+    return &instance;
+}
+
+template<typename K, typename T>
 class QMultiHashAccess : public QtJambiPrivate::AssociativeAccessSuperclassDecider<K,T,AbstractMultiHashAccess>::type{
     typedef typename QtJambiPrivate::AssociativeAccessSuperclassDecider<K,T,AbstractMultiHashAccess>::type Super;
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QMultiHash, QtJambiPrivate::AssociativeAccessExportTest<QtJambiPrivate::QMultiHashExport, K,T,
@@ -3016,10 +3131,7 @@ class QMultiHashAccess : public QtJambiPrivate::AssociativeAccessSuperclassDecid
 protected:
     QMultiHashAccess(){}
 public:
-    static QMultiHashAccess<K, T>* newInstance(){
-        static QMultiHashAccess<K, T> instance;
-        return &instance;
-    }
+    static QMultiHashAccess<K, T>* newInstance();
 
     AbstractMultiHashAccess* clone() override{
         return this;
@@ -3680,6 +3792,12 @@ public:
 };
 
 template<typename K, typename T>
+QMultiHashAccess<K, T>* QMultiHashAccess<K, T>::newInstance(){
+    static QMultiHashAccess<K, T> instance;
+    return &instance;
+}
+
+template<typename K, typename T>
 class QPairAccess : public AbstractPairAccess{
     typedef AbstractMapAccess Super;
     QTJAMBI_CAST_INCLUDE_CHECK(QtJambi/QPair, QtJambiPrivate::AssociativeAccessExportTest<QtJambiPrivate::QPairExport, K,T,
@@ -3691,10 +3809,7 @@ class QPairAccess : public AbstractPairAccess{
 protected:
     QPairAccess(){}
 public:
-    static QPairAccess<K, T>* newInstance(){
-        static QPairAccess<K, T> instance;
-        return &instance;
-    }
+    static QPairAccess<K, T>* newInstance();
 
     AbstractPairAccess* clone() override{
         return this;
@@ -4082,6 +4197,12 @@ public:
         return std::unique_ptr<AbstractSequentialAccess::ElementIterator>(new ElementIterator<false>(this, *reinterpret_cast<QPair<K,T>*>(container)));
     }
 };
+
+template<typename K, typename T>
+QPairAccess<K, T>* QPairAccess<K, T>::newInstance(){
+    static QPairAccess<K, T> instance;
+    return &instance;
+}
 
 template<template<typename K, typename T> class Container, typename K, typename T>
 struct AssociativeContainerAccess{

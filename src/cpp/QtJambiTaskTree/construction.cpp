@@ -33,7 +33,7 @@
 #include <QtCore/QObject>
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/QtJambiArrayAPI>
-#include <QtJambi/Cast>
+#include <QtJambiCore/Cast>
 
 class QProcess;
 

@@ -126,6 +126,8 @@ class MetaBuilder {
         MetaFunction *traverseFunction(FunctionModelItem function, const QString& _function_name, const QStringList& tparams);
         MetaField *traverseField(VariableModelItem field);
         void checkFunctionModifications();
+        // assigns functions to the native libraries of sub type systems (NativeLibrary/NativeFunctions)
+        void assignNativeLibraries();
         void checkHashAndSwapFunctions();
 
         void parseQ_Property(MetaClass *meta_class, const QStringList &declarations);
@@ -241,6 +243,12 @@ protected:
         QMap<QString,TypeSystemTypeEntry *> m_typeSystemByPackage;
         QList<MetaEnum *> m_scopeChangedEnums;
         QStringList m_includePathsList;
+        // File system lookups of addInclude, cached since the files do not change during a run:
+        // canonical include directories (with trailing '/', empty if not a directory) in the order of m_includePathsList
+        QStringList m_canonicalIncludePaths;
+        bool m_canonicalIncludePathsValid = false;
+        // header file name -> canonical file path, null if the file does not exist
+        QHash<QString,QString> m_canonicalFilePaths;
         QMap<QString,QStringList> _M_requiredFeatures;
         uint m_qtVersionMajor;
         uint m_qtVersionMinor;

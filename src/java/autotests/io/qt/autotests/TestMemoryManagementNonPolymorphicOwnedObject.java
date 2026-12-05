@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorNonPolymorphicOwnedObjectType;
 import io.qt.autotests.generated.NonPolymorphicOwnedObjectType;
@@ -171,8 +171,4 @@ public class TestMemoryManagementNonPolymorphicOwnedObject extends MemoryManagem
 	protected WeakReference<QtObject> createInstanceInJavaWithException() {
 		throw new UnsupportedOperationException();
 	}
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementNonPolymorphicOwnedObject.class.getName());
-    }
 }

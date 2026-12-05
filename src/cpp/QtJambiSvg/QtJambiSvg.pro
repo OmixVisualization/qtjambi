@@ -30,9 +30,6 @@
 ###################################################################################################
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
 
 QT = core svg
-
-lessThan(QT_MAJOR_VERSION, 6):{
-    QT += widgets
-}

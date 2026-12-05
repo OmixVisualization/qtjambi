@@ -29,69 +29,43 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import io.qt.gui.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QLibraryNotFoundError;
 import io.qt.QtUtilities;
 import io.qt.autotests.generated.General;
-import io.qt.core.QLibraryInfo;
 import io.qt.core.QObject;
 import io.qt.core.QOperatingSystemVersion;
-import io.qt.core.QTimer;
 import io.qt.core.Qt;
-import io.qt.gui.QAction;
-import io.qt.gui.QGuiApplication;
-import io.qt.gui.QKeySequence;
-import io.qt.gui.QWindow;
 
-public class TestUtilities extends UnitTestInitializer {
+@QtApplication(AppType.QGuiApplication)
+public class TestUtilities extends ApplicationInitializer {
 
-	private static boolean loadQtJambiLibrary(String lib) {
-        try {
-            QtUtilities.loadQtJambiLibrary(lib);
-            return true;
-        } catch (UnsatisfiedLinkError | QLibraryNotFoundError e) {
-            java.util.logging.Logger.getLogger("io.qt").log(java.util.logging.Level.SEVERE, "", e);
-            return false;
-        }
-    }
-
-	@org.junit.Test
+	@Test
 	public void testLoadLibrary() {
-		assertTrue("validLibrary", loadQtJambiLibrary("Core"));
-		assertFalse("falseLibrary", loadQtJambiLibrary("Kore"));
+        QtUtilities.loadQtJambiLibrary("Core");
+        // Android loads missing libraries by Runtime.loadLibrary: UnsatisfiedLinkError instead of QLibraryNotFoundError
+        Class<? extends Throwable> expected = QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android)
+        		? UnsatisfiedLinkError.class : QLibraryNotFoundError.class;
+        org.junit.jupiter.api.Assertions.assertThrows(expected, ()->QtUtilities.loadQtJambiLibrary("NotExistingLib"));
 	}
     
     @Test
     public void testNullClass() {
-    	Assert.assertEquals(null, General.internalAccess.getClass(null));
+    	Assertions.assertNull(General.internalAccess.getClass(null));
     }
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithGui();
-    }
-	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -102,7 +76,8 @@ public class TestUtilities extends UnitTestInitializer {
         act.setShortcut("Ctrl+A");
         QKeySequence seq = act.shortcut();
 
-        assertEquals(seq.count(), 1);
-        assertEquals(seq.at(0).toCombined(), Qt.KeyboardModifier.ControlModifier.value() | Qt.Key.Key_A.value());
+        assertEquals(1, seq.count());
+        assertEquals(new QKeyCombination(Qt.KeyboardModifier.ControlModifier.asFlags(), Qt.Key.Key_A), seq.at(0));
+        assertEquals(Qt.KeyboardModifier.ControlModifier.value() | Qt.Key.Key_A.value(), seq.at(0).toCombined());
     }
 }

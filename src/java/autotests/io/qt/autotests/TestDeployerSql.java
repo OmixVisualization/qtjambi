@@ -30,22 +30,19 @@ package io.qt.autotests;
 
 import java.io.IOException;
 
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 public class TestDeployerSql extends UnitTestInitializer {
-	@org.junit.BeforeClass
-	public static void testInitialize() throws Exception {
-		Assume.assumeFalse("Cannot run on Android.",
-				io.qt.core.QOperatingSystemVersion.current().isAnyOfType(io.qt.core.QOperatingSystemVersion.OSType.Android));
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeNotAndroid("TestDeployerSql");
 	}
 	
     @Test
     public void test() throws InterruptedException, IOException {
     	ApplicationInitializer.testDeployerApp("DeploymentSql", "sql");
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDeployerSql.class.getName());
     }
 }

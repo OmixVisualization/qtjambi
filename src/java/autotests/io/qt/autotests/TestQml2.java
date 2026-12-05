@@ -28,28 +28,24 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.NativeAccess;
 import io.qt.QtClassInfo;
 import io.qt.QtPropertyReader;
 import io.qt.QtUtilities;
 import io.qt.core.QByteArray;
-import io.qt.core.QLibraryInfo;
 import io.qt.core.QList;
 import io.qt.core.QMetaObject;
 import io.qt.core.QObject;
-import io.qt.core.QOperatingSystemVersion;
 import io.qt.core.QSize;
-import io.qt.core.QTimer;
 import io.qt.core.QUrl;
 import io.qt.core.QVariant;
 import io.qt.gui.QColor;
-import io.qt.gui.QGuiApplication;
-import io.qt.gui.QWindow;
 import io.qt.qml.QQmlComponent;
 import io.qt.qml.QQmlEngine;
 import io.qt.qml.QQmlListProperty;
@@ -58,8 +54,8 @@ import io.qt.quick.QQuickItem;
 
 public class TestQml2 extends ApplicationInitializer{
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QtUtilities.initializePackage("io.qt.network");
 		QtUtilities.initializePackage("io.qt.widgets");
 		QtUtilities.initializePackage("io.qt.quick");
@@ -75,19 +71,9 @@ public class TestQml2 extends ApplicationInitializer{
 		ApplicationInitializer.testInitializeWithGui();
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -104,7 +90,7 @@ public class TestQml2 extends ApplicationInitializer{
 	    @QtPropertyReader(name="testObjects")	    
 		public QQmlListProperty<QObject> testObjects() {
 	    	QQmlListProperty<QObject> list = new QQmlListProperty<>(this, _testObjects);
-	    	System.out.println("TestQml2.TestObjects.testObjects() returning list can append: "+list.canAppend());
+//	    	System.out.println("TestQml2.TestObjects.testObjects() returning list can append: "+list.canAppend());
 	    	return list;
 		}
 	}
@@ -137,24 +123,24 @@ public class TestQml2 extends ApplicationInitializer{
 				"}");
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
 		QObject root = component.create();
-		Assert.assertEquals(component.errorString().trim(), QQmlComponent.Status.Ready, component.status());
-		Assert.assertEquals(component.errorString().trim(), 0, component.errors().size());
-		Assert.assertTrue(root!=null);
-		Assert.assertTrue(root instanceof TestObjects);
+		Assertions.assertEquals(QQmlComponent.Status.Ready, component.status(), component.errorString().trim());
+		Assertions.assertEquals(0, component.errors().size(), component.errorString().trim());
+		Assertions.assertNotNull(root);
+		Assertions.assertInstanceOf(TestObjects.class, root);
 		TestObjects backEnd = (TestObjects)root;
-		Assert.assertEquals(3, backEnd._testObjects.size());
-		Assert.assertEquals("child1", backEnd._testObjects.get(0).objectName());
-		Assert.assertEquals("child1", backEnd.testObjects().at(0).objectName());
-		Assert.assertEquals("item", backEnd._testObjects.get(1).objectName());
-		Assert.assertEquals("item", backEnd.testObjects().at(1).objectName());
-		Assert.assertEquals("rectangle", backEnd._testObjects.get(2).objectName());
-		Assert.assertEquals("rectangle", backEnd.testObjects().at(2).objectName());
-		Assert.assertTrue(backEnd._testObjects.get(0) instanceof TestChild);
-		Assert.assertTrue(backEnd._testObjects.get(1) instanceof QQuickItem);
-		Assert.assertTrue(backEnd._testObjects.get(2) instanceof QQuickItem);
+		Assertions.assertEquals(3, backEnd._testObjects.size());
+		Assertions.assertEquals("child1", backEnd._testObjects.get(0).objectName());
+		Assertions.assertEquals("child1", backEnd.testObjects().at(0).objectName());
+		Assertions.assertEquals("item", backEnd._testObjects.get(1).objectName());
+		Assertions.assertEquals("item", backEnd.testObjects().at(1).objectName());
+		Assertions.assertEquals("rectangle", backEnd._testObjects.get(2).objectName());
+		Assertions.assertEquals("rectangle", backEnd.testObjects().at(2).objectName());
+		Assertions.assertInstanceOf(TestChild.class, backEnd._testObjects.get(0));
+		Assertions.assertInstanceOf(QQuickItem.class, backEnd._testObjects.get(1));
+		Assertions.assertInstanceOf(QQuickItem.class, backEnd._testObjects.get(2));
 	}
 	
 	@Test
@@ -165,10 +151,10 @@ public class TestQml2 extends ApplicationInitializer{
 	    QQmlComponent component = new QQmlComponent(engine);
 	    component.loadUrl(new QUrl("qrc:/io/qt/autotests/qml/Root.qml"));
 	    QObject root = component.create();
-	    Assert.assertTrue(component.errorString(), root!=null);
-	    Assert.assertEquals("root", root.objectName());
-	    Assert.assertEquals(1, root.children().size());
-	    Assert.assertEquals("child", root.children().get(0).objectName());
+	    Assertions.assertNotNull(root, component.errorString());
+	    Assertions.assertEquals("root", root.objectName());
+	    Assertions.assertEquals(1, root.children().size());
+	    Assertions.assertEquals("child", root.children().get(0).objectName());
 	}
 	
 	@Test
@@ -184,35 +170,35 @@ public class TestQml2 extends ApplicationInitializer{
 				return variant;
 			}
 			public void setVariant(Object variant) {
-				System.out.println("NullnessObject.setVariant("+(variant==null ? "null" : variant + "[" + variant.getClass().getName()+"]")+")");
+//				System.out.println("NullnessObject.setVariant("+(variant==null ? "null" : variant + "[" + variant.getClass().getName()+"]")+")");
 				this.variant = variant;
 			}
 			public int getI() {
 				return i;
 			}
 			public void setI(int i) {
-				System.out.println("NullnessObject.setI("+i+")");
+//				System.out.println("NullnessObject.setI("+i+")");
 				this.i = i;
 			}
 			public QSize getSize() {
 				return size;
 			}
 			public void setSize(QSize size) {
-				System.out.println("NullnessObject.setSize("+size+")");
+//				System.out.println("NullnessObject.setSize("+size+")");
 				this.size = size;
 			}
 			public QColor getColor() {
 				return color;
 			}
 			public void setColor(QColor color) {
-				System.out.println("NullnessObject.setColor("+color+")");
+//				System.out.println("NullnessObject.setColor("+color+")");
 				this.color = color;
 			}
 			public QObject getObject() {
 				return object;
 			}
 			public void setObject(QObject object) {
-				System.out.println("NullnessObject.setObject("+object+")");
+//				System.out.println("NullnessObject.setObject("+object+")");
 				this.object = object;
 			}
 		}
@@ -253,10 +239,10 @@ public class TestQml2 extends ApplicationInitializer{
 		QQmlComponent component = new QQmlComponent(engine);
 		component.setData(data, (QUrl)null);
 		QObject root = component.create();
-	    Assert.assertTrue(component.errorString(), root!=null);
-	    System.out.println("testNull()");
+	    Assertions.assertNotNull(root, component.errorString());
+//	    System.out.println("testNull()");
 	    QMetaObject.invokeMethod(root, "testNull");
-	    System.out.println("testUndefined()");
+//	    System.out.println("testUndefined()");
 	    QMetaObject.invokeMethod(root, "testUndefined");
 //	    System.out.println(component.errorString());
 	}

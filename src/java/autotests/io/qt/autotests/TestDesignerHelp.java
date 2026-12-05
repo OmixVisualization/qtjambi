@@ -2,9 +2,10 @@ package io.qt.autotests;
 
 import java.util.List;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QFile;
@@ -22,8 +23,8 @@ import io.qt.widgets.QWidget;
 
 public class TestDesignerHelp extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
 		ApplicationInitializer.testInitializeWithWidgets();
 	}
@@ -45,8 +46,8 @@ public class TestDesignerHelp extends ApplicationInitializer {
 	    	device.close();
     	}
     	ApplicationInitializer.runGC();
-    	Assert.assertTrue(errorString, widget instanceof QHelpSearchQueryWidget);
-    	Assert.assertEquals(QHelpSearchQueryWidget.staticMetaObject, widget.metaObject());
+    	Assertions.assertInstanceOf(QHelpSearchQueryWidget.class, widget, errorString);
+    	Assertions.assertEquals(QHelpSearchQueryWidget.staticMetaObject, widget.metaObject());
     }
     
     @Test
@@ -61,19 +62,19 @@ public class TestDesignerHelp extends ApplicationInitializer {
     		lib = "plugins/"+lib;
     	QPluginLoader pluginLoader = new QPluginLoader(lib);
     	if(!pluginLoader.load())
-    		Assert.assertTrue(pluginLoader.errorString()+" "+lib+" in "+QCoreApplication.libraryPaths(), false);
+    		Assertions.fail(pluginLoader.errorString()+" "+lib+" in "+QCoreApplication.libraryPaths());
     	else{
     		QObject servicePlugin = pluginLoader.instance();
-    		Assert.assertTrue(servicePlugin != null);
+    		Assertions.assertNotNull(servicePlugin);
     		QDesignerCustomWidgetCollectionInterface collection = servicePlugin.qt_metacast(QDesignerCustomWidgetCollectionInterface.class);
-    		Assert.assertTrue(collection != null);
+    		Assertions.assertNotNull(collection);
     		List<QDesignerCustomWidgetInterface> customWidgets = collection.customWidgets();
-    		Assert.assertEquals(2, customWidgets.size());
+    		Assertions.assertEquals(2, customWidgets.size());
     		QDesignerCustomWidgetInterface wdg = customWidgets.get(0);
-    		Assert.assertEquals("QHelpSearchQueryWidget", wdg.name());
+    		Assertions.assertEquals("QHelpSearchQueryWidget", wdg.name());
     		QWidget widget = wdg.createWidget(null);
-    		Assert.assertTrue(widget instanceof QHelpSearchQueryWidget);
-    		Assert.assertEquals(QHelpSearchQueryWidget.staticMetaObject, widget.metaObject());
+    		Assertions.assertInstanceOf(QHelpSearchQueryWidget.class, widget);
+    		Assertions.assertEquals(QHelpSearchQueryWidget.staticMetaObject, widget.metaObject());
     	}
     }
 }

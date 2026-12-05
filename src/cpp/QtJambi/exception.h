@@ -193,20 +193,39 @@ class QTJAMBI_EXPORT QtJambiExceptionBlocker{
 public:
     QtJambiExceptionBlocker();
     ~QtJambiExceptionBlocker();
-    void release(JNIEnv *env);
+    void release(JNIEnv *env = nullptr);
 private:
     quint8 data;
     Q_DISABLE_COPY_MOVE(QtJambiExceptionBlocker)
+};
+
+class QTJAMBI_EXPORT QtJambiExceptionNonRaisingBlocker{
+public:
+    QtJambiExceptionNonRaisingBlocker();
+    ~QtJambiExceptionNonRaisingBlocker();
+    void release(JNIEnv *env = nullptr);
+private:
+    quint8 data;
+    Q_DISABLE_COPY_MOVE(QtJambiExceptionNonRaisingBlocker)
 };
 
 class QTJAMBI_EXPORT QtJambiExceptionRaiser{
 public:
     QtJambiExceptionRaiser();
     ~QtJambiExceptionRaiser();
-    void raise(JNIEnv *env);
+    void raise(JNIEnv *env = nullptr);
 private:
     quint8 data;
     Q_DISABLE_COPY_MOVE(QtJambiExceptionRaiser)
+};
+
+class QTJAMBI_EXPORT QtJambiExceptionUnraiser{
+public:
+    QtJambiExceptionUnraiser();
+    ~QtJambiExceptionUnraiser();
+private:
+    quint8 data;
+    Q_DISABLE_COPY_MOVE(QtJambiExceptionUnraiser)
 };
 
 #endif // QTJAMBI_EXCEPTION_H

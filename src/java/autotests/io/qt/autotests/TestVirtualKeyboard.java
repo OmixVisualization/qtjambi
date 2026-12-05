@@ -28,43 +28,25 @@
 ****************************************************************************/
 package io.qt.autotests;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
+
 import java.util.List;
 
-import static org.junit.Assert.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
-
-import io.qt.core.QLibraryInfo;
-import io.qt.core.QOperatingSystemVersion;
-import io.qt.core.QTimer;
 import io.qt.core.Qt.*;
 import io.qt.gui.QGuiApplication;
-import io.qt.gui.QWindow;
 import io.qt.keyboard.*;
 import io.qt.keyboard.QVirtualKeyboardInputEngine.*;
 
+@QtApplication(AppType.QGuiApplication)
 public class TestVirtualKeyboard extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithGui();
-    }
-	
-	@AfterClass
-    public static void testDispose() throws Exception {
-		if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS) 
-    			&& QLibraryInfo.version().majorVersion()==6 
-    			&& QLibraryInfo.version().minorVersion()==5) {
-	    	QWindow window = new QWindow();
-	    	window.show();
-	    	QTimer.singleShot(200, QGuiApplication.instance(), QGuiApplication::quit);
-	    	QGuiApplication.exec();
-	    	window.close();
-	    	window.disposeLater();
-	    	window = null;
-    	}
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
+		ApplicationInitializer.macOSQt65EventLoopWorkaround();
     	ApplicationInitializer.testDispose();
     }
 	
@@ -94,7 +76,6 @@ public class TestVirtualKeyboard extends ApplicationInitializer {
 			}
 		};
     	engine.setInputMethod(inputMethod);
-    	assertEquals(null, inputMethod.parent());
+    	assertNull(inputMethod.parent());
     }
-    
 }

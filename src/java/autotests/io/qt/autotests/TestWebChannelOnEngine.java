@@ -28,9 +28,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assume.*;
-
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.*;
 import io.qt.autotests.generated.General;
@@ -42,22 +43,23 @@ import io.qt.webchannelquick.*;
 import io.qt.webengine.core.*;
 import io.qt.webengine.quick.*;
 import io.qt.widgets.*;
+import static org.junit.jupiter.api.Assumptions.*;
 
 public class TestWebChannelOnEngine extends ApplicationInitializer {
 	
-    @BeforeClass
-    public static void testInitialize() throws Exception {
+    @BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)
     			&& "x86_64".equals(System.getProperty("os.arch").toLowerCase())
     			&& QLibraryInfo.version().compareTo(new QVersionNumber(6,5,4))>=0) {
-    		Assert.assertFalse("env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64", "10.16".equals(General.stringSysctlByName("kern.osproductversion")));
+			Assertions.assertNotEquals("10.16", General.stringSysctlByName("kern.osproductversion"), "env SYSTEM_VERSION_COMPAT=0 required to run WebEngine on macOS x86_64");
     	}
-        Assume.assumeFalse("Cannot run on Android", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android));
-        Assume.assumeFalse("Cannot run on Windows MINGW", QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && !QLibraryInfo.build().contains("MSVC"));
+        Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android), "Cannot run on Android");
+        Assumptions.assumeFalse(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows) && !QLibraryInfo.build().contains("MSVC"), "QtWebEngine is not available for MinGW");
 //        QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGLRhi);
     	QtUtilities.initializePackage("io.qt.webengine.widgets");
         QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
-    	assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+    	assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     	boolean found = false;
     	try {
 			Class<?> cls = Class.forName("io.qt.webengine.widgets.QWebEngineView");
@@ -65,10 +67,10 @@ public class TestWebChannelOnEngine extends ApplicationInitializer {
 				found = true;
 		} catch (ClassNotFoundException e) {
 		}
-    	assumeTrue("QWebEngineView not available.", found);
+    	assumeTrue(found, "QWebEngineView not available.");
     	QtWebEngineQuick.initialize();
         ApplicationInitializer.testInitializeWithWidgets();
-    	assumeTrue("global share context not available.", QOpenGLContext.globalShareContext()!=null);
+    	assumeTrue(QOpenGLContext.globalShareContext()!=null, "global share context not available.");
     	QWebEngineProfile.defaultProfile().settings().setAttribute(QWebEngineSettings.WebAttribute.PluginsEnabled, true);
         QWebEngineProfile.defaultProfile().settings().setAttribute(QWebEngineSettings.WebAttribute.DnsPrefetchEnabled, true);
         QWebEngineProfile.defaultProfile().setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies);
@@ -102,7 +104,7 @@ public class TestWebChannelOnEngine extends ApplicationInitializer {
 		}
     };
 
-    @Test
+    @org.junit.jupiter.api.Test
     public void test() {
         QQmlWebChannel.staticMetaObject.hashCode();
         QQuickWindow.staticMetaObject.hashCode();
@@ -125,7 +127,7 @@ public class TestWebChannelOnEngine extends ApplicationInitializer {
     			+ "}"
     			+ "}"));
     	QList<QObject> rootObjects = engine.rootObjects();
-        Assert.assertTrue(rootObjects.get(0)!=null);
+        Assertions.assertNotNull(rootObjects.get(0));
         QQuickWindow window = (QQuickWindow)rootObjects.get(0);
         QQuickItem webEngineView = window.findChild(QQuickItem.class, "QQuickWebEngineView");
         QWebEngineSettings settings = QtWebEngineQuick.toWebEngineSettings((QObject)webEngineView.property("settings"));
@@ -169,7 +171,7 @@ public class TestWebChannelOnEngine extends ApplicationInitializer {
         		QApplication.processEvents();
         		QTimer.singleShot(500, ()->{
         			try {
-						Assert.assertEquals("red", received[0]);
+						Assertions.assertEquals("red", received[0]);
 					} catch (AssertionError e) {
 						errors[0] = e;
 						QApplication.quit();
@@ -194,13 +196,9 @@ public class TestWebChannelOnEngine extends ApplicationInitializer {
         window.dispose();
         engine.dispose();
         if(errors[0]==null) {
-        	Assert.assertEquals("blue", received[0]);
+        	Assertions.assertEquals("blue", received[0]);
         }
         if(errors[0]!=null)
         	throw errors[0];
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestWebChannelOnEngine.class.getName());
     }
 }

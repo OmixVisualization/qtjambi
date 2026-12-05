@@ -30,10 +30,11 @@ package io.qt.autotests;
 
 import java.util.List;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QList;
 import io.qt.core.QMetaObject;
@@ -47,10 +48,12 @@ import io.qt.dbus.QDBusReply;
 
 public class TestDBus extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-    	Assume.assumeTrue("QDBus session bus is not connected.", QDBusConnection.sessionBus().isConnected());
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
+		assumeNotAndroid("QtDBus");
+		// the application has to exist before the session bus is requested (see QtDBusPong)
 		ApplicationInitializer.testInitialize();
+    	Assumptions.assumeTrue(QDBusConnection.sessionBus().isConnected(), "QDBus session bus is not connected.");
 	}
 	
 	private static class DBusInterfaceSubclass1 extends QDBusInterface{
@@ -71,18 +74,12 @@ public class TestDBus extends ApplicationInitializer {
 	
 	@Test
     public void testSubclassing() {
-		Assert.assertEquals(QMetaObject.forType(QDBusInterface.class), QDBusInterface.staticMetaObject);
-		Assert.assertEquals(QMetaObject.forType(DBusInterfaceSubclass1.class), QDBusInterface.staticMetaObject);
+		Assertions.assertEquals(QDBusInterface.staticMetaObject, QMetaObject.forType(QDBusInterface.class));
+		Assertions.assertEquals(QDBusInterface.staticMetaObject, QMetaObject.forType(DBusInterfaceSubclass1.class));
 		DBusInterfaceSubclass1 sc = new DBusInterfaceSubclass1();
 		try {
-			try {
-				QMetaObject.forType(DBusInterfaceSubclass2.class);
-				Assert.fail("UnsupportedOperationException expected to be thrown");
-			}catch(UnsupportedOperationException e) {}
-			try {
-				new DBusInterfaceSubclass2();
-				Assert.fail("UnsupportedOperationException expected to be thrown");
-			}catch(UnsupportedOperationException e) {}
+			Assertions.assertThrows(UnsupportedOperationException.class, () -> QMetaObject.forType(DBusInterfaceSubclass2.class));
+			Assertions.assertThrows(UnsupportedOperationException.class, () -> new DBusInterfaceSubclass2());
 		}finally {
 			sc.dispose();
 		}
@@ -94,12 +91,12 @@ public class TestDBus extends ApplicationInitializer {
 		    QDBusInterface dbus_iface = scope.capture(new QDBusInterface("org.freedesktop.DBus", "/org/freedesktop/DBus",
 		                              						"org.freedesktop.DBus", QDBusConnection.sessionBus()));
 		    QDBusMessage msg = scope.capture(dbus_iface.call("ListNames"));
-		    Assert.assertTrue(msg!=null);
-		    Assert.assertTrue(msg.arguments().size()>0);
-		    Assert.assertTrue(msg.errorMessage(), msg.errorMessage().isEmpty());
+            Assertions.assertNotNull(msg);
+            Assertions.assertFalse(msg.arguments().isEmpty());
+		    Assertions.assertTrue(msg.errorMessage().isEmpty(), msg.errorMessage());
 		    QDBusPendingReply<List<String>> preply = scope.capture(QDBusPendingReply.newStringListInstance(msg));
-		    Assert.assertFalse(preply.error().message(), preply.isError());
-		    Assert.assertTrue(preply.value() instanceof QList);
+		    Assertions.assertFalse(preply.isError(), preply.error().message());
+            Assertions.assertInstanceOf(QList.class, preply.value());
     	}
     }
     
@@ -109,10 +106,10 @@ public class TestDBus extends ApplicationInitializer {
 		    QDBusInterface dbus_iface = scope.capture(new QDBusInterface("org.freedesktop.DBus", "/org/freedesktop/DBus",
 		                              						"org.freedesktop.DBus", QDBusConnection.sessionBus()));
 		    QDBusPendingCall msg = scope.capture(dbus_iface.asyncCall("ListNames"));
-		    Assert.assertTrue(msg!=null);
+            Assertions.assertNotNull(msg);
 			QDBusPendingReply<List<String>> preply = scope.capture(QDBusPendingReply.newStringListInstance(msg));
-		    Assert.assertFalse(preply.error().message(), preply.isError());
-		    Assert.assertTrue(preply.value() instanceof QList);
+		    Assertions.assertFalse(preply.isError(), preply.error().message());
+            Assertions.assertInstanceOf(QList.class, preply.value());
     	}
     }
     
@@ -121,13 +118,9 @@ public class TestDBus extends ApplicationInitializer {
     public void test_QDBusReply() {
     	try(QScope scope = new QScope()){
 			QDBusReply<List<String>> reply = scope.capture(QDBusConnection.sessionBus().connectionInterface().registeredServiceNames());
-			Assert.assertTrue(reply!=null);
-		    Assert.assertFalse(reply.error().message(), reply.error().isValid());
-		    Assert.assertTrue(reply.value() instanceof QList);
+			Assertions.assertNotNull(reply);
+		    Assertions.assertFalse(reply.error().isValid(), reply.error().message());
+		    Assertions.assertInstanceOf(QList.class, reply.value());
     	}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestDBus.class.getName());
     }
 }

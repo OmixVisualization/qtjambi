@@ -28,8 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.NonNull;
 import io.qt.QtInvokable;
@@ -58,16 +58,16 @@ public class TestScxml extends ApplicationInitializer {
     			"     </final>\n" + 
     			"\n" + 
     			"    </scxml>"));
-    	Assert.assertTrue(data.open(QIODevice.OpenModeFlag.ReadOnly));
+    	Assertions.assertTrue(data.open(QIODevice.OpenModeFlag.ReadOnly));
     	QScxmlStateMachine sm = QScxmlStateMachine.fromData(data);
     	QMetaObject.Connection connection = sm.connectToState("hello", ()->{});
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", b->{});
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", ()->{});
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", event->{});
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	class Receiver extends QObject{
     		@QtInvokable
     		Receiver(){}
@@ -82,43 +82,39 @@ public class TestScxml extends ApplicationInitializer {
     	}
     	Receiver r = new Receiver();
     	connection = sm.connectToState("hello", r::receive);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r::receiveBoolean);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r::receive);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r::receiveEvent);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r, "receive()");
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r, "receiveBoolean(boolean)");
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r.plainSignal);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r.booleanSignal);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r, "receive()");
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r, "receiveEvent(QScxmlEvent)");
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r.plainSignal);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r.eventSignal);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r, "invokable()");
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r, "invokable()");
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToState("hello", r::invokable);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", r::invokable);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	connection = sm.connectToEvent("hello", Receiver::new);
-    	Assert.assertTrue("not connected", connection.isConnected());
+    	Assertions.assertTrue(connection.isConnected(), "not connected");
     	data.close();
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestScxml.class.getName());
     }
 }

@@ -343,7 +343,8 @@ struct ExceptionHandler{
         None = 0x0,
         Blocking = 0x1,
         Reraise = 0x2,
-        Keep = 0x4
+        Keep = 0x4,
+        Done = 0x8
     };
     ExceptionHandler() : env(nullptr), blocking(false), reraise(false), hasException(false) {
     }
@@ -374,7 +375,8 @@ QtJambiExceptionHandler::QtJambiExceptionHandler()
 }
 
 QtJambiExceptionHandler::~QtJambiExceptionHandler(){
-    ExceptionHandler::instance.blocking = data;
+    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+    exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
 }
 
 void QtJambiExceptionHandler::handle(JNIEnv *env, const JavaException& exn, const char* methodName){
@@ -428,7 +430,8 @@ QtJambiExceptionInhibitor::QtJambiExceptionInhibitor()
 }
 
 QtJambiExceptionInhibitor::~QtJambiExceptionInhibitor(){
-    ExceptionHandler::instance.blocking = (data & ExceptionHandler::Blocking);
+    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+    exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
 }
 
 void QtJambiExceptionInhibitor::handle(JNIEnv *env, const JavaException& exn, const char* methodName){
@@ -487,27 +490,7 @@ void QtJambiExceptionInhibitor::handle(JNIEnv *env, const JavaException& exn, co
         EventDispatcherCheck::detach(env);
 }
 
-QtJambiExceptionBlocker::QtJambiExceptionBlocker()
-    : data(0)
-{
-    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
-    if(exceptionHandler.blocking){
-        data |= ExceptionHandler::Blocking;
-    }
-    //if(exceptionHandler.reraise){
-    //    data |= ExceptionHandler::Reraise;
-    //}
-    //exceptionHandler.reraise = false;
-    exceptionHandler.blocking = true;
-}
-
-QtJambiExceptionBlocker::~QtJambiExceptionBlocker(){
-    ExceptionHandler::instance.blocking = (data & ExceptionHandler::Blocking);
-    ExceptionHandler::instance.reraise = (data & ExceptionHandler::Reraise);
-    ExceptionHandler::instance.keep = (data & ExceptionHandler::Keep);
-}
-
-void QtJambiExceptionBlocker::release(JNIEnv *env){
+void exceptionRelease(JNIEnv *env){
     bool requiresDetach = false;
     ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
     if(exceptionHandler.hasException && !exceptionHandler.keep){
@@ -551,6 +534,58 @@ void QtJambiExceptionBlocker::release(JNIEnv *env){
         EventDispatcherCheck::detach(env);
 }
 
+QtJambiExceptionBlocker::QtJambiExceptionBlocker()
+    : data(0)
+{
+    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+    if(exceptionHandler.blocking){
+        data |= ExceptionHandler::Blocking;
+    }
+    //if(exceptionHandler.reraise){
+    //    data |= ExceptionHandler::Reraise;
+    //}
+    //exceptionHandler.reraise = false;
+    exceptionHandler.blocking = true;
+}
+
+QtJambiExceptionBlocker::~QtJambiExceptionBlocker(){
+    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+    exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+    exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
+    exceptionHandler.keep = (data & ExceptionHandler::Keep);
+}
+
+void QtJambiExceptionBlocker::release(JNIEnv *env){
+    exceptionRelease(env);
+}
+
+QtJambiExceptionNonRaisingBlocker::QtJambiExceptionNonRaisingBlocker()
+    : data(0)
+{
+    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+    if(exceptionHandler.blocking){
+        data |= ExceptionHandler::Blocking;
+    }
+    if(exceptionHandler.reraise){
+        data |= ExceptionHandler::Reraise;
+        data |= ExceptionHandler::Keep;
+        exceptionHandler.reraise = false;
+        exceptionHandler.keep = true;
+    }
+    exceptionHandler.blocking = true;
+}
+
+QtJambiExceptionNonRaisingBlocker::~QtJambiExceptionNonRaisingBlocker(){
+    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+    exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+    exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
+    exceptionHandler.keep = false;
+}
+
+void QtJambiExceptionNonRaisingBlocker::release(JNIEnv *env){
+    exceptionRelease(env);
+}
+
 QtJambiExceptionRaiser::QtJambiExceptionRaiser()
     : data(0) {
     ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
@@ -579,12 +614,12 @@ QtJambiExceptionUnraiser::QtJambiExceptionUnraiser()
     ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
     data = exceptionHandler.reraise;
     exceptionHandler.reraise = false;
-    exceptionHandler.keep = data;
+    exceptionHandler.keep = (data & ExceptionHandler::Keep);
 }
 
 QtJambiExceptionUnraiser::~QtJambiExceptionUnraiser(){
     ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
-    exceptionHandler.reraise = data;
+    exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
     exceptionHandler.keep = false;
 }
 
@@ -624,7 +659,11 @@ JniEnvironmentExceptionHandler::JniEnvironmentExceptionHandler(int capacity)
 }
 
 JniEnvironmentExceptionHandler::~JniEnvironmentExceptionHandler(){
-    ExceptionHandler::instance.blocking = data;
+    if(!(data & ExceptionHandler::Done)){
+        data |= ExceptionHandler::Done;
+        ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+        exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+    }
 }
 
 bool noExceptionForwarding(JNIEnv *env){
@@ -633,7 +672,9 @@ bool noExceptionForwarding(JNIEnv *env){
 }
 
 void JniEnvironmentExceptionHandler::handleException(const JavaException& exn, const char* methodName){
-    if(data){
+    // Store the exception while blocking and also while an outer QtJambiExceptionRaiser expects it (Reraise/Keep).
+    // Only the Done bit must be ignored here.
+    if(data & (ExceptionHandler::Blocking | ExceptionHandler::Reraise | ExceptionHandler::Keep)){
         ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
         exceptionHandler.hasException = true;
         ExceptionContainer& exceptionContainer = ExceptionContainer::exception.localData();
@@ -658,7 +699,8 @@ void JniEnvironmentExceptionHandler::handleException(const JavaException& exn, c
 }
 
 void JniEnvironmentExceptionHandler::handleException(const JavaException& exn, const QObject* object, const char* methodName){
-    if(data){
+    // see above: Reraise/Keep also store the exception for the outer QtJambiExceptionRaiser
+    if(data & (ExceptionHandler::Blocking | ExceptionHandler::Reraise | ExceptionHandler::Keep)){
         ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
         exceptionHandler.hasException = true;
         ExceptionContainer& exceptionContainer = ExceptionContainer::exception.localData();
@@ -715,8 +757,17 @@ JniEnvironmentExceptionInhibitor::JniEnvironmentExceptionInhibitor(int capacity)
     initialize(env, requiresDetach, capacity);
 }
 
+JniEnvironmentExceptionInhibitor::JniEnvironmentExceptionInhibitor(Protected)
+    : JniEnvironment(int(JniEnvironmentFlag::NoGetEnv),0),
+    data(0){
+}
+
 JniEnvironmentExceptionInhibitor::~JniEnvironmentExceptionInhibitor(){
-    ExceptionHandler::instance.blocking = (data & ExceptionHandler::Blocking);
+    if(!(data & ExceptionHandler::Done)){
+        data |= ExceptionHandler::Done;
+        ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+        exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+    }
 }
 
 void JniEnvironmentExceptionInhibitor::handleException(const JavaException& exn, const char* methodName){
@@ -793,10 +844,13 @@ void JniEnvironmentExceptionHandlerAndBlocker::releaseException(){
 }
 
 JniEnvironmentExceptionHandlerAndBlocker::~JniEnvironmentExceptionHandlerAndBlocker(){
-    ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
-    exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
-    exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
-    exceptionHandler.keep = (data & ExceptionHandler::Keep);
+    if(!(data & ExceptionHandler::Done)){
+        data |= ExceptionHandler::Done;
+        ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+        exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+        exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
+        exceptionHandler.keep = (data & ExceptionHandler::Keep);
+    }
 }
 
 void JniEnvironmentExceptionInhibitorAndBlocker::releaseException(){
@@ -804,10 +858,42 @@ void JniEnvironmentExceptionInhibitorAndBlocker::releaseException(){
 }
 
 JniEnvironmentExceptionInhibitorAndBlocker::~JniEnvironmentExceptionInhibitorAndBlocker(){
+    if(!(data & ExceptionHandler::Done)){
+        data |= ExceptionHandler::Done;
+        ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+        exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+        exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
+        exceptionHandler.keep = (data & ExceptionHandler::Keep);
+    }
+}
+
+JniEnvironmentExceptionNonRaisingBlocker::JniEnvironmentExceptionNonRaisingBlocker(int capacity)
+    : JniEnvironmentExceptionInhibitorAndBlocker({})
+{
     ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
-    exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
-    exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
-    exceptionHandler.keep = (data & ExceptionHandler::Keep);
+    if(exceptionHandler.blocking){
+        data |= ExceptionHandler::Blocking;
+    }
+    if(exceptionHandler.reraise){
+        data |= ExceptionHandler::Reraise;
+        data |= ExceptionHandler::Keep;
+        exceptionHandler.keep = true;
+        exceptionHandler.reraise = false;
+    }
+    exceptionHandler.blocking = false;
+    bool requiresDetach = false;
+    JNIEnv* env = threadLocalEnvironment(requiresDetach, exceptionHandler);
+    initialize(env, requiresDetach, capacity);
+}
+
+JniEnvironmentExceptionNonRaisingBlocker::~JniEnvironmentExceptionNonRaisingBlocker(){
+    if(!(data & ExceptionHandler::Done)){
+        data |= ExceptionHandler::Done;
+        ExceptionHandler& exceptionHandler = ExceptionHandler::instance;
+        exceptionHandler.blocking = (data & ExceptionHandler::Blocking);
+        exceptionHandler.reraise = (data & ExceptionHandler::Reraise);
+        exceptionHandler.keep = false;
+    }
 }
 
 #if defined(QTJAMBI_CENTRAL_TRY_CATCH)

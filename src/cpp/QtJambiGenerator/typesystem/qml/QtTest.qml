@@ -61,10 +61,6 @@ qxp::function_ref<const char*()> %out = [%in_wrapper]() -> const char* {
         mode: RequiredLibrary.Optional
     }
     
-    RequiredLibrary{
-        name: "QtWidgets"
-    }
-    
     
     Rejection{
         className: "QTestData"
@@ -1052,88 +1048,6 @@ if(!QMetaType(%2).iface()->copyCtr
         name: "QTest::QBenchmarkIterationController::RunMode"
     }
     
-    ObjectType{
-        name: "QTest::QTouchEventSequence"
-        ExtraIncludes{
-            Include{
-                fileName: "utils_p.h"
-                location: Include.Local
-            }
-        }
-        ModifyFunction{
-            signature: "QTouchEventSequence(QWindow *, QPointingDevice *, bool)"
-            access: Modification.Friendly
-        }
-        ModifyFunction{
-            signature: "point(int)"
-            ModifyArgument{
-                index: 0
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Dependent
-                }
-            }
-        }
-        ModifyFunction{
-            signature: "pointOrPreviousPoint(int)"
-            ModifyArgument{
-                index: 0
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Dependent
-                }
-            }
-        }
-        ModifyField{
-            name: "device"
-            ReferenceCount{
-                action: ReferenceCount.Set
-                variableName: "__rcDevice"
-            }
-        }
-        ModifyField{
-            name: "targetWindow"
-            ReferenceCount{
-                action: ReferenceCount.Set
-                variableName: "__rcTargetWindow"
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "QTest::QTouchEventWidgetSequence"
-        ExtraIncludes{
-            Include{
-                fileName: "utils_p.h"
-                location: Include.Local
-            }
-        }
-        ModifyFunction{
-            signature: "move(int, QPoint, QWidget *)"
-            ModifyArgument{
-                index: 3
-                RemoveDefaultExpression{
-                }
-            }
-        }
-        ModifyFunction{
-            signature: "press(int, QPoint, QWidget *)"
-            ModifyArgument{
-                index: 3
-                RemoveDefaultExpression{
-                }
-            }
-        }
-        ModifyFunction{
-            signature: "release(int, QPoint, QWidget *)"
-            ModifyArgument{
-                index: 3
-                RemoveDefaultExpression{
-                }
-            }
-        }
-    }
-    
     
     ObjectType{
         name: "QSignalSpy"
@@ -1281,133 +1195,260 @@ if(slot!=null && !slot.startsWith("1") && !slot.startsWith("2")) {
         }
     }
     
-    ObjectType{
-        name: "QTestEvent"
-        ModifyFunction{
-            signature: "clone()const"
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
+    
+    // types and QTest functions depending on QtGui: native bindings in library QtJambiTestGui
+    NativeLibrary{
+        targetName: "QtJambiTestGui"
+        unless: "QTJAMBI_NO_GUI"
+        RequiredPackage{
+            name: "io.qt.gui"
+        }
+        // QTest functions using types of QtGui.
+        // The QtTest headers of these functions require QtGui (qtest_gui.h defines QT_GUI_LIB).
+        NativeFunctions{
+            className: "QTest"
+            includes: ["QtTest/qtest_gui.h",
+                       "QtTest/qtestkeyboard.h",
+                       "QtTest/qtestmouse.h",
+                       "QtTest/qtesttouch.h",
+                       "QtTest/qtestwheel.h",
+                       "QtTest/qtestevent.h",
+                       "QtTest/qtestaccessible.h"]
+            // declared in qtestmouse.h
+            fields: ["lastMouseTimestamp",
+                     "mouseDoubleClickInterval"]
+        }
+        // exported by QtGui
+        NativeFunctions{
+            className: "QTest"
+            signatures: ["qt_sendShortcutOverrideEvent(QObject*, ulong, int, Qt::KeyboardModifiers, QString, bool, ushort)"]
+        }
+
+        ObjectType{
+            name: "QTest::QTouchEventSequence"
+            ExtraIncludes{
+                Include{
+                    fileName: "utils_p.h"
+                    location: Include.Local
                 }
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
+            }
+            ModifyFunction{
+                signature: "QTouchEventSequence(QWindow *, QPointingDevice *, bool)"
+                access: Modification.Friendly
+            }
+            ModifyFunction{
+                signature: "point(int)"
+                ModifyArgument{
+                    index: 0
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Dependent
+                    }
+                }
+            }
+            ModifyFunction{
+                signature: "pointOrPreviousPoint(int)"
+                ModifyArgument{
+                    index: 0
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Dependent
+                    }
+                }
+            }
+            ModifyField{
+                name: "device"
+                ReferenceCount{
+                    action: ReferenceCount.Set
+                    variableName: "__rcDevice"
+                }
+            }
+            ModifyField{
+                name: "targetWindow"
+                ReferenceCount{
+                    action: ReferenceCount.Set
+                    variableName: "__rcTargetWindow"
                 }
             }
         }
     }
-    
-    ObjectType{
-        name: "QTestKeyEvent"
-        ModifyFunction{
-            signature: "clone()const"
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
+
+    // types and QTest functions depending on QtWidgets: native bindings in library QtJambiTestWidgets.
+    // All QTestEvent types are located here since the vtable of QTestEvent depends on QT_WIDGETS_LIB (simulate(QWidget*)).
+    NativeLibrary{
+        targetName: "QtJambiTestWidgets"
+        unless: "QTJAMBI_NO_WIDGETS"
+        RequiredPackage{
+            name: "io.qt.widgets"
+        }
+        // QTest functions using types of QtWidgets
+        NativeFunctions{
+            className: "QTest"
+            includes: ["QtTest/qtest_widgets.h"]
+        }
+
+        ObjectType{
+            name: "QTest::QTouchEventWidgetSequence"
+            ExtraIncludes{
+                Include{
+                    fileName: "utils_p.h"
+                    location: Include.Local
                 }
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
+            }
+            ModifyFunction{
+                signature: "move(int, QPoint, QWidget *)"
+                ModifyArgument{
+                    index: 3
+                    RemoveDefaultExpression{
+                    }
+                }
+            }
+            ModifyFunction{
+                signature: "press(int, QPoint, QWidget *)"
+                ModifyArgument{
+                    index: 3
+                    RemoveDefaultExpression{
+                    }
+                }
+            }
+            ModifyFunction{
+                signature: "release(int, QPoint, QWidget *)"
+                ModifyArgument{
+                    index: 3
+                    RemoveDefaultExpression{
+                    }
                 }
             }
         }
-        ModifyField{
-            name: "_action"
-            rename: "action"
-        }
-        ModifyField{
-            name: "_delay"
-            rename: "delay"
-        }
-        ModifyField{
-            name: "_delay"
-            rename: "delay"
-        }
-        ModifyField{
-            name: "_modifiers"
-            rename: "modifiers"
-        }
-        ModifyField{
-            name: "_ascii"
-            rename: "ascii"
-        }
-        ModifyField{
-            name: "_key"
-            rename: "key"
-        }
-    }
-    
-    ObjectType{
-        name: "QTestKeyClicksEvent"
-        ModifyFunction{
-            signature: "clone()const"
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
-                }
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
+
+        ObjectType{
+            name: "QTestEvent"
+            ModifyFunction{
+                signature: "clone()const"
+                ModifyArgument{
+                    index: "return"
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Java
+                    }
+                    DefineOwnership{
+                        codeClass: CodeClass.Shell
+                        ownership: Ownership.Cpp
+                    }
                 }
             }
         }
-    }
-    
-    ObjectType{
-        name: "QTestMouseEvent"
-        ModifyFunction{
-            signature: "clone()const"
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
+        
+        ObjectType{
+            name: "QTestKeyEvent"
+            ModifyFunction{
+                signature: "clone()const"
+                ModifyArgument{
+                    index: "return"
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Java
+                    }
+                    DefineOwnership{
+                        codeClass: CodeClass.Shell
+                        ownership: Ownership.Cpp
+                    }
                 }
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
+            }
+            ModifyField{
+                name: "_action"
+                rename: "action"
+            }
+            ModifyField{
+                name: "_delay"
+                rename: "delay"
+            }
+            ModifyField{
+                name: "_delay"
+                rename: "delay"
+            }
+            ModifyField{
+                name: "_modifiers"
+                rename: "modifiers"
+            }
+            ModifyField{
+                name: "_ascii"
+                rename: "ascii"
+            }
+            ModifyField{
+                name: "_key"
+                rename: "key"
+            }
+        }
+        
+        ObjectType{
+            name: "QTestKeyClicksEvent"
+            ModifyFunction{
+                signature: "clone()const"
+                ModifyArgument{
+                    index: "return"
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Java
+                    }
+                    DefineOwnership{
+                        codeClass: CodeClass.Shell
+                        ownership: Ownership.Cpp
+                    }
                 }
             }
         }
-    }
-    
-    ObjectType{
-        name: "QTestDelayEvent"
-        ModifyFunction{
-            signature: "clone()const"
-            ModifyArgument{
-                index: "return"
-                DefineOwnership{
-                    codeClass: CodeClass.Native
-                    ownership: Ownership.Java
-                }
-                DefineOwnership{
-                    codeClass: CodeClass.Shell
-                    ownership: Ownership.Cpp
+        
+        ObjectType{
+            name: "QTestMouseEvent"
+            ModifyFunction{
+                signature: "clone()const"
+                ModifyArgument{
+                    index: "return"
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Java
+                    }
+                    DefineOwnership{
+                        codeClass: CodeClass.Shell
+                        ownership: Ownership.Cpp
+                    }
                 }
             }
         }
-    }
-    
-    ValueType{
-        name: "QTestEventList"
-        InjectCode{
-            target: CodeClass.Native
-            Text{content: String.raw`
-                namespace QtJambiPrivate{
-                    template<>
-                    struct supports_stream_operators<QTestEventList> : std::false_type{};
-                }`}
+        
+        ObjectType{
+            name: "QTestDelayEvent"
+            ModifyFunction{
+                signature: "clone()const"
+                ModifyArgument{
+                    index: "return"
+                    DefineOwnership{
+                        codeClass: CodeClass.Native
+                        ownership: Ownership.Java
+                    }
+                    DefineOwnership{
+                        codeClass: CodeClass.Shell
+                        ownership: Ownership.Cpp
+                    }
+                }
+            }
         }
-        ModifyFunction{
-            signature: "clear()"
-            rename: "purge"
+        
+        ValueType{
+            name: "QTestEventList"
+            InjectCode{
+                target: CodeClass.Native
+                Text{content: String.raw`
+                    namespace QtJambiPrivate{
+                        template<>
+                        struct supports_stream_operators<QTestEventList> : std::false_type{};
+                    }`}
+            }
+            ModifyFunction{
+                signature: "clear()"
+                rename: "purge"
+            }
         }
     }
     

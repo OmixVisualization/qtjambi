@@ -33,6 +33,7 @@
 #define RANGE_P_P_H
 
 #include "range_p.h"
+#include "qtjambi_cast.h"
 
 #if QT_VERSION >= QT_VERSION_CHECK(6,10,0)
 
@@ -276,13 +277,27 @@ protected:
         }
         return *this;
     }
+    void releaseData() noexcept{
+        if(needsDeletion && data){
+            if(metaType.flags() & QMetaType::IsPointer){
+                delete reinterpret_cast<void*const*>(data);
+            }else{
+                metaType.destroy(const_cast<void*>(data));
+            }
+        }
+        data = nullptr;
+        needsDeletion = false;
+    }
     template<bool m = mutable_row, std::enable_if_t<!mutable_row || !m, bool> = true>
-    AbstractRow<mutable_row>& operator=(AbstractRow<m>&& other){
-        data = std::move(other.data);
-        metaType = std::move(other.metaType);
-        dataType = std::move(other.dataType);
-        containerAccess = std::move(other.containerAccess);
-        needsDeletion = std::move(other.needsDeletion);
+    AbstractRow<mutable_row>& operator=(AbstractRow<m>&& other) noexcept{
+        if(static_cast<const void*>(this)!=static_cast<const void*>(&other)){
+            releaseData();
+            data = std::exchange(other.data, nullptr);
+            metaType = std::move(other.metaType);
+            dataType = other.dataType;
+            containerAccess = std::move(other.containerAccess);
+            needsDeletion = std::exchange(other.needsDeletion, false);
+        }
         return *this;
     }
     AbstractRow(PointerType _data, const QMetaType& _metaType, MetaTypeUtils::DataType _dataType, const QSharedPointer<AbstractContainerAccess>& _containerAccess)
@@ -297,8 +312,8 @@ protected:
         }
     }
     template<bool m = mutable_row, std::enable_if_t<!mutable_row || !m, bool> = true>
-    AbstractRow(AbstractRow<m>&& other)
-        : data(std::move(other.data)), metaType(std::move(other.metaType)), dataType(std::move(other.dataType)), containerAccess(std::move(other.containerAccess)), needsDeletion(std::move(other.needsDeletion))
+    AbstractRow(AbstractRow<m>&& other) noexcept
+        : data(std::exchange(other.data, nullptr)), metaType(std::move(other.metaType)), dataType(other.dataType), containerAccess(std::move(other.containerAccess)), needsDeletion(std::exchange(other.needsDeletion, false))
     {
     }
     AbstractRow()
@@ -306,13 +321,7 @@ protected:
     {}
 public:
     ~AbstractRow(){
-        if(needsDeletion && data){
-            if(metaType.flags() & QMetaType::IsPointer){
-                delete reinterpret_cast<void*const*>(data);
-            }else{
-                metaType.destroy(const_cast<void*>(data));
-            }
-        }
+        releaseData();
     }
     PointerType pointer()const{
         if(data){

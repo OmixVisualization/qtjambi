@@ -38,7 +38,7 @@
 
 #include "utils_p.h"
 
-#include <QtJambi/Cast>
+#include <QtJambiCore/Cast>
 
 Q_LOGGING_CATEGORY(CATEGORY, "io.qt.concurrent", QtWarningMsg)
 
@@ -52,22 +52,31 @@ struct ThreadEngineStarter : public QtConcurrent::ThreadEngineStarterBase<T>
     ThreadEngineStarter(const QtConcurrent::ThreadEngineStarter<T> &other)
         : Base(other) { }
     ~ThreadEngineStarter(){
-        if(this->Base::threadEngine && !futureInterface)
+        // once started, the engine deletes itself when finished
+        if(this->Base::threadEngine && !isStarted())
             delete this->Base::threadEngine;
+        delete futureInterface.loadAcquire();
     }
     QFuture<T> startAsynchronously(){
-        if(!futureInterface){
+        // Marked as started before the engine runs: a fast engine finishes and deletes itself (with its future
+        // interface and its functors, whose ThreadEngineStarterWrapper copies may release this starter) before
+        // ThreadEngine::startAsynchronously() returns. Neither the engine nor its future interface may be accessed afterwards.
+        if(m_started.testAndSetOrdered(0, 1)){
             QFuture<T> future = this->Base::threadEngine->startAsynchronously();
-            futureInterface = this->Base::threadEngine->futureInterfaceTyped();
+            // a copy sharing the future's data, independent of the engine
+            futureInterface.storeRelease(new QFutureInterface<T>(future.d));
             return future;
         }else{
             return {};
         }
     }
-    QtConcurrent::ThreadEngine<T> *threadEngine(){
-        return this->Base::threadEngine;
+    bool isStarted() const{
+        return m_started.loadAcquire()!=0;
     }
-    mutable QFutureInterface<T>* futureInterface = nullptr;
+    // the future interface of the started engine (null before the start)
+    QAtomicPointer<QFutureInterface<T>> futureInterface;
+private:
+    QAtomicInt m_started;
 };
 
 struct ThreadEngineStarterWrapperPrivate : QSharedData{
@@ -131,19 +140,19 @@ struct ThreadEngineStarterWrapperPrivate : QSharedData{
         if(this->ref.loadAcquire()==2){
             switch(m_state){
             case IsVoidFuture:
-                if(starter.v && !starter.v->futureInterface){
+                if(starter.v && !starter.v->isStarted()){
                     delete starter.v;
                     starter.v = nullptr;
                 }
                 break;
             case IsQVariantFuture:
-                if(starter.q && !starter.q->futureInterface){
+                if(starter.q && !starter.q->isStarted()){
                     delete starter.q;
                     starter.q = nullptr;
                 }
                 break;
             case IsJObjectWrapperFuture:
-                if(starter.j && !starter.j->futureInterface){
+                if(starter.j && !starter.j->isStarted()){
                     delete starter.j;
                     starter.j = nullptr;
                 }
@@ -185,41 +194,33 @@ struct ThreadEngineStarterWrapperPrivate : QSharedData{
         return nullptr;
     }
 
-    void reportException(const QException &e)const{
+    template<typename E>
+    void reportExceptionImpl(const E& e)const{
         switch(m_state){
         case IsVoidFuture:
-            if(starter.v && starter.v->futureInterface)
-                starter.v->futureInterface->reportException(e);
+            if(starter.v)
+                if(QFutureInterface<void>* fi = starter.v->futureInterface.loadAcquire())
+                    fi->reportException(e);
             break;
         case IsQVariantFuture:
-            if(starter.q && starter.q->futureInterface)
-                starter.q->futureInterface->reportException(e);
+            if(starter.q)
+                if(QFutureInterface<QVariant>* fi = starter.q->futureInterface.loadAcquire())
+                    fi->reportException(e);
             break;
         case IsJObjectWrapperFuture:
-            if(starter.j && starter.j->futureInterface)
-                starter.j->futureInterface->reportException(e);
+            if(starter.j)
+                if(QFutureInterface<JObjectWrapper>* fi = starter.j->futureInterface.loadAcquire())
+                    fi->reportException(e);
             break;
         default:
             break;
         }
     }
+    void reportException(const QException &e)const{
+        reportExceptionImpl(e);
+    }
     void reportException(std::exception_ptr e)const{
-        switch(m_state){
-        case IsVoidFuture:
-            if(starter.v && starter.v->futureInterface)
-                starter.v->futureInterface->reportException(e);
-            break;
-        case IsQVariantFuture:
-            if(starter.q && starter.q->futureInterface)
-                starter.q->futureInterface->reportException(e);
-            break;
-        case IsJObjectWrapperFuture:
-            if(starter.j && starter.j->futureInterface)
-                starter.j->futureInterface->reportException(e);
-            break;
-        default:
-            break;
-        }
+        reportExceptionImpl(e);
     }
 };
 
@@ -279,6 +280,27 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_concurrent_QtConcurrent_00024Thr
     }
     return nullptr;
 }
+
+// details of the value type QtConcurrent::ThreadEngineStarterWrapper, loaded on demand
+static void load_meta_info_QtConcurrent_ThreadEngineStarterWrapper(RegistryAPI::TypeRegistry& registry){
+    registry.setDeleter(&QtConcurrent::ThreadEngineStarterWrapper::destroy);
+}
+
+// static type entry of the hand written value type QtConcurrent::ThreadEngineStarterWrapper, injected into metainfo.cpp (see InjectStaticTypeEntry in the type system)
+extern const RegistryAPI::StaticTypeEntry static_meta_info_impl_QtConcurrent_ThreadEngineStarterWrapper{
+    &typeid(QtConcurrent::ThreadEngineStarterWrapper), "QtConcurrent::ThreadEngineStarterWrapper", "io/qt/concurrent/QtConcurrent$ThreadEngineStarter", RegistryAPI::StaticTypeKind::ValueType,
+    RegistryAPI::StaticTypeEntry::NoFlags,
+    sizeof(QtConcurrent::ThreadEngineStarterWrapper), alignof(QtConcurrent::ThreadEngineStarterWrapper),
+    RegistryAPI::no_metaObject,
+    RegistryAPI::Private::PolymorphicTypeInfoSupplier<QtConcurrent::ThreadEngineStarterWrapper>::value,
+    RegistryAPI::no_interfaceIID,
+    RegistryAPI::no_relatedTypeId,
+    RegistryAPI::no_initializer,
+    &load_meta_info_QtConcurrent_ThreadEngineStarterWrapper,
+    RegistryAPI::no_qtNameAlias,
+    &RegistryAPI::Private::registeredMetaTypeOf<QtConcurrent::ThreadEngineStarterWrapper>,
+    RegistryAPI::Private::hashFunctionOf<QtConcurrent::ThreadEngineStarterWrapper>()
+};
 
 #endif // QT_NO_CONCURRENT
 

@@ -28,27 +28,8 @@
 ****************************************************************************/
 
 #include <QtCore/QMutex>
+#include <QtJambi/HashCombine>
 #include "pch_p.h"
-
-namespace Java{
-namespace QtMultimedia{
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/multimedia,QMediaService$Result,
-    QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Ljava/lang/Object;Z)
-    QTJAMBI_REPOSITORY_DEFINE_FIELD(result,Ljava/lang/Object;)
-    QTJAMBI_REPOSITORY_DEFINE_FIELD(continuous,Z)
-)
-
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/multimedia,QMediaService$ListResult,
-    QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Lio/qt/core/QList;Z)
-)
-
-QTJAMBI_REPOSITORY_DEFINE_CLASS(io/qt/multimedia,QAbstractVideoBuffer$MapResult,
-    QTJAMBI_REPOSITORY_DEFINE_CONSTRUCTOR(Ljava/nio/ByteBuffer;IZ)
-    QTJAMBI_REPOSITORY_DEFINE_FIELD(data,Ljava/nio/ByteBuffer;)
-    QTJAMBI_REPOSITORY_DEFINE_FIELD(bytesPerLine,I)
-)
-}
-}
 
 extern "C" JNIEXPORT jlong JNICALL Java_io_qt_multimedia_QAudioFrame_getPositionToIndex(JNIEnv *env, jclass, jint config){
 QT_WARNING_PUSH

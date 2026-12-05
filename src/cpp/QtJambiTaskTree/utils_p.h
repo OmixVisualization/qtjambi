@@ -45,9 +45,8 @@
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/ContainerAPI>
 #include <QtJambi/FutureAPI>
-#include <QtJambi/JavaAPI>
 #include <QtJambi/JObjectWrapper>
-#include <QtJambi/Cast>
+#include <QtJambi/JavaAPI>
 
 namespace Java{
 namespace QtTaskTree{
@@ -67,55 +66,28 @@ QObject* taskOfQProcessTask(void *taskAdapter);
 QObject* taskOfQTaskTreeTask(void *taskAdapter);
 QObject* taskOfQBarrierTask(void *taskAdapter);
 
-inline void containerDisposer(AbstractContainerAccess* _access){
-    if(_access)
-        _access->dispose();
-}
+namespace QtTaskTree{
 
 struct Container{
     void* list;
     AbstractListAccess* access;
-    Container(const void* _list, AbstractListAccess* _access)
-        : list(_access->createContainer(_list)), access(_access->clone())
-    {}
-    ~Container(){
-        access->deleteContainer(list);
-        access->dispose();
-    }
-    size_t size() const {
-        return access->size(list);
-    }
-    const QMetaType& elementMetaType() const {
-        return access->elementMetaType();
-    }
-    void* at(qsizetype i){
-        return access->at(list, i);
-    }
-    jobject at(JNIEnv* env, jint i){
-        return access->at(env, list, i);
-    }
+    Container(const void* _list, AbstractListAccess* _access);
+    ~Container();
+    size_t size() const;
+    const QMetaType& elementMetaType() const;
+    void* at(qsizetype i);
+    jobject at(JNIEnv* env, jint i);
 };
 
-jobject convertTaskInterface(JNIEnv* env, QtTaskTree::QTaskInterface *iface);
-
-namespace QtTaskTree{
 template <>
 class ListIterator<QVariant> final : public Iterator
 {
 public:
-    explicit ListIterator(const QPair<const void*,AbstractListAccess*>& info)
-        : ListIterator(std::make_shared<Container>(info.first,info.second)) { }
-    QVariant operator*() const {
-        return iteration()<0 ? QVariant() : QVariant(m_container->elementMetaType(), valuePtr());
-    }
-    jobject value(JNIEnv* env) const {
-        qsizetype i = iteration();
-        return i>=0 && i < qsizetype(m_container->size()) ? m_container->at(env, jint(i)) : nullptr;
-    }
+    explicit ListIterator(const QPair<const void*,AbstractListAccess*>& info);
+    QVariant operator*() const;
+    jobject value(JNIEnv* env) const;
 private:
-    ListIterator(const std::shared_ptr<Container>& container)
-      : Iterator(container->size(),[container](qsizetype i) -> void* { return container->at(i); }),
-        m_container(container) { }
+    ListIterator(const std::shared_ptr<Container>& container);
     std::shared_ptr<Container> m_container;
 };
 
@@ -128,12 +100,8 @@ class QDefaultTaskAdapter<JObjectWrapper>
 {
     JObjectWrapper m_adapter;
 public:
-    QDefaultTaskAdapter(JNIEnv* env, jobject adapter) : m_adapter(env, adapter){}
-    void operator()(JObjectWrapper *task, QTaskInterface *iface) const {
-        if(JniEnvironment env{128}){
-            Java::Runtime::BiConsumer::accept(env, task->object(env), convertTaskInterface(env, iface));
-        }
-    }
+    QDefaultTaskAdapter(JNIEnv* env, jobject adapter);
+    void operator()(JObjectWrapper *task, QTaskInterface *iface) const;
 };
 
 template <>
@@ -161,13 +129,7 @@ public:
     {}
 
     struct TaskAdapter {
-        TaskAdapter(JNIEnv* env, jobject task, jobject adapter)
-            : task(new Task(env, task)), adapter(env, adapter)
-        {
-            if(Java::QtCore::QObject::isInstanceOf(env, task)){
-                object = QtJambiAPI::convertJavaObjectToQObject(env, task);
-            }
-        }
+        TaskAdapter(JNIEnv* env, jobject task, jobject adapter);
         std::unique_ptr<Task> task;
         QPointer<QObject> object;
         Adapter adapter;
@@ -175,31 +137,13 @@ public:
 private:
     friend class When;
 
-
 #if QT_VERSION >= QT_VERSION_CHECK(6,12,0)
-    static TaskAdapterCreator taskAdapterConstructor(JNIEnv* env, jobject taskFactory, jobject adapterFactory) {
-        return [taskFactory = JObjectWrapper(env, taskFactory), adapterFactory = JObjectWrapper(env, adapterFactory)]() -> std::shared_ptr<void> {
-            if(JniEnvironment env{128}){
-                return std::make_shared<TaskAdapter>(env, Java::Runtime::Supplier::get(env, taskFactory.object(env)), Java::Runtime::Supplier::get(env, adapterFactory.object(env)));
-            }else return std::shared_ptr<void>(nullptr);
-        };
-    }
+    static TaskAdapterCreator taskAdapterConstructor(JNIEnv* env, jobject taskFactory, jobject adapterFactory);
 #else
-    static TaskAdapterConstructor taskAdapterConstructor(JNIEnv* env, jobject taskFactory, jobject adapterFactory) {
-        return [taskFactory = JObjectWrapper(env, taskFactory), adapterFactory = JObjectWrapper(env, adapterFactory)]() -> TaskAdapter* {
-            if(JniEnvironment env{128}){
-                return new TaskAdapter(env, Java::Runtime::Supplier::get(env, taskFactory.object(env)), Java::Runtime::Supplier::get(env, adapterFactory.object(env)));
-            }else return nullptr;
-        };
-    }
-    static void taskAdapterDestructor(TaskAdapterPtr voidAdapter) {
-        delete static_cast<TaskAdapter *>(voidAdapter);
-    }
+    static TaskAdapterConstructor taskAdapterConstructor(JNIEnv* env, jobject taskFactory, jobject adapterFactory);
+    static void taskAdapterDestructor(TaskAdapterPtr voidAdapter);
 #endif
-    static void taskAdapterStarter(TaskAdapterPtr voidAdapter, QTaskInterface *iface) {
-        TaskAdapter *taskAdapter = static_cast<TaskAdapter *>(voidAdapter);
-        std::invoke(taskAdapter->adapter, taskAdapter->task.get(), iface);
-    }
+    static void taskAdapterStarter(TaskAdapterPtr voidAdapter, QTaskInterface *iface);
 
     template <typename Handler>
     static TaskAdapterSetupHandler wrapSetup(Handler &&handler) {
@@ -246,47 +190,7 @@ private:
 
 template <>
 struct std::hash<QVariant> {
-    inline size_t _Do_hash(const QVariant& value) const noexcept {
-        switch(value.userType()){
-        case QMetaType::Type::Char: return qHash(value.value<char>());
-        case QMetaType::Type::UChar: return qHash(value.value<uchar>());
-        case QMetaType::Type::SChar: return qHash(value.value<signed char>());
-        case QMetaType::Type::QChar: return qHash(value.value<QChar>());
-        case QMetaType::Type::Short: return qHash(value.value<short>());
-        case QMetaType::Type::UShort: return qHash(value.value<ushort>());
-        case QMetaType::Type::Int: return qHash(value.value<int>());
-        case QMetaType::Type::UInt: return qHash(value.value<uint>());
-        case QMetaType::Type::Long: return qHash(value.value<long>());
-        case QMetaType::Type::ULong: return qHash(value.value<ulong>());
-        case QMetaType::Type::LongLong: return qHash(value.value<long long>());
-        case QMetaType::Type::ULongLong: return qHash(value.value<unsigned long long>());
-        case QMetaType::Type::Float: return qHash(value.value<float>());
-        case QMetaType::Type::Double: return qHash(value.value<double>());
-        case QMetaType::Type::Bool: return qHash(value.value<bool>());
-        case QMetaType::Type::QStringList: return qHash(value.value<QStringList>());
-        case QMetaType::Type::QByteArrayList: return qHash(value.value<QByteArrayList>());
-        case QMetaType::Type::QString: return qHash(value.value<QString>());
-        case QMetaType::Type::QByteArray: return qHash(value.value<QByteArray>());
-        case QMetaType::Type::QBitArray: return qHash(value.value<QBitArray>());
-        case QMetaType::Type::QUuid: return qHash(value.value<QUuid>());
-        case QMetaType::Type::QJsonValue: return qHash(value.value<QJsonValue>());
-        case QMetaType::Type::QJsonObject: return qHash(value.value<QJsonObject>());
-        case QMetaType::Type::QCborValue: return qHash(value.value<QCborValue>());
-        case QMetaType::Type::QCborArray: return qHash(value.value<QCborArray>());
-        case QMetaType::Type::QCborMap: return qHash(value.value<QCborMap>());
-        case QMetaType::Type::Float16: return qHash(value.value<qfloat16>());
-        default: break;
-        }
-        if(value.metaType().flags() & QMetaType::IsPointer
-            || value.metaType().flags() & QMetaType::PointerToQObject){
-            return qHash(*reinterpret_cast<void*const*>(value.data()));
-        }
-        if(JniEnvironment env{128}){
-            jobject obj = qtjambi_cast<jobject>(env, value);
-            return Java::Runtime::Object::hashCode(env, obj);
-        }
-        return 0;
-    }
+    size_t _Do_hash(const QVariant& value) const noexcept;
     inline size_t operator()(const QVariant& value) const noexcept {
         return _Do_hash(value);
     }

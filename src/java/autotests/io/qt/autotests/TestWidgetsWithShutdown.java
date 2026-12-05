@@ -31,10 +31,11 @@ package io.qt.autotests;
 
 import static io.qt.core.QObject.tr;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QThreadAffinityException;
 import io.qt.QtUtilities;
@@ -53,14 +54,14 @@ import io.qt.widgets.QSpinBox;
 import io.qt.widgets.QWidget;
 
 public class TestWidgetsWithShutdown extends ApplicationInitializer{
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(true);
     	QtUtilities.setEventThreadAffinityCheckEnabled(true);
 	}
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
     	QtUtilities.setThreadAffinityCheckEnabled(false);
     	QtUtilities.setEventThreadAffinityCheckEnabled(false);
 	}
@@ -99,7 +100,7 @@ public class TestWidgetsWithShutdown extends ApplicationInitializer{
 			});
 			thread.start();
 			thread.join(5000);
-		    Assert.assertTrue(exception[0] instanceof QThreadAffinityException);
+		    Assertions.assertInstanceOf(QThreadAffinityException.class, exception[0]);
 			exception[0] = null;
 	    	QTimer.singleShot(500, ()->{
 	    		try {
@@ -110,7 +111,7 @@ public class TestWidgetsWithShutdown extends ApplicationInitializer{
 	    		window.close();
     		});
 	    	QCoreApplication.exec();
-		    Assert.assertTrue(exception[0] instanceof IllegalStateException);
+		    Assertions.assertInstanceOf(IllegalStateException.class, exception[0]);
 	    }
     	QCoreApplication.shutdown();
     }

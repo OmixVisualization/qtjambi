@@ -30,7 +30,9 @@
 #ifndef QTJAMBI3DRENDER_HASHES_H
 #define QTJAMBI3DRENDER_HASHES_H
 
-#include <Qt3DRender/Qt3DRender>
+#include <Qt3DRender/QLevelOfDetailBoundingSphere>
+#include <Qt3DRender/QTextureImageData>
+#include <Qt3DRender/QTextureDataUpdate>
 #include <QtJambiGui/hashes.h>
 
 #ifdef QTJAMBI_GENERATOR_RUNNING
@@ -47,56 +49,28 @@ size_t qHash(const Qt3DRender::QTextureDataUpdate& p, size_t seed = 0);
 namespace Qt3DRender{
 	typedef Qt3DCore::QNode QNode;
     inline size_t qHash(const QLevelOfDetailBoundingSphere& p, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-        QtPrivate::QHashCombine hash;
-#else
-        QtPrivate::QHashCombine hash(seed);
-#endif
-        seed = hash(seed, p.center());
-        seed = hash(seed, p.radius());
-        return seed;
+        return qHashMulti(seed, p.center(), p.radius());
     }
     inline size_t qHash(const QTextureImageData& p, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-        QtPrivate::QHashCombineCommutative hash;
-#else
-        QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-        seed = hash(seed, p.width());
-        seed = hash(seed, p.height());
-        seed = hash(seed, p.depth());
-        seed = hash(seed, p.layers());
-        seed = hash(seed, p.mipLevels());
-        seed = hash(seed, p.faces());
-        seed = hash(seed, p.target());
-        seed = hash(seed, p.format());
-        seed = hash(seed, p.pixelType());
-        seed = hash(seed, p.pixelFormat());
+        QList<QByteArray> data;
+        data.reserve(p.layers() * p.faces() * p.mipLevels());
         for(int i=0; i<p.layers(); ++i){
             for(int j=0; j<p.faces(); ++j){
                 for(int k=0; k<p.mipLevels(); ++k){
-                    seed = hash(seed, p.data(i,j,k));
+                    data << p.data(i,j,k);
                 }
             }
         }
-        return seed;
+        return qHashMultiCommutative(seed, p.width(), p.height(), p.depth(),
+                                     p.layers(), p.mipLevels(), p.faces(), p.target(),
+                                     p.format(), p.pixelType(), p.pixelFormat(), data);
     }
 
     inline size_t qHash(const QTextureDataUpdate& p, size_t seed = 0){
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-        QtPrivate::QHashCombine hash;
-#else
-        QtPrivate::QHashCombine hash(seed);
-#endif
-        seed = hash(seed, p.x());
-        seed = hash(seed, p.y());
-        seed = hash(seed, p.z());
-        seed = hash(seed, p.layer());
-        seed = hash(seed, p.mipLevel());
-        seed = hash(seed, p.face());
         if(p.data())
-            seed = hash(seed, *p.data().get());
-        return seed;
+            return qHashMulti(seed, p.x(), p.y(), p.z(), p.layer(), p.mipLevel(), p.face(), *p.data().get());
+        else
+            return qHashMulti(seed, p.x(), p.y(), p.z(), p.layer(), p.mipLevel(), p.face());
     }
 };
 #endif

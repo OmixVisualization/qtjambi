@@ -29,15 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertTrue;
 
 import java.util.Collection;
 import java.util.Collections;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.bluetooth.QBluetoothDeviceInfo;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class TestBluetoothInjectedCodeQt6 extends ApplicationInitializer {
     @Test
@@ -45,7 +45,7 @@ public class TestBluetoothInjectedCodeQt6 extends ApplicationInitializer {
     {
     	QBluetoothDeviceInfo bluetoothDeviceInfo = new QBluetoothDeviceInfo();
     	Collection<io.qt.bluetooth.QBluetoothUuid> serviceUuids = bluetoothDeviceInfo.serviceUuids();
-    	assertTrue(serviceUuids!=null);
-		Assert.assertEquals(Collections.emptyList(), serviceUuids);
+    	assertNotNull(serviceUuids);
+		Assertions.assertEquals(Collections.emptyList(), serviceUuids);
     }
 }

@@ -126,12 +126,87 @@ public class Main {
 				QCoreApplication.initialize(args);
 				QCoreApplication.setApplicationName("deployer");
 			}
+			int failedJobs = 0;
 			try(QScopeGuard guard = new QScopeGuard(QCoreApplication::shutdown)){
 				if(!doInit)
 					guard.dismiss();
+				if("batch".equals(args[0])) {
+					failedJobs = runBatch(args);
+				}else {
+					runJob(args);
+				}
+			}
+			if(failedJobs>0)
+				System.exit(1);
+		}else{
+			String version = QtUtilities.qtjambiVersion().toString();
+			System.out.println("Usage: deployer [plugin|qml|application|qt|batch]");
+			System.out.println("  plugin       creates a Qt plugin library calling a Java plugin");
+			System.out.println("  qml          creates a QML plugin library for a Java QML module");
+			System.out.println("  application  creates an executable launching a Java application,");
+			System.out.println("               for --platform=android-... an Android app (--android-format=apk or aab)");
+			System.out.println("  qt           creates Qt library bundles (qt-*-native-<platform>.jar) from a Qt installation");
+			System.out.println("  batch        runs several deployer jobs of a file (--jobs=<file>)");
+			System.out.println("Use deployer <command> --help for the options of a command.");
+			System.out.println(String.format("QtJambi Deployer version %1$s", version));
+		}
+	}
+
+	/**
+	 * Batch mode: <code>batch --jobs=&lt;file&gt;</code> runs several deployer jobs in one JVM, so that
+	 * QtJambi is loaded only once. Each non-empty line of the UTF-8 encoded job file not starting with '#'
+	 * is one job, its arguments separated by tab characters, e.g. <code>plugin\t--configuration=release\t...</code>.
+	 * A failing job does not stop the batch; the number of failed jobs is returned.
+	 */
+	private static int runBatch(String[] args) throws IOException, InterruptedException {
+		File jobFile = null;
+		for(int i=1; i<args.length; ++i) {
+			if(args[i].startsWith("--jobs=")) {
+				jobFile = new File(args[i].substring(7));
+			}else if(args[i].equals("--jobs") && i+1<args.length) {
+				jobFile = new File(args[++i]);
+			}else {
+				throw new Error("Deployer batch mode, illegal argument: "+args[i]+", expected: --jobs=<file>");
+			}
+		}
+		if(jobFile==null)
+			throw new Error("Missing job file. Please use --jobs=...");
+		List<String[]> jobs = new ArrayList<>();
+		for(String line : java.nio.file.Files.readAllLines(jobFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+			if(line.trim().isEmpty() || line.startsWith("#"))
+				continue;
+			jobs.add(line.split("\t"));
+		}
+		List<String> failed = new ArrayList<>();
+		for(int i=0; i<jobs.size(); ++i) {
+			String[] job = jobs.get(i);
+			System.out.println(String.format("Deployer batch job %1$s/%2$s: %3$s", i+1, jobs.size(), String.join(" ", job)));
+			try {
+				if("batch".equals(job[0]))
+					throw new Error("Nested batch jobs are not supported.");
+				runJob(job);
+			}catch(Throwable t) {
+				t.printStackTrace();
+				failed.add(String.join(" ", job));
+			}
+		}
+		if(!failed.isEmpty()) {
+			System.err.println(String.format("Deployer batch: %1$s of %2$s jobs failed:", failed.size(), jobs.size()));
+			for(String job : failed)
+				System.err.println("  "+job);
+		}
+		return failed.size();
+	}
+
+	private static void runJob(String[] args) throws InterruptedException, IOException {
 				QCommandLineParser parser = new QCommandLineParser();
 				parser.setSingleDashWordOptionMode(QCommandLineParser.SingleDashWordOptionMode.ParseAsLongOptions);
-				parser.setApplicationDescription(String.format("QtJambi Deployer version %1$s", QtUtilities.qtjambiVersion().toString()));
+				String description = String.format("QtJambi Deployer version %1$s", QtUtilities.qtjambiVersion().toString());
+				if(args[0].equals("app") || args[0].equals("application"))
+					description += "\nFor --platform=android-<arm|arm64|x86|x64> (comma separated, or android for all platforms of the class path)"
+								+ " the deployer creates an Android app: an APK or, with --android-format=aab, an Android App Bundle."
+								+ " The options starting with --android- apply to Android only.";
+				parser.setApplicationDescription(description);
 			    parser.addHelpOption();
 			    parser.addVersionOption();
 				//common
@@ -176,24 +251,11 @@ public class Main {
 											dirOption,
 											configurationOption);
 					break;
-				case "container":
-				case "containeraccess":
-				case "ca":
-					ContainerAccessGenerator.generate(parser, 
-							args,
-							dirOption);
-					break;
 				default:
-					System.err.println("QtJambi Deployer, illegal argument: "+args[0]+", expected: one of plugin|qml|application|qtbundles|containeraccess");
+					System.err.println("QtJambi Deployer, illegal argument: "+args[0]+", expected: one of plugin|qml|application|qtbundles|batch");
 					System.exit(-1);
 					break;
 				}
-			}
-		}else{
-			String version = QtUtilities.qtjambiVersion().toString();
-			System.out.println("Usage: deployer [plugin|qml|application|qt]");
-			System.out.println(String.format("QtJambi Deployer version %1$s", version));
-		}
 	}
 
 	static Enumeration<URL> findSpecs() throws MalformedURLException {

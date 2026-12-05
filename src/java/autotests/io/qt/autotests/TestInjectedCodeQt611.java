@@ -1,20 +1,16 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.junit.*;
 
 import io.qt.core.*;
 import io.qt.gui.*;
 
+@QtApplication(AppType.QApplication)
 public class TestInjectedCodeQt611 extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
-    @Test
+    @org.junit.jupiter.api.Test
     public void testQQuaternion() {
     	QQuaternion quarternion = new QQuaternion(1,2,3,4);
     	QQuaternion.Axes axes = quarternion.toAxes();
@@ -29,7 +25,7 @@ public class TestInjectedCodeQt611 extends ApplicationInitializer {
     	assertEquals(22, axes.z().x(), 0.001);
     	assertEquals(20, axes.z().y(), 0.001);
     	assertEquals(-25, axes.z().z(), 0.001);
-    	assertTrue(axisAndAngle.axis!=null);
+    	assertNotNull(axisAndAngle.axis);
     	assertEquals(0.371391f, axisAndAngle.axis.x(), 0.001);
     	assertEquals(0.557086f, axisAndAngle.axis.y(), 0.001);
     	assertEquals(0.742781f, axisAndAngle.axis.z(), 0.001);

@@ -59,7 +59,7 @@ public class QStandardItemEditorCreator<T extends QWidget> implements QItemEdito
 	
     public QStandardItemEditorCreator(@StrictNonNull Factory<@Nullable T> constructor) {
         super();
-        SerializedLambda serializedLambda = QtJambi_LibraryUtilities.internal.serializeLambdaExpression(Objects.requireNonNull(constructor, "Argument 'constructor': null not expected."));
+        InternalAccess.LambdaDescriptor serializedLambda = QtJambi_LibraryUtilities.internal.serializeLambdaExpression(Objects.requireNonNull(constructor, "Argument 'constructor': null not expected."));
         QMetaObject metaObject = null;
         if(serializedLambda==null) {
             Class<?> implClass = null;
@@ -93,7 +93,7 @@ public class QStandardItemEditorCreator<T extends QWidget> implements QItemEdito
     }
     
     private static class LambdaTools{
-    	static <T> QMetaObject metaObjectFromLambda(SerializedLambda serializedLambda, Factory<T> constructor) {
+    	static <T> QMetaObject metaObjectFromLambda(InternalAccess.LambdaDescriptor serializedLambda, Factory<T> constructor) {
     		if(serializedLambda.getImplMethodKind()==MethodHandleInfo.REF_newInvokeSpecial){
     	        try {
     	        	return QMetaObject.forType(QtJambi_LibraryUtilities.internal.getClass(constructor).getClassLoader().loadClass(serializedLambda.getImplClass().replace('/', '.')));

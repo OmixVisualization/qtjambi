@@ -33,12 +33,39 @@
 #define QTJAMBICORE_HASHES_H
 
 #define QFUTURE_TEST
-#include <QtCore/QtCore>
+#include <QtCore/QAbstractEventDispatcher>
+#include <QtCore/QSizeF>
+#include <QtCore/QByteArrayMatcher>
+#include <QtCore/QCalendar>
+#include <QtCore/QCborError>
+#include <QtCore/QCborParserError>
+#include <QtCore/QOperatingSystemVersion>
+#include <QtCore/QCollator>
+#include <QtCore/QFutureInterface>
+#include <QtCore/QPoint>
+#include <QtCore/QFuture>
+#include <QtCore/QDebug>
+#include <QtCore/QFileInfo>
+#include <QtCore/QDir>
+#include <QtCore/QRect>
+#include <QtCore/QLine>
+#include <QtCore/QItemSelectionRange>
+#include <QtCore/QJsonValue>
+#include <QtCore/QMetaClassInfo>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
+#include <QtCore/QEasingCurve>
+#include <QtCore/QXmlStreamAttribute>
+#include <QtCore/QStorageInfo>
+#include <QtCore/QProcessEnvironment>
+#include <QtCore/QElapsedTimer>
 #include <QtJambi/Global>
 #include <QtJambi/CoreAPI>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0) && QT_CONFIG(permissions)
 #include <QtCore/qpermissions.h>
 #endif
+#include <QtJambi/HashCombine>
 
 #if defined(QTJAMBI_GENERATOR_RUNNING)
 size_t qHash(QSizePolicy);
@@ -54,15 +81,7 @@ size_t genericHash(const T &value, size_t seed = 0)
 
 inline size_t qHash(const QAbstractEventDispatcher::TimerInfo &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.interval);
-    seed = hash(seed, value.timerId);
-    seed = hash(seed, value.timerType);
-    return seed;
+    return qHashMulti(seed, value.interval, value.timerId, value.timerType);
 }
 
 inline bool operator==(const QAbstractEventDispatcher::TimerInfo &v1, const QAbstractEventDispatcher::TimerInfo &v2){
@@ -74,15 +93,7 @@ inline bool operator==(const QAbstractEventDispatcher::TimerInfo &v1, const QAbs
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 inline size_t qHash(const QAbstractEventDispatcher::TimerInfoV2 &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.interval.count());
-    seed = hash(seed, value.timerId);
-    seed = hash(seed, value.timerType);
-    return seed;
+    return qHashMulti(seed, value.interval.count(), value.timerId, value.timerType);
 }
 
 inline bool operator==(const QAbstractEventDispatcher::TimerInfoV2 &v1, const QAbstractEventDispatcher::TimerInfoV2 &v2){
@@ -102,14 +113,7 @@ inline size_t qHash(const QMetaType &value, size_t seed = 0)
 
 inline size_t qHash(const QSizeF &size, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, qint64(size.width()));
-    seed = hash(seed, qint64(size.height()));
-    return seed;
+    return qHashMulti(seed, qint64(size.width()), qint64(size.height()));
 }
 
 inline size_t qHash(const QByteArrayMatcher &value, size_t seed = 0)
@@ -154,14 +158,7 @@ inline bool operator==(const QCborError &value1, const QCborError &value2)
 
 inline size_t qHash(const QCborParserError &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.offset);
-    seed = hash(seed, value.error);
-    return seed;
+    return qHashMulti(seed, value.offset, value.error);
 }
 
 inline bool operator==(const QCborParserError &value1, const QCborParserError &value2)
@@ -171,16 +168,7 @@ inline bool operator==(const QCborParserError &value1, const QCborParserError &v
 
 inline size_t qHash(const QOperatingSystemVersion &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.type());
-    seed = hash(seed, value.majorVersion());
-    seed = hash(seed, value.minorVersion());
-    seed = hash(seed, value.microVersion());
-    return seed;
+    return qHashMulti(seed, value.type(), value.majorVersion(), value.minorVersion(), value.microVersion());
 }
 
 inline bool operator==(const QOperatingSystemVersion &value1, const QOperatingSystemVersion &value2)
@@ -194,16 +182,7 @@ inline bool operator==(const QOperatingSystemVersion &value1, const QOperatingSy
 #if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
 inline size_t qHash(const QOperatingSystemVersionBase &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.type());
-    seed = hash(seed, value.majorVersion());
-    seed = hash(seed, value.minorVersion());
-    seed = hash(seed, value.microVersion());
-    return seed;
+    return qHashMulti(seed, value.type(), value.majorVersion(), value.minorVersion(), value.microVersion());
 }
 
 inline bool operator==(const QOperatingSystemVersionBase &value1, const QOperatingSystemVersionBase &value2)
@@ -229,16 +208,7 @@ inline bool operator==(const QPluginParsedMetaData &value1, const QPluginParsedM
 
 inline size_t qHash(const QCollator &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.locale());
-    seed = hash(seed, value.caseSensitivity());
-    seed = hash(seed, value.numericMode());
-    seed = hash(seed, value.ignorePunctuation());
-    return seed;
+    return qHashMulti(seed, value.locale(), value.caseSensitivity(), value.numericMode(), value.ignorePunctuation());
 }
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
@@ -253,21 +223,12 @@ inline bool operator==(const QCollator &value1, const QCollator &value2)
 
 inline size_t qHash(const QDeadlineTimer &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.timerType());
 #if QT_VERSION < QT_VERSION_CHECK(6, 6, 0)
-    seed = hash(seed, value._q_data().first);
-    seed = hash(seed, value._q_data().second);
+    return qHashMulti(seed, value.timerType(), value._q_data().first, value._q_data().second);
 #else
     const QPair<qint64,unsigned> &t = reinterpret_cast<const QPair<qint64,unsigned> &>(value);
-    seed = hash(seed, t.first);
-    seed = hash(seed, t.second);
+    return qHashMulti(seed, value.timerType(), t.first, t.second);
 #endif
-    return seed;
 }
 
 #if defined(QTJAMBI_GENERATOR_RUNNING)
@@ -336,20 +297,14 @@ QDebug operator<<(QDebug out, const QFuture<T> &value){
 }
 #endif
 
-#if QT_VERSION < QT_VERSION_CHECK(6, 2, 0)
-inline size_t qHash(const QPointF &point, size_t seed = 0)
-{
-    QtPrivate::QHashCombine hash;
-    seed = hash(seed, point.x());
-    seed = hash(seed, point.y());
-    return seed;
-}
-#else
-inline size_t qHash(const QPointF &point, QHashDummyValue, size_t seed = 0)
+inline size_t qHash(const QPointF &point,
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+    QHashDummyValue,
+#endif
+    size_t seed = 0)
 {
     return qHashMulti(seed, point.x(), point.y());
 }
-#endif
 
 inline size_t qHash(const QFileInfo &fileInfo, size_t seed = 0)
 {
@@ -363,42 +318,17 @@ inline size_t qHash(const QDir &dir, size_t seed = 0)
 
 inline size_t qHash(const QRectF &rect, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, rect.x());
-    seed = hash(seed, rect.y());
-    seed = hash(seed, rect.width());
-    seed = hash(seed, rect.height());
-    return seed;
+    return qHashMulti(seed, rect.x(), rect.y(), rect.width(), rect.height());
 }
 
 inline size_t qHash(const QLineF &line, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, line.p1().x());
-    seed = hash(seed, line.p1().y());
-    seed = hash(seed, line.p2().x());
-    seed = hash(seed, line.p2().y());
-    return seed;
+    return qHashMulti(seed, line.p1().x(), line.p1().y(), line.p2().x(), line.p2().y());
 }
 
 inline size_t qHash(const QItemSelectionRange &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.topLeft());
-    seed = hash(seed, value.bottomRight());
-    return seed;
+    return qHashMulti(seed, value.topLeft(), value.bottomRight());
 }
 
 inline size_t qHash(const QJsonValueRef &value, size_t seed = 0)
@@ -423,143 +353,66 @@ inline size_t qHash(const QJsonValueRef &value, size_t seed = 0)
 
 inline size_t qHash(const QItemSelection &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.size());
-    for(const QItemSelectionRange& r : value){
-        seed = hash(seed, r);
-    }
-    return seed;
+    return qHashRangeCommutative(value.begin(), value.end(), qHash(value.size(), seed));
 }
 
 inline size_t qHash(const QJsonDocument &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.isArray());
-    seed = hash(seed, value.isObject());
-    seed = hash(seed, value.isNull());
-    seed = hash(seed, value.isEmpty());
     if(value.isArray()){
-        seed = hash(seed, value.array());
+        return qHashMulti(seed, value.isArray(), value.isObject(), value.isNull(), value.isEmpty(), value.array());
     }else if(value.isObject()){
-        seed = hash(seed, value.object());
+        return qHashMulti(seed, value.isArray(), value.isObject(), value.isNull(), value.isEmpty(), value.object());
+    }else{
+        return qHashMulti(seed, value.isArray(), value.isObject(), value.isNull(), value.isEmpty());
     }
-    return seed;
 }
 
 inline size_t qHash(const QEasingCurve &curve, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, curve.amplitude());
-    seed = hash(seed, curve.period());
-    seed = hash(seed, curve.overshoot());
-    seed = hash(seed, int(curve.type()));
     if(curve.type()==QEasingCurve::Custom){
-        seed = hash(seed, qint64( reinterpret_cast<const void*>(curve.customType() )));
+        return qHashMulti(seed, curve.amplitude(), curve.period(),
+                          curve.overshoot(), int(curve.type()),
+                          qint64( reinterpret_cast<const void*>(curve.customType() )));
+    }else{
+        return qHashMulti(seed, curve.amplitude(), curve.period(),
+                          curve.overshoot(), int(curve.type()));
     }
     return seed;
 }
 
 inline size_t qHash(const QLine &line, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, line.p1());
-    seed = hash(seed, line.p2());
-    return seed;
+    return qHashMulti(seed, line.p1(), line.p2());
 }
 
 inline size_t qHash(const QMargins &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.top());
-    seed = hash(seed, value.right());
-    seed = hash(seed, value.bottom());
-    seed = hash(seed, value.left());
-    return seed;
+    return qHashMulti(seed, value.top(), value.right(), value.bottom(), value.left());
 }
 
 inline size_t qHash(const QMarginsF &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.top());
-    seed = hash(seed, value.right());
-    seed = hash(seed, value.bottom());
-    seed = hash(seed, value.left());
-    return seed;
+    return qHashMulti(seed, value.top(), value.right(), value.bottom(), value.left());
 }
 
 inline size_t qHash(const QXmlStreamAttribute &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.namespaceUri());
-    seed = hash(seed, value.prefix());
-    seed = hash(seed, value.qualifiedName());
-    seed = hash(seed, value.value());
-    seed = hash(seed, value.isDefault());
-    return seed;
+    return qHashMulti(seed, value.name(), value.namespaceUri(), value.prefix(), value.qualifiedName(), value.value(), value.isDefault());
 }
 
 inline size_t qHash(const QXmlStreamAttributes &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-    seed = hash(seed, value.size());
-    for(const QXmlStreamAttribute& a : value){
-        seed = hash(seed, a);
-    }
-    return seed;
+    return qHashRangeCommutative(value.begin(), value.end(), qHash(value.size(), seed));
 }
 
 inline size_t qHash(const QTimeZone &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.id());
-    return seed;
+    return qHash(value.id(), seed);
 }
 
 #if QT_CONFIG(processenvironment)
-inline size_t qHash(const QProcessEnvironment &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
+inline size_t qHash(const QProcessEnvironment &value, size_t seed = 0){
+    HASHCOMBINE(hash,seed,Commutative);
     seed = hash(seed, value.keys().size());
     for(const QString& key : value.keys()){
         seed = hash(seed, key);
@@ -571,64 +424,26 @@ inline size_t qHash(const QProcessEnvironment &value, size_t seed = 0)
 
 inline size_t qHash(const QXmlStreamEntityDeclaration &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.notationName());
-    seed = hash(seed, value.publicId());
-    seed = hash(seed, value.systemId());
-    seed = hash(seed, value.value());
-    return seed;
+    return qHashMulti(seed, value.name(), value.notationName(), value.publicId(), value.systemId(), value.value());
 }
 
 inline size_t qHash(const QXmlStreamNamespaceDeclaration &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.namespaceUri());
-    seed = hash(seed, value.prefix());
-    return seed;
+    return qHashMulti(seed, value.namespaceUri(), value.prefix());
 }
 
 inline size_t qHash(const QXmlStreamNotationDeclaration &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.publicId());
-    seed = hash(seed, value.systemId());
-    return seed;
+    return qHashMulti(seed, value.name(), value.publicId(), value.systemId());
 }
 
 size_t qHash(const QMetaMethod &value, size_t seed = 0);
 
 inline size_t qHash(const QStorageInfo &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.rootPath());
-    seed = hash(seed, value.device());
-    seed = hash(seed, value.isRoot());
-    seed = hash(seed, value.isReady());
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.blockSize());
-    seed = hash(seed, value.subvolume());
-    seed = hash(seed, value.isReadOnly());
-    seed = hash(seed, value.displayName());
-    return seed;
+    return qHashMulti(seed, value.name(), value.rootPath(), value.device(),
+                      value.isRoot(), value.isReady(), value.isValid(),
+                      value.blockSize(), value.subvolume(), value.isReadOnly(), value.displayName());
 }
 
 inline size_t qHash(const QElapsedTimer &value, size_t seed = 0)
@@ -638,14 +453,7 @@ inline size_t qHash(const QElapsedTimer &value, size_t seed = 0)
         qint64 t2;
     };
     const ElapsedTimer* t = reinterpret_cast<const ElapsedTimer*>(&value);
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, t->t1);
-    seed = hash(seed, t->t2);
-    return seed;
+    return qHashMulti(seed, t->t1, t->t2);
 }
 
 inline size_t qHash(const QMetaObject &value, size_t seed = 0)
@@ -657,42 +465,21 @@ inline size_t qHash(const QMetaEnum &value, size_t seed = 0)
 {
     if(!value.isValid())
         return seed;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.enclosingMetaObject());
-    seed = hash(seed, value.enclosingMetaObject()->indexOfEnumerator(value.name()));
-    return seed;
+    return qHashMulti(seed, value.enclosingMetaObject(), value.enclosingMetaObject()->indexOfEnumerator(value.name()));
 }
 
 inline size_t qHash(const QMetaMethod &value, size_t seed)
 {
     if(!value.isValid())
         return seed;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.enclosingMetaObject());
-    seed = hash(seed, value.methodIndex());
-    return seed;
+    return qHashMulti(seed, value.enclosingMetaObject(), value.methodIndex());
 }
 
 inline size_t qHash(const QMetaProperty &value, size_t seed = 0)
 {
     if(!value.isValid())
         return seed;
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.enclosingMetaObject());
-    seed = hash(seed, value.propertyIndex());
-    return seed;
+    return qHashMulti(seed, value.enclosingMetaObject(), value.propertyIndex());
 }
 
 inline bool operator==(const QMetaEnum &value1, const QMetaEnum &value2)
@@ -709,15 +496,7 @@ inline bool operator==(const QMetaProperty &value1, const QMetaProperty &value2)
 
 inline size_t qHash(const QMetaClassInfo &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.enclosingMetaObject());
-    seed = hash(seed, quintptr(value.name()));
-    seed = hash(seed, quintptr(value.value()));
-    return seed;
+    return qHashMulti(seed, value.enclosingMetaObject(), quintptr(value.name()), quintptr(value.value()));
 }
 
 inline bool operator==(const QMetaClassInfo &value1, const QMetaClassInfo &value2)

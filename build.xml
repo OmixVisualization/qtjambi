@@ -40,12 +40,12 @@
     <property name="java.srcdir"                   location="src/java"/>
     <property name="native.srcdir"                   location="src/cpp"/>
     <!--
-        Initialization tasks. Note that the init.taskdef task depends on a jar
-        task, since ant-qtjambi.jar must be set in order for the
-        <qtjambi-initialize> task to be set at all.
+        Initialization tasks: -log starts the build log, -init.tasks compiles and defines the ant tasks of
+        src/java/ant (needed by every other target; -define.tasks the same without build log, for help), -init.configuration initializes a configuration
+        (called by foreach-version once per configuration).
     -->
 
-    <target name="log">
+    <target name="-log">
         <tstamp>
             <format property="timestamp" pattern="yyyy-MM-dd_HH-mm-ss"/>
         </tstamp>
@@ -57,9 +57,11 @@
         <echo message="Build logged to ${build.log.filename}"/>
     </target>
 
-    <target name="init.taskdef" depends="log">
+    <target name="-init.tasks" depends="-log, -define.tasks"/>
+    <!-- the ant tasks without build log (help) -->
+    <target name="-define.tasks">
         <mkdir dir="${resourcesdir}/ant"/>
-        <javac debug="true" deprecation="true" source="1.8" target="1.8"
+        <javac debug="true" deprecation="true" release="11"
                 memorymaximumsize="1024m" verbose="false"
                 includeantruntime="true"
                 destdir="${resourcesdir}/ant"
@@ -83,12 +85,11 @@
         </taskdef>
     </target>
 
-    <target name="init" depends="log, init.taskdef">
-        <qtjambi-initialize verbose="true"/>
-    </target>
-
-    <target name="init.build">
+    <target name="-init.configuration">
         <qtjambi-initialize-build verbose="true"/>
+		<!-- qtjambi.android.ndk.version: the NDK of the Qt kit (set by qtjambi-initialize-build),
+		     -Dandroid.ndk.version if given; otherwise android.ndk.version of build.properties -->
+		<property name="qtjambi.android.ndk.version" value="${android.ndk.version}"/>
 		<if>
 			<and>
 				<equals arg1="${qtjambi.osplatform}" arg2="android"/>
@@ -105,17 +106,28 @@
 					<then>
 						<if>
 							<not>
-								<available file="${resourcesdir}/android/windows/android-ndk-${android.ndk.version}" type="dir"/>
+								<available file="${resourcesdir}/android/windows/android-ndk-${qtjambi.android.ndk.version}" type="dir"/>
 							</not>
 							<then>
 								<mkdir dir="${resourcesdir}/android"/>
 								<mkdir dir="${resourcesdir}/android/windows"/>
-								<get src="${android.repository}/android-ndk-${android.ndk.version}-windows.zip" dest="${resourcesdir}/android/android-ndk-${android.ndk.version}-windows.zip" verbose="true"/>
-								<unzip src="${resourcesdir}/android/android-ndk-${android.ndk.version}-windows.zip" dest="${resourcesdir}/android/windows"/>
-								<delete file="${resourcesdir}/android/android-ndk-${android.ndk.version}-windows.zip"/>
+								<trycatch>
+									<try>
+										<download src="${android.repository}/android-ndk-${qtjambi.android.ndk.version}-windows.zip" dest="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-windows.zip"/>
+										<extract src="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-windows.zip" dest="${resourcesdir}/android/windows"/>
+									</try>
+									<catch>
+										<!-- no partial download or extraction left behind: the next run starts over -->
+										<delete dir="${resourcesdir}/android/windows/android-ndk-${qtjambi.android.ndk.version}" quiet="true"/>
+										<fail message="Unable to provide the Android NDK ${qtjambi.android.ndk.version}: ${message}"/>
+									</catch>
+									<finally>
+										<delete file="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-windows.zip" quiet="true"/>
+									</finally>
+								</trycatch>
 							</then>
 						</if>
-						<property name="qtjambi.android.ndk" location="${resourcesdir}/android/windows/android-ndk-${android.ndk.version}"/>
+						<property name="qtjambi.android.ndk" location="${resourcesdir}/android/windows/android-ndk-${qtjambi.android.ndk.version}"/>
 					</then>
 				</if>
 				<if>
@@ -128,57 +140,87 @@
 							<then>
 								<if>
 									<not>
-										<available file="${resourcesdir}/android/mac/android-ndk-${android.ndk.version}" type="dir"/>
+										<available file="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}" type="dir"/>
 									</not>
 									<then>
 										<mkdir dir="${resourcesdir}/android"/>
 										<mkdir dir="${resourcesdir}/android/mac"/>
-										<get src="${android.repository}/android-ndk-${android.ndk.version}-darwin.dmg" dest="${resourcesdir}/android/android-ndk-${android.ndk.version}-darwin.dmg" verbose="true"/>
-										<exec executable="hdiutil">
-											<arg value="attach"/>
-											<arg value="-mountpoint"/>
-											<arg value="${resourcesdir}/android/mac/Android NDK ${android.ndk.version}"/>
-											<arg value="${resourcesdir}/android/android-ndk-${android.ndk.version}-darwin.dmg"/>
-										</exec>
-										<mkdir dir="${resourcesdir}/android/mac/android-ndk-${android.ndk.version}"/>
-										<path id="AndroidNDKdirset">
-											<dirset dir="${resourcesdir}/android/mac/Android NDK ${android.ndk.version}">
-												<include name="AndroidNDK*.app"/>
-											</dirset>
-										</path>
-										<pathconvert pathsep=","
-											property="AndroidNDKapp">
-											<path refid="AndroidNDKdirset"/>
-										</pathconvert>
-										<mkdir dir="${resourcesdir}/android/mac/android-ndk-${android.ndk.version}"/>
-										<copy todir="${resourcesdir}/android/mac/android-ndk-${android.ndk.version}">
-										  <fileset dir="${AndroidNDKapp}/Contents/NDK">
-											<include name="**"/>
-										  </fileset>
-										</copy>
-										<exec executable="hdiutil">
-											<arg value="detach"/>
-											<arg value="${resourcesdir}/android/mac/Android NDK ${android.ndk.version}"/>
-										</exec>
-										<delete file="${resourcesdir}/android/android-ndk-${android.ndk.version}-darwin.dmg"/>
+										<trycatch>
+											<try>
+												<download src="${android.repository}/android-ndk-${qtjambi.android.ndk.version}-darwin.dmg" dest="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-darwin.dmg"/>
+												<exec executable="hdiutil" failonerror="true">
+													<arg value="attach"/>
+													<arg value="-mountpoint"/>
+													<arg value="${resourcesdir}/android/mac/Android NDK ${qtjambi.android.ndk.version}"/>
+													<arg value="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-darwin.dmg"/>
+												</exec>
+												<!-- copied into android-ndk-<version>.part and renamed when complete: the existence of
+												     android-ndk-<version> (checked above) always means a complete NDK, also after a killed ant -->
+												<delete dir="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}.part" quiet="true"/>
+												<mkdir dir="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}.part"/>
+												<path id="AndroidNDKdirset">
+													<dirset dir="${resourcesdir}/android/mac/Android NDK ${qtjambi.android.ndk.version}">
+														<include name="AndroidNDK*.app"/>
+													</dirset>
+												</path>
+												<pathconvert pathsep=","
+													property="AndroidNDKapp">
+													<path refid="AndroidNDKdirset"/>
+												</pathconvert>
+												<!-- ditto keeps executable modes and symbolic links of the NDK (Ant's copy does not) -->
+												<exec executable="ditto" failonerror="true">
+													<arg value="${AndroidNDKapp}/Contents/NDK"/>
+													<arg value="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}.part"/>
+												</exec>
+												<!-- mv: a rename (Ant's move could fall back to a copy losing modes and links) -->
+												<exec executable="mv" failonerror="true">
+													<arg value="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}.part"/>
+													<arg value="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}"/>
+												</exec>
+											</try>
+											<catch>
+												<!-- no partial download or copy left behind: the next run starts over -->
+												<delete dir="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}.part" quiet="true"/>
+												<delete dir="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}" quiet="true"/>
+												<fail message="Unable to provide the Android NDK ${qtjambi.android.ndk.version}: ${message}"/>
+											</catch>
+											<finally>
+												<exec executable="hdiutil" failonerror="false">
+													<arg value="detach"/>
+													<arg value="${resourcesdir}/android/mac/Android NDK ${qtjambi.android.ndk.version}"/>
+												</exec>
+												<delete file="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-darwin.dmg" quiet="true"/>
+											</finally>
+										</trycatch>
 									</then>
 								</if>
-								<property name="qtjambi.android.ndk" location="${resourcesdir}/android/mac/android-ndk-${android.ndk.version}"/>
+								<property name="qtjambi.android.ndk" location="${resourcesdir}/android/mac/android-ndk-${qtjambi.android.ndk.version}"/>
 							</then>
 							<else>
 								<if>
 									<not>
-										<available file="${resourcesdir}/android/linux/android-ndk-${android.ndk.version}" type="dir"/>
+										<available file="${resourcesdir}/android/linux/android-ndk-${qtjambi.android.ndk.version}" type="dir"/>
 									</not>
 									<then>
 										<mkdir dir="${resourcesdir}/android"/>
 										<mkdir dir="${resourcesdir}/android/linux"/>
-										<get src="${android.repository}/android-ndk-${android.ndk.version}-linux.zip" dest="${resourcesdir}/android/android-ndk-${android.ndk.version}-linux.zip" verbose="true"/>
-										<unzip src="${resourcesdir}/android/android-ndk-${android.ndk.version}-linux.zip" dest="${resourcesdir}/android/linux"/>
-										<delete file="${resourcesdir}/android/android-ndk-${android.ndk.version}-linux.zip"/>
+										<trycatch>
+											<try>
+												<download src="${android.repository}/android-ndk-${qtjambi.android.ndk.version}-linux.zip" dest="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-linux.zip"/>
+												<extract src="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-linux.zip" dest="${resourcesdir}/android/linux"/>
+											</try>
+											<catch>
+												<!-- no partial download or extraction left behind: the next run starts over -->
+												<delete dir="${resourcesdir}/android/linux/android-ndk-${qtjambi.android.ndk.version}" quiet="true"/>
+												<fail message="Unable to provide the Android NDK ${qtjambi.android.ndk.version}: ${message}"/>
+											</catch>
+											<finally>
+												<delete file="${resourcesdir}/android/android-ndk-${qtjambi.android.ndk.version}-linux.zip" quiet="true"/>
+											</finally>
+										</trycatch>
 									</then>
 								</if>
-								<property name="qtjambi.android.ndk" location="${resourcesdir}/android/linux/android-ndk-${android.ndk.version}"/>
+								<property name="qtjambi.android.ndk" location="${resourcesdir}/android/linux/android-ndk-${qtjambi.android.ndk.version}"/>
 							</else>
 						</if>
 					</then>
@@ -231,7 +273,7 @@
 					<if>
 						<istrue value="${java.module.based}"/>
 						<then>
-							<java fork="true" module="qtjambi.uic" failonerror="true">
+							<java fork="true" module="qtjambi.uic" classname="io.qt.uic.Main" failonerror="true">
 								<jvmarg value="-Djava.library.path=${librarypath}"/>
 								<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
 								<jvmarg value="-Dio.qt.verbose-loading=true"/>
@@ -280,37 +322,56 @@
         </sequential>
     </macrodef>
 
-    <target name="finished">
+    <target name="-print.version">
         <echo>QtJambi ${qtjambi.jar.version}</echo>
     </target>
-    <target name="help" description="log, Provides detailed help.">
-        <echo>
+    <target name="help" depends="-define.tasks" description="Provides detailed help.">
+        <echo taskname="help">
 Welcome to Qt Jambi help task.
 
 Quick howto:
 
-[edit build.properties to suit your system]
-set QTDIR to directory containing Qt either as environment variable or in build.properties.
+Qt: QTDIR (one kit, e.g. C:\Qt\6.12.1\msvc2022_64) or QTBASE (installer root, e.g. C:\Qt) as environment
+variable, in build.properties or as -Dqtdir=... / -Dqtbase=... (a kit of the Qt installer needs no qmake).
+Settings of this machine (hosts, paths, JDKs, clusters) in platform.properties, see build.properties;
+test settings in tests.properties.
 
-ant all
+ant all                                   generates, builds and bundles QtJambi and the tests
+ant all run                               ... and runs the tests (report in TestResults)
+ant run.init                              the initialization tests (left out by run and run.debug; run.all: all tests)
+ant -Dqt=6.12 all                         Qt versions below QTBASE (e.g. -Dqt=6.8,6.12)
+ant "-Dplatform=windows,android" all      other configurations: specs, groups, all, native, no-...
+ant "-Dtest=Core*" run                    selected tests only (patterns without the prefix Test;
+                                          run.init without the prefix TestInitialization: ant "-Dtest=Core" run.init)
+ant native.debug run.debug                debug build (only that) and tests (Windows/MSVC with debug Qt)
+ant native.all run.all                    release and debug build (debug on Windows/MSVC only) and all tests
+ant -p                                    the targets without this text
 
-Further options:
+Targets:
         </echo>
-        <java classname="org.apache.tools.ant.Main" classpath="${java.class.path}" fork="true">
-            <arg value="-projecthelp" />
-            <arg value="-buildfile" />
-            <arg value="${ant.file}" />
-        </java>
+        <!-- taskname (also of the echo above): the lines are prefixed with [help] instead of [echo] -->
+        <qtjambi-targets taskname="help"/>
     </target>
 
-    <target name="java.build.qtjambi" unless="${skip-java-build}">
+    <!--
+        Naming scheme (src/java/ant/io/qt/tools/ant/Targets.java lists the names the ant tasks interpret):
+        - targets with a description are called on the command line, named <action>[.<scope>]
+          (no scope: QtJambi and tests, .library: QtJambi only, .tests: tests only);
+        - each of them runs the internal target of the same name with a leading dash by foreach-version, once
+          per configuration (run: -run); ant does not accept internal targets on the command line;
+        - the helpers of the tests (src/java/autotests/build.xml) are named -tests.<step>.
+    -->
+
+    <!-- the Java modules and the Java plugins (not with skip-java-build: the jars come from the machine running foreach-version) -->
+    <target name="-java.library" depends="-init.configuration" unless="${skip-java-build}">
         <ant antfile="${basedir}/src/java/modules/modules.xml" inheritrefs="true" target="build">
             <property name="qtjambi-build" value="true"/>
         </ant>
-        <antcall target="java.build.qtjambiplugins"/>
+        <antcall target="-plugins.java"/>
     </target>
-    
-    <target name="java.build.qtjambiplugins">
+
+    <!-- the Java plugins and the QML modules (Java part) -->
+    <target name="-plugins.java">
         <if>
             <or>
                 <not>
@@ -337,111 +398,101 @@ Further options:
             </then>
         </if>
     </target>
-    
-    <target name="deploy-snapshot" depends="init.build" unless="${skip-java-build}">
-        <ant antfile="${basedir}/src/java/modules/modules.xml" inheritrefs="true" target="build">
-            <property name="qtjambi-deploy" value="true"/>
-            <property name="qtjambi-deploy-snapshot" value="true"/>
-        </ant>
-        <ant antfile="${basedir}/src/java/plugins/plugins.xml" inheritrefs="true" target="build">
-            <property name="qtjambi-deploy" value="true"/>
-            <property name="qtjambi-deploy-snapshot" value="true"/>
-        </ant>
-    </target>
-    
-    <target name="deploy-release" depends="init.build" unless="${skip-java-build}">
-        <ant antfile="${basedir}/src/java/modules/modules.xml" inheritrefs="true" target="build">
-            <property name="qtjambi-deploy" value="true"/>
-            <property name="qtjambi-deploy-snapshot" value="false"/>
-        </ant>
-        <ant antfile="${basedir}/src/java/plugins/plugins.xml" inheritrefs="true" target="build">
-            <property name="qtjambi-deploy" value="true"/>
-            <property name="qtjambi-deploy-snapshot" value="false"/>
-        </ant>
-    </target>
-    
-    <target name="deploy-bundle" depends="init.build" unless="${skip-java-build}">
-        <ant antfile="${basedir}/src/java/modules/modules.xml" inheritrefs="true" target="build">
-            <property name="qtjambi-deploy-bundle" value="true"/>
-        </ant>
-        <ant antfile="${basedir}/src/java/plugins/plugins.xml" inheritrefs="true" target="build">
-            <property name="qtjambi-deploy-bundle" value="true"/>
-        </ant>
+
+    <!-- Maven upload (settings in the optional maven.properties, see maven.properties.template): the modules and
+         plugins stage their selected artifacts with POM files in maven.staging.dir (maven-stage), maven-upload signs,
+         checksums, bundles and uploads them and deletes the staging directory. Without maven.properties nothing
+         is staged or uploaded. maven.snapshot=true uploads -SNAPSHOT versions to the snapshot repository. -->
+    <target name="-maven.upload" depends="-init.configuration" unless="${skip-java-build}">
+        <property name="maven.properties" location="${basedir}/maven.properties"/>
+        <property name="maven.staging.dir" location="${deploymentdir}/maven-staging"/>
+        <maven-upload action="check" property="maven.configured"/>
+        <if>
+            <istrue value="${maven.configured}"/>
+            <then>
+                <delete dir="${maven.staging.dir}" failonerror="false"/>
+                <ant antfile="${basedir}/src/java/modules/modules.xml" inheritrefs="true" target="build">
+                    <property name="qtjambi-maven-stage" value="true"/>
+                </ant>
+                <ant antfile="${basedir}/src/java/plugins/plugins.xml" inheritrefs="true" target="build">
+                    <property name="qtjambi-maven-stage" value="true"/>
+                </ant>
+                <maven-upload action="upload"/>
+            </then>
+        </if>
     </target>
 
     <!--
-        Root targets
-
-        Specifies the top targets, which does not actually do anything, but
-        provides consistent and easy to use interface for humans to use.
+        Command line targets and their internal targets (see the naming scheme above)
     -->
-    
-    <target name="javadocs" depends="log, init.taskdef" description="Generates the Java Doc pages for QtJambi">
-        <foreach-version targets="javadocs-impl"/>
+
+    <!-- Javadocs -->
+
+    <target name="javadocs" depends="-log, -init.tasks" description="Generates the Java Doc pages of QtJambi (all modules in one).">
+        <foreach-version targets="-javadocs"/>
     </target>
-    
-    <target name="single.javadocs" depends="log, init.taskdef" description="Generates the Java Doc pages for QtJambi">
-        <foreach-version targets="single.javadocs-impl"/>
+    <target name="-javadocs" depends="-init.configuration" unless="${skip-java-build}">
+        <ant antfile="${basedir}/src/java/modules/modules.xml" inheritAll="true" target="-javadocs.all"/>
     </target>
-    <target name="single.javadocs-impl" depends="init.build,single.javadocs-impl2" unless="${skip-java-build}">
+
+    <target name="javadocs.modules" depends="-log, -init.tasks" description="Generates the Java Doc pages of each QtJambi module.">
+        <foreach-version targets="-javadocs.modules"/>
     </target>
-    <target name="single.javadocs-impl2" unless="${skip-java-build}">
+    <target name="-javadocs.modules" depends="-init.configuration" unless="${skip-java-build}">
         <ant antfile="${basedir}/src/java/modules/modules.xml" inheritAll="true" target="build">
             <property name="qtjambi-javadoc" value="true"/>
         </ant>
     </target>
-    <target name="javadocs-impl" depends="init.build,javadocs-impl2" unless="${skip-java-build}">
+
+    <!-- Generator -->
+
+    <target name="generator.build" depends="-log, -init.tasks"
+        description="Builds the generator.">
+        <foreach-version targets="-generator.build"/>
     </target>
-    <target name="javadocs-impl2" depends="init.build" unless="${skip-java-build}">
-        <ant antfile="${basedir}/src/java/modules/modules.xml" inheritAll="true" target="javadocs-all">
-        </ant>
-    </target>
-    
-    <target name="generator.make" depends="log, init.taskdef"
-        description="Compiles the generator.">
-        <foreach-version targets="generator.make-impl"/>
-    </target>
-    <target name="generator.make-impl" depends="init.build, tools.generator.make">
-        <antcall target="finished"/>
+    <target name="-generator.build" depends="-init.configuration, -generator.compile">
+        <antcall target="-print.version"/>
     </target>
 
-    <target name="generate" depends="log, init.taskdef"
-        description="Compiles the generator and generates QtJambi library.">
-        <foreach-version targets="generate-impl"/>
+    <target name="generate" depends="-log, -init.tasks"
+        description="Builds the generator and generates the QtJambi library.">
+        <foreach-version targets="-generate"/>
     </target>
-    <target name="generate-impl" depends="tools.generator.make, tools.generator.run"/>
-    <target name="generate.all" depends="log, init.taskdef"
-        description="Compiles the generator and generates QtJambi and test library.">
-        <foreach-version targets="generate-all-impl"/>
-    </target>
-    <target name="generate-all-impl" depends="tools.generator.make, tools.generator.run, compile.native.generator"/>
+    <target name="-generate" depends="-generator.compile, -generator.execute"/>
 
-    <target name="generator.run" depends="log, init.taskdef"
-        description="Generates QtJambi library.">
-        <foreach-version targets="generator.run-impl"/>
+    <target name="generate.all" depends="-log, -init.tasks"
+        description="Builds the generator and generates the QtJambi and test library.">
+        <foreach-version targets="-generate.all"/>
     </target>
-    <target name="generator.run-impl" depends="init.build, tools.generator.run">
-        <antcall target="finished"/>
-    </target>
+    <target name="-generate.all" depends="-generator.compile, -generator.execute, -tests.generator.run"/>
 
-    <target name="generator.run.all" depends="log, init.taskdef"
-        description="Generates QtJambi and test library.">
-        <foreach-version targets="generator.run-all-impl"/>
+    <target name="generator.run" depends="-log, -init.tasks"
+        description="Generates the QtJambi library (without building the generator).">
+        <foreach-version targets="-generator.run"/>
     </target>
-    <target name="generator.run-all-impl" depends="init.build, tools.generator.run, compile.native.generator">
-        <antcall target="finished"/>
+    <target name="-generator.run" depends="-init.configuration, -generator.execute">
+        <antcall target="-print.version"/>
     </target>
 
-    <target name="generator.run.tests" depends="log, init.taskdef"
-        description="Generates QtJambi and test library.">
-        <foreach-version targets="generator.run-tests-impl"/>
+    <target name="generator.run.all" depends="-log, -init.tasks"
+        description="Generates the QtJambi and test library (without building the generator).">
+        <foreach-version targets="-generator.run.all"/>
     </target>
-    <target name="generator.run-tests-impl" depends="init.build, tools.generator.make, compile.native.generator">
-        <antcall target="finished"/>
+    <target name="-generator.run.all" depends="-init.configuration, -generator.execute, -tests.generator.run">
+        <antcall target="-print.version"/>
     </target>
-	
-	<target name="tools.generator.run" unless="${skip-generate}">
+
+    <target name="generator.run.tests" depends="-log, -init.tasks"
+        description="Generates the test library (without building the generator).">
+        <foreach-version targets="-generator.run.tests"/>
+    </target>
+    <target name="-generator.run.tests" depends="-init.configuration, -tests.generator.run">
+        <antcall target="-print.version"/>
+    </target>
+
+	<target name="-generator.execute" unless="${skip-generate}">
         <mkdir dir="${qtjambi.generator.outputdir}"/>
+		<echo></echo>
 		<!--options="- - debug-level=full"-->
 		<if>
 			<istrue value="${generate.legacy.modules}"/>
@@ -453,9 +504,10 @@ Further options:
 						nullness="${qtjambi.generate.nullness}"
 						kotlinpropertydelegates="${qtjambi.generate.kotlin.delegates}"
 						qtdocdirectory="${qtjambi.qt.docdir}"
+						qtdocurl="https://doc.qt.io/qt-${qtjambi.soname.version.major}/"
 						qtlibdirectory="${generator.builddir}/lib${psep}${tools.qt.libdir}"
 						qtbindirectory="${generator.builddir}/bin${psep}${tools.qt.bindir}"
-						includeDirectories="${qtjambi.qt.includedir};${basedir}/src/cpp/QtJambiGenerator/targets;${generator.includepaths};${generator.extra.includes}"
+						includeDirectories="${generator.qt.includedir};${basedir}/src/cpp/QtJambiGenerator/targets;${generator.includepaths};${generator.extra.includes}"
 						legacy="true"
 					/>
 			</then>
@@ -467,12 +519,13 @@ Further options:
                 nullness="${qtjambi.generate.nullness}"
                 kotlinpropertydelegates="${qtjambi.generate.kotlin.delegates}"
                 qtdocdirectory="${qtjambi.qt.docdir}"
+                qtdocurl="https://doc.qt.io/qt-${qtjambi.soname.version.major}/"
                 qtlibdirectory="${generator.builddir}/lib${psep}${tools.qt.libdir}"
                 qtbindirectory="${generator.builddir}/bin${psep}${tools.qt.bindir}"
-                includeDirectories="${qtjambi.qt.includedir};${basedir}/src/cpp/QtJambiGenerator/targets;${generator.includepaths};${generator.extra.includes}"
+                includeDirectories="${generator.qt.includedir};${basedir}/src/cpp/QtJambiGenerator/targets;${generator.includepaths};${generator.extra.includes}"
 			/>
     </target>
-	
+
     <!-- NOTES includepaths: For Linux the following paths _APPENDED_ to the
          minimum:
              ${basedir}/generator/targets:${basedir}/src/cpp:${java.home.target}/include:${java.home.target}/include/${java.osarch.target}
@@ -484,348 +537,632 @@ Further options:
           jdoc-enabled
       -->
 
-    <target name="tools.generator.qmake" unless="${skip-generate}" depends="init.build">
+    <!-- qtjambi.generator.buildsystem=cmake (default, see CMakeTask.resolveBuildSystem): src/cpp/CMakeLists.txt with QTJAMBI_GENERATOR_ONLY in ${generator.builddir}/cmake-generator-* -->
+    <target name="-generator.configure" unless="${skip-generate}" depends="-init.configuration">
         <mkdir dir="${generator.builddir}"/>
-        <mkdir dir="${generator.builddir}/QtJambiGenerator"/>
-        <mkdir dir="${generator.builddir}/QtJambiGeneratorExec"/>
-        <delete quiet="true">
-            <fileset dir="${generator.builddir}">
-                <include name="Makefile*"/>
-            </fileset>
-        </delete>
-        <qmake dir="${generator.builddir}/QtJambiGenerator" pro="${basedir}/src/cpp/QtJambiGenerator/QtJambiGenerator.pro"
-                config="${qtjambi.configuration}"
-                tools="true"/>
-        <qmake dir="${generator.builddir}/QtJambiGeneratorExec" pro="${basedir}/src/cpp/QtJambiGenerator/QtJambiGeneratorExec.pro"
-                config="${qtjambi.configuration}"
-                tools="true"/>
+        <if>
+            <equals arg1="${qtjambi.generator.buildsystem}" arg2="cmake"/>
+            <then>
+                <cmake action="configure" tools="true"
+                        dir="${generator.builddir}"
+                        source="${basedir}/src/cpp"/>
+            </then>
+            <else>
+                <mkdir dir="${generator.builddir}/QtJambiGenerator"/>
+                <mkdir dir="${generator.builddir}/QtJambiGeneratorExec"/>
+                <delete quiet="true">
+                    <fileset dir="${generator.builddir}">
+                        <include name="Makefile*"/>
+                    </fileset>
+                </delete>
+                <qmake dir="${generator.builddir}/QtJambiGenerator" pro="${basedir}/src/cpp/QtJambiGenerator/QtJambiGenerator.pro"
+                        config="${qtjambi.configuration}"
+                        tools="true"/>
+                <qmake dir="${generator.builddir}/QtJambiGeneratorExec" pro="${basedir}/src/cpp/QtJambiGenerator/QtJambiGeneratorExec.pro"
+                        config="${qtjambi.configuration}"
+                        tools="true"/>
+            </else>
+        </if>
     </target>
 
-    <target name="tools.generator.make" unless="${skip-generate}" depends="tools.generator.qmake">
-        <make dir="${generator.builddir}/QtJambiGenerator" tools="true"/>
-        <make dir="${generator.builddir}/QtJambiGeneratorExec" tools="true"/>
+    <target name="-generator.compile" unless="${skip-generate}" depends="-generator.configure">
+        <if>
+            <equals arg1="${qtjambi.generator.buildsystem}" arg2="cmake"/>
+            <then>
+                <cmake action="build" tools="true"
+                        dir="${generator.builddir}"
+                        source="${basedir}/src/cpp"/>
+            </then>
+            <else>
+                <make dir="${generator.builddir}/QtJambiGenerator" tools="true"/>
+                <make dir="${generator.builddir}/QtJambiGeneratorExec" tools="true"/>
+            </else>
+        </if>
     </target>
 
-    <target name="qmake+make+bundle" depends="log, init.taskdef"
-        description="Compiles and bundles the QtJambi native libraries  (qmake, make and bundle).">
-        <foreach-version targets="library.native-impl"/>
+    <!-- Native libraries: configure (CMake or qmake), build (CMake or make) and bundle (native jars) -->
+
+    <!--
+        Each action has the scopes QtJambi and tests (no suffix), .library (QtJambi) and .tests (tests):
+        native = configure + build + bundle, compile = configure + build, rebuild = build + bundle.
+    -->
+
+    <target name="native" depends="-log, -init.tasks" description="Configures, builds and bundles the native libraries of QtJambi and tests.">
+        <foreach-version targets="-native"/>
     </target>
-    <target name="library.native-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritrefs="true" target="library.native-impl"/>
+	<!-- with the plugins of the tests (designer and QML plugins in build/<spec>/release): a host building only with
+	     native (e.g. a new ssh host) has them for run, too -->
+	<target name="-native" depends="-init.configuration, -native.library, -native.tests, -tests.plugins"/>
+
+    <!--
+        Debug builds only on request: a configuration with release and debug Qt (Windows/MSVC) builds QtJambi and
+        tests as release otherwise (always with debug info). foreach-version debug="true" sets qtjambi.debug.build,
+        then it builds debug_and_release (cmake-release and cmake-debug, QtJambi*d6.dll) for the targets run.debug
+        and run.all (if the debug build is missing). native.debug (debug="only") builds the debug build alone
+        (configuration debug, cmake-debug) and skips all other configurations, they have no debug build; the
+        release build is made by native or all. The debug native jars are bundled with qtjambi.debug.bundles=true
+        only and never published.
+    -->
+    <target name="native.debug" depends="-log, -init.tasks" description="Builds the debug build of the native libraries and tests on Windows/MSVC with debug Qt (for ant run.debug); other configurations are skipped.">
+        <foreach-version targets="-native.debug" debug="only"/>
     </target>
-    
-    <target name="qmake" depends="log, init.taskdef" description="Runs qmake on the QtJambi native library">
-        <foreach-version targets="library.native.qmake-impl"/>
+	<target name="-native.debug" depends="-init.configuration">
+		<if>
+			<or>
+				<equals arg1="${qtjambi.configuration}" arg2="debug"/>
+				<equals arg1="${qtjambi.configuration}" arg2="debug_and_release"/>
+			</or>
+			<then>
+				<antcall target="-native.debug.build"/>
+			</then>
+			<else>
+				<echo>No debug build of ${qtjambi.osname} (only Windows/MSVC with debug Qt): skipped by native.debug.</echo>
+			</else>
+		</if>
+	</target>
+	<!-- with the plugins of the tests (-tests.plugins): their debug native jars are made by no other target than
+	     all/compile with debug build -->
+	<target name="-native.debug.build" depends="-init.configuration, -native.library, -native.tests, -tests.plugins"/>
+    <!-- native.all (debug="true"): release and debug build (debug_and_release) on Windows/MSVC with debug Qt, the other
+         configurations as with native; as native.debug with the plugins of the tests -->
+    <target name="native.all" depends="-log, -init.tasks" description="Like native, on Windows/MSVC with debug Qt with release and debug build (native and native.debug in one).">
+        <foreach-version targets="-native.all" debug="true"/>
     </target>
-	<target name="library.native.qmake-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="library.native.qmake-impl"/>
-    </target>
-    
-    <target name="make" depends="log, init.taskdef" description="Runs make on the QtJambi native library">
-        <foreach-version targets="library.native.make-impl"/>
-    </target>
-	<target name="library.native.make-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="library.native.make-impl"/>
-    </target>
-    
-    <target name="qmake+make" depends="log, init.taskdef" description="Runs qmake and make on the QtJambi native library">
-        <foreach-version targets="library.native.compile-impl"/>
-    </target>
-	<target name="library.native.compile-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="library.native.compile-impl"/>
-    </target>
-	
-    <target name="make+bundle" depends="log, init.taskdef" description="Runs make and bundle on the QtJambi native library">
-        <foreach-version targets="library.native.makebundle-impl"/>
-    </target>
-	<target name="library.native.makebundle-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="library.native.makebundle-impl"/>
-    </target>
-    
-    <target name="bundle" depends="log, init.taskdef" description="Bundle the QtJambi native libraries">
-        <foreach-version targets="library.native.bundle-impl"/>
-    </target>
-	<target name="library.native.bundle-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="library.native.bundle-impl"/>
+	<target name="-native.all" depends="-init.configuration, -native.library, -native.tests, -tests.plugins"/>
+    <!-- run.debug and run.all without debug build (build/<spec>/debug, made by the debug bundling): native.debug first.
+         An existing debug build is not checked for being up to date (ant native.debug run.debug rebuilds it). -->
+    <target name="-native.debug.ifmissing" depends="-init.configuration">
+		<if>
+			<and>
+				<not><istrue value="${qtjambi.test.remote}"/></not>
+				<or>
+					<equals arg1="${qtjambi.configuration}" arg2="debug_and_release"/>
+					<equals arg1="${qtjambi.configuration}" arg2="debug"/>
+				</or>
+				<not><available file="${platformBuildDir}/debug" type="dir"/></not>
+			</and>
+			<then>
+				<echo>No debug build of ${qtjambi.osname}: building it (native.debug) ahead of the debug tests.</echo>
+				<antcall target="-native.debug"/>
+			</then>
+		</if>
     </target>
 
-    <target name="bundle.plugins" depends="log, init.taskdef" description="Bundle the QtJambi native plugin libraries">
-        <foreach-version targets="library.native.bundle.plugins-impl"/>
+    <target name="native.library" depends="-log, -init.tasks" description="Configures, builds and bundles the native libraries of QtJambi.">
+        <foreach-version targets="-native.library"/>
     </target>
-	<target name="library.native.bundle.plugins-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="library.native.bundle.plugins-impl"/>
+    <target name="-native.library" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritrefs="true" target="-native.library"/>
     </target>
-	
-    <target name="bundle.qtlib" depends="log, init.taskdef" description="Bundle the Qt native libraries">
-        <foreach-version targets="bundle.qtlib-impl"/>
-    </target>
-	<target name="bundle.qtlib-impl" depends="init.build">
-		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="bundle.qtlib-impl"/>
+    <!--
+        Ahead of the Java build (see Targets.javaBuildTargets), which runs serially before the clusters:
+        only a fresh version without the native QtJambi jar needs it (uic of the tests), otherwise the native
+        build waits for the configuration's own run and the clusters (e.g. macOS on its ssh host) start at once.
+    -->
+    <target name="-native.library.ifmissing" depends="-init.configuration">
+		<if>
+			<available file="${deploymentdir}/native/qtjambi-native-${qtjambi.osname}-${qtjambi.jar.version}.jar"/>
+			<then>
+				<echo>Native QtJambi jar of ${qtjambi.osname} available: native build ahead of Java skipped.</echo>
+			</then>
+			<else>
+				<ant antfile="${basedir}/src/cpp/build.xml" inheritrefs="true" target="-native.library"/>
+			</else>
+		</if>
     </target>
 
-    <target name="javac" depends="log, init.taskdef"
-        description="Compiles and bundles the QtJambi java libraries.">
-        <foreach-version targets="library.java-impl"/>
+    <target name="native.tests" depends="-log, -init.tasks" description="Configures, builds and bundles the native libraries of the tests.">
+        <foreach-version targets="-native.tests"/>
     </target>
-    <target name="library.java-impl" depends="init.build, java.build.qtjambi"/>
+	<target name="-native.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.native.compile, -tests.native.bundle"/>
 
-    <target name="javac.plugins" depends="log, init.taskdef"
+    <target name="native.configure" depends="-log, -init.tasks" description="Configures the native libraries of QtJambi and tests.">
+        <foreach-version targets="-native.configure"/>
+    </target>
+	<target name="-native.configure" depends="-init.configuration, -native.configure.library, -native.configure.tests"/>
+
+    <target name="native.configure.library" depends="-log, -init.tasks" description="Configures the native libraries of QtJambi.">
+        <foreach-version targets="-native.configure.library"/>
+    </target>
+	<target name="-native.configure.library" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.configure"/>
+    </target>
+
+    <target name="native.configure.tests" depends="-log, -init.tasks" description="Configures the native libraries of the tests.">
+        <foreach-version targets="-native.configure.tests"/>
+    </target>
+	<target name="-native.configure.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.native.configure"/>
+
+    <target name="native.build" depends="-log, -init.tasks" description="Builds the native libraries of QtJambi and tests.">
+        <foreach-version targets="-native.build"/>
+    </target>
+	<target name="-native.build" depends="-init.configuration, -native.build.library, -native.build.tests"/>
+
+    <target name="native.build.library" depends="-log, -init.tasks" description="Builds the native libraries of QtJambi.">
+        <foreach-version targets="-native.build.library"/>
+    </target>
+	<target name="-native.build.library" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.build"/>
+    </target>
+
+    <target name="native.build.tests" depends="-log, -init.tasks" description="Builds the native libraries of the tests.">
+        <foreach-version targets="-native.build.tests"/>
+    </target>
+	<target name="-native.build.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.native.build"/>
+
+    <target name="native.compile" depends="-log, -init.tasks" description="Configures and builds the native libraries of QtJambi and tests.">
+        <foreach-version targets="-native.compile"/>
+    </target>
+	<target name="-native.compile" depends="-init.configuration, -native.compile.library, -native.compile.tests"/>
+
+    <target name="native.compile.library" depends="-log, -init.tasks" description="Configures and builds the native libraries of QtJambi.">
+        <foreach-version targets="-native.compile.library"/>
+    </target>
+	<target name="-native.compile.library" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.compile"/>
+    </target>
+
+    <target name="native.compile.tests" depends="-log, -init.tasks" description="Configures and builds the native libraries of the tests.">
+        <foreach-version targets="-native.compile.tests"/>
+    </target>
+	<target name="-native.compile.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.native.compile"/>
+
+    <target name="native.rebuild" depends="-log, -init.tasks" description="Builds and bundles the native libraries of QtJambi and tests.">
+        <foreach-version targets="-native.rebuild"/>
+    </target>
+	<target name="-native.rebuild" depends="-init.configuration, -native.rebuild.library, -native.rebuild.tests"/>
+
+    <target name="native.rebuild.library" depends="-log, -init.tasks" description="Builds and bundles the native libraries of QtJambi.">
+        <foreach-version targets="-native.rebuild.library"/>
+    </target>
+	<target name="-native.rebuild.library" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.rebuild"/>
+    </target>
+
+    <target name="native.rebuild.tests" depends="-log, -init.tasks" description="Builds and bundles the native libraries of the tests.">
+        <foreach-version targets="-native.rebuild.tests"/>
+    </target>
+	<target name="-native.rebuild.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.native.build, -tests.native.bundle"/>
+
+    <target name="native.bundle" depends="-log, -init.tasks" description="Bundles the native libraries of QtJambi and tests.">
+        <foreach-version targets="-native.bundle"/>
+    </target>
+	<target name="-native.bundle" depends="-init.configuration, -native.bundle.library, -native.bundle.tests"/>
+
+    <target name="native.bundle.library" depends="-log, -init.tasks" description="Bundles the native libraries of QtJambi.">
+        <foreach-version targets="-native.bundle.library"/>
+    </target>
+	<target name="-native.bundle.library" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.bundle"/>
+    </target>
+
+    <target name="native.bundle.tests" depends="-log, -init.tasks" description="Bundles the native libraries of the tests.">
+        <foreach-version targets="-native.bundle.tests"/>
+    </target>
+	<target name="-native.bundle.tests" depends="-init.configuration, -tests.native.bundle"/>
+
+    <target name="native.bundle.plugins" depends="-log, -init.tasks" description="Bundles the native libraries of the QtJambi plugins.">
+        <foreach-version targets="-native.bundle.plugins"/>
+    </target>
+	<target name="-native.bundle.plugins" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.bundle.plugins"/>
+    </target>
+
+    <target name="native.bundle.qtlib" depends="-log, -init.tasks" description="Bundles the native libraries of Qt.">
+        <foreach-version targets="-native.bundle.qtlib"/>
+    </target>
+	<target name="-native.bundle.qtlib" depends="-init.configuration">
+		<ant antfile="${basedir}/src/cpp/build.xml" inheritAll="true" target="-native.bundle.qtlib"/>
+    </target>
+
+    <!-- Java libraries and plugins -->
+
+    <target name="java" depends="-log, -init.tasks"
+        description="Compiles and bundles the QtJambi Java libraries incl. plugins and tests.">
+        <foreach-version targets="-java"/>
+    </target>
+    <target name="-java" depends="-init.configuration, -java.library, -java.tests"/>
+
+    <target name="java.library" depends="-log, -init.tasks"
+        description="Compiles and bundles the QtJambi Java libraries incl. plugins.">
+        <foreach-version targets="-java.library"/>
+    </target>
+
+    <target name="java.plugins" depends="-log, -init.tasks"
         description="Compiles the QtJambi plugins.">
-        <foreach-version targets="plugins.java-impl"/>
+        <foreach-version targets="-java.plugins"/>
     </target>
-    <target name="plugins.java-impl" depends="init.build, java.build.qtjambiplugins"/>
-    
-    <target name="plugins" depends="log, init.taskdef"
-        description="Compiles and bundles the QtJambi plugins (java and native).">
-        <foreach-version targets="plugins-impl"/>
-    </target>
-    <target name="plugins-impl" depends="init.build, java.build.qtjambiplugins, library.native.bundle.plugins-impl"/>
+    <target name="-java.plugins" depends="-init.configuration, -plugins.java"/>
 
-    <target name="build" depends="log, init.taskdef"
-        description="Generates, builds and bundles the QtJambi libraries.">
-        <foreach-version targets="qtjambi-impl"/>
+    <target name="java.tests" depends="-log, -init.tasks"
+          description="Compiles the Java tests.">
+        <foreach-version targets="-java.tests"/>
     </target>
-    <target name="qtjambi-impl" depends="generate-impl, library-impl"/>
+	<target name="-java.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.java"/>
 
-    <target name="compile" depends="log, init.taskdef"
-        description="Compiles and bundles the QtJambi libraries incl. plugins (qmake, make, javac and bundle).">
-        <foreach-version targets="library-impl"/>
+    <target name="plugins" depends="-log, -init.tasks"
+        description="Compiles and bundles the QtJambi plugins (Java and native).">
+        <foreach-version targets="-plugins"/>
     </target>
-    <target name="library-impl" depends="library.native.qmake-impl, library.native.make-impl, library.java-impl, library.native.bundle-impl"/>
+    <target name="-plugins" depends="-init.configuration, -plugins.java, -native.bundle.plugins"/>
 
-    <target name="all" depends="log, init.taskdef"
+    <target name="plugins.tests" depends="-log, -init.tasks"
+          description="Compiles and bundles the plugins of the tests (Java and native).">
+        <foreach-version targets="-plugins.tests"/>
+    </target>
+	<target name="-plugins.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.plugins"/>
+
+    <!-- IDE projects (IntelliJ IDEA, Eclipse) -->
+
+    <target name="idea" depends="-log, -init.tasks"
+        description="Generates an IntelliJ IDEA project for each configured version (folder 'idea' in the version directory).">
+        <foreach-version targets="-idea"/>
+    </target>
+    <target name="-idea" depends="-ide.prepare">
+        <!-- Overridable: -Dqtjambi.idea.dir=..., -Dqtjambi.idea.jdk=<name of the SDK in IntelliJ> -->
+        <property name="qtjambi.idea.dir" location="${outputDir}/../idea"/>
+        <property name="qtjambi.idea.jdk" value="jdk-${target.java.version}"/>
+        <property name="qtjambi.ide.dir" location="${qtjambi.idea.dir}"/>
+        <ide-register-modules/>
+        <idea-project dir="${qtjambi.ide.dir}" jdk="${qtjambi.idea.jdk}"
+                      languagelevel="${source.java.version}" bytecodetarget="${minimum.java.version}"
+                      projectname="QtJambi ${qtjambi.jar.version}"
+                      resourcesdir="${resourcesdir}" anthome="${ant.home}"
+                      runconfigurations="${basedir}/src/ide/idea/runConfigurations" platform="${idea.platform}"/>
+    </target>
+
+    <target name="eclipse" depends="-log, -init.tasks"
+        description="Generates Eclipse projects for each configured version (folder 'eclipse' in the version directory; import them as existing projects into a workspace).">
+        <foreach-version targets="-eclipse"/>
+    </target>
+    <target name="-eclipse" depends="-ide.prepare">
+        <!-- Overridable: -Dqtjambi.eclipse.dir=..., -Dqtjambi.eclipse.jre=<execution environment, empty: workspace default JRE>,
+             -Dqtjambi.eclipse.vscode=false (no .vscode/launch.json and settings.json; VS Code's Java extensions import the projects) -->
+        <property name="qtjambi.eclipse.dir" location="${outputDir}/../eclipse"/>
+        <property name="qtjambi.eclipse.jre" value="JavaSE-${target.java.version}"/>
+        <property name="qtjambi.eclipse.vscode" value="true"/>
+        <property name="qtjambi.ide.dir" location="${qtjambi.eclipse.dir}"/>
+        <ide-register-modules/>
+        <!-- the launch configurations are converted from the IntelliJ run configuration templates -->
+        <eclipse-project dir="${qtjambi.ide.dir}" jre="${qtjambi.eclipse.jre}" vscode="${qtjambi.eclipse.vscode}"
+                         languagelevel="${source.java.version}" bytecodetarget="${minimum.java.version}"
+                         resourcesdir="${resourcesdir}" anthome="${ant.home}"
+                         runconfigurations="${basedir}/src/ide/idea/runConfigurations" platform="${idea.platform}"/>
+    </target>
+
+    <target name="cmake-project" depends="-log, -init.tasks"
+        description="Generates a CMake project with presets of the native build (Qt Creator, VS Code, CLion, Visual Studio) for each configured version (folder 'cmake-project' in the version directory; the native build directories must have been configured by ant first).">
+        <foreach-version targets="-cmake-project"/>
+    </target>
+    <target name="qtcreator" depends="-log, -init.tasks"
+        description="Same as cmake-project (open cmake-project/CMakeLists.txt of the version directory in Qt Creator).">
+        <foreach-version targets="-cmake-project"/>
+    </target>
+    <target name="-cmake-project" depends="-init.configuration">
+        <!-- Overridable: -Dqtjambi.cmake.project.dir=...
+             CMakeLists.txt including src/cpp and CMakePresets.json with the cache variables of Ant's CMake build
+             directories (see CMakeTask); the libraries go to Ant's output folders -->
+        <property name="qtjambi.cmake.project.dir" location="${outputDir}/../cmake-project"/>
+        <cmake-project builddir="${buildDir}" sourcedir="${basedir}/src/cpp" dir="${qtjambi.cmake.project.dir}"/>
+    </target>
+
+    <!-- registers all modules of the Java build for the IDE project in ${qtjambi.ide.dir} (see IdeProjectModel) -->
+    <macrodef name="ide-register-modules">
+        <sequential>
+            <ide-module dir="${qtjambi.ide.dir}" action="reset"/>
+            <!-- the module build files register their modules (see -module.build in modules.xml and -plugin.build in plugins.xml) -->
+            <ant antfile="${basedir}/src/java/modules/modules.xml" inheritrefs="true" target="build"/>
+            <subant target="build" inheritall="true">
+                <filelist dir="${basedir}/src/java/plugins" files="qsqljdbc,customwidgets,multimediawidgets,helpwidgets"/>
+            </subant>
+            <!-- the tests are compiled on the class path against all modules, the JDK specific tests need the JDK's language level -->
+            <ide-module dir="${qtjambi.ide.dir}" module="qtjambi.autotests" modular="false" packages="io"
+                         sourcedirs="${java.srcdir}/autotests,${test.generator.outputdir}/java/autotests"
+                         excludes="${idea.autotest.excludes}"
+                         dependencies="*" libraries="junit5,sqlite-jdbc" languagelevel="${target.java.version}"/>
+            <!-- the test launcher of the JUnit Platform runs (ForkMain, started in every test JVM by qtjambi-test) -->
+            <ide-module dir="${qtjambi.ide.dir}" module="qtjambi.testlauncher" modular="false"
+                         sourcedirs="${java.srcdir}/testlauncher" libraries="junit5" languagelevel="${minimum.java.version}"/>
+            <ide-module dir="${qtjambi.ide.dir}" module="qtjambi.ant" modular="false"
+                         sourcedirs="${java.srcdir}/ant" libraries="ant" languagelevel="11"/>
+            <!-- the benchmarks (target benchmarks) on the class path against qtjambi (core, gui, widgets) -->
+            <ide-module dir="${qtjambi.ide.dir}" module="qtjambi.benchmarks" modular="false"
+                         sourcedirs="${java.srcdir}/benchmarks" dependencies="qtjambi"/>
+        </sequential>
+    </macrodef>
+
+    <!-- -tests.platform.download: the jars of the library junit5 (resources/junit-platform) -->
+    <target name="-ide.prepare" depends="-init.configuration, -tests.properties, -tests.check.junit">
+        <!-- IDE mode of the module build files: they register their modules instead of compiling -->
+        <property name="qtjambi-ide" value="true"/>
+        <!-- platform dependent values for the run configuration templates (src/ide/idea/runConfigurations),
+             same rules as the test launcher in src/java/autotests/build.xml -->
+        <condition property="idea.platform" value="windows">
+            <matches pattern="^windows" string="${qtjambi.osname}"/>
+        </condition>
+        <condition property="idea.platform" value="macos">
+            <matches pattern="^macos" string="${qtjambi.osname}"/>
+        </condition>
+        <property name="idea.platform" value="linux"/>
+        <condition property="idea.native.subdir" value="bin" else="lib">
+            <equals arg1="${idea.platform}" arg2="windows"/>
+        </condition>
+        <condition property="idea.qt.librarydir" value="${qtjambi.qt.bindir}" else="${qtjambi.qt.libdir}">
+            <equals arg1="${idea.platform}" arg2="windows"/>
+        </condition>
+        <condition property="idea.librarypath.env" value="PATH">
+            <equals arg1="${idea.platform}" arg2="windows"/>
+        </condition>
+        <condition property="idea.librarypath.env" value="DYLD_LIBRARY_PATH">
+            <equals arg1="${idea.platform}" arg2="macos"/>
+        </condition>
+        <property name="idea.librarypath.env" value="LD_LIBRARY_PATH"/>
+        <!-- an empty name removes the environment variable from the run configuration -->
+        <condition property="idea.frameworkpath.env" value="DYLD_FRAMEWORK_PATH" else="">
+            <equals arg1="${idea.platform}" arg2="macos"/>
+        </condition>
+        <condition property="idea.jvm.startonfirstthread" value="-XstartOnFirstThread" else="">
+            <equals arg1="${idea.platform}" arg2="macos"/>
+        </condition>
+        <condition property="idea.jvm.enablenativeaccess" value="" else="--enable-native-access=ALL-UNNAMED">
+            <less arg1="${target.java.version}" arg2="21"/>
+        </condition>
+        <condition property="idea.jvm.enablenativeaccess.modules" value="" else="--enable-native-access=ALL-UNNAMED --enable-native-access=qtjambi">
+            <less arg1="${target.java.version}" arg2="21"/>
+        </condition>
+        <!-- the tests module excludes what the Ant test build does not compile (-tests.properties in src/java/autotests/build.xml):
+             all files of the source folders minus the selected tests and sources, relative to their source folder -->
+        <pathconvert property="idea.autotest.excludes" pathsep="," dirsep="/">
+            <difference>
+                <union>
+                    <fileset dir="${java.srcdir}/autotests" includes="io/qt/**/*"/>
+                    <fileset dir="${test.generator.outputdir}/java/autotests" includes="*.java,io/qt/**/*.java" erroronmissingdir="false"/>
+                </union>
+                <union>
+                    <fileset refid="qtjambi.autotest.all.classes"/>
+                    <fileset refid="qtjambi.autotest.jdkextended.all.classes"/>
+                    <fileset refid="qtjambi.autotest.sources"/>
+                    <fileset refid="qtjambi.autotest.generated.sources"/>
+                </union>
+            </difference>
+            <map from="${java.srcdir}${file.separator}autotests${file.separator}" to=""/>
+            <map from="${test.generator.outputdir}${file.separator}java${file.separator}autotests${file.separator}" to=""/>
+        </pathconvert>
+    </target>
+
+    <!-- Everything -->
+
+    <target name="build" depends="-log, -init.tasks"
+        description="Generates, builds and bundles the QtJambi libraries (without tests).">
+        <foreach-version targets="-build"/>
+    </target>
+    <target name="-build" depends="-generate, -compile.library"/>
+
+    <target name="compile" depends="-log, -init.tasks"
+        description="Builds and bundles the QtJambi libraries incl. plugins and tests (configure, build, compile Java and bundle), without generating.">
+        <foreach-version targets="-compile"/>
+    </target>
+    <target name="-compile" depends="-init.configuration, -native.configure.library, -native.configure.tests, -native.build.library, -native.build.tests, -tests.native.bundle, -java.library, -native.bundle.library, -java.tests, -plugins.tests"/>
+
+    <target name="compile.library" depends="-log, -init.tasks"
+        description="Builds and bundles the QtJambi libraries incl. plugins (configure, build, compile Java and bundle), without generating.">
+        <foreach-version targets="-compile.library"/>
+    </target>
+    <target name="-compile.library" depends="-native.configure.library, -native.build.library, -java.library, -native.bundle.library"/>
+
+    <target name="compile.tests" depends="-log, -init.tasks"
+          description="Builds the tests (native and Java), without generating.">
+        <foreach-version targets="-compile.tests"/>
+    </target>
+	<target name="-compile.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.native.compile, -tests.native.bundle, -tests.java, -tests.plugins"/>
+
+    <target name="generate.tests" depends="-log, -init.tasks"
+         description="Generates the test library and builds the tests (without building the generator).">
+        <foreach-version targets="-generate.tests"/>
+    </target>
+	<target name="-generate.tests" depends="-init.configuration, -tests.check.junit, -tests.check.ssl, -tests.generator.run, -tests.native.compile, -tests.native.bundle, -tests.java, -tests.plugins"/>
+
+    <target name="all" depends="-log, -init.tasks"
         description="Generates, builds and bundles the QtJambi and test libraries.">
-        <foreach-version targets="all-impl"/>
+        <foreach-version targets="-all"/>
     </target>
-    <target name="all-impl" depends="generate-all-impl, library-all-impl"/>
-    <target name="library-all-impl" depends="init.build, library.native.qmake-impl, tests.compile.native.qmake-impl, library.native.make-impl, tests.compile.native.make-impl, library.java-impl, library.native.bundle-impl, tests.compile.java-impl, tests.compile.plugins-impl, tests.compile.plugins-impl"/>
-    
-    <target name="clean" depends="log, init.taskdef"
-        description="Cleans everything">
-        <foreach-version targets="clean-impl"/>
+    <target name="-all" depends="-generate.all, -compile"/>
+
+    <!-- Cleaning (qtjambi-clean, see CleanTask): only deletes, without Qt and without initializing a configuration,
+         never on a host. Restricted by -Dqt (version directories) and -Dplatform (platforms), default all. -->
+
+    <target name="clean" depends="-log, -init.tasks"
+        description="Deletes the build output: build, generate, distribute, test and TestResults (with -Dplatform only that of the platforms).">
+        <qtjambi-clean kind="all"/>
     </target>
 
-    <available file="${qtjambi.builddir}/Makefile"   type="file" property="global.makefile.present"/>
-    <available file="${generator.builddir}/Makefile" type="file" property="generator.makefile.present"/>
-
-    <target name="make.clean.global.make" if="global.makefile.present"
-        depends="init">
-        <make dir="${qtjambi.builddir}" target="mocclean" failonerror="false"/>
-        <make dir="${qtjambi.builddir}" target="distclean"/>
+    <target name="clean.native" depends="-log, -init.tasks"
+        description="Deletes the native build directories of the platforms (QtJambi, generator and tests).">
+        <qtjambi-clean kind="native"/>
     </target>
 
-    <target name="make.clean.global" depends="init, make.clean.global.make">
-        <delete dir="${qtjambi.builddir}" quiet="true"/>
-    </target>
-
-    <target name="make.clean.generator.make" if="generator.makefile.present"
-        depends="init">
-        <make dir="${generator.builddir}" target="mocclean" failonerror="false"/>
-        <make dir="${generator.builddir}" target="distclean"/>
-    </target>
-
-    <target name="make.clean.generator" depends="init, make.clean.generator.make">
-        <delete dir="${generator.builddir}" quiet="true"/>
-    </target>
-
-    <target name="clean-impl"
-        depends="make.clean.global, make.clean.generator">
-        <delete dir="${java.outdir}" quiet="true"/>
-        <delete dir="${deploymentdir}" quiet="true"/>
-        <delete dir="${qtjambi.generator.outputdir}" quiet="true"/>
-        <delete quiet="true">
-            <fileset dir=".">
-                <include name="plugins/**/*"/>
-                <exclude name="plugins/qtjambi/**/*"/>
-                <include name="*.jar"/>
-            </fileset>
-        </delete>
-        <delete dir="${basedir}/build" quiet="true"/>
-    </target>
-
-    <target name="native.clean" description="Cleans all native binaries for recompilation">
-        <delete dir="${qtjambi.builddir}" quiet="true" failonerror="false"/>
-    </target>
-
-    <target name="realclean-impl"
-        depends="clean-impl">
-        <delete dir="${deploymentdir}" quiet="true"/>
-    </target>
-
-    <target name="distclean-impl"
-        depends="realclean-impl">
-        <delete dir="${basedir}/${resourcesdir}" quiet="true"/><!-- Try not to download this too much -->
-        <delete dir="${basedir}/buildlogs" quiet="true"/>
-    </target>
-    
-    <target name="tests.import" depends="log, init.taskdef">
-    </target>
 	<import file="${basedir}/src/java/autotests/build.xml"/>
-	
-    <target name="tests.clean" depends="tests.import"
-        description="Cleans built test files">
-		<foreach-version targets="tests.clean-impl"/>
+
+    <target name="clean.tests" depends="-log, -init.tasks"
+        description="Deletes the built tests and test results of the platforms (without -Dplatform also the generated tests).">
+        <qtjambi-clean kind="tests"/>
     </target>
 
-    <target name="generate.tests" depends="tests.import"
-         description="Generates and builds all tests">
-        <foreach-version targets="generate-impl-test"/>
-    </target>
-	<target name="generate-impl-test" depends="init.build">
-        <antcall target="tests.generate-impl"/>
+    <target name="clean.reports" depends="-log, -init.tasks"
+        description="Deletes the test results of the platforms and TestResults.">
+        <qtjambi-clean kind="reports"/>
     </target>
 
-    <target name="tests.generate.only" depends="tests.import"
-         description="Generates and builds all tests">
-        <foreach-version targets="generate.only-impl-test"/>
+    <target name="clean.remote" depends="-log, -init.tasks"
+        description="Deletes the working directories of this source tree on the build and test hosts of the platforms (a build running there fails).">
+        <qtjambi-clean kind="remote"/>
     </target>
-	<target name="generate.only-impl-test" depends="init.build">
-        <antcall target="tests.generate.only-impl"/>
+    <!-- Tests: ant run runs the release tests, ant run.debug the debug tests, ant run.all both (-run etc. in src/java/autotests/build.xml).
+         The debug tests need the debug build of native.debug (debug="true": the configuration is debug_and_release). -->
+
+    <!-- -tests.download first: the test jars are in resources before the configurations are distributed, so
+         that RemoteAnt can copy them to test hosts without internet access -->
+    <!-- The initialization tests (TestInitialization*: extraction of the native jars, slow) run only with run.init and
+         run.all; run and run.debug leave them out. A full run replaces only the results of its part (TestScope). -->
+    <target name="run" depends="-log, -init.tasks, -tests.download"
+           description="Runs the release tests without the initialization tests and generates the report in TestResults.">
+        <foreach-version targets="-run"/>
     </target>
 
-    <target name="compile.tests" depends="tests.import"
-          description="Builds all tests without recalling generator">
-        <foreach-version targets="compile-impl-test"/>
-    </target>
-	<target name="compile-impl-test" depends="init.build">
-        <antcall target="tests.compile-impl"/>
+    <target name="run.debug" depends="-log, -init.tasks, -tests.download"
+           description="Runs the debug tests (built by native.debug) without the initialization tests and generates the report in TestResults.">
+        <foreach-version targets="-run.debug" debug="true"/>
     </target>
 
-    <target name="qmake+make+bundle.tests" depends="tests.import"
-          description="Builds native test components">
-        <foreach-version targets="compile.native-impl-test"/>
-    </target>
-	<target name="compile.native-impl-test" depends="init.build">
-        <antcall target="tests.compile.native-impl"/>
+    <target name="run.init" depends="-log, -init.tasks, -tests.download"
+           description="Runs the initialization tests (extraction of the native jars, release) and generates the report in TestResults.">
+        <foreach-version targets="-run.init"/>
     </target>
 
-    <target name="make+bundle.tests" depends="tests.import"
-          description="Builds native test components">
-        <foreach-version targets="compile.native-impl-test"/>
+    <target name="run.all" depends="-log, -init.tasks, -tests.download"
+            description="Runs all release and debug tests including the initialization tests (debug: built by native.debug) and generates the report in TestResults.">
+        <foreach-version targets="-run.all" debug="true"/>
     </target>
 
-    <target name="qmake.tests" depends="tests.import"
-          description="Runs qmake on native test components">
-        <foreach-version targets="compile.native.qmake-impl-test"/>
-    </target>
-	<target name="compile.native.qmake-impl-test" depends="init.build">
-        <antcall target="tests.compile.native.qmake-impl"/>
+    <target name="report" depends="-log, -init.tasks"
+            description="Generates the report of all test results in TestResults.">
+        <antcall target="-tests.report"/>
     </target>
 
-    <target name="qmake+make.tests" depends="tests.import"
-          description="Runs make on native test components">
-        <foreach-version targets="compile.native.make-impl-test"/>
-    </target>
-	<target name="compile.native.make-impl-test" depends="init.build">
-        <antcall target="tests.compile.native.make-impl"/>
+    <!-- Benchmarks (src/java/benchmarks): not part of all or run; needs the native and Java build of the configuration.
+         Settings: benchmark.mode=all|calls|startup, benchmark.modules=core,gui,widgets, benchmark.runs (startup runs, 10),
+         benchmark.warmup / benchmark.iterations / benchmark.time (call benchmarks: rounds and ms per round, 5/10/1000),
+         benchmark.filter (call benchmarks whose name contains it), benchmark.kind=release|debug,
+         benchmark.compare=<name>=<version directory>,... (other builds measured alternately, e.g. A=D:\QtJambi6.12.0\6.12.0),
+         benchmark.aot=true (also with an AOT cache, Java 25+), benchmark.jvmargs (further JVM arguments), benchmark.label.
+         Results (CSV): <version>/test/<osname>/benchmarks -->
+
+    <target name="benchmarks" depends="-log, -init.tasks"
+        description="Runs the performance benchmarks of src/java/benchmarks for the configurations of this machine (results in &lt;version&gt;/test/&lt;osname&gt;/benchmarks).">
+        <foreach-version targets="-init.configuration,-benchmarks"/>
     </target>
 
-    <target name="javac.tests" depends="tests.import"
-          description="Builds java test components">
-        <foreach-version targets="compile.java-impl-test"/>
-    </target>
-	<target name="compile.java-impl-test" depends="init.build">
-        <antcall target="tests.compile.java-impl"/>
-    </target>
-
-    <target name="compile.tests.plugins" depends="tests.import"
-          description="Builds plugins test components">
-        <foreach-version targets="compile.plugins-impl-test"/>
-    </target>
-	<target name="compile.plugins-impl-test" depends="init.build">
-        <antcall target="tests.compile.plugins-impl"/>
-    </target>
-
-    <target name="run" depends="tests.import"
-           description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.run-impl-test"/>
-    </target>
-	<target name="autotests.run-impl-test" depends="init.build">
-        <antcall target="tests.run-impl"/>
-    </target>
-	
-    <target name="run.all" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.run.all-impl"/>
-    </target>
-    <target name="autotests.run.all-impl" depends="init.build">
-        <antcall target="tests.run.all-impl"/>
-    </target>
-
-    <target name="run.release" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.release.run-impl"/>
-    </target>
-	<target name="autotests.release.run-impl" depends="init.build">
-        <antcall target="tests.release.run-impl"/>
-    </target>
-
-    <target name="run.debug" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.debug.run-impl"/>
-    </target>
-	<target name="autotests.debug.run-impl" depends="init.build">
-        <antcall target="tests.debug.run-impl"/>
-    </target>
-
-    <target name="run.release8" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.release.run8-impl"/>
-    </target>
-	<target name="autotests.release.run8-impl" depends="init.build">
-        <antcall target="tests.release.run8-impl"/>
-    </target>
-
-    <target name="run.debug8" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.debug.run8-impl"/>
-    </target>
-	<target name="autotests.debug.run8-impl" depends="init.build">
-        <antcall target="tests.debug.run8-impl"/>
-    </target>
-    
-    <target name="run.release.all" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.release.run.all-impl"/>
-    </target>
-	<target name="autotests.release.run.all-impl" depends="init.build">
-        <antcall target="tests.release.run.all-impl"/>
-    </target>
-    
-    <target name="run.debug.all" depends="tests.import"
-            description="Runs tests and generates report in TestReport subdir">
-        <foreach-version targets="autotests.debug.run.all-impl"/>
-    </target>
-	<target name="autotests.debug.run.all-impl" depends="init.build">
-        <antcall target="tests.debug.run.all-impl"/>
-    </target>
-    <target name="report" depends="tests.import"
-            description="Generates all test reports">
-        <antcall target="tests.report.impl"/>
+    <target name="-benchmarks">
+        <if>
+            <or>
+                <equals arg1="${qtjambi.osplatform}" arg2="android"/>
+                <equals arg1="${qtjambi.osplatform}" arg2="ios"/>
+            </or>
+            <then>
+                <echo message="Benchmarks are not available for ${qtjambi.osname}"/>
+            </then>
+            <else>
+                <property name="benchmark.kind" value="release"/>
+                <property name="benchmark.mode" value="all"/>
+                <property name="benchmark.modules" value="core"/>
+                <property name="benchmark.runs" value="10"/>
+                <property name="benchmark.warmup" value="5"/>
+                <property name="benchmark.iterations" value="10"/>
+                <property name="benchmark.time" value="1000"/>
+                <property name="benchmark.filter" value=""/>
+                <property name="benchmark.compare" value=""/>
+                <property name="benchmark.aot" value="false"/>
+                <property name="benchmark.jvmargs" value=""/>
+                <property name="benchmark.label" value=""/>
+                <condition property="benchmark.java" value="${java.home.target}/bin/java.exe" else="${java.home.target}/bin/java">
+                    <os family="windows"/>
+                </condition>
+                <condition property="benchmark.qtlibs" value="${qtjambi.qt.bindir}" else="${qtjambi.qt.libdir}">
+                    <equals arg1="${qtjambi.osplatform}" arg2="windows"/>
+                </condition>
+                <condition property="benchmark.qtjambilibs" value="${platformBuildDir}/${benchmark.kind}/bin" else="${platformBuildDir}/${benchmark.kind}/lib">
+                    <equals arg1="${qtjambi.osplatform}" arg2="windows"/>
+                </condition>
+                <property name="benchmark.builddir" location="${platformBuildDir}/benchmarks"/>
+                <fail message="Benchmarks need the build of ${qtjambi.osname}: ${deploymentdir}/qtjambi-${qtjambi.jar.version}.jar or ${benchmark.qtjambilibs} not found (ant native java)">
+                    <condition>
+                        <not>
+                            <and>
+                                <available file="${deploymentdir}/qtjambi-${qtjambi.jar.version}.jar" type="file"/>
+                                <available file="${benchmark.qtjambilibs}" type="dir"/>
+                            </and>
+                        </not>
+                    </condition>
+                </fail>
+                <mkdir dir="${benchmark.builddir}/classes"/>
+                <javac source="${source.java.version}" target="${minimum.java.version}" debug="true"
+                        executable="${tools.javac}" fork="true" includeantruntime="false" encoding="UTF-8"
+                        srcdir="${java.srcdir}/benchmarks" destdir="${benchmark.builddir}/classes">
+                    <classpath>
+                        <pathelement location="${deploymentdir}/qtjambi-${qtjambi.jar.version}.jar"/>
+                    </classpath>
+                </javac>
+                <!-- as jar: AOT and CDS caches do not accept directories in the class path -->
+                <jar destfile="${benchmark.builddir}/qtjambi-benchmarks.jar" basedir="${benchmark.builddir}/classes"/>
+                <java fork="true" jvm="${benchmark.java}" classname="io.qt.benchmarks.BenchmarkRunner" failonerror="true">
+                    <classpath>
+                        <pathelement location="${benchmark.builddir}/qtjambi-benchmarks.jar"/>
+                    </classpath>
+                    <arg value="--java"/><arg value="${benchmark.java}"/>
+                    <arg value="--osname"/><arg value="${qtjambi.osname}"/>
+                    <arg value="--kind"/><arg value="${benchmark.kind}"/>
+                    <arg value="--qt-libs"/><arg value="${benchmark.qtlibs}"/>
+                    <arg value="--bench-jar"/><arg value="${benchmark.builddir}/qtjambi-benchmarks.jar"/>
+                    <arg value="--current"/><arg value="${deploymentdir}/qtjambi-${qtjambi.jar.version}.jar${psep}${benchmark.qtjambilibs}"/>
+                    <arg value="--compare"/><arg value="${benchmark.compare}"/>
+                    <arg value="--out"/><arg value="${testdir}/${qtjambi.osname}/benchmarks"/>
+                    <arg value="--mode"/><arg value="${benchmark.mode}"/>
+                    <arg value="--modules"/><arg value="${benchmark.modules}"/>
+                    <arg value="--runs"/><arg value="${benchmark.runs}"/>
+                    <arg value="--warmup"/><arg value="${benchmark.warmup}"/>
+                    <arg value="--iterations"/><arg value="${benchmark.iterations}"/>
+                    <arg value="--time"/><arg value="${benchmark.time}"/>
+                    <arg value="--filter"/><arg value="${benchmark.filter}"/>
+                    <arg value="--aot"/><arg value="${benchmark.aot}"/>
+                    <arg value="--jvmargs"/><arg value="${benchmark.jvmargs}"/>
+                    <arg value="--label"/><arg value="${benchmark.label}"/>
+                </java>
+            </else>
+        </if>
     </target>
 
-    <target name="deploy.snapshot" depends="log, init.taskdef"
-        description="Create POM files (snapshot).">
-        <foreach-version targets="init.build,deploy-snapshot"/>
+    <!-- Maven repository (settings in the optional maven.properties, see maven.properties.template) -->
+
+    <target name="maven.upload" depends="-log, -init.tasks"
+        description="Uploads the selected artifacts to the Maven repository: POM files, signatures, checksums and bundles are created for the upload only and deleted afterwards (snapshots with -Dmaven.snapshot=true).">
+        <foreach-version targets="-init.configuration,-maven.upload"/>
     </target>
-        
-    <target name="deploy.release" depends="log, init.taskdef"
-        description="Create POM files (release).">
-        <foreach-version targets="init.build,deploy-release"/>
+
+    <target name="maven.publish" depends="-log, -init.tasks"
+        description="Publishes the validated deployments of maven.upload (publishing type USER_MANAGED).">
+        <property name="maven.properties" location="${basedir}/maven.properties"/>
+        <maven-upload action="publish"/>
     </target>
-        
-    <target name="deploy.bundle.snapshot" depends="log, init.taskdef"
-        description="Creates Maven artifact bundles (snapshot POM).">
-        <foreach-version targets="init.build,deploy-snapshot,deploy-bundle"/>
+
+    <target name="maven.status" depends="-log, -init.tasks"
+        description="Shows the state of the deployments of maven.upload that are not published yet.">
+        <property name="maven.properties" location="${basedir}/maven.properties"/>
+        <maven-upload action="status"/>
     </target>
-    
-    <target name="deploy.bundle.release" depends="log, init.taskdef"
-        description="Creates Maven artifact bundles (release POM).">
-        <foreach-version targets="init.build,deploy-release,deploy-bundle"/>
-    </target>
-	
-    <target name="deploy.bundle" depends="log, init.taskdef"
-        description="Creates Maven artifact bundles (available POM).">
-        <foreach-version targets="init.build,deploy-bundle"/>
+
+    <target name="maven.drop" depends="-log, -init.tasks"
+        description="Drops the failed deployments of maven.upload (-Dmaven.drop.all=true: all not yet published ones).">
+        <property name="maven.properties" location="${basedir}/maven.properties"/>
+        <maven-upload action="drop"/>
     </target>
 </project>

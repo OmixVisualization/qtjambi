@@ -52,10 +52,10 @@ struct SuperTypeInfo{
                   char const* _iid);
     SuperTypeInfo();
     SuperTypeInfo(  const SuperTypeInfo& other );
-    SuperTypeInfo(  SuperTypeInfo&& other );
+    SuperTypeInfo(  SuperTypeInfo&& other ) noexcept;
     SuperTypeInfo& operator=(  const SuperTypeInfo& other );
-    SuperTypeInfo& operator=(  SuperTypeInfo&& other );
-    void swap(SuperTypeInfo& other);
+    SuperTypeInfo& operator=(  SuperTypeInfo&& other ) noexcept;
+    void swap(SuperTypeInfo& other) noexcept;
     const std::type_info& typeId() const;
     const char* qtName() const;
     const char* interfaceID() const;
@@ -87,10 +87,10 @@ class SuperTypeInfos : public QVector<SuperTypeInfo>{
 public:
     SuperTypeInfos() = default;
     SuperTypeInfos(const SuperTypeInfos&);
-    SuperTypeInfos(SuperTypeInfos&&);
+    SuperTypeInfos(SuperTypeInfos&&) noexcept;
     ~SuperTypeInfos();
     SuperTypeInfos& operator=(const SuperTypeInfos&);
-    SuperTypeInfos& operator=(SuperTypeInfos&&);
+    SuperTypeInfos& operator=(SuperTypeInfos&&) noexcept;
     void assign(const SuperTypeInfos&);
     void assign(SuperTypeInfos&&);
     jobject interfaceInfos() const;

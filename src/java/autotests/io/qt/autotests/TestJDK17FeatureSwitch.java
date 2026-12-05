@@ -28,22 +28,23 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QEvent;
 import io.qt.core.QMetaObject;
 
 public class TestJDK17FeatureSwitch extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		ApplicationInitializer.testInitializeWithWidgets();
 		QMetaObject.forType(TestJDK17FeatureSwitch.class);
     }
@@ -105,9 +106,5 @@ public class TestJDK17FeatureSwitch extends ApplicationInitializer {
 		default:
 			return "Default";
 		}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestJDK17FeatureSwitch.class.getName());
     }
 }

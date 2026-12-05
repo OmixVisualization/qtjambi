@@ -29,9 +29,10 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -45,11 +46,12 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 
-import org.junit.AfterClass;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QtUtilities;
 import io.qt.internal.TestUtility;
@@ -80,8 +82,8 @@ public class TestFileEngine extends ApplicationInitializer {
 	private static File tmpFile2 = null;
 	private static String search_path2 = null;
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		URL.setURLStreamHandlerFactory(protocol->{
 			if("qjtest".equals(protocol)) {
 				return new URLStreamHandler() {
@@ -115,8 +117,8 @@ public class TestFileEngine extends ApplicationInitializer {
     	ApplicationInitializer.testInitializeWithWidgets();
     }
 	
-	@AfterClass
-    public static void testDispose() throws Exception {
+	@AfterAll
+    public static void disposeTestApplication(TestInfo testInfo) throws Exception {
 		if(search_path1!=null) {
 			runGC();
 			QResource.removeClassPath(search_path1);
@@ -152,17 +154,17 @@ public class TestFileEngine extends ApplicationInitializer {
     	QResource.addClassPath("qjtest:container1/");
     	try {
     		QFile file = new QFile(":file.txt");
-    		Assert.assertTrue(file.exists());
-    		Assert.assertTrue(file.open(QFile.OpenModeFlag.ReadOnly));
-    		Assert.assertEquals("file.txt", file.readAll().toString());
+    		Assertions.assertTrue(file.exists());
+    		Assertions.assertTrue(file.open(QFile.OpenModeFlag.ReadOnly));
+    		Assertions.assertEquals("file.txt", file.readAll().toString());
     		file.close();
     	}finally {
     		QResource.removeClassPath("qjtest:container1/");
     	}
 		QFile file = new QFile("classpath:qjtest:container2/#file2.txt");
-		Assert.assertTrue(file.exists());
-		Assert.assertTrue(file.open(QFile.OpenModeFlag.ReadOnly));
-		Assert.assertEquals("file2.txt", file.readAll().toString());
+		Assertions.assertTrue(file.exists());
+		Assertions.assertTrue(file.open(QFile.OpenModeFlag.ReadOnly));
+		Assertions.assertEquals("file2.txt", file.readAll().toString());
 		file.close();
     }
 
@@ -192,9 +194,9 @@ public class TestFileEngine extends ApplicationInitializer {
                 inputStream = null;
             }
         }
-        assertTrue("io/qt/autotests/TestClassFunctionality.jar exists on CLASSPATH", bf);
+        assertTrue(bf, "io/qt/autotests/TestClassFunctionality.jar exists on CLASSPATH");
         // This checks it is not inside a JAR itself but directly accessible as a file
-        assertTrue("io/qt/autotests/TestClassFunctionality.jar exists on CLASSPATH and is file:/// URL protocol", "file".equals(urlProtocol) || "jar".equals(urlProtocol));
+        assertTrue("file".equals(urlProtocol) || "jar".equals(urlProtocol), "io/qt/autotests/TestClassFunctionality.jar exists on CLASSPATH and is file:/// URL protocol");
     }
 
 //    @SuppressWarnings("deprecation")
@@ -212,7 +214,7 @@ public class TestFileEngine extends ApplicationInitializer {
 	    }
     	try{
     		URL url = TestFileEngine.class.getResource("TestClassFunctionality.jar");
-        	Assume.assumeTrue(url!=null);
+        	Assumptions.assumeTrue(url!=null);
         	if(url.getProtocol().equals("file")) {
         		search_path1 = new java.io.File(url.toURI()).getAbsolutePath();
         	}else {
@@ -229,7 +231,7 @@ public class TestFileEngine extends ApplicationInitializer {
         	}
     	} catch (Exception e) {
     		e.printStackTrace();
-    		Assume.assumeTrue("TestClassFunctionality.jar not found on classpath", false);
+    		Assumptions.assumeTrue(false, "TestClassFunctionality.jar not found on classpath");
         }
         QResource.addClassPath(search_path1);
         
@@ -275,28 +277,28 @@ public class TestFileEngine extends ApplicationInitializer {
 	        byte[] bA = new byte[16];
 	        // protected readData ?  why ?
 	        long n = pm2_file.read(bA);
-	        assertEquals("read() return", 16, n);
+	        assertEquals(16, n, "read() return");
 	        // Read file, compare first 16 bytes to known constant
-	        assertEquals("compare FIRST16", byteArrayCompare(bA, 0, FIRST16, 0, FIRST16.length), FIRST16.length);
+	        assertEquals(byteArrayCompare(bA, 0, FIRST16, 0, FIRST16.length), FIRST16.length, "compare FIRST16");
 	        final long size = pm2_file.size();
-	        assertEquals("size", size, 11769L);
-	        assertTrue("seek", pm2_file.seek(size - 16));
-	        assertEquals("seek", pm2_file.pos(), size - 16);
+	        assertEquals(size, 11769L, "size");
+	        assertTrue(pm2_file.seek(size - 16), "seek");
+	        assertEquals(pm2_file.pos(), size - 16, "seek");
 	        n = pm2_file.read(bA);
-	        assertEquals("read() return 16", 16, n);
+	        assertEquals(16, n, "read() return 16");
 	        // Read file, compare last 16 bytes to known constant
-	        assertEquals("compare LAST16", byteArrayCompare(bA, 0, LAST16, 0, LAST16.length), LAST16.length);
+	        assertEquals(byteArrayCompare(bA, 0, LAST16, 0, LAST16.length), LAST16.length, "compare LAST16");
 	        n = pm2_file.read(bA);	// over read
-	        assertEquals("readData() return -1", -1, n);
+	        assertEquals(-1, n, "readData() return -1");
 	
-	        assertTrue("seek", pm2_file.seek(size - 14));  // also checks auto-rewind on non-seekable sources
-	        assertEquals("seek", pm2_file.pos(), size - 14);
+	        assertTrue(pm2_file.seek(size - 14), "seek");  // also checks auto-rewind on non-seekable sources
+	        assertEquals(pm2_file.pos(), size - 14, "seek");
 	        n = pm2_file.read(bA);  // short read
-	        assertEquals("read() return 14", 14, n);
+	        assertEquals(14, n, "read() return 14");
 	        // Read file, compare last 14 bytes to known constant
-	        assertEquals("compare LAST14", byteArrayCompare(bA, 0, LAST16, 2, LAST16.length - 2), LAST16.length - 2);
+	        assertEquals(byteArrayCompare(bA, 0, LAST16, 2, LAST16.length - 2), LAST16.length - 2, "compare LAST14");
 	        n = pm2_file.read(bA);	// over read
-	        assertEquals("read() return -1", -1, n);
+	        assertEquals(-1, n, "read() return -1");
 	        pm2_file.close();
         }
 
@@ -367,7 +369,7 @@ public class TestFileEngine extends ApplicationInitializer {
 		        assertEquals(file.bytesAvailable(), 5L);
 		
 		        file.close();
-		        assertTrue(!file.isOpen());
+		        assertFalse(file.isOpen());
 		
 		        assertTrue(file.open(new QIODevice.OpenMode(QIODevice.OpenModeFlag.ReadOnly, QIODevice.OpenModeFlag.Text)));
 		        assertTrue(file.isOpen());
@@ -379,7 +381,7 @@ public class TestFileEngine extends ApplicationInitializer {
 		        assertEquals(s, "Qt rocks");
 		
 		        file.close();
-		        assertTrue(!file.isOpen());
+		        assertFalse(file.isOpen());
 	        }
 	
 	        {
@@ -391,21 +393,21 @@ public class TestFileEngine extends ApplicationInitializer {
 	        {
 		        QDir dirtwo = new QDir("classpath:TestClassFunctionality_dirtwo/");
 		        assertTrue(dirtwo.exists());
-		        // CHECKME FIXME On Windows we see ".." entry, we should explain why this is different and if necessary fix something
+		        // Qt < 6.8 on Windows additionally lists ".." for classpath directories (see the version checks below)
 		        QStringList direntList = dirtwo.entryList(); 
 		        int direntCount = direntList.size();
 		        if(direntCount == 2) {
 		            assertEquals("..", direntList.get(0));
 		            assertEquals("TestClassFunctionality_dir22", direntList.get(1));
 		        } else {
-		            assertEquals("number of files in directory classpath:TestClassFunctionality_dirtwo/", direntList.size(), 1);
+		            assertEquals(direntList.size(), 1, "number of files in directory classpath:TestClassFunctionality_dirtwo/");
 		            assertEquals("TestClassFunctionality_dir22", direntList.get(0));
 		        }
 
 		        List<QFileInfo> dirTwoEntryInfoList = dirtwo.entryInfoList();
 		        if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
 		        		&& QLibraryInfo.version().compareTo(new QVersionNumber(6,8,0))<0) {
-		            // CHECKME FIXME On Windows we see ".." entry, we should explain why this is different and if necessary fix something
+		            // Qt < 6.8 on Windows additionally lists ".."; the directory listing of Qt 6.8 no longer does
 		            assertEquals(2, dirTwoEntryInfoList.size());
 		        } else {
 		            assertEquals(1, dirTwoEntryInfoList.size());
@@ -417,11 +419,11 @@ public class TestFileEngine extends ApplicationInitializer {
 	
 	        if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
 	        		&& QLibraryInfo.version().compareTo(new QVersionNumber(6,8,0))<0) {
-	            // CHECKME FIXME On Windows we see ".." entry, we should explain why this is different and if necessary fix something
+	            // Qt < 6.8 on Windows additionally lists "..":
 	            // "..", "TestClassFunctionality_dir2", "TestClassFunctionality_file_in_dir.txt"
-	            assertEquals("number of files in directory classpath:TestClassFunctionality_dir/", dir.entryList().size(), 3);
+	            assertEquals(dir.entryList().size(), 3, "number of files in directory classpath:TestClassFunctionality_dir/");
 	        } else {
-	            assertEquals("number of files in directory classpath:TestClassFunctionality_dir/", dir.entryList().size(), 2);
+	            assertEquals(dir.entryList().size(), 2, "number of files in directory classpath:TestClassFunctionality_dir/");
 	        }
 	        boolean found = false;
 	        for(String oneName : dir.entryList()) {
@@ -433,7 +435,7 @@ public class TestFileEngine extends ApplicationInitializer {
 	        List<QFileInfo> entryInfoList = dir.entryInfoList();
 	        if(QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Windows)
 	        		&& QLibraryInfo.version().compareTo(new QVersionNumber(6,8,0))<0) {
-	            // CHECKME FIXME On Windows we see ".." entry, we should explain why this is different and if necessary fix something
+	            // Qt < 6.8 on Windows additionally lists "..":
 	            // "..", "TestClassFunctionality_dir2", "TestClassFunctionality_file_in_dir.txt"
 	            assertEquals(3, entryInfoList.size());
 	        } else {
@@ -465,7 +467,7 @@ public class TestFileEngine extends ApplicationInitializer {
 	        dir = new QDir("classpath:TestClassFunctionality_dir/TestClassFunctionality_dir2");
 	        assertTrue(dir.exists());
 	        assertTrue(dir.isReadable());
-	        assertTrue(!dir.isRoot());
+	        assertFalse(dir.isRoot());
 	        assertEquals(dir.entryList().size(), 1);
 	        dir.dispose();
 	
@@ -508,8 +510,8 @@ public class TestFileEngine extends ApplicationInitializer {
 		QStringList content = dir.entryList(QDir.Filter.NoFilter.asFlags(), QDir.SortFlag.NoSort.asFlags());
 		dir.dispose();
 		if(!QOperatingSystemVersion.current().isAnyOfType(QOperatingSystemVersion.OSType.Android))
-			assertEquals("directory :io/qt/autotests/generated/ contains class", Boolean.getBoolean("io.qt.allow-classfiles-as-resource"), content.contains("General.class"));
-		assertTrue("directory :io/qt/autotests/generated/ contains image", content.contains("qjlogo.png"));
+			assertEquals(Boolean.getBoolean("io.qt.allow-classfiles-as-resource"), content.contains("General.class"), "directory :io/qt/autotests/generated/ contains class");
+		assertTrue(content.contains("qjlogo.png"), "directory :io/qt/autotests/generated/ contains image");
         info.dispose();
 		
         info = new QFileInfo(":io/qt/autotests/generated/qjlogo.png");
@@ -656,7 +658,7 @@ public class TestFileEngine extends ApplicationInitializer {
 				used[0] = true;
 				return new QFSFileEngine(file.substring(15));
 			}, QString.Comparison.StartsWith, "FileEngineTest:");
-		assertTrue("handler is null", handler!=null);
+		assertNotNull(handler, "handler is null");
 		try {
 			fileInfo = new QFileInfo("FileEngineTest:"+currentPath);
 			assertTrue(used[0]);
@@ -678,7 +680,7 @@ public class TestFileEngine extends ApplicationInitializer {
 				used[0] = true;
 				return new QFSFileEngine(file.substring(0, file.length() - 16));
 			}, QString.Comparison.EndsWith, Qt.CaseSensitivity.CaseInsensitive, "::fileenginetest");
-		assertTrue("handler is null", handler!=null);
+		assertNotNull(handler, "handler is null");
 		try {
 			fileInfo = new QFileInfo(currentPath+"::FileEngineTest");
 			assertTrue(used[0]);
@@ -701,7 +703,7 @@ public class TestFileEngine extends ApplicationInitializer {
 				used[0] = true;
 				return new QFSFileEngine(file.substring(15));
 			}, expr);
-		assertTrue("handler is null", handler!=null);
+		assertNotNull(handler, "handler is null");
 		try {
 			fileInfo = new QFileInfo(currentPath);
 			assertTrue(used[0]);
@@ -719,8 +721,4 @@ public class TestFileEngine extends ApplicationInitializer {
 		file.write(new QByteArray("Hello World!\n"));
 		file.close();
 	}
-	
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestFileEngine.class.getName());
-    }
 }

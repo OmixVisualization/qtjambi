@@ -28,17 +28,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtObject;
 import io.qt.autotests.generated.General;
@@ -59,16 +60,9 @@ import io.qt.widgets.QSpacerItem;
 import io.qt.widgets.QWidget;
 import io.qt.widgets.QWidgetItem;
 
+@QtApplication(AppType.QApplication)
 public class TestSmartPointerStdShared extends ApplicationInitializer {
 
-	public static void main(String args[]) {
-		org.junit.runner.JUnitCore.main(TestSmartPointerStdShared.class.getName());
-	}
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	@Test
 	public void testStdSharedObject10() {
@@ -106,7 +100,7 @@ public class TestSmartPointerStdShared extends ApplicationInitializer {
 		while(object.deletedSharedObjectName().isEmpty() && count++<100){
 			QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		}
-		assertEquals(null, weak.get());
+		assertNull(weak.get());
 		QApplication.processEvents();
 		QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 		assertEquals("SharedObject1", object.deletedSharedObjectName());
@@ -322,7 +316,7 @@ public class TestSmartPointerStdShared extends ApplicationInitializer {
 				Thread.sleep(5);
 			} catch (InterruptedException e) {}
 		}
-		assertTrue("Widget in QSharedPointer is not disposed", disposed.get());
+		assertTrue(disposed.get(), "Widget in QSharedPointer is not disposed");
 	}
 	
 	static class QAtomicInteger extends QObject{
@@ -360,16 +354,16 @@ public class TestSmartPointerStdShared extends ApplicationInitializer {
 		
 		ioDevice.open(QIODevice.OpenModeFlag.ReadOnly);
 		ioDevice.dispose();
-		assertEquals("disposed signal received", 1, disposed.get());
-		assertEquals("QObject received aboutToClose", 1, qAboutToClose.get());
-		assertEquals("java object received aboutToClose", 1, jAoutToClose.get());
+		assertEquals(1, disposed.get(), "disposed signal received");
+		assertEquals(1, qAboutToClose.get(), "QObject received aboutToClose");
+		assertEquals(1, jAoutToClose.get(), "java object received aboutToClose");
 	}
 	
 	@Test
 	public void testStdSharedObject80() {
 		SmartPointerTest object = new SmartPointerTest();
 		List<String> sharedObject = object.createStdSharedObject8();
-		assertTrue(sharedObject instanceof QtObject);
+		assertInstanceOf(QtObject.class, sharedObject);
 		assertTrue(TestUtility.isSharedPointer((QtObject)sharedObject));
 		assertEquals(1, sharedObject.size());
 	}

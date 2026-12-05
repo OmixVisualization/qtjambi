@@ -29,32 +29,32 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Vector;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QNativePointer;
 import io.qt.autotests.generated.NativePointerTester;
 import io.qt.widgets.QTreeWidgetItem;
 
 public class TestNativePointer extends ApplicationInitializer {
-    @Before
+    @BeforeEach
     public void setUp() {
         data = new Vector<String>();
         data.add("simple");
         data.add("A sort of long string that contains some numbers, (1....4) among other stuff...");
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         data = null;
     }
@@ -65,7 +65,7 @@ public class TestNativePointer extends ApplicationInitializer {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Boolean);
             ptr.setBooleanValue(true);
 
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Boolean);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.booleanValue(), true);
@@ -73,7 +73,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Boolean, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Boolean);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -88,7 +88,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Byte);
             ptr.setByteValue((byte) 100);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Byte);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.byteValue(), (byte) 100);
@@ -96,7 +96,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Byte, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Byte);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -111,7 +111,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Char);
             ptr.setCharValue('!');
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Char);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.charValue(), '!');
@@ -119,7 +119,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Char, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Char);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -134,7 +134,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Short);
             ptr.setShortValue((short) 10000);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Short);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.shortValue(), (short) 10000);
@@ -142,7 +142,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Short, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Short);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -157,7 +157,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Int);
             ptr.setIntValue(10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Int);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.intValue(), 10);
@@ -165,7 +165,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Int, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Int);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -180,7 +180,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Long);
             ptr.setLongValue(10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Long);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.longValue(), (long) 10);
@@ -188,7 +188,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Long, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Long);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -203,7 +203,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Float);
             ptr.setFloatValue(10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Float);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.floatValue(), (float) 10, 0.0);
@@ -211,7 +211,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Float, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Float);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -226,7 +226,7 @@ public class TestNativePointer extends ApplicationInitializer {
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Double);
             ptr.setDoubleValue(10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Double);
             assertEquals(ptr.indirections(), 1);
             assertEquals(ptr.doubleValue(), (double) 10, 0.0);
@@ -234,7 +234,7 @@ public class TestNativePointer extends ApplicationInitializer {
 
         {
             QNativePointer ptr = new QNativePointer(QNativePointer.Type.Double, 10);
-            assertTrue(!ptr.isNull());
+            assertFalse(ptr.isNull());
             assertEquals(ptr.type(), QNativePointer.Type.Double);
             assertEquals(ptr.indirections(), 1);
             for (int i = 0; i < 10; ++i)
@@ -412,10 +412,6 @@ public class TestNativePointer extends ApplicationInitializer {
     	TreeItem item = new TreeItem();
     	QNativePointer np = QNativePointer.fromObject(item);
     	QTreeWidgetItem _item = np.object(QTreeWidgetItem.class);
-    	Assert.assertTrue(_item==item);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNativePointer.class.getName());
+    	Assertions.assertSame(_item,item);
     }
 }

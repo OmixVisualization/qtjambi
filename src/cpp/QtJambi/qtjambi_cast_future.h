@@ -51,6 +51,9 @@ typedef void(*ResultTranslator)(const QtPrivate::ResultStoreBase &, QtPrivate::R
 
 typedef bool(*FutureInterfaceTypeTest)(const QFutureInterfaceBase*);
 
+QTJAMBI_EXPORT QSharedPointer<QFutureInterfaceBase> translateQFutureInterfaceShared(QSharedPointer<QFutureInterfaceBase>&& sourceFuture, QSharedPointer<QFutureInterfaceBase>&& targetFuture, ResultTranslator resultTranslator, ResultTranslator resultRetranslator, FutureInterfaceTypeTest futureInterfaceTypeTest);
+
+// former variant: the returned future may be deleted by another thread finishing the chain, use translateQFutureInterfaceShared
 QTJAMBI_EXPORT QFutureInterfaceBase* translateQFutureInterface(QSharedPointer<QFutureInterfaceBase>&& sourceFuture, QSharedPointer<QFutureInterfaceBase>&& targetFuture, ResultTranslator resultTranslator, ResultTranslator resultRetranslator, FutureInterfaceTypeTest futureInterfaceTypeTest);
 
 typedef void(*FutureSetter)(JNIEnv *, QFutureWatcherBase*, jobject);
@@ -155,12 +158,14 @@ QFutureInterface<TargetType> convert_future_interface(JNIEnv *env, const QFuture
                           && is_destructible_v<SourceType>, "Cannot cast QFutureInterface<T> with non-constructible and non-movable result type T.");
     QFutureInterface<TargetType> result;
     if(future){
-        if(QFutureInterfaceBase* availableResult = QtJambiAPI::translateQFutureInterface(
+        // a strong reference: another thread may finish the chain of the future and delete its call-outs meanwhile
+        QSharedPointer<QFutureInterfaceBase> availableResultHolder = QtJambiAPI::translateQFutureInterfaceShared(
                 QSharedPointer<QFutureInterfaceBase>(new QFutureInterface<SourceType>(*future)),
                 QSharedPointer<QFutureInterfaceBase>(new QFutureInterface<TargetType>(result)),
                 &copy_future_interface_results<TargetType,SourceType>,
                 &copy_future_interface_results<SourceType,TargetType>,
-                FutureInterfaceTypeTest<TargetType>::test)){
+                FutureInterfaceTypeTest<TargetType>::test);
+        if(QFutureInterfaceBase* availableResult = availableResultHolder.get()){
             if constexpr (std::is_same_v<void, TargetType>){
                 if(QFutureInterface<TargetType>* newResult = QtJambiAPI::asVoidFutureInterface(availableResult)){
                     return *newResult;
@@ -649,26 +654,5 @@ struct qtjambi_jobject_future_cast<forward,
 };
 
 }
-
-#if !defined(__GLIBCXX__) || !defined(Q_OS_WIN)
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,QPromise<QVariant>&>(JNIEnv *, QPromise<QVariant>&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,QPromise<void>&>(JNIEnv *, QPromise<void>&);
-
-extern template QTJAMBI_EXPORT QFuture<QVariant> qtjambi_cast<QFuture<QVariant>,jobject&>(JNIEnv *, jobject&);
-extern template QTJAMBI_EXPORT const QFuture<QVariant>& qtjambi_cast<const QFuture<QVariant>&,jobject&>(JNIEnv *, jobject&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,QFuture<QVariant>>(JNIEnv *, QFuture<QVariant>&&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,const QFuture<QVariant>&>(JNIEnv *, const QFuture<QVariant>&);
-extern template QTJAMBI_EXPORT QFuture<void> qtjambi_cast<QFuture<void>,jobject&>(JNIEnv *, jobject&);
-extern template QTJAMBI_EXPORT const QFuture<void>& qtjambi_cast<const QFuture<void>&,jobject&>(JNIEnv *, jobject&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,QFuture<void>>(JNIEnv *, QFuture<void>&&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,const QFuture<void>&>(JNIEnv *, const QFuture<void>&);
-
-#ifdef QTJAMBI_JOBJECTWRAPPER_H
-extern template QTJAMBI_EXPORT QFuture<JObjectWrapper> qtjambi_cast<QFuture<JObjectWrapper>,jobject&>(JNIEnv *, jobject&);
-extern template QTJAMBI_EXPORT const QFuture<JObjectWrapper>& qtjambi_cast<const QFuture<JObjectWrapper>&,jobject&>(JNIEnv *, jobject&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,QFuture<JObjectWrapper>>(JNIEnv *, QFuture<JObjectWrapper>&&);
-extern template QTJAMBI_EXPORT jobject qtjambi_cast<jobject,const QFuture<JObjectWrapper>&>(JNIEnv *, const QFuture<JObjectWrapper>&);
-#endif
-#endif // !defined(__GLIBCXX__) || !defined(Q_OS_WIN)
 
 #endif // QTJAMBI_CAST_FUTURE_H

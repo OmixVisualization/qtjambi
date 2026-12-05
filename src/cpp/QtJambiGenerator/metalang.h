@@ -84,6 +84,30 @@ class MetaClassList : public  QList<MetaClass *> {
         MetaEnumValue *findEnumValue(const QString &string) const;
         MetaEnum *findEnum(const EnumTypeEntry *entry) const;
 
+    private:
+        // Lazily built name index for findClass(const QString&, NameFlag).
+        // It maps each name to the first class of the list carrying it (same result as a linear search).
+        // The index is rebuilt whenever the list content or order changed (detected by a fingerprint over the pointers).
+        // A copy of the list starts without index.
+        struct NameIndex{
+            NameIndex() = default;
+            NameIndex(const NameIndex&) {}
+            NameIndex& operator=(const NameIndex&){
+                QMutexLocker locker(&mutex);
+                valid = false;
+                return *this;
+            }
+            QMutex mutex;
+            bool valid = false;
+            qsizetype size = 0;
+            size_t fingerprint = 0;
+            QHash<QString,MetaClass*> byQualifiedCppName;
+            QHash<QString,MetaClass*> byFullName;
+            QHash<QString,MetaClass*> bySimpleName;
+        };
+        size_t computeFingerprint() const;
+        void rebuildNameIndex() const;
+        mutable NameIndex m_nameIndex;
 };
 
 class MetaAttributes {
@@ -565,10 +589,15 @@ class MetaField : public MetaVariable, public MetaAttributes {
 
         MetaField *copy() const;
 
+        // Sub type system (NativeLibrary) whose native library contains the field accessors (see NativeFunctions).
+        const QString& nativeTypeSystem() const { return m_nativeTypeSystem; }
+        void setNativeTypeSystem(const QString& nativeTypeSystem);
+
     private:
         mutable MetaFunction *m_getter;
         mutable MetaFunction *m_setter;
         const MetaClass *m_class;
+        QString m_nativeTypeSystem;
 };
 
 
@@ -620,6 +649,14 @@ class MetaFunction : public MetaAttributes {
 
     QString marshalledName() const;
     QString marshalledArguments(int count = -1) const;
+
+    // Name of the native Java method escaped for the JNI symbol, assigned by JavaNativeMethods::assignJniNames().
+    const QString& jniMethodName() const { return m_jniMethodName; }
+    void setJniMethodName(const QString& name) { m_jniMethodName = name; }
+    // True if the native method name occurs only once in the Java file of the given class,
+    // i.e. the short JNI symbol without argument signature suffices.
+    bool hasUniqueJniMethodName(const QString& javaClassName) const { return m_jniUniqueInClasses.contains(javaClassName); }
+    void addUniqueJniMethodNameClass(const QString& javaClassName) { m_jniUniqueInClasses << javaClassName; }
 
     static QString marshalledArguments(const QList<MetaArgument *>& arguments, const QPair<QMap<int,ArgumentModification>,QList<ArgumentModification>>& addedArguments, bool isConst, int count = -1);
     static QString marshalledArguments(const QList<const MetaType *>& arguments);
@@ -746,6 +783,8 @@ class MetaFunction : public MetaAttributes {
     QStringList implicitCalls(int) const;
     QStringList inhibitedImplicitCalls(int) const;
     bool isNoImplicitCalls(int) const;
+    //! Whether the native variable of an argument (0: return value) is declared with auto (ModifyArgument.autoType)
+    bool isAutoType(int) const;
     bool isForcedExplicit() const;
     bool isForcedImplicit() const;
     bool isNoImplicitArguments() const;
@@ -836,15 +875,23 @@ class MetaFunction : public MetaAttributes {
     MetaFunction *superFunction() const;
     void setSuperFunction(MetaFunction *newSuperFunction);
 
+    // Sub type system (NativeLibrary) whose native library contains the function's native binding.
+    // Empty if the binding is located in the library of the implementing class.
+    const QString& nativeTypeSystem() const { return m_nativeTypeSystem; }
+    void setNativeTypeSystem(const QString& nativeTypeSystem) { m_nativeTypeSystem = nativeTypeSystem; }
+
 private:
     QString m_name;
     QString m_original_name;
+    QString m_nativeTypeSystem;
     QString m_original_signature;
     mutable QString m_cached_full_signature;
     mutable QString m_cached_full_signature_no_name;
     mutable QString m_cached_minimal_signature;
     mutable QString m_cached_minimal_signature_no_template;
     mutable QString m_cached_modified_name;
+    QString m_jniMethodName;
+    QStringList m_jniUniqueInClasses;
 
     FunctionType m_function_type;
     MetaType *m_type;
@@ -939,12 +986,16 @@ class MetaEnum : public MetaAttributes {
         void setBaseTypeName(const QString &names) { m_base_type_name = names; }
         void setDeprecatedComment(const QString &deprecatedComment) { m_deprecatedComment = deprecatedComment; }
         const QString& deprecatedComment() const { return m_deprecatedComment; }
+        // Sub type system (NativeLibrary) whose native library registers the enum (see NativeFunctions).
+        const QString& nativeTypeSystem() const { return m_nativeTypeSystem; }
+        void setNativeTypeSystem(const QString& nativeTypeSystem) { m_nativeTypeSystem = nativeTypeSystem; }
     private:
         QString m_base_type_name;
         MetaEnumValueList m_enum_values;
         EnumTypeEntry *m_type_entry;
         MetaClass *m_class;
         QString m_deprecatedComment;
+        QString m_nativeTypeSystem;
 
     uint m_isMetaEnum : 1;
 };
@@ -1005,6 +1056,12 @@ class MetaFunctional : public MetaAttributes {
 
         bool hasDeprecation() const;
         void setHasDeprecation(bool newHasDeprecation);
+
+        // Name of the native Java method escaped for the JNI symbol, assigned by JavaNativeMethods::assignJniNames().
+        const QString& jniMethodName() const { return m_jniMethodName; }
+        // True if the short JNI symbol without argument signature suffices.
+        bool hasUniqueJniMethodName() const { return m_jniUnique; }
+        void setJniMethodName(const QString& name, bool unique) { m_jniMethodName = name; m_jniUnique = unique; }
     private:
         QString m_base_type_name;
         FunctionalTypeEntry *m_type_entry;
@@ -1015,6 +1072,8 @@ class MetaFunctional : public MetaAttributes {
         QString m_javaFunctionalInterface;
         QList<uint> m_javaFunctionalInterfaceParameterTypes;
         bool m_hasDeprecation = false;
+        QString m_jniMethodName;
+        bool m_jniUnique = false;
 };
 
 typedef QList<MetaEnum *> MetaEnumList;

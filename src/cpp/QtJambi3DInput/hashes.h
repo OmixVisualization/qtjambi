@@ -36,5 +36,5 @@ namespace Qt3DInput{
     typedef Qt3DCore::QNode QNode;
 };
 
-#endif // HASHES_H
+#endif // QTJAMBI3DINPUT_HASHES_H
 

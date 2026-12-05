@@ -29,55 +29,53 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QFile;
 import io.qt.core.QObject;
 import io.qt.gui.QImage;
 
+@QtApplication(AppType.QApplication)
 public class TestQtJambiInternal extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 	private FetchableTestClass ftc;
 	private QImage image;
 
-	@org.junit.Before
+	@BeforeEach
 	public void setUp() {
 		ftc = new FetchableTestClass(new QObject());
 		image = new QImage();
 	}
 
-	@org.junit.After
+	@AfterEach
 	public void tearDown() {
 		ftc = null;
 		image = null;
 	}
 
-	@org.junit.Test
+	@Test
 	public void testFetchField() {
 		/*
 		 * Access the class variable with it's getter method, then with
 		 * GeneratorUtilities.fetchfield(QObject, Class, String); Compare the
 		 * references.
 		 */
-		assertTrue("fakeVar1", ftc.getFakeVar1().equals(General.internalAccess.readField(ftc, FetchableTestClass.class, "fakeVar1", QObject.class)));
+		assertEquals(ftc.getFakeVar1(), General.internalAccess.readField(ftc, FetchableTestClass.class, "fakeVar1", QObject.class), "fakeVar1");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testSetField() {
 		General.internalAccess.writeField(ftc, FetchableTestClass.class, "str1", "some text");
-		assertEquals("ftc.getStr1()", "some text", ftc.getStr1());
+		assertEquals("some text", ftc.getStr1(), "ftc.getStr1()");
 	}
 
-	@org.junit.Test
+	@Test
 	public void testCountExpense() {
 		final String path = ":/qt-project.org/qmessagebox/images/qtlogo-64.png";
 		QFile qfile = new QFile(path);
@@ -85,14 +83,14 @@ public class TestQtJambiInternal extends ApplicationInitializer {
 		assertTrue(bf);
 
 		image.load(path);
-		assertEquals("height*bytesPerLine", 4096, image.height() * image.bytesPerLine());
+		assertEquals(4096, image.height() * image.bytesPerLine(), "height*bytesPerLine");
 		qfile.dispose();
 	}
 
 	// TODO implement testCreateExtendedEnum(), example from
 	// QAbstractFileEngine.java
 	/*
-	 * @org.junit.Test public void testCreateExtendedEnum() { }
+	 * @Test public void testCreateExtendedEnum() { }
 	 */
 
 }
@@ -113,5 +111,4 @@ class FetchableTestClass {
 	public String getStr1() {
 		return str1;
 	}
-
 }

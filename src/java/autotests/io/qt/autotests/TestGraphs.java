@@ -28,13 +28,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.*;
 
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.*;
 import io.qt.autotests.generated.General;
@@ -42,12 +44,8 @@ import io.qt.core.*;
 import io.qt.graphs.*;
 import io.qt.gui.*;
 
+@QtApplication(AppType.QApplication)
 public class TestGraphs extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
 //    @Test
 //    public void testQ3DBars() {
@@ -187,7 +185,7 @@ public class TestGraphs extends ApplicationInitializer {
     	QSurface3DSeries series = new QSurface3DSeries();
     	QSurfaceDataProxy proxy = new QSurfaceDataProxy();
     	series.setDataProxy(proxy);
-    	assertTrue(proxy.parent()!=null);
+    	assertNotNull(proxy.parent());
     	QSurfaceDataProxy proxy2 = new QSurfaceDataProxy();
     	series.setDataProxy(proxy2);
     	assertTrue(proxy.isDisposed());
@@ -199,7 +197,7 @@ public class TestGraphs extends ApplicationInitializer {
     	QImage image1 = new QImage(24, 24, QImage.Format.Format_ARGB32);
     	QImage image2 = new QImage(24, 24, QImage.Format.Format_ARGB32);
     	QtObject textureData = volume.createTextureData(Arrays.asList(image1, image2));
-    	assertTrue("not split ownership", General.internalAccess.isSplitOwnership(textureData));
+    	assertTrue(General.internalAccess.isSplitOwnership(textureData), "not split ownership");
     	assertFalse(textureData.isDisposed());
     	volume.dispose();
     	assertTrue(textureData.isDisposed());
@@ -208,49 +206,40 @@ public class TestGraphs extends ApplicationInitializer {
     
     @Test
     public void testQBarDataProxy(){
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,6,0))<=0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,6,0))<=0);
     	QBarDataProxy proxy = new QBarDataProxy();
     	QBarDataArray array = new QBarDataArray();
     	proxy.resetArray(array);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(array));
+    	assertTrue(General.internalAccess.isCppOwnership(array), "not cpp ownership");
     	assertFalse(array.isDisposed());
     	proxy.dispose();
-    	try{
-    		array.clear();
-    		fail("QNoNativeResourcesException expected to be thrown.");
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> array.clear());
     	assertTrue(array.isDisposed());
     }
     
     @Test
     public void testQSurfaceDataProxy(){
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,6,0))<=0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,6,0))<=0);
     	QSurfaceDataProxy proxy = new QSurfaceDataProxy();
     	QSurfaceDataArray array = new QSurfaceDataArray();
     	proxy.resetArray(array);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(array));
+    	assertTrue(General.internalAccess.isCppOwnership(array), "not cpp ownership");
     	assertFalse(array.isDisposed());
     	proxy.dispose();
-    	try{
-    		array.clear();
-    		fail("QNoNativeResourcesException expected to be thrown.");
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> array.clear());
     	assertTrue(array.isDisposed());
     }
     
     @Test
     public void testQScatterDataProxy(){
-    	Assume.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,6,0))<=0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,6,0))<=0);
     	QScatterDataProxy proxy = new QScatterDataProxy();
     	QScatterDataArray array = new QScatterDataArray();
     	proxy.resetArray(array);
-    	assertTrue("not cpp ownership", General.internalAccess.isCppOwnership(array));
+    	assertTrue(General.internalAccess.isCppOwnership(array), "not cpp ownership");
     	assertFalse(array.isDisposed());
     	proxy.dispose();
-    	try{
-    		array.clear();
-    		fail("QNoNativeResourcesException expected to be thrown.");
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> array.clear());
     	assertTrue(array.isDisposed());
     }
 }

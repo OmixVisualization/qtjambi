@@ -29,7 +29,7 @@
 ****************************************************************************/
 package io.qt.qtjambi.deployer;
 
-import static io.qt.qtjambi.deployer.QMLGenerator.isCompatible;
+import static io.qt.qtjambi.deployer.NativeLibraries.isCompatible;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -43,7 +43,9 @@ import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,7 +79,7 @@ final class AppGenerator {
 	static void generate(QCommandLineParser parser, String[] args, QCommandLineOption platformOption, QCommandLineOption dirOption, QCommandLineOption classPathOption, QCommandLineOption configurationOption) throws InterruptedException, IOException{
 	    QCommandLineOption applicationJNIMinVersionOption = new QCommandLineOption(QStringList.of("jni-minimum-version"), "Minimum version for the required JNI", "version");
 	    QCommandLineOption applicationNameOption = new QCommandLineOption(QStringList.of("application", "application-name"), "Application name", "name");
-	    QCommandLineOption applicationIcoOption = new QCommandLineOption(QStringList.of("ico", "application-icon"), "Application icon", "file");
+	    QCommandLineOption applicationIcoOption = new QCommandLineOption(QStringList.of("ico", "application-icon"), "Application icon (.ico file replacing the icon of the Windows launcher executable, .png file for Android apps)", "file");
 	    QCommandLineOption applicationMPOption = new QCommandLineOption(QStringList.of("mp", "module-path"), "Module path for application execution", "path");
 	    QCommandLineOption applicationLPOption = new QCommandLineOption(QStringList.of("lp", "library-path"), "Library path for application execution", "path");
 	    QCommandLineOption applicationMainClassOption = new QCommandLineOption(QStringList.of("main-class"), "Main class", "class");
@@ -109,6 +111,14 @@ final class AppGenerator {
 	    		dirOption,
 	    		classPathOption
 			));
+	    // --platform=android-... builds an Android app (APK)
+	    Map<String,QCommandLineOption> androidOptions = new LinkedHashMap<>();
+	    for(String[] option : AndroidAppGenerator.OPTIONS) {
+	    	androidOptions.put(option[0], option[2]==null
+	    			? new QCommandLineOption(QStringList.of(option[0]), option[1])
+	    			: new QCommandLineOption(QStringList.of(option[0]), option[1], option[2]));
+	    }
+	    parser.addOptions(new ArrayList<>(androidOptions.values()));
 	    parser.addPositionalArgument("jvmargs", "Argument for Java Virtual Machine");
 	    
 		if(args.length==1)
@@ -137,10 +147,13 @@ final class AppGenerator {
 		if(parser.isSet(dirOption))
 			dir = new QDir(QDir.fromNativeSeparators(parser.value(dirOption)));
 		
-		QFile ico = null;
+		// Windows only: replaces the icon resource of the launcher executable
+		byte[] icoData = null;
 		if(parser.isSet(applicationIcoOption)) {
-			ico = new QFile(QDir.fromNativeSeparators(parser.value(applicationIcoOption)));
-			System.out.println("Setting application icon is deprecated.");
+			File icoFile = new File(parser.value(applicationIcoOption));
+			if(!icoFile.isFile())
+				throw new Error("Specified application icon does not exist: "+icoFile.getAbsolutePath());
+			icoData = Files.readAllBytes(icoFile.toPath());
 		}
 		
 		Integer jniMinimumVersion = null;
@@ -158,6 +171,35 @@ final class AppGenerator {
 		List<String> libraryPaths = new ArrayList<>();
 		if(parser.isSet(applicationLPOption))
 			libraryPaths.addAll(Arrays.asList(parser.value(applicationLPOption).split(File.pathSeparator)));
+
+		if(AndroidAppGenerator.isAndroid(platform)) {
+			if(appName==null || appName.isEmpty()) {
+				throw new Error("Missing application name. Please use --application=...");
+			}
+			if(dir==null) {
+				throw new Error("Missing target directory. Please use --dir=...");
+			}
+			if(mainClass==null || mainClass.isEmpty()) {
+				throw new Error("Missing main class. Please use --main-class=...");
+			}
+			for(QCommandLineOption option : Arrays.asList(applicationJNIMinVersionOption, applicationMPOption, applicationLPOption,
+					applicationAutodetectJvmOption, applicationJVMMinVersionOption, applicationJVMPathOption, applicationExeOption,
+					applicationExeLocationOption, applicationJVMArgFiltersOption, applicationJVMArgOption)) {
+				if(parser.isSet(option))
+					Logger.getLogger("io.qt").log(Level.WARNING, "Option --"+option.names().get(0)+" is ignored for Android apps.");
+			}
+			if(!additionalArguments.isEmpty())
+				Logger.getLogger("io.qt").log(Level.WARNING, "JVM arguments are ignored for Android apps: "+String.join(" ", additionalArguments));
+			Map<String,List<String>> androidValues = new HashMap<>();
+			for(Map.Entry<String,QCommandLineOption> option : androidOptions.entrySet()) {
+				if(parser.isSet(option.getValue()))
+					androidValues.put(option.getKey(), option.getValue().valueName().isEmpty() ? new ArrayList<>() : new ArrayList<>(parser.values(option.getValue())));
+			}
+			new AndroidAppGenerator().generate(androidValues, platform, appName, mainClass, new File(dir.absolutePath()), classPaths,
+					"debug".equals(parser.value(configurationOption)),
+					parser.isSet(applicationIcoOption) ? parser.value(applicationIcoOption) : null);
+			return;
+		}
 
 		List<Map.Entry<String,URL>> executables = new ArrayList<>();
 		if(parser.isSet(applicationExeOption)) {
@@ -181,26 +223,6 @@ final class AppGenerator {
 						throw new Error("Specified launcher executable does not exist: "+exeinfo[0]);
 					}
 					os = "macos";
-				}else if(exeinfo[0].endsWith("_x86_64")) {
-					if(!exeFile.isDirectory()) {
-						throw new Error("Specified launcher executable does not exist: "+exeinfo[0]);
-					}
-					os = "android-x64";
-				}else if(exeinfo[0].endsWith("_x86")) {
-					if(!exeFile.isDirectory()) {
-						throw new Error("Specified launcher executable does not exist: "+exeinfo[0]);
-					}
-					os = "android-x86";
-				}else if(exeinfo[0].endsWith("_arm64-v8a")) {
-					if(!exeFile.isDirectory()) {
-						throw new Error("Specified launcher executable does not exist: "+exeinfo[0]);
-					}
-					os = "android-arm64";
-				}else if(exeinfo[0].endsWith("_armeabi-v7a")) {
-					if(!exeFile.isDirectory()) {
-						throw new Error("Specified launcher executable does not exist: "+exeinfo[0]);
-					}
-					os = "android-arm";
 				}else {
 					if(!exeFile.isFile()) {
 						throw new Error("Specified launcher executable does not exist: "+exeinfo[0]);
@@ -219,14 +241,6 @@ final class AppGenerator {
                     os = "windows";
                 }else if(entry.equals("QtJambiLauncher.app")) {
                     os = "macos";
-                }else if(entry.equals("QtJambiLauncher_x86_64")) {
-                    os = "android-x64";
-                }else if(entry.equals("QtJambiLauncher_x86")) {
-                    os = "android-x86";
-                }else if(entry.equals("QtJambiLauncher_armeabi-v7a")) {
-                    os = "android-arm";
-                }else if(entry.equals("QtJambiLauncher_arm64-v8a")) {
-                    os = "android-arm64";
                 }else if(entry.equals("QtJambiLauncher")) {
                     os = "linux_unix";
                 }
@@ -405,21 +419,6 @@ final class AppGenerator {
 					}
 //					debuginfoFile = new QFile(dir.absoluteFilePath(appName+".debug"));
 					break;
-				case "android-arm":
-				case "android-arm32":
-					newFile = new QFile(dir.absoluteFilePath(appName+"_armeabi-v7a"));
-					break;
-				case "android-arm64":
-				case "android-aarch64":
-					newFile = new QFile(dir.absoluteFilePath(appName+"_arm64-v8a"));
-					break;
-				case "android-x86":
-					newFile = new QFile(dir.absoluteFilePath(appName+"_x86"));
-					break;
-				case "android-x64":
-					newFile = new QFile(dir.absoluteFilePath(appName+"_x86_64"));
-					break;
-//				default: continue;
 				case "win32":
 				case "win64":
 				case "windows":
@@ -664,45 +663,28 @@ final class AppGenerator {
                     device.close();
                     int idx = (int)exeData.indexOf(QTJAMBI_LAUNCHER);
                     if(idx>0) {
+                    	byte[] bytes = exeData.toArray();
+                    	byte[] cborBytes = cborData.toArray();
+                    	while(idx>0) {
+                    		System.arraycopy(cborBytes, 0, bytes, idx, cborBytes.length);
+                    		idx = (int)exeData.indexOf(QTJAMBI_LAUNCHER, idx + cborData.length());
+                    	}
+                    	if(icoData!=null) {
+                    		if(WindowsIconReplacer.isPE(bytes)) {
+                    			try {
+                    				bytes = WindowsIconReplacer.replaceIcon(bytes, icoData);
+                    			}catch(IllegalArgumentException e) {
+                    				throw new Error("Unable to set application icon of "+newFile.fileName()+": "+e.getMessage(), e);
+                    			}
+                    		}else {
+                    			Logger.getLogger("io.qt").log(Level.WARNING, "Application icon is only supported for Windows executables. Ignored for "+newFile.fileName());
+                    		}
+                    	}
                     	new QFileInfo(newFile).absoluteDir().mkpath(".");
                     	newFile.remove();
                         if(newFile.open(QIODevice.OpenModeFlag.WriteOnly)) {
                             try{
-                                newFile.write(exeData);
-                                while(idx>0) {
-	                                newFile.seek((int)idx);
-	                                newFile.write(cborData);
-	                                idx = (int)exeData.indexOf(QTJAMBI_LAUNCHER, idx + cborData.length());
-                                }
-                                switch(os.toLowerCase()) {
-        						case "win32":
-        						case "win64":
-        						case "windows":
-        						case "windows-arm":
-        						case "windows-arm32":
-        						case "windows-aarch64":
-        						case "windows-amd64":
-        						case "windows-x64":
-        						case "windows-x86":
-        						case "windows-mingw-x64":
-        						case "windows-llvm-mingw-x64":
-                                	idx = (int)exeData.indexOf(new QByteArray("QTJAMBI_ICO!"));
-                                	if(idx>254) {
-                                        if(ico!=null) {
-        									if(ico.open(QIODevice.OpenModeFlag.ReadOnly)) {
-        										QByteArray icoData = ico.readAll();
-        										if(icoData.size()>=92482) {
-        			                                throw new Error("Icon size too big.");
-        										}
-        	                                    newFile.seek(idx-254);
-        	                                    newFile.write(icoData);
-        									}
-                                        }
-                                	}
-        							break;
-        						default: 
-        							break;
-                                }
+                                newFile.write(bytes);
                             }finally {
                             	newFile.close();
                             }

@@ -27,14 +27,18 @@
 **
 ****************************************************************************/
 package io.qt.autotests;
-
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QNoNativeResourcesException;
 import io.qt.QtPrimitiveType;
@@ -57,7 +61,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", (byte)100));
+    	assertTrue(object.setProperty("p", (byte)100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value());
     	object.p.setValue((byte)50);
@@ -66,7 +70,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QByteBindable pBindable = (QByteBindable)object.metaObject().property("p").bindable(object);
     	QByteProperty freeProperty = new QByteProperty((byte)28);
     	pBindable.setBinding(()->(byte)(freeProperty.value()*2));
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (byte)object.p.value());
     }
@@ -81,7 +85,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", (byte)100));
+    	assertTrue(object.setProperty("p", (byte)100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (byte)object.p.value());
     	object.p.setValue((byte)50);
@@ -91,7 +95,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QByteBindable pBindable = (QByteBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Byte> freeProperty = new QProperty<>((byte)28);
     	pBindable.setBinding(()->(byte)(freeProperty.value()*2));
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (byte)object.p.value());
     }
@@ -106,7 +110,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", (short)100));
+    	assertTrue(object.setProperty("p", (short)100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value());
     	object.p.setValue((short)50);
@@ -115,7 +119,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QShortBindable pBindable = (QShortBindable)object.metaObject().property("p").bindable(object);
     	QShortProperty freeProperty = new QShortProperty((short)28);
     	pBindable.setBinding(()->(short)(freeProperty.value()*2));
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (int)object.p.value());
     }
@@ -130,7 +134,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", (short)100));
+    	assertTrue(object.setProperty("p", (short)100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (short)object.p.value());
     	object.p.setValue((short)50);
@@ -140,7 +144,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QShortBindable pBindable = (QShortBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Short> freeProperty = new QProperty<>((short)28);
     	pBindable.setBinding(()->(short)(freeProperty.value()*2));
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (short)object.p.value());
     }
@@ -155,7 +159,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100));
+    	assertTrue(object.setProperty("p", 100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value());
     	object.p.setValue(50);
@@ -164,7 +168,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QIntBindable pBindable = (QIntBindable)object.metaObject().property("p").bindable(object);
     	QIntProperty freeProperty = new QIntProperty(28);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (int)object.p.value());
     }
@@ -179,7 +183,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100));
+    	assertTrue(object.setProperty("p", 100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (int)object.p.value());
     	object.p.setValue(50);
@@ -189,7 +193,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QIntBindable pBindable = (QIntBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Integer> freeProperty = new QProperty<>(28);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (int)object.p.value());
     }
@@ -204,7 +208,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100L));
+    	assertTrue(object.setProperty("p", 100L), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value());
     	object.p.setValue(50);
@@ -213,7 +217,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QLongBindable pBindable = (QLongBindable)object.metaObject().property("p").bindable(object);
     	QLongProperty freeProperty = new QLongProperty(28);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (long)object.p.value());
     }
@@ -228,7 +232,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100L));
+    	assertTrue(object.setProperty("p", 100L), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (long)object.p.value());
     	object.p.setValue(50l);
@@ -238,7 +242,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QLongBindable pBindable = (QLongBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Long> freeProperty = new QProperty<>(28l);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (long)object.p.value());
     }
@@ -253,7 +257,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100.f));
+    	assertTrue(object.setProperty("p", 100.f), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value(), 0.01);
     	object.p.setValue(50);
@@ -262,7 +266,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QFloatBindable pBindable = (QFloatBindable)object.metaObject().property("p").bindable(object);
     	QFloatProperty freeProperty = new QFloatProperty(28);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (float)object.p.value(), 0.01);
     }
@@ -277,7 +281,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100.f));
+    	assertTrue(object.setProperty("p", 100.f), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (float)object.p.value(), 0.01);
     	object.p.setValue(50f);
@@ -287,7 +291,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QFloatBindable pBindable = (QFloatBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Float> freeProperty = new QProperty<>(28f);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (float)object.p.value(), 0.01);
     }
@@ -302,7 +306,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100.));
+    	assertTrue(object.setProperty("p", 100.), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value(), 0.01);
     	object.p.setValue(50);
@@ -311,7 +315,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QDoubleBindable pBindable = (QDoubleBindable)object.metaObject().property("p").bindable(object);
     	QDoubleProperty freeProperty = new QDoubleProperty(28);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (double)object.p.value(), 0.01);
     }
@@ -326,7 +330,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", 100.));
+    	assertTrue(object.setProperty("p", 100.), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (double)object.p.value(), 0.01);
     	object.p.setValue(50.);
@@ -336,7 +340,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QDoubleBindable pBindable = (QDoubleBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Double> freeProperty = new QProperty<>(28.);
     	pBindable.setBinding(()->freeProperty.value()*2);
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (double)object.p.value(), 0.01);
     }
@@ -351,7 +355,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", (char)100));
+    	assertTrue(object.setProperty("p", (char)100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, object.p.value());
     	object.p.setValue((char)50);
@@ -360,7 +364,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QCharBindable pBindable = (QCharBindable)object.metaObject().property("p").bindable(object);
     	QCharProperty freeProperty = new QCharProperty((char)28);
     	pBindable.setBinding(()->(char)(freeProperty.value()*2));
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (int)object.p.value());
     }
@@ -375,7 +379,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", (char)100));
+    	assertTrue(object.setProperty("p", (char)100), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(100, (char)object.p.value());
     	object.p.setValue((char)50);
@@ -385,7 +389,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	QCharBindable pBindable = (QCharBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Character> freeProperty = new QProperty<>((char)28);
     	pBindable.setBinding(()->(char)(freeProperty.value()*2));
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
     	assertEquals(28*2, (char)object.p.value());
     }
@@ -400,18 +404,18 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", true));
+    	assertTrue(object.setProperty("p", true), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
-    	assertEquals(true, object.p.value());
+		assertTrue(object.p.value());
     	object.p.setValue(false);
     	assertEquals(2, signalCounter.get());
-    	assertEquals(false, (boolean)object.property("p"));
+		assertFalse((boolean)object.property("p"));
     	QBooleanBindable pBindable = (QBooleanBindable)object.metaObject().property("p").bindable(object);
     	QBooleanProperty freeProperty = new QBooleanProperty(true);
     	pBindable.setBinding(()->freeProperty.value());
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
-    	assertEquals(true, (boolean)object.p.value());
+		assertTrue((boolean)object.p.value());
     }
     
     @Test
@@ -424,18 +428,18 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	AtomicInteger signalCounter = new AtomicInteger();
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
-    	assertTrue("unable to set property 'p'", object.setProperty("p", true));
+    	assertTrue(object.setProperty("p", true), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(true, object.p.value());
     	object.p.setValue(false);
     	assertEquals(2, signalCounter.get());
-    	assertEquals(false, (boolean)object.property("p"));
+		assertFalse((boolean)object.property("p"));
     	QBooleanBindable pBindable = (QBooleanBindable)object.metaObject().property("p").bindable(object);
     	QProperty<Boolean> freeProperty = new QProperty<>(true);
     	pBindable.setBinding(()->freeProperty.value());
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
-    	assertEquals(true, (boolean)object.p.value());
+		assertTrue((boolean)object.p.value());
     }
     
     @Test
@@ -524,34 +528,34 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	object.pChanged.connect(signalCounter::incrementAndGet);
     	assertEquals(0, signalCounter.get());
     	QGraphicsWidget w1 = new QGraphicsWidget();
-    	assertTrue("unable to set property 'p'", object.setProperty("p", w1));
+    	assertTrue(object.setProperty("p", w1), "unable to set property 'p'");
     	assertEquals(1, signalCounter.get());
     	assertEquals(w1, object.p.value());
     	object.p.setValue(new QGraphicsPathItem());
     	assertEquals(2, signalCounter.get());
     	ApplicationInitializer.runGC();
-    	assertTrue(object.property("p") instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, object.property("p"));
     	ApplicationInitializer.runGC();
-    	assertTrue(object.property("p") instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, object.property("p"));
     	ApplicationInitializer.runGC();
-    	assertTrue(object.property("p") instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, object.property("p"));
     	ApplicationInitializer.runGC();
-    	assertTrue(object.p.value() instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, object.p.value());
     	ApplicationInitializer.runGC();
-    	assertTrue(object.p.value() instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, object.p.value());
     	ApplicationInitializer.runGC();
-    	assertTrue(object.p.value() instanceof QGraphicsPathItem);
+    	assertInstanceOf(QGraphicsPathItem.class, object.p.value());
     	@SuppressWarnings("unchecked")
 		QBindable<QGraphicsItem> pBindable = (QBindable<QGraphicsItem>)object.metaObject().property("p").bindable(object);
-    	assertTrue(object.freeProperty.value() instanceof QGraphicsProxyWidget);
+    	assertInstanceOf(QGraphicsProxyWidget.class, object.freeProperty.value());
     	pBindable.setBinding(()->{
     		return object.decider.value() ? object.freeProperty.value() : null;
     	});
-    	assertTrue("binding is null", !pBindable.binding().isNull());
+    	assertFalse(pBindable.binding().isNull(), "binding is null");
     	assertTrue(signalCounter.get()==3 || signalCounter.get()==4);
-    	assertEquals(null, object.p.value());
+    	assertNull(object.p.value());
     	object.setProperty("decider", true);
-    	assertTrue(object.p.value() instanceof QGraphicsProxyWidget);
+    	assertInstanceOf(QGraphicsProxyWidget.class, object.p.value());
     }
     
     @Test
@@ -579,10 +583,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     	assertEquals(2, p2.x.value());
     	p2.dispose();
     	p3.x.setValue(2);
-    	try {
-    		p2.x.value();
-    		assertTrue("QNoNativeResourcesException expected", false);
-    	}catch(QNoNativeResourcesException e) {}
+    	assertThrows(QNoNativeResourcesException.class, () -> p2.x.value());
     	assertEquals(4, p1.x.value());
     }
     
@@ -604,7 +605,7 @@ public class TestQObjectProperty extends ApplicationInitializer {
     
     @Test
     public void testComputedProperty() {
-    	Assume.assumeTrue("Qt version >= 6.2", QLibraryInfo.version().compareTo(new QVersionNumber(6,2))>=0);
+    	Assumptions.assumeTrue(QLibraryInfo.version().compareTo(new QVersionNumber(6,2))>=0, "Qt version >= 6.2");
     	AtomicInteger iValue = new AtomicInteger(3);
     	AtomicReference<String> sValue = new AtomicReference<>("");
     	class PropertyOwner extends QObject{

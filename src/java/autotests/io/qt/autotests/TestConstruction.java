@@ -29,12 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QEvent;
 import io.qt.core.QObject;
@@ -42,12 +41,8 @@ import io.qt.widgets.QMdiArea;
 import io.qt.widgets.QMdiSubWindow;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestConstruction extends ApplicationInitializer {
-	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
-    	ApplicationInitializer.testInitializeWithWidgets();
-    }
 	
     @Test
     public void testQObjectConversionInConstructor() {
@@ -65,15 +60,11 @@ public class TestConstruction extends ApplicationInitializer {
         QMdiSubWindow subWindow = area.addSubWindow(new QWidget());
         // Although it seems unlikely, this may actually be false, trust me.
         try{
-        	assertFalse("object instance of QMdiSubWindow", array[0] instanceof QMdiSubWindow);
-        	assertTrue(subWindow instanceof QMdiSubWindow);
+        	assertFalse(array[0] instanceof QMdiSubWindow, "object instance of QMdiSubWindow");
+        	assertInstanceOf(QMdiSubWindow.class, subWindow);
         }finally {
         	area.hide();
         	area.dispose();
         }
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestConstruction.class.getName());
     }
 }

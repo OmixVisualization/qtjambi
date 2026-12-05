@@ -63,11 +63,6 @@ TypeSystem{
     }
     
     Rejection{
-        className: "QGeoServiceProviderFactoryV2"
-        functionName: "createNavigationManagerEngine"
-    }
-
-    Rejection{
         className: "QGeoServiceProvider"
         functionName: "mappingManager"
     }
@@ -422,36 +417,6 @@ if(%in){
         }
     }
     
-    InterfaceType{
-        name: "QGeoServiceProviderFactoryV2"
-        ExtraIncludes{
-            Include{
-                fileName: "utils_p.h"
-                location: Include.Local
-            }
-        }
-    }
-    
-    InterfaceType{
-        name: "QGeoServiceProviderFactoryV3"
-        ModifyFunction{
-            signature: "setQmlEngine(QQmlEngine *)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    variableName: "__rcQmlEngine"
-                    action: ReferenceCount.Set
-                }
-            }
-        }
-        ExtraIncludes{
-            Include{
-                fileName: "utils_p.h"
-                location: Include.Local
-            }
-        }
-    }
-    
     ObjectType{
         name: "QPlaceManagerEngine"
     }
@@ -462,10 +427,6 @@ if(%in){
     
     ValueType{
         name: "QGeoRoute"
-    }
-    
-    ValueType{
-        name: "QGeoRouteLeg"
     }
     
     ValueType{
@@ -537,21 +498,6 @@ if(%in){
     }
     
     ValueType{
-        name: "QPlaceEditorial"
-        noImplicitConstructors: true
-    }
-    
-    ValueType{
-        name: "QPlaceImage"
-        noImplicitConstructors: true
-    }
-    
-    ValueType{
-        name: "QPlaceReview"
-        noImplicitConstructors: true
-    }
-    
-    ValueType{
         name: "QPlaceContentRequest"
     }
     
@@ -617,7 +563,6 @@ if(%in){
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QGeoRoute::QGeoRoute', unmatched parameter type '*QExplicitlySharedDataPointer*'"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QGeoRouteSegment::d', unmatched return type '*QExplicitlySharedDataPointer*'"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QGeoRouteSegment::QGeoRouteSegment', unmatched parameter type '*QExplicitlySharedDataPointer*'"}
-    SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QGeoRouteLeg::QGeoRouteLeg', unmatched parameter type '*QExplicitlySharedDataPointer*'"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QPlace::d', unmatched return type '*QSharedDataPointer*'"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QPlace::QPlace', unmatched parameter type '*QSharedDataPointer*'"}
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function 'QGeoManeuver::QGeoManeuver', unmatched parameter type '*QSharedDataPointer*'"}

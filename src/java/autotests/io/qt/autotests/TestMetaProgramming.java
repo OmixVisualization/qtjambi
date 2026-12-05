@@ -28,8 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,10 +41,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.QUnsuccessfulInvocationException;
 import io.qt.QtExtensibleEnum;
@@ -98,21 +100,19 @@ import io.qt.widgets.QWidget;
 
 public class TestMetaProgramming extends ApplicationInitializer {
 	
-	private static boolean hasSerializableLambdas;
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
-    	hasSerializableLambdas = General.internalAccess.serializeLambdaExpression((QMetaObject.Slot0)ApplicationInitializer::testInitializeWithWidgets) != null;
     }
 	
 	@Test
     public void testInvokeConstructorDefaultArg() throws NoSuchMethodException {
 		QMetaMethod defaultArgConstructor = QObject.staticMetaObject.constructor();
-		Assert.assertTrue(defaultArgConstructor!=null);
+		Assertions.assertNotNull(defaultArgConstructor);
 		Object result = QObject.staticMetaObject.newInstance();
-		Assert.assertTrue(result instanceof QObject);
-		Assert.assertTrue(General.internalAccess.isJavaOwnership((QObject)result));
+		Assertions.assertInstanceOf(QObject.class, result);
+		Assertions.assertTrue(General.internalAccess.isJavaOwnership((QObject)result));
 	}
 	
     @Test
@@ -121,7 +121,7 @@ public class TestMetaProgramming extends ApplicationInitializer {
 
         QMetaProperty property = b.metaObject().userProperty();
         assertEquals("checked", property.name());
-        assertEquals(true, property.isUser());
+		assertTrue(property.isUser());
     }
     
     @Test
@@ -141,7 +141,7 @@ public class TestMetaProgramming extends ApplicationInitializer {
     			System.out.println(method.cppMethodSignature()+" (attributes: " + method.attributes() + ") = "+(sgn==null ? "null" : sgn.getClass().getName()));
     			String signalName = ""+method.name();
     			if(signals.containsKey(signalName)) {
-    				Assert.assertEquals("not the same signal instances for "+signalName, signals.get(signalName), sgn);
+    				Assertions.assertEquals(signals.get(signalName), sgn, "not the same signal instances for "+signalName);
     			}else {
     				signals.put(signalName, sgn);
     			}
@@ -149,9 +149,9 @@ public class TestMetaProgramming extends ApplicationInitializer {
     			default: break;
 			}
     	}
-    	Assert.assertTrue(signals.get("clonedSignal") instanceof QInstanceMemberSignals.Signal2Default2);
-    	Assert.assertTrue(signals.get("clonedSignal2") instanceof QInstanceMemberSignals.Signal2Default1);
-    	Assert.assertTrue(signals.get("clonedSignal3") instanceof QInstanceMemberSignals.Signal3Default1);
+    	Assertions.assertInstanceOf(QInstanceMemberSignals.Signal2Default2.class, signals.get("clonedSignal"));
+    	Assertions.assertInstanceOf(QInstanceMemberSignals.Signal2Default1.class, signals.get("clonedSignal2"));
+    	Assertions.assertInstanceOf(QInstanceMemberSignals.Signal3Default1.class, signals.get("clonedSignal3"));
     }
     
     @Test
@@ -165,54 +165,54 @@ public class TestMetaProgramming extends ApplicationInitializer {
     	List<QMetaType.GenericFlags> hiddenFlags = new ArrayList<>();
     	{
 	    	AbstractPrivateSignal1<QMetaType.GenericEnumerator> sig = QMetaObject.findSignal(hiddenType, "hiddenEnumChanged", QMetaType.GenericEnumerator.class);
-	    	Assert.assertTrue(sig!=null);
+	    	Assertions.assertNotNull(sig);
 	    	sig.connect(hiddenClassEnums::add);
 	    }
     	{
 	    	AbstractPrivateSignal1<GenericFlags> sig = QMetaObject.findSignal(hiddenType, "hiddenFlagsChanged", QMetaType.GenericFlags.class);
-	    	Assert.assertTrue(sig!=null);
+	    	Assertions.assertNotNull(sig);
 	    	sig.connect(hiddenFlags::add);
     	}
     	QMetaMethod method = hiddenType.metaObject().method("setHiddenEnum", QMetaType.GenericEnumerator.class);
-    	Assert.assertTrue(method!=null && method.isValid());
+    	Assertions.assertTrue(method!=null && method.isValid());
     	method.invoke(hiddenType, QVariant.convert(5, method.parameterType(0)));
     	method.invoke(hiddenType, QVariant.convert(9, method.parameterType(0)));
-    	Assert.assertEquals(2, hiddenClassEnums.size());
-    	Assert.assertEquals(5, hiddenClassEnums.get(0).value());
-    	Assert.assertEquals(9, hiddenClassEnums.get(1).value());
+    	Assertions.assertEquals(2, hiddenClassEnums.size());
+    	Assertions.assertEquals(5, hiddenClassEnums.get(0).value());
+    	Assertions.assertEquals(9, hiddenClassEnums.get(1).value());
     	
     	method = hiddenType.metaObject().method("setHiddenFlags", QMetaType.GenericFlags.class);
-    	Assert.assertTrue(method!=null && method.isValid());
+    	Assertions.assertTrue(method!=null && method.isValid());
     	method.invoke(hiddenType, 6);
     	method.invoke(hiddenType, 2);
-    	Assert.assertEquals(2, hiddenFlags.size());
-    	Assert.assertEquals(6, hiddenFlags.get(0).value());
-    	Assert.assertEquals(2, hiddenFlags.get(1).value());
+    	Assertions.assertEquals(2, hiddenFlags.size());
+    	Assertions.assertEquals(6, hiddenFlags.get(0).value());
+    	Assertions.assertEquals(2, hiddenFlags.get(1).value());
     	
     	method = hiddenType.metaObject().method("hiddenEnum");
-    	Assert.assertTrue(method!=null && method.isValid());
-    	Assert.assertEquals(9, ((QMetaType.GenericEnumerator)method.invoke(hiddenType)).value());
+    	Assertions.assertTrue(method!=null && method.isValid());
+    	Assertions.assertEquals(9, ((QMetaType.GenericEnumerator)method.invoke(hiddenType)).value());
 
     	method = hiddenType.metaObject().method("hiddenFlags");
-    	Assert.assertTrue(method!=null && method.isValid());
-    	Assert.assertEquals(2, ((QMetaType.GenericFlags)method.invoke(hiddenType)).value());
+    	Assertions.assertTrue(method!=null && method.isValid());
+    	Assertions.assertEquals(2, ((QMetaType.GenericFlags)method.invoke(hiddenType)).value());
     	
-    	Assert.assertTrue(hiddenType.metaObject().property("hiddenEnum")!=null);
-    	Assert.assertTrue(hiddenType.metaObject().property("hiddenFlags")!=null);
-    	Assert.assertEquals(9, ((QMetaType.GenericEnumerator)hiddenType.property("hiddenEnum")).value());
-    	Assert.assertEquals(2, ((QMetaType.GenericFlags)hiddenType.property("hiddenFlags")).value());
+    	Assertions.assertNotNull(hiddenType.metaObject().property("hiddenEnum"));
+    	Assertions.assertNotNull(hiddenType.metaObject().property("hiddenFlags"));
+    	Assertions.assertEquals(9, ((QMetaType.GenericEnumerator)hiddenType.property("hiddenEnum")).value());
+    	Assertions.assertEquals(2, ((QMetaType.GenericFlags)hiddenType.property("hiddenFlags")).value());
 
     	hiddenType.setProperty("hiddenEnum", 89);
-    	Assert.assertEquals(3, hiddenClassEnums.size());
-    	Assert.assertEquals(5, hiddenClassEnums.get(0).value());
-    	Assert.assertEquals(9, hiddenClassEnums.get(1).value());
-    	Assert.assertEquals(89, hiddenClassEnums.get(2).value());
+    	Assertions.assertEquals(3, hiddenClassEnums.size());
+    	Assertions.assertEquals(5, hiddenClassEnums.get(0).value());
+    	Assertions.assertEquals(9, hiddenClassEnums.get(1).value());
+    	Assertions.assertEquals(89, hiddenClassEnums.get(2).value());
     	
     	hiddenType.setProperty("hiddenFlags", 79);
-    	Assert.assertEquals(3, hiddenFlags.size());
-    	Assert.assertEquals(6, hiddenFlags.get(0).value());
-    	Assert.assertEquals(2, hiddenFlags.get(1).value());
-    	Assert.assertEquals(79, hiddenFlags.get(2).value());
+    	Assertions.assertEquals(3, hiddenFlags.size());
+    	Assertions.assertEquals(6, hiddenFlags.get(0).value());
+    	Assertions.assertEquals(2, hiddenFlags.get(1).value());
+    	Assertions.assertEquals(79, hiddenFlags.get(2).value());
     }
 	
 	static class InvocationTest extends QObject{
@@ -387,32 +387,32 @@ public class TestMetaProgramming extends ApplicationInitializer {
     public void testQMetaMethod_invoke_Slot0_Queued() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-    	Assert.assertTrue(invokableSlot!=null);
+    	Assertions.assertNotNull(invokableSlot);
 		invokableSlot.invoke(b, Qt.ConnectionType.QueuedConnection);
-		Assert.assertFalse(b.invoked.get());
+		Assertions.assertFalse(b.invoked.get());
 		QCoreApplication.sendPostedEvents(b);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 	}
 	
 	@Test
     public void testQMetaMethod_invoke_Slot0_Direct() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-    	Assert.assertTrue(invokableSlot!=null);
+    	Assertions.assertNotNull(invokableSlot);
 		invokableSlot.invoke(b, Qt.ConnectionType.DirectConnection);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 	}
 	
 	@Test
     public void testQMetaMethod_invoke_Slot0_Auto() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-    	Assert.assertTrue(invokableSlot!=null);
+    	Assertions.assertNotNull(invokableSlot);
 		invokableSlot.invoke(b, Qt.ConnectionType.AutoConnection);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 	}
 	
 	@Test
@@ -423,10 +423,10 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-	    	Assert.assertTrue(invokableSlot!=null);
+	    	Assertions.assertNotNull(invokableSlot);
 			invokableSlot.invoke(b, Qt.ConnectionType.BlockingQueuedConnection);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -440,12 +440,12 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-	    	Assert.assertTrue(invokableSlot!=null);
+	    	Assertions.assertNotNull(invokableSlot);
 			invokableSlot.invoke(b, Qt.ConnectionType.QueuedConnection);
 			while(!b.invoked.get())
 				Thread.sleep(5);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -459,10 +459,10 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-	    	Assert.assertTrue(invokableSlot!=null);
+	    	Assertions.assertNotNull(invokableSlot);
 			invokableSlot.invoke(b, Qt.ConnectionType.DirectConnection);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -476,12 +476,12 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-	    	Assert.assertTrue(invokableSlot!=null);
+	    	Assertions.assertNotNull(invokableSlot);
 			invokableSlot.invoke(b, Qt.ConnectionType.AutoConnection);
 			while(!b.invoked.get())
 				Thread.sleep(5);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -491,53 +491,49 @@ public class TestMetaProgramming extends ApplicationInitializer {
     public void testQMetaMethod_invoke_Slot0_BlockingQueued() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableSlot = b.metaObject().method("invokableSlot0");
-    	Assert.assertTrue(invokableSlot!=null);
-		try {
-			invokableSlot.invoke(b, Qt.ConnectionType.BlockingQueuedConnection);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Blocking-queued invocation on object whose thread is the current thread is not allowed.", e.getMessage());
-		}
+    	Assertions.assertNotNull(invokableSlot);
+		QUnsuccessfulInvocationException e = Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> invokableSlot.invoke(b, Qt.ConnectionType.BlockingQueuedConnection), "Expected to throw a QUnsuccessfulInvocationException.");
+		Assertions.assertEquals("Blocking-queued invocation on object whose thread is the current thread is not allowed.", e.getMessage());
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_Queued() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
     	QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.QueuedConnection);
-		Assert.assertFalse(b.invoked.get());
+		Assertions.assertFalse(b.invoked.get());
 		QCoreApplication.sendPostedEvents(b);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_Direct() {
 		InvocationTest b = new InvocationTest();
 		QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.DirectConnection);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_Auto() {
 		InvocationTest b = new InvocationTest();
 		QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.AutoConnection);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_BlockingQueued_threaded() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.BlockingQueuedConnection);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -545,7 +541,7 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_Queued_threaded() throws InterruptedException {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
@@ -554,8 +550,8 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.QueuedConnection);
 			while(!b.invoked.get())
 				Thread.sleep(5);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -563,15 +559,15 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_Direct_threaded() throws InterruptedException {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.DirectConnection);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(QThread.currentThread(), b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -579,7 +575,7 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_Auto_threaded() throws InterruptedException {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
@@ -588,8 +584,8 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.AutoConnection);
 			while(!b.invoked.get())
 				Thread.sleep(5);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
 		}finally {
 			thread.quit();
 		}
@@ -597,48 +593,40 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Slot0_BlockingQueued() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
-		try {
-			QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.BlockingQueuedConnection);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-		}
+		Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> QMetaObject.invokeMethod(b::invokableSlot0, Qt.ConnectionType.BlockingQueuedConnection), "Expected to throw a QUnsuccessfulInvocationException.");
 	}
 	
 	@Test
     public void testQMetaMethod_invoke_Method3_Queued() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-    	Assert.assertTrue(invokableMethod!=null);
-    	try {
-    		invokableMethod.invoke(b, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
-		}
+    	Assertions.assertNotNull(invokableMethod);
+    	QUnsuccessfulInvocationException e = Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> invokableMethod.invoke(b, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7), "Expected to throw a QUnsuccessfulInvocationException.");
+    	Assertions.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
 	}
 	
 	@Test
     public void testQMetaMethod_invoke_Method3_Direct() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-    	Assert.assertTrue(invokableMethod!=null);
+    	Assertions.assertNotNull(invokableMethod);
     	Object result = invokableMethod.invoke(b, Qt.ConnectionType.DirectConnection, 2.0, 4f, 7);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
-		Assert.assertEquals("TEST7", result);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertEquals("TEST7", result);
 	}
 	
 	@Test
     public void testQMetaMethod_invoke_Method3_Auto() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-    	Assert.assertTrue(invokableMethod!=null);
+    	Assertions.assertNotNull(invokableMethod);
     	Object result = invokableMethod.invoke(b, Qt.ConnectionType.AutoConnection, 2.0, 4f, 7);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
-		Assert.assertEquals("TEST7", result);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertEquals("TEST7", result);
 	}
 	
 	@Test
@@ -649,11 +637,11 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 	    	Object result = invokableMethod.invoke(b, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
-			Assert.assertEquals("TEST7", result);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
+			Assertions.assertEquals("TEST7", result);
 		}finally {
 			thread.quit();
 		}
@@ -667,11 +655,11 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 	    	invokableMethod.invoke(b, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
+			Assertions.fail("Expected to throw a QUnsuccessfulInvocationException.");
 		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
+			Assertions.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
 		}finally {
 			thread.quit();
 		}
@@ -685,11 +673,11 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 	    	Object result = invokableMethod.invoke(b, Qt.ConnectionType.DirectConnection, 2.0, 4f, 7);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(QThread.currentThread(), b.invokingThread);
-			Assert.assertEquals("TEST7", result);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
+			Assertions.assertEquals("TEST7", result);
 		}finally {
 			thread.quit();
 		}
@@ -703,11 +691,11 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 	    	invokableMethod.invoke(b, Qt.ConnectionType.AutoConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
+			Assertions.fail("Expected to throw a QUnsuccessfulInvocationException.");
 		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections (auto connection with different threads).", e.getMessage());
+			Assertions.assertEquals("Unable to invoke method with return value in queued connections (auto connection with different threads).", e.getMessage());
 		}finally {
 			thread.quit();
 		}
@@ -717,59 +705,51 @@ public class TestMetaProgramming extends ApplicationInitializer {
     public void testQMetaMethod_invoke_Method3_BlockingQueued() {
 		InvocationTest b = new InvocationTest();
 		QMetaMethod invokableMethod = b.metaObject().method("invokableMethod3", double.class, float.class, int.class);
-    	Assert.assertTrue(invokableMethod!=null);
-		try {
-			invokableMethod.invoke(b, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Blocking-queued invocation on object whose thread is the current thread is not allowed.", e.getMessage());
-		}
+    	Assertions.assertNotNull(invokableMethod);
+		QUnsuccessfulInvocationException e = Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> invokableMethod.invoke(b, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7), "Expected to throw a QUnsuccessfulInvocationException.");
+		Assertions.assertEquals("Blocking-queued invocation on object whose thread is the current thread is not allowed.", e.getMessage());
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_Queued() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
-		try {
-	    	QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
-		}
+		QUnsuccessfulInvocationException e = Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7), "Expected to throw a QUnsuccessfulInvocationException.");
+		Assertions.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_Direct() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		String result = QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.DirectConnection, 2.0, 4f, 7);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
-		Assert.assertEquals("TEST7", result);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertEquals("TEST7", result);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_Auto() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		String result = QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.AutoConnection, 2.0, 4f, 7);
-		Assert.assertTrue(b.invoked.get());
-		Assert.assertEquals(QThread.currentThread(), b.invokingThread);
-		Assert.assertEquals("TEST7", result);
+		Assertions.assertTrue(b.invoked.get());
+		Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
+		Assertions.assertEquals("TEST7", result);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_BlockingQueued_threaded() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
 			b.moveToThread(thread);
 			thread.start();
 			String result = QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(thread, b.invokingThread);
-			Assert.assertEquals("TEST7", result);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(thread, b.invokingThread);
+			Assertions.assertEquals("TEST7", result);
 		}finally {
 			thread.quit();
 		}
@@ -777,16 +757,16 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_Queued_threaded() throws InterruptedException {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
+			Assertions.fail("Expected to throw a QUnsuccessfulInvocationException.");
 		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
+			Assertions.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
 		}finally {
 			thread.quit();
 		}
@@ -794,16 +774,16 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_Direct_threaded() throws InterruptedException {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
 			b.moveToThread(thread);
 			thread.start();
 			String result = QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.DirectConnection, 2.0, 4f, 7);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(QThread.currentThread(), b.invokingThread);
-			Assert.assertEquals("TEST7", result);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(QThread.currentThread(), b.invokingThread);
+			Assertions.assertEquals("TEST7", result);
 		}finally {
 			thread.quit();
 		}
@@ -811,16 +791,16 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_Auto_threaded() throws InterruptedException {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
 		QThread thread = new QThread();
 		try {
 			b.moveToThread(thread);
 			thread.start();
 			QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.AutoConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
+			Assertions.fail("Expected to throw a QUnsuccessfulInvocationException.");
 		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections (auto connection with different threads).", e.getMessage());
+			Assertions.assertEquals("Unable to invoke method with return value in queued connections (auto connection with different threads).", e.getMessage());
 		}finally {
 			thread.quit();
 		}
@@ -828,26 +808,22 @@ public class TestMetaProgramming extends ApplicationInitializer {
 	
 	@Test
     public void testQMetaObject_invokeMethod_Method3_BlockingQueued() {
-		Assume.assumeTrue(hasSerializableLambdas);
+		Assumptions.assumeTrue(hasSerializableLambdas);
 		InvocationTest b = new InvocationTest();
-		try {
-			QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Blocking-queued invocation on object whose thread is the current thread is not allowed.", e.getMessage());
-		}
+		QUnsuccessfulInvocationException e = Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> QMetaObject.invokeMethod(b::invokableMethod3, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7), "Expected to throw a QUnsuccessfulInvocationException.");
+		Assertions.assertEquals("Blocking-queued invocation on object whose thread is the current thread is not allowed.", e.getMessage());
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_ReturningLambda_Direct() {
 		String result = QMetaObject.invokeMethod((d,f,i)->{ return "TEST"+i; }, Qt.ConnectionType.DirectConnection, 2.0, 4f, 7);
-		Assert.assertEquals("TEST7", result);
+		Assertions.assertEquals("TEST7", result);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_ReturningLambda_Auto() {
 		String result = QMetaObject.invokeMethod((d,f,i)->{ return "TEST"+i; }, Qt.ConnectionType.AutoConnection, 2.0, 4f, 7);
-		Assert.assertEquals("TEST7", result);
+		Assertions.assertEquals("TEST7", result);
 	}
 	
 	@Test
@@ -855,17 +831,13 @@ public class TestMetaProgramming extends ApplicationInitializer {
 		boolean[] invoked = {false};
 		QMetaObject.invokeMethod((d,f,i)->{invoked[0] = true;}, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7);
 		QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-		Assert.assertTrue(invoked[0]);
+		Assertions.assertTrue(invoked[0]);
 	}
 	
 	@Test
     public void testQMetaObject_invokeMethod_Lambda_BlockingQueued() {
-		try {
-			QMetaObject.invokeMethod((d,f,i)->{}, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
-		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Blocking-queued invocation of method on not allowed without thread affinity.", e.getMessage());
-		}
+		QUnsuccessfulInvocationException e = Assertions.assertThrows(QUnsuccessfulInvocationException.class, () -> QMetaObject.invokeMethod((d,f,i)->{}, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7), "Expected to throw a QUnsuccessfulInvocationException.");
+		Assertions.assertEquals("Blocking-queued invocation of method on not allowed without thread affinity.", e.getMessage());
 	}
 	
 	@Test
@@ -882,9 +854,9 @@ public class TestMetaProgramming extends ApplicationInitializer {
     public void testQMetaObject_invokeMethod_ReturningLambda_Queued() {
 		try {
 			QMetaObject.invokeMethod((d,f,i)->{ return "TEST"+i; }, Qt.ConnectionType.QueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
+			Assertions.fail("Expected to throw a QUnsuccessfulInvocationException.");
 		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
+			Assertions.assertEquals("Unable to invoke method with return value in queued connections.", e.getMessage());
 		}
 	}
 	
@@ -892,9 +864,9 @@ public class TestMetaProgramming extends ApplicationInitializer {
     public void testQMetaObject_invokeMethod_ReturningLambda_BlockingQueued() {
 		try {
 			QMetaObject.invokeMethod((d,f,i)->{ return "TEST"+i; }, Qt.ConnectionType.BlockingQueuedConnection, 2.0, 4f, 7);
-			Assert.fail("Expected to throw a QUnsuccessfulInvocationException.");
+			Assertions.fail("Expected to throw a QUnsuccessfulInvocationException.");
 		} catch (QUnsuccessfulInvocationException e) {
-			Assert.assertEquals("Blocking-queued invocation of method on not allowed without thread affinity.", e.getMessage());
+			Assertions.assertEquals("Blocking-queued invocation of method on not allowed without thread affinity.", e.getMessage());
 		}
 	}
     
@@ -1004,128 +976,129 @@ public class TestMetaProgramming extends ApplicationInitializer {
     	Object result;
     	{
         	metaMethod = b.metaObject().method("metaMethod");
-        	Assert.assertTrue(metaMethod!=null);
-        	Assert.assertTrue(metaMethod.isValid());
+        	Assertions.assertNotNull(metaMethod);
+        	Assertions.assertTrue(metaMethod.isValid());
     	}
     	{
     		metaProperty = b.metaObject().property("metaMethod");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	result = metaProperty.read(b);
-        	Assert.assertTrue(result instanceof QMetaMethod);
+        	Assertions.assertInstanceOf(QMetaMethod.class, result);
     	}
     	{
         	metaMethod = b.metaObject().method("currentIndex");
-        	Assert.assertTrue(metaMethod!=null);
-        	Assert.assertTrue(metaMethod.isValid());
+        	Assertions.assertNotNull(metaMethod);
+        	Assertions.assertTrue(metaMethod.isValid());
     	}
     	{
     		metaProperty = b.metaObject().property("currentIndex");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	result = metaProperty.read(b);
-        	Assert.assertTrue(result instanceof QModelIndex);
+        	Assertions.assertInstanceOf(QModelIndex.class, result);
     		QModelIndex idx = (QModelIndex)result;
-    		Assert.assertEquals(2, idx.row());
-    		Assert.assertEquals(2, idx.column());
+    		Assertions.assertEquals(2, idx.row());
+    		Assertions.assertEquals(2, idx.column());
     	}
     	{
         	metaMethod = b.metaObject().method("formattingOptions");
-        	Assert.assertTrue(metaMethod!=null);
-        	Assert.assertTrue(metaMethod.isValid());
+        	Assertions.assertNotNull(metaMethod);
+        	Assertions.assertTrue(metaMethod.isValid());
     	}
     	{
         	metaMethod = b.metaObject().method("setFormattingOptions", QUrl.FormattingOptions.class);
-        	Assert.assertTrue(metaMethod!=null);
+        	Assertions.assertNotNull(metaMethod);
         	metaMethod.invoke(b, new QUrl.FormattingOptions(QUrl.UrlFormattingOption.PreferLocalFile));
-        	Assert.assertEquals(new QUrl.FormattingOptions(QUrl.UrlFormattingOption.PreferLocalFile), b.formattingOptions);
+        	Assertions.assertEquals(new QUrl.FormattingOptions(QUrl.UrlFormattingOption.PreferLocalFile), b.formattingOptions);
     	}
     	{
     		metaProperty = b.metaObject().property("formattingOptions");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	result = metaProperty.read(b);
-        	Assert.assertTrue(result instanceof QUrl.FormattingOptions);
-        	Assert.assertEquals(new QUrl.FormattingOptions(QUrl.UrlFormattingOption.PreferLocalFile), result);
+        	Assertions.assertInstanceOf(QUrl.FormattingOptions.class, result);
+        	Assertions.assertEquals(new QUrl.FormattingOptions(QUrl.UrlFormattingOption.PreferLocalFile), result);
         	metaProperty.write(b, new QUrl.FormattingOptions(QUrl.UrlFormattingOption.RemoveFilename, QUrl.ComponentFormattingOption.EncodeUnicode));
-        	Assert.assertEquals(new QUrl.FormattingOptions(QUrl.UrlFormattingOption.RemoveFilename, QUrl.ComponentFormattingOption.EncodeUnicode), b.formattingOptions);
+        	Assertions.assertEquals(new QUrl.FormattingOptions(QUrl.UrlFormattingOption.RemoveFilename, QUrl.ComponentFormattingOption.EncodeUnicode), b.formattingOptions);
     	}
     	{
         	metaMethod = b.metaObject().method("intList");
-        	Assert.assertTrue(metaMethod!=null);
-        	Assert.assertTrue(metaMethod.isValid());
+        	Assertions.assertNotNull(metaMethod);
+        	Assertions.assertTrue(metaMethod.isValid());
     	}
     	{
     		metaProperty = b.metaObject().property("intList");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	result = metaProperty.read(b);
-        	Assert.assertTrue(result instanceof List);
-        	Assert.assertEquals(result, Arrays.asList(1,5,8,2,4));
+        	Assertions.assertInstanceOf(List.class, result);
+        	Assertions.assertEquals(result, Arrays.asList(1,5,8,2,4));
     	}
     	{
         	metaMethod = b.metaObject().method("setIntList", List.class);
-        	Assert.assertTrue(metaMethod!=null);
+        	Assertions.assertNotNull(metaMethod);
         	metaMethod.invoke(b, new ArrayList<>());
-        	Assert.assertEquals(QList.class, General.internalAccess.getClass(b.intList));
+        	Assertions.assertEquals(QList.class, General.internalAccess.getClass(b.intList));
     	}
     	{
     		metaProperty = b.metaObject().property("intList");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	metaProperty.write(b, new LinkedList<>());
-    		Assert.assertTrue(List.class.isAssignableFrom(General.internalAccess.getClass(b.intList)));
+    		Assertions.assertTrue(List.class.isAssignableFrom(General.internalAccess.getClass(b.intList)));
     	}
     	{
         	metaMethod = b.metaObject().method("setIndex", QModelIndex.class);
-        	Assert.assertTrue(metaMethod!=null);
+        	Assertions.assertNotNull(metaMethod);
         	metaMethod.invoke(b, b.model.index(234, 97));
-    		Assert.assertEquals(234, b.index.row());
-    		Assert.assertEquals(97, b.index.column());
+    		Assertions.assertEquals(234, b.index.row());
+    		Assertions.assertEquals(97, b.index.column());
     	}
     	{
         	metaMethod = b.metaObject().method("setMtd", QMetaMethod.class);
-        	Assert.assertTrue(metaMethod!=null);
+        	Assertions.assertNotNull(metaMethod);
         	QMetaMethod mtd = QGuiApplication.staticMetaObject.methods().get(5);
         	metaMethod.invoke(b, mtd);
-    		Assert.assertEquals(mtd, b.mtd);
+    		Assertions.assertEquals(mtd, b.mtd);
     	}
     	{
     		List<QMetaEnum> enumerators = b.metaObject().enumerators();
-    		Assert.assertEquals(1, enumerators.size());
-    		Assert.assertEquals("ConvertibleEnum", enumerators.get(0).name());
-    		Assert.assertEquals(ConvertibleProperties.ConvertibleEnum.E5, enumerators.get(0).resolve(ConvertibleProperties.ConvertibleEnum.E5.value()));
+    		Assertions.assertEquals(1, enumerators.size());
+    		Assertions.assertEquals("ConvertibleEnum", enumerators.get(0).name());
+    		Assertions.assertTrue(enumerators.get(0).isScoped());
+    		Assertions.assertEquals(ConvertibleProperties.ConvertibleEnum.E5, enumerators.get(0).resolve(ConvertibleProperties.ConvertibleEnum.E5.value()));
     		QtShortEnumerator entry = (QtShortEnumerator)enumerators.get(0).resolve(12345);
-    		Assert.assertEquals(12345, entry.value());
+    		Assertions.assertEquals(12345, entry.value());
     	}
     	{
         	metaMethod = b.metaObject().method("setConvertibleEnum", ConvertibleProperties.ConvertibleEnum.class);
-        	Assert.assertTrue(metaMethod!=null);
+        	Assertions.assertNotNull(metaMethod);
         	metaMethod.invoke(b, ConvertibleProperties.ConvertibleEnum.E4);
-        	Assert.assertEquals(ConvertibleProperties.ConvertibleEnum.E4, b.convertibleEnum);
+        	Assertions.assertEquals(ConvertibleProperties.ConvertibleEnum.E4, b.convertibleEnum);
     	}
     	{
         	metaMethod = b.metaObject().method("convertibleEnum");
-        	Assert.assertTrue(metaMethod!=null);
-        	Assert.assertTrue(metaMethod.isValid());
+        	Assertions.assertNotNull(metaMethod);
+        	Assertions.assertTrue(metaMethod.isValid());
     	}
     	{
         	metaProperty = b.metaObject().property("convertibleEnum");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	result = metaProperty.read(b);
-        	Assert.assertTrue(result instanceof ConvertibleProperties.ConvertibleEnum);
-        	Assert.assertEquals(result, ConvertibleProperties.ConvertibleEnum.E4);
+        	Assertions.assertInstanceOf(ConvertibleProperties.ConvertibleEnum.class, result);
+        	Assertions.assertEquals(result, ConvertibleProperties.ConvertibleEnum.E4);
     	}
     	{
         	metaMethod = b.metaObject().method("connection");
-        	Assert.assertTrue(metaMethod!=null);
-        	Assert.assertTrue(metaMethod.isValid());
+        	Assertions.assertNotNull(metaMethod);
+        	Assertions.assertTrue(metaMethod.isValid());
     	}
     	{
         	metaProperty = b.metaObject().property("connection");
-        	Assert.assertTrue(metaProperty!=null);
+        	Assertions.assertNotNull(metaProperty);
         	result = metaProperty.read(b);
-        	Assert.assertTrue(result instanceof QMetaObject.Connection);
+        	Assertions.assertInstanceOf(QMetaObject.Connection.class, result);
         	QMetaObject.Connection con = (QMetaObject.Connection)result;
-        	Assert.assertEquals(b.model, con.sender());
+        	Assertions.assertEquals(b.model, con.sender());
         	con = b.model.itemChanged.connect(i->{});
         	metaProperty.write(b, con);
-        	Assert.assertEquals(b.connection, con);
+        	Assertions.assertEquals(b.connection, con);
     	}
     }
     
@@ -1138,139 +1111,139 @@ public class TestMetaProgramming extends ApplicationInitializer {
 		
 		{
 			invokableMethod = b.metaObject().method("test", double.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2.5);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(Double.valueOf(2.5), b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(Double.valueOf(2.5), b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(Double.valueOf(2), b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(Double.valueOf(2), b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: double", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: double", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: double", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: double", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			invokableMethod = b.metaObject().method("test", float.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2.5f);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(Float.valueOf(2.5f), b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(Float.valueOf(2.5f), b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(Float.valueOf(2), b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(Float.valueOf(2), b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				invokableMethod.invoke(b, "2");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: float", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: float", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: float", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: float", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			invokableMethod = b.metaObject().method("test", int.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(Integer.valueOf(2), b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(Integer.valueOf(2), b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				invokableMethod.invoke(b, 2.0);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: int", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: int", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: int", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: int", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: int", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: int", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			Object value = new QColor(Qt.GlobalColor.darkBlue);
 			try {
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: int", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: int", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			invokableMethod = b.metaObject().method("test", Object.class);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2.5);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(2.5, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(2.5, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, 2);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(2, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(2, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			invokableMethod.invoke(b, "2.0");
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals("2.0", b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals("2.0", b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = new Object();
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 		}
@@ -1278,259 +1251,259 @@ public class TestMetaProgramming extends ApplicationInitializer {
 		{
 			Class<?> parameter = QObject.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = new QWidget();
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			value = QCoreApplication.instance();
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = QWidget.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = new QWidget();
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = QComboBox.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = new QComboBox();
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = QRunnable.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = (QRunnable)()->{};
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			value = new QRunnable() {
@@ -1539,77 +1512,77 @@ public class TestMetaProgramming extends ApplicationInitializer {
 				}
 			};
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
@@ -1617,24 +1590,24 @@ public class TestMetaProgramming extends ApplicationInitializer {
 			Object value;
 			parameter = FunctionManager.StringConsumer.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
-			value = (FunctionManager.StringConsumer)s->{System.out.println(s);};
+			value = (FunctionManager.StringConsumer)s->System.out.println(s);
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			parameter = QEasingCurve.EasingFunction.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			value = (QEasingCurve.EasingFunction)d->d;
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			value = new QEasingCurve.EasingFunction() {
@@ -1644,497 +1617,497 @@ public class TestMetaProgramming extends ApplicationInitializer {
 				}
 			};
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = String.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = "test";
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QColor(Qt.GlobalColor.darkBlue);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = QColor.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = new QColor(Qt.GlobalColor.darkBlue);
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = QList.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = QList.of(new QFileInfo());
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = QList.of(Qt.GlobalColor.darkGreen);
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown when invoking "+invokableMethod.cppMethodSignature()+" with argument "+QMetaType.fromObject(value).name());
+				Assertions.fail("IllegalArgumentException expected to be thrown when invoking "+invokableMethod.cppMethodSignature()+" with argument "+QMetaType.fromObject(value).name());
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong collection content given: io.qt.core.Qt.GlobalColor, expected: io.qt.core.QFileInfo", e.getMessage());
+				Assertions.assertEquals("Wrong collection content given: io.qt.core.Qt.GlobalColor, expected: io.qt.core.QFileInfo", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		{
 			Class<?> parameter = QSet.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
-	    	Assert.assertEquals("test(QSet<QAbstractSpinBox*>)", invokableMethod.cppMethodSignature().toString());
+	    	Assertions.assertNotNull(invokableMethod);
+	    	Assertions.assertEquals("test(QSet<QAbstractSpinBox*>)", invokableMethod.cppMethodSignature().toString());
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = QSet.of(new QSpinBox(), new QDoubleSpinBox());
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = QSet.of(new QWidget());
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong collection content given: io.qt.widgets.QWidget, expected: io.qt.widgets.QAbstractSpinBox", e.getMessage());
+				Assertions.assertEquals("Wrong collection content given: io.qt.widgets.QWidget, expected: io.qt.widgets.QAbstractSpinBox", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: java.util.Collection", e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: java.util.Collection", e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 		
 		{
 			Class<?> parameter = java.util.Date.class;
 			invokableMethod = b.metaObject().method("test", parameter);
-	    	Assert.assertTrue(invokableMethod!=null);
+	    	Assertions.assertNotNull(invokableMethod);
 			b.invoked.set(false);
 			b.parameter = null;
 			Object value = new java.util.Date(5);
 			invokableMethod.invoke(b, value);
-			Assert.assertTrue(b.invoked.get());
-			Assert.assertEquals(value, b.parameter);
+			Assertions.assertTrue(b.invoked.get());
+			Assertions.assertEquals(value, b.parameter);
 			b.invoked.set(false);
 			b.parameter = null;
 			try {
 				value = new QWidget();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				value = QCoreApplication.instance();
 				invokableMethod.invoke(b, value);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: "+value.getClass().getName()+", expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2.5);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Double, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, 2);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Integer, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, "2.0");
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.String, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, new Object());
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: java.lang.Object, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QRunnable)()->{});
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QRunnable, expected: "+parameter.getName().replace('$', '.'), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 			try {
 				invokableMethod.invoke(b, (QEasingCurve.EasingFunction)d->d);
-				Assert.fail("IllegalArgumentException expected to be thrown.");
+				Assertions.fail("IllegalArgumentException expected to be thrown.");
 			} catch (IllegalArgumentException e) {
-				Assert.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
+				Assertions.assertEquals("Wrong argument given: io.qt.core.QEasingCurve.EasingFunction, expected: "+parameter.getName(), e.getMessage());
 			}
-			Assert.assertFalse(b.invoked.get());
-			Assert.assertEquals(null, b.parameter);
+			Assertions.assertFalse(b.invoked.get());
+			Assertions.assertNull(b.parameter);
 		}
 	}
     
@@ -2178,21 +2151,17 @@ public class TestMetaProgramming extends ApplicationInitializer {
     	QMetaProperty stringProperty = metaObject.property("string");
     	QObject object = new QObject();
     	objectProperty.writeOnGadget(javaProperties, object);
-    	Assert.assertEquals(object, javaProperties.getObject());
-    	Assert.assertEquals(object, objectProperty.readOnGadget(javaProperties));
+    	Assertions.assertEquals(object, javaProperties.getObject());
+    	Assertions.assertEquals(object, objectProperty.readOnGadget(javaProperties));
     	String string = "TEST";
     	stringProperty.writeOnGadget(javaProperties, string);
-    	Assert.assertEquals(string, javaProperties.getString());
-    	Assert.assertEquals(string, stringProperty.readOnGadget(javaProperties));
+    	Assertions.assertEquals(string, javaProperties.getString());
+    	Assertions.assertEquals(string, stringProperty.readOnGadget(javaProperties));
     	JavaProperties other = new JavaProperties();
     	otherProperty.writeOnGadget(javaProperties, other);
-    	Assert.assertEquals(other, javaProperties.getOther());
-    	Assert.assertEquals(other, otherProperty.readOnGadget(javaProperties));
-    	try {
-			otherProperty.writeOnGadget(javaProperties, object);
-			Assert.fail();
-		} catch (IllegalArgumentException e) {
-		}
+    	Assertions.assertEquals(other, javaProperties.getOther());
+    	Assertions.assertEquals(other, otherProperty.readOnGadget(javaProperties));
+    	Assertions.assertThrows(IllegalArgumentException.class, () -> otherProperty.writeOnGadget(javaProperties, object));
     }
 	
 	private static class FullOfPropertiesSuper extends QObject {
@@ -2332,7 +2301,7 @@ public class TestMetaProgramming extends ApplicationInitializer {
                 new ExpectedValues("booleanProperty", true, false, true, false, false, false, false),
                 new ExpectedValues("otherBooleanProperty", true, false, true, false, false, false, false),
                 new ExpectedValues("resettableProperty", true, true, true, false, false, false, false),
-                new ExpectedValues("objectName", true, false, true, false, false, QLibraryInfo.version().majorVersion()>=6 && QLibraryInfo.version().minorVersion()>=2, true),
+                new ExpectedValues("objectName", true, false, true, false, false, QLibraryInfo.version().minorVersion()>=2, true),
                 new ExpectedValues("myUserProperty", true, false, true, true, false, false, false),
                 new ExpectedValues("annotatedUserProperty", true, false, true, true, false, false, false)
         };
@@ -2341,22 +2310,22 @@ public class TestMetaProgramming extends ApplicationInitializer {
         for (ExpectedValues e : expectedValues) {
 //            java.util.logging.Logger.getLogger("io.qt.autotests").log(java.util.logging.Level.FINE, "Current property: " + e.name);
             QMetaProperty property = fop.metaObject().property(e.name);
-            assertTrue(property!=null);
-            assertEquals("property '"+property.name()+"' writable", e.writable, property.isWritable());
-            assertEquals("property '"+property.name()+"' resettable", e.resettable, property.isResettable());
-            assertEquals("property '"+property.name()+"' designable", e.designable, property.isDesignable());
-            assertEquals("property '"+property.name()+"' user", e.user, property.isUser());
-            assertEquals("property '"+property.name()+"' required", e.required, property.isRequired());
-            assertEquals("property '"+property.name()+"' hasNotifySignal", e.hasNotifySignal, property.hasNotifySignal());
-            assertEquals("property '"+property.name()+"' bindable", e.bindable, property.isBindable());
+            assertNotNull(property);
+            assertEquals(e.writable, property.isWritable(), "property '"+property.name()+"' writable");
+            assertEquals(e.resettable, property.isResettable(), "property '"+property.name()+"' resettable");
+            assertEquals(e.designable, property.isDesignable(), "property '"+property.name()+"' designable");
+            assertEquals(e.user, property.isUser(), "property '"+property.name()+"' user");
+            assertEquals(e.required, property.isRequired(), "property '"+property.name()+"' required");
+            assertEquals(e.hasNotifySignal, property.hasNotifySignal(), "property '"+property.name()+"' hasNotifySignal");
+            assertEquals(e.bindable, property.isBindable(), "property '"+property.name()+"' bindable");
             if(property.hasNotifySignal()) {
             	switch(property.name()) {
             	case "ordinaryProperty":
-            		assertEquals(property.name(), fop.ordinaryPropertyChanged, property.notifySignal(fop)); break;
+            		assertEquals(fop.ordinaryPropertyChanged, property.notifySignal(fop), property.name()); break;
             	case "objectName":
-            		assertEquals(property.name(), fop.objectNameChanged, property.notifySignal(fop)); break;
+            		assertEquals(fop.objectNameChanged, property.notifySignal(fop), property.name()); break;
             	case "bindable":
-            		assertEquals(property.name(), fop.bindableChanged, property.notifySignal(fop)); break;
+            		assertEquals(fop.bindableChanged, property.notifySignal(fop), property.name()); break;
             	}
             }
         }
@@ -2387,9 +2356,5 @@ public class TestMetaProgramming extends ApplicationInitializer {
     public void testProperties() {
     	QMetaObject metaObject = QMetaObject.forType(PropertyContainer.class);
     	metaObject.properties().forEach(p->System.out.println(p.typeName()+" "+p.name()+": Readable="+p.isReadable()+", Writable="+p.isWritable()+", Bindable="+p.isBindable()+", Notify="+p.notifySignal()));
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMetaProgramming.class.getName());
     }
 }

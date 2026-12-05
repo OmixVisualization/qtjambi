@@ -1,13 +1,14 @@
 package io.qt.autotests;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.QCoreApplication;
@@ -19,10 +20,10 @@ import io.qt.widgets.QWidget;
 
 public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 	
 	public static final int COUNT = 10;
@@ -46,7 +47,7 @@ public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-			Assert.assertEquals(0, counter.get());
+			Assertions.assertEquals(0, counter.get());
 			mapper.isDisposed();
 			mapper = null;
 		}
@@ -58,7 +59,7 @@ public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -80,7 +81,7 @@ public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-			Assert.assertEquals(0, counter.get());
+			Assertions.assertEquals(0, counter.get());
 			mapper.isDisposed();
 			mapper = null;
 		}
@@ -92,7 +93,7 @@ public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test
@@ -117,7 +118,7 @@ public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-			Assert.assertEquals(0, counter.get());
+			Assertions.assertEquals(0, counter.get());
 			mapper.isDisposed();
 			mapper = null;
 		}
@@ -129,7 +130,7 @@ public class TestReferenceCountingQSignalMapper extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT*2, counter.get());
+        Assertions.assertEquals(COUNT*2, counter.get());
 	}
 
     @Test

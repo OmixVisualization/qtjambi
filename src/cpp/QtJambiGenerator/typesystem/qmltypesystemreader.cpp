@@ -48,6 +48,7 @@
 #include "qml_injectcode.h"
 #include "qml_modify.h"
 #include "qml_suppressedwarning.h"
+#include "qml_injectstatictypeentry.h"
 #include "qml_template.h"
 #include "qml_types.h"
 #include "qml_typesystem.h"
@@ -97,7 +98,10 @@ class QmlTypeSystemReaderPrivate {
     void parse(const QString &filepath);
     bool checkQtVersion(AbstractObject* object);
     void parseTypeSystem(TypeSystem* typeSystem, const QString& fileName);
+    void parseNativeLibrary(NativeLibrary* nativeLibrary, TypeSystemTypeEntry* parentEntry);
     void parseLoadTypeSystem(LoadTypeSystem* loadTypeSystem);
+    // the type system the parsed types belong to: the sub type system of a NativeLibrary or the default package
+    const QString& currentTypeSystem() const { return m_subTypeSystem.isEmpty() ? m_defaultPackage : m_subTypeSystem; }
     void parseSuppressedWarning(SuppressedWarning* element);
     void parseInjectCode(InjectCode* element, ComplexTypeEntry* entry);
     void parseInjectCode(InjectCode* element, FunctionalTypeEntry* entry);
@@ -136,6 +140,7 @@ class QmlTypeSystemReaderPrivate {
     TypeDatabase *m_database;
     QVersionNumber m_qtVersion;
     QString m_defaultPackage;
+    QString m_subTypeSystem;
     QString m_defaultPPCondition;
     QString m_precompiledHeader;
     QString m_defaultSuperclass;
@@ -270,7 +275,11 @@ void QmlTypeSystemReaderPrivate::parseTypeSystem(TypeSystem* typeSystem, const Q
                         const QString& libraryName = reqPkg->getName();
                         if(libraryName.isEmpty())
                             ReportHandler::warning("required-module with no name specified");
-                        if(TypeSystemTypeEntry* ts = TypeDatabase::instance()->findTypeSystem(libraryName)){
+                        if(reqPkg->getMode()==RequiredPackage::Static){
+                            // only marks the dependency derived from the Java API as static,
+                            // the package needs not be loaded (or available for this Qt version)
+                            entry->addStaticPackage(libraryName);
+                        }else if(TypeSystemTypeEntry* ts = TypeDatabase::instance()->findTypeSystem(libraryName)){
                             entry->addRequiredTypeSystem(ts);
                         }else{
                             m_requiredModules.insert(entry, libraryName);
@@ -346,10 +355,18 @@ void QmlTypeSystemReaderPrivate::parseTypeSystem(TypeSystem* typeSystem, const Q
                     }, false, true);
                 }else if(SuppressedWarning* childElement = qobject_cast<SuppressedWarning*>(item)){
                     parseSuppressedWarning(childElement);
+                }else if(InjectStaticTypeEntry* childElement = qobject_cast<InjectStaticTypeEntry*>(item)){
+                    if(checkQtVersion(childElement)){
+                        if(childElement->getName().isEmpty())
+                            TypesystemException::raise(QStringLiteral(u"InjectStaticTypeEntry without name"));
+                        entry->addStaticTypeEntry(childElement->getName(), childElement->getPpCondition());
+                    }
                 }else if(CodeTemplate* childElement = qobject_cast<CodeTemplate*>(item)){
                     parseCodeTemplate(childElement);
                 }else if(GlobalFunction* childElement = qobject_cast<GlobalFunction*>(item)){
                     parseModifyFunction(childElement, entry);
+                }else if(NativeLibrary* childElement = qobject_cast<NativeLibrary*>(item)){
+                    parseNativeLibrary(childElement, entry);
                 }else{
                     TypesystemException::raise(QStringLiteral(u"Unexpected element %1 as child of element %2").arg(item->metaObject()->className(), typeSystem->metaObject()->className()));
                 }
@@ -358,6 +375,100 @@ void QmlTypeSystemReaderPrivate::parseTypeSystem(TypeSystem* typeSystem, const Q
         }
     }catch(const TypesystemException& exn){
         TypesystemException::raise(QStringLiteral(u"%1 in file %2").arg(QLatin1String(exn.what()), fileName));
+    }
+}
+
+void QmlTypeSystemReaderPrivate::parseNativeLibrary(NativeLibrary* nativeLibrary, TypeSystemTypeEntry* parentEntry){
+    const QList<AbstractObject*>& childrenList = nativeLibrary->childrenList();
+    if (!checkQtVersion(nativeLibrary)){
+        // the native library is not available: its types must not be generated as part of the parent type system
+        for(AbstractObject* item : childrenList){
+            if(AbstractType* type = qobject_cast<AbstractType*>(item)){
+                if(!type->getName().isEmpty())
+                    m_database->addRejection(type->getName(), {}, {}, {});
+            }
+        }
+        return;
+    }
+    if(!m_subTypeSystem.isEmpty())
+        TypesystemException::raise(QStringLiteral(u"NativeLibrary must not be nested"));
+    const QString& targetName = nativeLibrary->getTargetName();
+    if(targetName.isEmpty())
+        TypesystemException::raise(QStringLiteral(u"NativeLibrary without targetName"));
+    if(TypeSystemTypeEntry* existing = m_database->typeSystemsByQtLibrary().value(targetName))
+        TypesystemException::raise(QStringLiteral(u"NativeLibrary %1 conflicts with type system %2").arg(targetName, existing->name()));
+    TypeSystemTypeEntry* entry = new TypeSystemTypeEntry(parentEntry->name() + ":" + targetName, {}, parentEntry->module());
+    entry->setTargetName(targetName);
+    entry->setNoExports(true);
+    entry->setNoPackageInfo(true);
+    entry->setCodeGeneration(parentEntry->codeGeneration());
+    parentEntry->addSubTypeSystem(entry);
+    entry->addRequiredTypeSystem(parentEntry);
+    ReportHandler::debugTypes("Adding to TypeDatabase(3): " + entry->name());
+    m_database->addType(entry);
+
+    QString previousSubTypeSystem = entry->name();
+    m_subTypeSystem.swap(previousSubTypeSystem);
+    auto restore = qScopeGuard([&](){m_subTypeSystem.swap(previousSubTypeSystem);});
+    for(AbstractObject* item : childrenList){
+        if(RequiredLibrary* reqLib = qobject_cast<RequiredLibrary*>(item)){
+            if (checkQtVersion(reqLib)){
+                QString libraryName = reqLib->getName();
+                QStringList platforms = reqLib->getPlatforms();
+                if(libraryName.isEmpty())
+                    ReportHandler::warning("required-library with no name specified");
+                entry->addRequiredQtLibrary(std::move(libraryName), TS::Dependency::Mode(reqLib->getMode()), std::move(platforms));
+            }
+        }else if(RequiredPackage* reqPkg = qobject_cast<RequiredPackage*>(item)){
+            if (checkQtVersion(reqPkg)){
+                const QString& libraryName = reqPkg->getName();
+                if(libraryName.isEmpty())
+                    ReportHandler::warning("required-module with no name specified");
+                // NativeLibrary: the packages of other modules are always required static by the module,
+                // mode Static makes no difference
+                if(TypeSystemTypeEntry* ts = TypeDatabase::instance()->findTypeSystem(libraryName)){
+                    entry->addRequiredTypeSystem(ts);
+                }else{
+                    m_requiredModules.insert(entry, libraryName);
+                }
+            }
+        }else if(NativeFunctions* nativeFunctions = qobject_cast<NativeFunctions*>(item)){
+            if (checkQtVersion(nativeFunctions)){
+                if(nativeFunctions->getClassName().isEmpty())
+                    TypesystemException::raise(QStringLiteral(u"NativeFunctions without className"));
+                TypeSystemTypeEntry::NativeFunctions functions;
+                functions.className = nativeFunctions->getClassName();
+                for(const QString& signature : nativeFunctions->getSignatures()){
+                    functions.signatures << QString::fromLatin1(QMetaObject::normalizedSignature(qPrintable(signature)));
+                }
+                functions.includes = nativeFunctions->getIncludes();
+                functions.fields = nativeFunctions->getFields();
+                entry->addNativeFunctions(std::move(functions));
+                for(AbstractObject* item2 : nativeFunctions->childrenList()){
+                    TypesystemException::raise(QStringLiteral(u"Unexpected element %1 as child of %2").arg(item2->metaObject()->className(), nativeFunctions->metaObject()->className()));
+                }
+            }
+        }else if(Rejection* childElement = qobject_cast<Rejection*>(item)){
+            parseRejection(childElement);
+        }else if(ObjectType* childElement = qobject_cast<ObjectType*>(item)){
+            parseObjectType({}, childElement);
+        }else if(FunctionalType* childElement = qobject_cast<FunctionalType*>(item)){
+            parseFunctionalType({}, childElement);
+        }else if(ValueType* childElement = qobject_cast<ValueType*>(item)){
+            parseValueType({}, childElement);
+        }else if(InterfaceType* childElement = qobject_cast<InterfaceType*>(item)){
+            parseInterfaceType({}, childElement);
+        }else if(NamespaceType* childElement = qobject_cast<NamespaceType*>(item)){
+            parseNamespaceType({}, childElement);
+        }else if(EnumType* childElement = qobject_cast<EnumType*>(item)){
+            parseEnumType({}, childElement);
+        }else if(ExtraIncludes* childElement = qobject_cast<ExtraIncludes*>(item)){
+            parseExtraIncludes(childElement, entry);
+        }else if(SuppressedWarning* childElement = qobject_cast<SuppressedWarning*>(item)){
+            parseSuppressedWarning(childElement);
+        }else{
+            TypesystemException::raise(QStringLiteral(u"Unexpected element %1 as child of element %2").arg(item->metaObject()->className(), nativeLibrary->metaObject()->className()));
+        }
     }
 }
 
@@ -974,7 +1085,7 @@ void QmlTypeSystemReaderPrivate::parseAttributesOfComplexType(ComplexType* eleme
         }else
             ctype->setCodeGeneration(m_generate | TypeEntry::InheritedByTypeSystem);
     }
-    ctype->setTargetTypeSystem(m_defaultPackage);
+    ctype->setTargetTypeSystem(currentTypeSystem());
     ctype->setTargetLangPackage(package);
     ctype->setDefaultSuperclass(defaultSuperclass);
     ctype->setPrecompiledHeader(m_precompiledHeader);
@@ -982,7 +1093,7 @@ void QmlTypeSystemReaderPrivate::parseAttributesOfComplexType(ComplexType* eleme
     ctype->setPermits(permitting);
     if(ctype->designatedInterface()){
         ctype->designatedInterface()->setGenericClass(ctype->isGenericClass());
-        ctype->designatedInterface()->setTargetTypeSystem(m_defaultPackage);
+        ctype->designatedInterface()->setTargetTypeSystem(currentTypeSystem());
         ctype->designatedInterface()->setTargetLangPackage(package);
         ctype->designatedInterface()->setDefaultSuperclass(defaultSuperclass);
         ctype->designatedInterface()->setPrecompiledHeader(m_precompiledHeader);
@@ -1946,6 +2057,7 @@ void QmlTypeSystemReaderPrivate::parseModifyArgument(ModifyArgument* element, Ab
             argumentModification.reset_after_use = element->getInvalidateAfterUse();
             argumentModification.value_as_pointer = element->getValueAsPointer();
             argumentModification.no_implicit_calls = element->getNoImplicitCalls();
+            argumentModification.auto_type = element->getAutoType();
             argumentModification.comment = element->getComment();
 
             const QList<AbstractObject*>& childrenList = element->childrenList();
@@ -1978,6 +2090,7 @@ void QmlTypeSystemReaderPrivate::parseModifyArgument(ModifyArgument* element, Ab
                             {ReferenceCount::AddAll, TS::ReferenceCount::AddAll},
                             {ReferenceCount::ClearAdd, TS::ReferenceCount::ClearAdd},
                             {ReferenceCount::ClearAddAll, TS::ReferenceCount::ClearAddAll},
+                            {ReferenceCount::Clear, TS::ReferenceCount::Clear},
                             {ReferenceCount::Take, TS::ReferenceCount::Remove},
                             {ReferenceCount::Set, TS::ReferenceCount::Set},
                             {ReferenceCount::Ignore, TS::ReferenceCount::Ignore}
@@ -2405,6 +2518,7 @@ TemplateInstantiation QmlTypeSystemReaderPrivate::parseInstantiation(Instantiati
                     {Position::Position5, CodeSnip::Position5},
                     {Position::CommentIntro, CodeSnip::CommentIntro},
                     {Position::Comment, CodeSnip::Comment},
+                    {Position::BaseCall, CodeSnip::BaseCall},
                     {Position::End, CodeSnip::End}
                 };
                 parseInjectCode(childElement,
@@ -2576,6 +2690,38 @@ void QmlTypeSystemReaderPrivate::parseModifyFunction(ModifyFunction* element, Ty
                 AbstractObject* item = childrenList[i];
                 if(ModifyArgument* childElement = qobject_cast<ModifyArgument*>(item)){
                     parseModifyArgument(childElement, mod);
+                }else if(ReferenceCount* childElement = qobject_cast<ReferenceCount*>(item)){
+                    // ReferenceCount without argument: ReferenceCount.Clear empties a variable of the instance,
+                    // e.g. clearDebugOutputFilters() as counterpart of ReferenceCount.Add (kept as modification of "this")
+                    if (checkQtVersion(childElement)){
+                        for(AbstractObject* item2 : item->childrenList()){
+                            TypesystemException::raise(QStringLiteral(u"Unexpected element %1 as child of %2 in ModifyFunction '%3'").arg(item2->metaObject()->className(), item->metaObject()->className(), mod.originalSignature));
+                        }
+                        if (childElement->getAction() != ReferenceCount::Clear) {
+                            TypesystemException::raise(QStringLiteral(u"ReferenceCount as child of ModifyFunction '%1' requires action ReferenceCount.Clear; use ModifyArgument otherwise").arg(mod.originalSignature));
+                        }
+                        if (childElement->getVariableName().isEmpty()) {
+                            TypesystemException::raise(QStringLiteral(u"ReferenceCount.variableName must be specified in ModifyFunction '%1'").arg(mod.originalSignature));
+                        }
+                        TS::ReferenceCount rc;
+                        rc.action = TS::ReferenceCount::Clear;
+                        rc.threadSafe = childElement->getIsThreadSafe();
+                        rc.variableName = childElement->getVariableName();
+                        rc.keyArgument = 0;
+                        rc.declareVariable = childElement->getDeclareVariable();
+                        rc.condition = childElement->getCondition();
+                        if(childElement->getAccess().testFlag(Modification::Friendly))
+                            rc.access = TS::ReferenceCount::Friendly;
+                        else if(childElement->getAccess().testFlag(Modification::Protected))
+                            rc.access = TS::ReferenceCount::Protected;
+                        else if(childElement->getAccess().testFlag(Modification::Public))
+                            rc.access = TS::ReferenceCount::Public;
+                        else
+                            rc.access = TS::ReferenceCount::Private;
+                        ArgumentModification argumentModification(-1);
+                        argumentModification.referenceCounts.append(rc);
+                        mod.argument_mods.append(argumentModification);
+                    }
                 }else if(Delegate* childElement = qobject_cast<Delegate*>(item)){
                     parseDelegate(childElement, mod);
                 }else if(Instantiation* childElement = qobject_cast<Instantiation*>(item)){
@@ -2683,6 +2829,7 @@ void QmlTypeSystemReaderPrivate::parseModifyFunction(ModifyFunction* element, Ty
                         {Position::Position5, CodeSnip::Position5},
                         {Position::CommentIntro, CodeSnip::CommentIntro},
                         {Position::Comment, CodeSnip::Comment},
+                        {Position::BaseCall, CodeSnip::BaseCall},
                         {Position::End, CodeSnip::End}
                     };
                     parseInjectCode(childElement,
@@ -2821,6 +2968,7 @@ void QmlTypeSystemReaderPrivate::parseModifyField(ModifyField* element, ComplexT
                             {ReferenceCount::AddAll, TS::ReferenceCount::AddAll},
                             {ReferenceCount::ClearAdd, TS::ReferenceCount::ClearAdd},
                             {ReferenceCount::ClearAddAll, TS::ReferenceCount::ClearAddAll},
+                            {ReferenceCount::Clear, TS::ReferenceCount::Clear},
                             {ReferenceCount::Take, TS::ReferenceCount::Remove},
                             {ReferenceCount::Set, TS::ReferenceCount::Set},
                             {ReferenceCount::Ignore, TS::ReferenceCount::Ignore}
@@ -2987,7 +3135,7 @@ void QmlTypeSystemReaderPrivate::parseFunctionalType(const QString& nameSpace, F
                     fentry->addModification(mod);
             }
             fentry->setTargetLangPackage(element->getPackageName().isEmpty() ? m_defaultPackage : element->getPackageName());
-            fentry->setTargetTypeSystem(m_defaultPackage);
+            fentry->setTargetTypeSystem(currentTypeSystem());
             fentry->setPrecompiledHeader(m_precompiledHeader);
             fentry->setImplements(element->getImplementing());
             fentry->setPPCondition(element->getPpCondition());
@@ -3156,7 +3304,7 @@ void QmlTypeSystemReaderPrivate::parseTypeAliasType(const QString& nameSpace, Ty
                 }
             }
             std::unique_ptr<AliasTypeEntry> entry(new AliasTypeEntry(name, m_defaultPackage));
-            entry->setTargetTypeSystem(m_defaultPackage);
+            entry->setTargetTypeSystem(currentTypeSystem());
             entry->setAsNativePointer(element->getAsNativePointer());
             entry->setPPCondition(element->getPpCondition());
             for(AbstractObject* item2 : element->childrenList()){
@@ -3240,6 +3388,7 @@ void QmlTypeSystemReaderPrivate::parseInterfaceType(const QString& nameSpace, In
                     otype->designatedInterface()->setDefaultSuperclass(m_defaultSuperclass);
                 }
             }
+            itype->setPPCondition(otype->ppCondition());
             for(AbstractObject* childElement : qAsConst(unhandledElements)){
                 TypesystemException::raise(QStringLiteral(u"Unexpected element %1 as child of %2").arg(childElement->metaObject()->className(), element->metaObject()->className()));
             }
@@ -3275,6 +3424,7 @@ void QmlTypeSystemReaderPrivate::parseNamespaceType(const QString& nameSpace, Na
 //                }
 //            }
             std::unique_ptr<NamespaceTypeEntry> entry(new NamespaceTypeEntry(name, qobject_cast<HeaderType*>(element)!=nullptr, element->hasMetaObject()));
+            entry->setMetaObjectPpCondition(element->metaObjectPpCondition());
             if(!targetName.isEmpty())
                 entry->setTargetLangName(targetName.replace("::", "$"));
             parseAttributesOfComplexType(element, entry.get());
@@ -3324,7 +3474,7 @@ void QmlTypeSystemReaderPrivate::parseEnumType(const QString& nameSpace, EnumTyp
             }else
                 eentry->setCodeGeneration(m_generate | TypeEntry::InheritedByTypeSystem);
             eentry->setTargetLangPackage(element->getPackageName().isEmpty() ? m_defaultPackage : element->getPackageName());
-            eentry->setTargetTypeSystem(m_defaultPackage);
+            eentry->setTargetTypeSystem(currentTypeSystem());
             eentry->setUpperBound(element->getUpperBound());
             eentry->setLowerBound(element->getLowerBound());
             eentry->setJavaScope(element->getJavaScope());

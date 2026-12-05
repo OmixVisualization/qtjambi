@@ -29,14 +29,15 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.StringTokenizer;
 
-import org.junit.Test;
-
 import io.qt.core.QFile;
+
+import org.junit.jupiter.api.Test;
 import io.qt.core.QIODevice;
 import io.qt.xml.QDomComment;
 import io.qt.xml.QDomDocument;
@@ -88,7 +89,7 @@ public class TestXml extends ApplicationInitializer {
         Result res = doc.setContent(file, false);
         if (!res.success) {
             file.close();
-            assertTrue("Failed to open file", false);
+            fail("Failed to open file");
             return;
         }
 
@@ -103,9 +104,5 @@ public class TestXml extends ApplicationInitializer {
         }
         file.close();
         assertTrue(found);
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestXml.class.getName());
     }
 }

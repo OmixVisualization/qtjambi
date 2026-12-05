@@ -29,12 +29,15 @@
 package io.qt.autotests;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.NonNull;
 import io.qt.QNoNativeResourcesException;
@@ -46,7 +49,9 @@ import io.qt.core.QMetaMethod;
 import io.qt.core.QMetaObject;
 import io.qt.core.QModelIndex;
 import io.qt.core.QObject;
+import io.qt.core.QPair;
 import io.qt.core.QTimer;
+import io.qt.core.QVariant;
 import io.qt.core.Qt;
 import io.qt.core.Qt.Orientation;
 import io.qt.gui.QStandardItemModel;
@@ -55,17 +60,18 @@ import io.qt.widgets.QTableView;
 
 public class TestItemModel extends ApplicationInitializer {
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	ApplicationInitializer.testInitializeWithWidgets();
     	QLogging.qInstallMessageHandler((t, c, m)->System.out.println(m));
     }
 	
     @Test
     public void testHeaderDataCalledWithRoles() throws InterruptedException, IOException {
+    	UnitTestInitializer.assumeNoArm32Translation("Showing an item view");
     	Set<Integer> roles = new TreeSet<>();
     	QAbstractTableModel model = new QAbstractTableModel() {
-			
+    		boolean running = true;
 			@Override
 			public int rowCount(QModelIndex parent) {
 				return 3;
@@ -87,30 +93,39 @@ public class TestItemModel extends ApplicationInitializer {
 				Object result = super.headerData(section, orientation, role);
 //				qWarning("TableModel::headerData(%1$s,%2$s,%3$s(%4$s)) = %5$s", section, orientation, roleNames().get(role).toString(), role, result);
 				roles.add(role);
+				if(running) {
+					running = false;
+					QMetaObject.invokeMethod(QApplication::quit, Qt.ConnectionType.QueuedConnection);
+				}
 				return result;
 			}
 			
 			public final Signal3<io.qt.core.@NonNull QModelIndex, java.lang.@QtPrimitiveType@NonNull Integer, java.lang.@QtPrimitiveType@NonNull Integer> publicRowsInserted = new Signal3<>();
 			{
-				System.out.println("checkConnectArgs: "+QMetaObject.checkConnectArgs(QMetaMethod.fromSignal(publicRowsInserted), QMetaMethod.fromSignal(rowsInserted)));
+				Assertions.assertTrue(QMetaObject.checkConnectArgs(QMetaMethod.fromSignal(publicRowsInserted), QMetaMethod.fromSignal(rowsInserted)), "checkConnectArgs(publicRowsInserted, rowsInserted) = false");
 				QMetaObject.Connection conn = QObject.connect(this, QMetaMethod.fromSignal(publicRowsInserted), this, QMetaMethod.fromSignal(rowsInserted), Qt.ConnectionType.DirectConnection);
-				System.out.println(conn+" "+conn.isConnected());
-				conn = this.rowsInserted.connect((a,b,c)->System.out.println(a+" "+b+" "+c));
-				System.out.println(conn+" "+conn.isConnected());
-				publicRowsInserted.emit(createIndex(0, 0), 0, 0);
+				Assertions.assertTrue(conn.isConnected(), "publicRowsInserted not connected to rowsInserted");
+				Map<QModelIndex,QPair<Integer,Integer>> map = new HashMap<>();
+				conn = this.rowsInserted.connect((a,b,c)->map.put(a, new QPair<>(b,c)));
+				Assertions.assertTrue(conn.isConnected(), "rowsInserted not connected lambda");
+				publicRowsInserted.emit(createIndex(5, 6), 8, 2);
+				Assertions.assertEquals(1, map.size(), "publicRowsInserted received");
+				QModelIndex idx = map.keySet().iterator().next();
+				Assertions.assertEquals(createIndex(5, 6), idx, "publicRowsInserted received parent");
+				Assertions.assertEquals(Integer.valueOf(8), map.get(idx).first, "publicRowsInserted received first");
+				Assertions.assertEquals(Integer.valueOf(2), map.get(idx).second, "publicRowsInserted received past");
 			}
 		};
 		QTableView view = new QTableView();
 		view.setModel(model);
 		view.show();
-		QTimer.singleShot(500, QApplication::quit);
+		// The timer is bound to the view: headerData() usually quits first, and a pending context-less timer
+		// would quit the event loop of the next test (seen on slow, emulated systems).
+		QTimer.singleShot(500, view, QApplication::quit);
 		QApplication.exec();
-//		QTimer.singleShot(15000, QApplication::quit);
-//		QApplication.exec();
-//		QApplication.processEvents();
 		view.close();
 		view.dispose();
-		Assert.assertTrue("headerData called with role: "+roles, roles.size()>1);
+		Assertions.assertTrue(roles.size()>1, "headerData called with role: "+roles);
     }
     
     @Test
@@ -139,45 +154,61 @@ public class TestItemModel extends ApplicationInitializer {
     	}
     	Model model = new Model();
     	QModelIndex idx = model.createIndex();
-		Assert.assertEquals(model, idx.model());
+		Assertions.assertEquals(model, idx.model());
 		model.dispose();
 		try {
 			idx.model();
 		} catch (QNoNativeResourcesException e) {
-			Assert.assertEquals("Dependent object has been deleted.", e.getMessage());
+			Assertions.assertEquals("Dependent object has been deleted.", e.getMessage());
 		}
     }
     
     @Test
     public void testExceptionModel() {
-		QAbstractTableModel model = new QAbstractTableModel() {
-			@Override
-			public int rowCount(QModelIndex parent) {
-				return 3;
-			}
-			
-			@Override
-			public int columnCount(QModelIndex parent) {
-				return 3;
-			}
-			
-			@Override
-			public Object data(QModelIndex index, int role) {
-				if(index.column()==2)
-					throw new RuntimeException("Table Exception");
-				return String.format("[%1$s,%2$s]", index.row(), index.clone());
-			}
-		};
-		QTableView view = new QTableView();
-		view.setModel(model);
-		view.show();
-		QTimer.singleShot(5000, QApplication::quit);
-		QApplication.exec();
-		view.close();
-		view.dispose();
-    }
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestItemModel.class.getName());
+    	UnitTestInitializer.assumeNoArm32Translation("Showing an item view");
+    	Map<Thread,Throwable> map = new HashMap<>();
+    	Thread.setDefaultUncaughtExceptionHandler(map::put);
+    	try {
+			QAbstractTableModel model = new QAbstractTableModel() {
+				boolean running = true;
+				@Override
+				public int rowCount(QModelIndex parent) {
+					return 3;
+				}
+				
+				@Override
+				public int columnCount(QModelIndex parent) {
+					return 3;
+				}
+				
+				@Override
+				public Object data(QModelIndex index, int role) {
+					if(index.column()==2) {
+						if(running) {
+							running = false;
+							QMetaObject.invokeMethod(QApplication::quit, Qt.ConnectionType.QueuedConnection);
+						}
+						throw new RuntimeException("Table Exception");
+					}
+					if(role==Qt.ItemDataRole.DisplayRole)
+						return String.format("[%1$s,%2$s]", index.row(), index.clone());
+					else return QVariant.INVALID;
+				}
+			};
+			QTableView view = new QTableView();
+			view.setModel(model);
+			view.show();
+			// data() quits as soon as the exception is thrown; the long limit only matters on slow (emulated) systems.
+			// Bound to the view, so the pending timer is removed with the view and cannot quit a later event loop.
+			QTimer.singleShot(30000, view, QApplication::quit);
+			QApplication.exec();
+			view.close();
+			view.dispose();
+			Assertions.assertNotNull(map.get(Thread.currentThread()), "Exception is null");
+			Assertions.assertInstanceOf(RuntimeException.class, map.get(Thread.currentThread()), "Exception is not RuntimeException");
+			Assertions.assertEquals("Table Exception", map.get(Thread.currentThread()).getMessage());
+    	}finally {
+    		Thread.setDefaultUncaughtExceptionHandler(null);
+    	}
     }
 }

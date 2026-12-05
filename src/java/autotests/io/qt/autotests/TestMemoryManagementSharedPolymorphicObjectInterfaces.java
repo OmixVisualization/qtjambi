@@ -31,9 +31,9 @@ package io.qt.autotests;
 
 import java.lang.ref.WeakReference;
 
-import org.junit.Test;
-
 import io.qt.QtObject;
+
+import org.junit.jupiter.api.Test;
 import io.qt.autotests.generated.General;
 import io.qt.autotests.generated.InvalidatorPolymorphicObjectType;
 import io.qt.autotests.generated.PolymorphicObjectType;
@@ -111,8 +111,4 @@ public class TestMemoryManagementSharedPolymorphicObjectInterfaces extends Memor
     protected boolean hasInterfaces() {
     	return true;
 	}
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestMemoryManagementSharedPolymorphicObjectInterfaces.class.getName());
-    }
 }

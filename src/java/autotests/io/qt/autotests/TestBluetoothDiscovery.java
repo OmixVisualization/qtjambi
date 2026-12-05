@@ -28,7 +28,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.Ui_DeviceDiscovery;
 import io.qt.autotests.generated.Ui_ServiceDiscovery;
@@ -49,13 +51,13 @@ import io.qt.widgets.*;
 
 public class TestBluetoothDiscovery extends ApplicationInitializer{
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
 		QLoggingCategory.setFilterRules("qt.bluetooth* = true");
 		ApplicationInitializer.testInitializeWithWidgets();
 	}
 	
-	@org.junit.Test
+	@Test
 	public void discover() {
 		DeviceDiscoveryDialog d = new DeviceDiscoveryDialog();
 	    d.exec();

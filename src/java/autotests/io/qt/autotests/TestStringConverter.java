@@ -29,9 +29,8 @@
 
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QByteArray;
 import io.qt.core.QStringConverter;
@@ -40,20 +39,11 @@ import io.qt.core.QStringEncoder;
 
 public class TestStringConverter extends ApplicationInitializer {
 
-    @BeforeClass
-    public static void testInitialize() throws Exception {
-        ApplicationInitializer.testInitialize();
-    }
-    
 	@Test
 	public void test() {
 		QStringEncoder encoder = new QStringEncoder(QStringConverter.Encoding.Latin1);
 		QByteArray encoded = encoder.encode("abcdé");
 		QStringDecoder decoder = new QStringDecoder(QStringConverter.Encoding.Latin1);
-		Assert.assertEquals("abcdé", decoder.decode(encoded));
+		Assertions.assertEquals("abcdé", decoder.decode(encoded));
 	}
-
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestStringConverter.class.getName());
-    }
 }

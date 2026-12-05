@@ -29,8 +29,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QObject;
@@ -38,7 +38,7 @@ import io.qt.core.QObject;
 public class TestInitializationCore extends UnitTestInitializer {
     @Test
     public void initialize() {
-    	Assert.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.core"));
+    	Assertions.assertTrue(io.qt.QtUtilities.initializePackage("io.qt.core"));
     	QCoreApplication.initialize(new String[0]);
     	QObject obj = new QObject();
     	obj.disposeLater();

@@ -38,8 +38,10 @@
 #include "abstractgenerator.h"
 #include "reporthandler.h"
 #include "bufferedoutputstream.h"
+#include "typesystem/typedatabase.h"
 
 #include <QDir>
+#include <QRegularExpression>
 #include <QFile>
 #include <QFileInfo>
 
@@ -63,40 +65,55 @@ void AbstractGenerator::generate() {
         return;
     }
 
-    for(MetaClass *cls : qAsConst(m_classes)) {
-        for(MetaFunctional* functional : cls->functionals()){
-            if (!shouldGenerate(functional)){
-                continue;
-            }
-            QString fileName = fileNameForFunctional(functional);
-            ReportHandler::debugSparse(QString("generating: %1").arg(fileName));
-
-            BufferedOutputStream stream(QFileInfo(resolveOutputDirectory() + "/" + subDirectoryForFunctional(functional) + "/" + fileName));
-            write(stream, functional);
-
-            if (stream.finish())
-                ++m_num_generated_written;
-            ++m_num_generated;
+    if(m_sharedWorkGroups && m_sharedClassCounter){
+        for(;;){
+            const qsizetype group = m_sharedClassCounter->fetchAndAddOrdered(1);
+            if(group >= m_sharedWorkGroups->size())
+                break;
+            for(qsizetype index : m_sharedWorkGroups->at(group))
+                generateClass(index);
         }
-
-        {
-            if (!shouldGenerate(cls)){
-                if(cls->isFake()){
-                    generateFake(cls);
-                }
-                continue;
-            }
-            QString fileName = fileNameForClass(cls);
-            ReportHandler::debugSparse(QString("generating: %1").arg(fileName));
-
-            BufferedOutputStream stream(QFileInfo(resolveOutputDirectory() + "/" + subDirectoryForClass(cls) + "/" + fileName));
-            write(stream, cls);
-
-            if (stream.finish())
-                ++m_num_generated_written;
-            ++m_num_generated;
+    }else{
+        for(qsizetype index = 0; index < m_classes.size(); ++index) {
+            generateClass(index);
         }
     }
+    m_currentClassIndex = -1;
+}
+
+void AbstractGenerator::generateClass(qsizetype index) {
+    m_currentClassIndex = index;
+    MetaClass *cls = m_classes.at(index);
+    for(MetaFunctional* functional : cls->functionals()){
+        if (!shouldGenerate(functional)){
+            continue;
+        }
+        QString fileName = fileNameForFunctional(functional);
+        ReportHandler::debugSparse(QString("generating: %1").arg(fileName));
+
+        BufferedOutputStream stream(QFileInfo(resolveOutputDirectory() + "/" + subDirectoryForFunctional(functional) + "/" + fileName));
+        write(stream, functional);
+
+        if (stream.finish())
+            ++m_num_generated_written;
+        ++m_num_generated;
+    }
+
+    if (!shouldGenerate(cls)){
+        if(cls->isFake()){
+            generateFake(cls);
+        }
+        return;
+    }
+    QString fileName = fileNameForClass(cls);
+    ReportHandler::debugSparse(QString("generating: %1").arg(fileName));
+
+    BufferedOutputStream stream(QFileInfo(resolveOutputDirectory() + "/" + subDirectoryForClass(cls) + "/" + fileName));
+    write(stream, cls);
+
+    if (stream.finish())
+        ++m_num_generated_written;
+    ++m_num_generated;
 }
 
 void AbstractGenerator::writeInclude(QTextStream &s, const TS::Include &inc, QSet<QString> &included) {
@@ -118,14 +135,14 @@ void AbstractGenerator::writeInclude(QTextStream &s, const TS::Include &inc, QSe
 
     if (!inc.suppressed){
         if (inc.type == TS::Include::TargetLangImport)
-            s << "import " << incString << ";" << Qt::endl;
+            s << "import " << incString << ";" << '\n';
         else{
             /*if(incString==QLatin1String("qquickgraphicsdevice.h")
                     || incString==QLatin1String("QtQuick/QQuickGraphicsDevice")){
-                s << "#ifdef QT_FEATURE_vulkan" << Qt::endl
-                  << "#undef QT_FEATURE_vulkan" << Qt::endl
-                  << "#define QT_FEATURE_vulkan -1" << Qt::endl
-                  << "#endif" << Qt::endl;
+                s << "#ifdef QT_FEATURE_vulkan" << '\n'
+                  << "#undef QT_FEATURE_vulkan" << '\n'
+                  << "#define QT_FEATURE_vulkan -1" << '\n'
+                  << "#endif" << '\n';
             }*/
             for(const QString& feature : inc.requiredFeatures.keys()){
                 QString configFile = inc.requiredFeatures[feature];
@@ -135,17 +152,36 @@ void AbstractGenerator::writeInclude(QTextStream &s, const TS::Include &inc, QSe
                     }
                     writeInclude(s, TS::Include(TS::Include::IncludePath, configFile), included);
                 }
-                s << "#if QT_CONFIG(" << feature << ")" << Qt::endl;
+                s << "#if QT_CONFIG(" << feature << ")" << '\n';
             }
             if(inc.ckeckAvailability)
-                s << "#if __has_include(" << incString << ")" << Qt::endl;
-            s << "#include " << incString << Qt::endl;
+                s << "#if __has_include(" << incString << ")" << '\n';
+            s << "#include " << incString << '\n';
             if(inc.ckeckAvailability)
-                s << "#endif" << Qt::endl;
+                s << "#endif" << '\n';
             for(const QString& feature : inc.requiredFeatures.keys()){
-                s << "#endif //QT_CONFIG(" << feature << ")" << Qt::endl;
+                s << "#endif //QT_CONFIG(" << feature << ")" << '\n';
             }
         }
+    }
+}
+
+void AbstractGenerator::writeFeatureIncludes(QTextStream &s, const QString &ppCondition, QSet<QString> &included) {
+    static const QRegularExpression qtConfig(QStringLiteral(u"QT_CONFIG\\s*\\(\\s*(\\w+)\\s*\\)"));
+    QRegularExpressionMatchIterator iter = qtConfig.globalMatch(ppCondition);
+    const QMap<QString,QString>& features = TS::TypeDatabase::instance()->features();
+    while(iter.hasNext()){
+        const QString feature = iter.next().captured(1);
+        auto it = features.constFind(feature);
+        if(it==features.constEnd()){
+            ReportHandler::warning(QStringLiteral(u"No configuration header found for feature %1 in condition %2").arg(feature, ppCondition));
+            continue;
+        }
+        // same mapping as for the required features of includes (see writeInclude)
+        QString configFile = QFileInfo(it.value()).fileName();
+        if(configFile==QLatin1String("qtgui-config.h"))
+            configFile = QStringLiteral(u"QtGui/qtguiglobal.h");
+        writeInclude(s, TS::Include(TS::Include::IncludePath, configFile), included);
     }
 }
 
@@ -159,7 +195,7 @@ void AbstractGenerator::printClasses() {
         if (!shouldGenerate(cls))
             continue;
         write(s, cls);
-        s << Qt::endl << Qt::endl;
+        s << '\n' << '\n';
     }
 }
 

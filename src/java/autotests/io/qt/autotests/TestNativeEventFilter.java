@@ -31,10 +31,9 @@ package io.qt.autotests;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QNoImplementationException;
 import io.qt.StrictNonNull;
@@ -47,6 +46,7 @@ import io.qt.widgets.QColorDialog;
 import io.qt.widgets.QDialog;
 import io.qt.widgets.QWidget;
 
+@QtApplication(AppType.QApplication)
 public class TestNativeEventFilter extends ApplicationInitializer {
 	
 	private static class CountingFilter extends QAbstractNativeEventFilter {
@@ -64,14 +64,9 @@ public class TestNativeEventFilter extends ApplicationInitializer {
 		}
 	}
 
-	@BeforeClass
-	public static void testInitialize() throws Exception {
-		ApplicationInitializer.testInitializeWithWidgets();
-    }
-    
     @Test
     public void testNativeEventFilter() {
-    	Assume.assumeFalse(QOperatingSystemVersion.currentType().isAnyOfType(QOperatingSystemVersion.OSType.Android));
+    	Assumptions.assumeFalse(QOperatingSystemVersion.currentType().isAnyOfType(QOperatingSystemVersion.OSType.Android));
     	AtomicInteger calls = new AtomicInteger();
     	QAbstractNativeEventFilter filter = new CountingFilter(calls);
 		QCoreApplication.instance().installNativeEventFilter(filter);
@@ -80,7 +75,7 @@ public class TestNativeEventFilter extends ApplicationInitializer {
 			widget.setVisible(true);
 			QTimer.singleShot(100, QCoreApplication::quit);
 			QCoreApplication.exec();
-			Assert.assertTrue(calls.get()>0);
+			Assertions.assertTrue(calls.get()>0);
 		}finally {
 			QCoreApplication.instance().removeNativeEventFilter(filter);
 		}
@@ -105,24 +100,20 @@ public class TestNativeEventFilter extends ApplicationInitializer {
 			}
     	});
     	if(QOperatingSystemVersion.currentType().isAnyOfType(QOperatingSystemVersion.OSType.MacOS)) {
-    		Assert.assertTrue(filter!=null);
+    		Assertions.assertNotNull(filter);
     		QCoreApplication.instance().installNativeEventFilter(filter);
     		try {
     			QWidget widget = new QWidget();
     			widget.setVisible(true);
     			QTimer.singleShot(100, QCoreApplication::quit);
     			QCoreApplication.exec();
-    			Assert.assertTrue(calls.get()>0);
+    			Assertions.assertTrue(calls.get()>0);
     		}finally {
     			QCoreApplication.instance().removeNativeEventFilter(filter);
     		}
     	}else {
-    		Assert.assertTrue(filter==null);
-    		try {
-				QNativeEvent.NSEvent.doubleClickInterval();
-				Assert.fail("QNoImplementationException expected to be thrown");
-			} catch (QNoImplementationException e) {
-			}
+    		Assertions.assertNull(filter);
+    		Assertions.assertThrows(QNoImplementationException.class, () -> QNativeEvent.NSEvent.doubleClickInterval());
     	}
     }
     
@@ -142,23 +133,19 @@ public class TestNativeEventFilter extends ApplicationInitializer {
 			}
     	}, 1);
     	if(QOperatingSystemVersion.currentType().isAnyOfType(QOperatingSystemVersion.OSType.Windows)) {
-    		Assert.assertTrue(createdFilter!=null);
+    		Assertions.assertNotNull(createdFilter);
     		QCoreApplication.instance().installNativeEventFilter(createdFilter);
     		try {
     			QColorDialog dialog = new QColorDialog();
     			QTimer.singleShot(50, dialog, QDialog::reject);
     			dialog.exec();
-    			Assert.assertTrue(created.get()==1);
-    			Assert.assertEquals(dialog.winId(), (long)window.get());
+				Assertions.assertEquals(1, created.get());
+    			Assertions.assertEquals(dialog.winId(), (long)window.get());
     		}finally {
     			QCoreApplication.instance().removeNativeEventFilter(createdFilter);
     		}
     	}else {
-    		Assert.assertTrue(createdFilter==null);
+    		Assertions.assertNull(createdFilter);
     	}
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestNativeEventFilter.class.getName());
     }
 }

@@ -28,8 +28,8 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import io.qt.core.QMetaType;
 import io.qt.core.QStringListModel;
@@ -39,6 +39,6 @@ public class TestMetaTypeOfSuperType extends ApplicationInitializer {
     public void testMetaTypeOfSuperType() {
 		QMetaType.fromType(QStringListModel.class);
 		QMetaType mt = QMetaType.fromName("QAbstractListModel*");
-		Assert.assertTrue(mt.flags().testFlag(QMetaType.TypeFlag.PointerToQObject));
+		Assertions.assertTrue(mt.flags().testFlag(QMetaType.TypeFlag.PointerToQObject));
 	}
 }

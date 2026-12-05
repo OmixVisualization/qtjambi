@@ -282,10 +282,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DInput::QAxisInput"
-    }
-    
-    ObjectType{
         name: "Qt3DInput::QAxisSetting"
     }
     
@@ -394,51 +390,6 @@ TypeSystem{
                 }
             }
         }
-    }
-    
-    ObjectType{
-        name: "Qt3DInput::QKeyboardController"
-        ModifyFunction{
-            signature: "axisCount() const"
-            access: Modification.DeclFinal
-        }
-        ModifyFunction{
-            signature: "buttonCount() const"
-            access: Modification.DeclFinal
-        }
-        ModifyFunction{
-            signature: "axisNames() const"
-            access: Modification.DeclFinal
-        }
-        ModifyFunction{
-            signature: "buttonNames() const"
-            access: Modification.DeclFinal
-        }
-        ModifyFunction{
-            signature: "axisIdentifier(const QString &) const"
-            access: Modification.DeclFinal
-        }
-        ModifyFunction{
-            signature: "buttonIdentifier(const QString &) const"
-            access: Modification.DeclFinal
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DInput::QKeyboardInput"
-        ModifyFunction{
-            signature: "setController(Qt3DInput::QKeyboardController*)"
-            ModifyArgument{
-                index: 1
-                ReferenceCount{
-                    action: ReferenceCount.Ignore
-                }
-            }
-        }
-    }
-    
-    ObjectType{
-        name: "Qt3DInput::QPhysicalDeviceCreatedChangeBase"
     }
     
     SuppressedWarning{text: "WARNING(MetaJavaBuilder) :: skipping function '*::doClone', unmatched return type 'QNode*'"}

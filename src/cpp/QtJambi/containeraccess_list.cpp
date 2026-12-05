@@ -37,6 +37,7 @@
 #include "containeraccess_export_stringlist.h"
 #include "containeraccess_export_objectlist.h"
 #include "containeraccess_export_list.h"
+#include "cast_p.h"
 
 QT_WARNING_DISABLE_GCC("-Winaccessible-base")
 QT_WARNING_DISABLE_CLANG("-Winaccessible-base")
@@ -308,8 +309,7 @@ void* AutoListAccess::constructContainer(void* result, const void* container){
 
 bool AutoListAccess::destructContainer(void* container) {
     QListData* p = reinterpret_cast<QListData*>(container);
-    if (!p->size)
-        return true;
+    // an empty list may still own allocated capacity, so always release the reference
     if(!p->deref()){
         for(qsizetype i = 0; i<p->size; ++i){
             void* target = p->ptr + i * m_offset;
@@ -1161,12 +1161,25 @@ void AutoListAccess::appendList(JNIEnv * env, const ContainerInfo& container, Co
     if (ContainerAPI::getAsQList(env, containerInfo.object, elementMetaType(), containerInfo.container, containerInfo.access)) {
         QListData* p = reinterpret_cast<QListData*>(container.container);
         QListData* p2 = reinterpret_cast<QListData*>(containerInfo.container);
-        detachAndGrow(p, QArrayData::GrowsAtEnd, p2->size, nullptr, nullptr);
-        Q_ASSERT(freeSpaceAtEnd(p) >= p2->size);
-        void *where = createHole(p, QArrayData::GrowsAtEnd, p->size, p2->size-1);
-        for(size_t i=0; i<size_t(p2->size); ++i){
+        if(p2->size==0)
+            return;
+        // appending a list to itself: keep the source data alive and unchanged while this list grows
+        alignas(QList<char>) char buffer[sizeof(QList<char>)];
+        const bool self = p2==p;
+        if(self){
+            // const: the overload with a non-const pointer moves the data out of this list
+            constructContainer(buffer, static_cast<const void*>(p2));
+            p2 = reinterpret_cast<QListData*>(buffer);
+        }
+        const qsizetype n = p2->size;
+        detachAndGrow(p, QArrayData::GrowsAtEnd, n, nullptr, nullptr);
+        Q_ASSERT(freeSpaceAtEnd(p) >= n);
+        void *where = createHole(p, QArrayData::GrowsAtEnd, p->size, n);
+        for(qsizetype i=0; i<n; ++i){
             m_elementMetaType.construct(reinterpret_cast<char*>(where) + i * m_offset, p2->ptr + i * m_offset);
         }
+        if(self)
+            destructContainer(buffer);
     }else{
         jobject iter = QtJambiAPI::iteratorOfJavaIterable(env, containerInfo.object);
         qsizetype idx = size(env, container.container);
@@ -1478,9 +1491,18 @@ void AutoListAccess::move(JNIEnv *, const ContainerInfo& container, qsizetype fr
                "QList<T>::move", "index out of range");
     detach(p);
     void* tmp = m_elementMetaType.create(p->ptr + from * m_offset);
-    for(qsizetype i=from; i<to; ++i){
-        m_elementMetaType.destruct(p->ptr + i * m_offset);
-        m_elementMetaType.construct(p->ptr + i * m_offset, p->ptr + (i+1) * m_offset);
+    if(from < to){
+        // shift (from, to] one position to the front
+        for(qsizetype i=from; i<to; ++i){
+            m_elementMetaType.destruct(p->ptr + i * m_offset);
+            m_elementMetaType.construct(p->ptr + i * m_offset, p->ptr + (i+1) * m_offset);
+        }
+    }else{
+        // shift [to, from) one position to the back
+        for(qsizetype i=from; i>to; --i){
+            m_elementMetaType.destruct(p->ptr + i * m_offset);
+            m_elementMetaType.construct(p->ptr + i * m_offset, p->ptr + (i-1) * m_offset);
+        }
     }
     m_elementMetaType.destruct(p->ptr + to * m_offset);
     m_elementMetaType.construct(p->ptr + to * m_offset, tmp);
@@ -1653,20 +1675,16 @@ void AutoListAccess::clear(void* container)
     QListData* p = reinterpret_cast<QListData*>(container);
     if (!p->size)
         return;
+    // like QList::clear: keep the capacity
     if (p->needsDetach()) {
-        QListData detached;
-        p->size = 0;
-        p->d = nullptr;
-        p->ptr = nullptr;
-        swapAndDestroy(p, std::move(detached));
+        // release the shared data, which stays alive for the other owners
+        swapAndDestroy(p, allocate(p->constAllocatedCapacity()));
     } else {
         for(qsizetype i = 0; i<p->size; ++i){
             void* target = p->ptr + i * m_offset;
             m_elementMetaType.destruct(target);
         }
         p->size = 0;
-        p->d = nullptr;
-        p->ptr = nullptr;
     }
 }
 
@@ -1935,8 +1953,23 @@ void *AutoListAccess::createHole(QListData *p, QArrayData::GrowthPosition pos, q
 
     char *insertionPoint = reinterpret_cast<char*>(p->ptr) + where * m_offset;
     if (pos == QArrayData::GrowsAtEnd) {
-        if (where < p->size)
-            ::memmove(static_cast<void *>(insertionPoint + n * m_elementMetaType.sizeOf()), static_cast<void *>(insertionPoint), (p->size - where) * m_elementMetaType.sizeOf());
+        if (where < p->size){
+            if(m_elementMetaType.flags() & QMetaType::RelocatableType){
+                ::memmove(static_cast<void *>(insertionPoint + n * m_offset), static_cast<void *>(insertionPoint), size_t(p->size - where) * m_offset);
+            }else{
+                // non-relocatable types must not be moved bitwise:
+                // move each element from the back, the hole stays unconstructed as after memmove
+                for(qsizetype i = p->size-1; i>=where; --i){
+                    void* source = p->ptr + i * m_offset;
+                    void* target = p->ptr + (i+n) * m_offset;
+                    if(m_elementMetaType.iface()->moveCtr)
+                        m_elementMetaType.iface()->moveCtr(m_elementMetaType.iface(), target, source);
+                    else
+                        m_elementMetaType.construct(target, source);
+                    m_elementMetaType.destruct(source);
+                }
+            }
+        }
     } else {
         Q_ASSERT(where == 0);
         p->ptr = reinterpret_cast<char*>(p->ptr) - n * m_offset;
@@ -2004,7 +2037,8 @@ void AutoListAccess::fill(JNIEnv * env, const ContainerInfo& container, jobject 
         // must allocate memory
         qsizetype sz = p->detachCapacity(newSize);
         QListData detached(allocate(sz));
-        for(qsizetype i = 0; i<sz; ++i){
+        // construct newSize elements; sz is only the capacity
+        for(qsizetype i = 0; i<newSize; ++i){
             void* target = detached.ptr + i * m_offset;
             m_elementMetaType.construct(target);
             m_externalToInternalConverter(env, nullptr, _value, target, jValueType::l);
@@ -2031,8 +2065,9 @@ void AutoListAccess::resize(void* container, qsizetype newSize)
     if (p->needsDetach() || newSize > p->constAllocatedCapacity() - freeSpaceAtBegin(p)) {
         detachAndGrow(p, QArrayData::GrowsAtEnd, newSize - p->size, nullptr, nullptr);
     } else if (newSize < p->size) {
-        for(size_t i=p->size; i>=size_t(newSize); --i){
-            void* source = p->ptr+(i-1)*m_offset;
+        // destroy the elements [newSize, size)
+        for(qsizetype i=newSize; i<p->size; ++i){
+            void* source = p->ptr+i*m_offset;
             m_elementMetaType.destruct(source);
         }
         p->size = newSize;
@@ -2052,8 +2087,9 @@ void AutoListAccess::resize(JNIEnv * env, const ContainerInfo& container, qsizet
     if (p->needsDetach() || newSize > capacity(env, container.container) - freeSpaceAtBegin(p)) {
         detachAndGrow(p, QArrayData::GrowsAtEnd, newSize - p->size, nullptr, nullptr);
     } else if (newSize < p->size) {
-        for(size_t i=p->size; i>=size_t(newSize); --i){
-            void* source = p->ptr+(i-1)*m_offset;
+        // destroy the elements [newSize, size)
+        for(qsizetype i=newSize; i<p->size; ++i){
+            void* source = p->ptr+i*m_offset;
             m_elementMetaType.destruct(source);
         }
         p->size = newSize;
@@ -2155,9 +2191,8 @@ void PointerRCAutoListAccess::updateRC(JNIEnv * env, const ContainerInfo& contai
             }
             Q_FALLTHROUGH();
         case Pointer:
-            for(QSharedPointer<QtJambiLink> link : QtJambiLink::findLinksForPointer(content)){
+            if(QSharedPointer<QtJambiLink> link = QtJambiLink::findFirstLinkForPointer(content)){
                 obj = link->getJavaObjectLocalRef(env);
-                break;
             }
             break;
         default:
@@ -2359,44 +2394,21 @@ void NestedPointersRCAutoListAccess::fill(JNIEnv * env, const ContainerInfo& con
     addNestedValueRC(env, container.object, elementType(), hasNestedPointers(), value);
 }
 
-#if defined(Q_CC_MSVC) || defined(_LIBCPP_VERSION) || !defined(Q_OS_WIN)
-template class QTJAMBI_EXPORT QListAccess<bool>;
-template class QTJAMBI_EXPORT QListAccess<qint8>;
-template class QTJAMBI_EXPORT QListAccess<qint16>;
-template class QTJAMBI_EXPORT QListAccess<qint32>;
-template class QTJAMBI_EXPORT QListAccess<qint64>;
-template class QTJAMBI_EXPORT QListAccess<double>;
-template class QTJAMBI_EXPORT QListAccess<float>;
-template class QTJAMBI_EXPORT QListAccess<QChar>;
-template class QTJAMBI_EXPORT QListAccess<char16_t>;
-template class QTJAMBI_EXPORT QListAccess<char32_t>;
-template class QTJAMBI_EXPORT QListAccess<QString>;
-template class QTJAMBI_EXPORT QListAccess<QByteArray>;
-template class QTJAMBI_EXPORT QListAccess<QVariant>;
-template class QTJAMBI_EXPORT QListAccess<QObject*>;
-template class QTJAMBI_EXPORT QListAccess<QModelIndex>;
-template class QTJAMBI_EXPORT QListAccess<QPersistentModelIndex>;
-#endif
-
-#if defined(__GLIBCXX__) && defined(Q_OS_WIN)
-extern template QListAccess<bool>* QListAccess<bool>::newInstance();
-extern template QListAccess<qint8>* QListAccess<qint8>::newInstance();
-extern template QListAccess<qint16>* QListAccess<qint16>::newInstance();
-extern template QListAccess<qint32>* QListAccess<qint32>::newInstance();
-extern template QListAccess<qint64>* QListAccess<qint64>::newInstance();
-extern template QListAccess<double>* QListAccess<double>::newInstance();
-extern template QListAccess<float>* QListAccess<float>::newInstance();
-extern template QListAccess<QChar>* QListAccess<QChar>::newInstance();
-extern template QListAccess<char16_t>* QListAccess<char16_t>::newInstance();
-extern template QListAccess<char32_t>* QListAccess<char32_t>::newInstance();
-extern template QListAccess<QString>* QListAccess<QString>::newInstance();
-extern template QListAccess<QByteArray>* QListAccess<QByteArray>::newInstance();
-extern template QListAccess<QVariant>* QListAccess<QVariant>::newInstance();
-extern template QListAccess<QObject*>* QListAccess<QObject*>::newInstance();
-extern template QListAccess<QModelIndex>* QListAccess<QModelIndex>::newInstance();
-extern template QListAccess<QPersistentModelIndex>* QListAccess<QPersistentModelIndex>::newInstance();
-#endif
-
+template QTJAMBI_EXPORT QListAccess<unsigned char>* QListAccess<unsigned char>::newInstance();
+template QTJAMBI_EXPORT QSpanAccess<const unsigned int>* QSpanAccess<const unsigned int>::newInstance();
+template QTJAMBI_EXPORT QListAccess<unsigned int>* QListAccess<unsigned int>::newInstance();
+template QTJAMBI_EXPORT QListAccess<bool>* QListAccess<bool>::newInstance();
+template QTJAMBI_EXPORT QListAccess<qint16>* QListAccess<qint16>::newInstance();
+template QTJAMBI_EXPORT QListAccess<qint32>* QListAccess<qint32>::newInstance();
+template QTJAMBI_EXPORT QListAccess<qint64>* QListAccess<qint64>::newInstance();
+template QTJAMBI_EXPORT QListAccess<double>* QListAccess<double>::newInstance();
+template QTJAMBI_EXPORT QListAccess<float>* QListAccess<float>::newInstance();
+template QTJAMBI_EXPORT QListAccess<QString>* QListAccess<QString>::newInstance();
+template QTJAMBI_EXPORT QListAccess<QByteArray>* QListAccess<QByteArray>::newInstance();
+template QTJAMBI_EXPORT QListAccess<QVariant>* QListAccess<QVariant>::newInstance();
+template QTJAMBI_EXPORT QListAccess<QObject*>* QListAccess<QObject*>::newInstance();
+template QTJAMBI_EXPORT QListAccess<QModelIndex>* QListAccess<QModelIndex>::newInstance();
+template QTJAMBI_EXPORT QListAccess<QPersistentModelIndex>* QListAccess<QPersistentModelIndex>::newInstance();
 
 AbstractListAccess* createListAccess(const QMetaType& memberMetaType){
     switch(memberMetaType.id()){

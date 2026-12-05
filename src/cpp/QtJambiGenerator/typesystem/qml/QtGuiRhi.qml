@@ -1109,10 +1109,10 @@ if(%out_buffer.size()<array.size()*4)
             Text{content: String.raw`
 extern "C" JNIEXPORT jint JNICALL
 Java_io_qt_gui_rhi_QRhiCommandBuffer_sizeofQRhiIndexedIndirectDrawCommand
-    (JNIEnv *__jni_env, jclass){ return jint(sizeof(QRhiIndexedIndirectDrawCommand)); }
+    (JNIEnv *, jclass){ return jint(sizeof(QRhiIndexedIndirectDrawCommand)); }
 extern "C" JNIEXPORT jint JNICALL
 Java_io_qt_gui_rhi_QRhiCommandBuffer_sizeofQRhiIndirectDrawCommand
-    (JNIEnv *__jni_env, jclass){ return jint(sizeof(QRhiIndirectDrawCommand)); }`}
+    (JNIEnv *, jclass){ return jint(sizeof(QRhiIndirectDrawCommand)); }`}
             since: [6,12]
         }
     }

@@ -77,11 +77,16 @@ public class CreateNativeDeploymentTask extends Task {
 	@Override
     public void execute() throws BuildException {
 		OSInfo osInfo = OSInfo.instance(getProject());
-        getProject().log(this, msg, Project.MSG_INFO);
+        AntUtil.log(this, msg, Project.MSG_INFO);
         PropertyHelper propertyHelper = PropertyHelper.getPropertyHelper(getProject());
         boolean useFrameworks = Boolean.valueOf(AntUtil.getPropertyAsString(propertyHelper, Constants.MAC_OS_GENERATE_FRAMEWORKS));
         skipNativeJar = true;
+        deploymentEntry = null;
+        deploymentContent = null;
         if(jarFile==null || jarFile.isEmpty() || !new File(jarFile).exists() || plugin) {
+        	skipNativeJar = false;
+        }else if(!AntUtil.getPropertyAsString(propertyHelper, Constants.OSNAME).startsWith("android") && !hasDeploymentDescriptor(new File(jarFile))) {
+        	// an existing jar without deployment descriptor (e.g. bundled before it was included) is no deployment: rebuilt
         	skipNativeJar = false;
         }
     	String libraryIncludes = "";
@@ -255,63 +260,6 @@ public class CreateNativeDeploymentTask extends Task {
 				}
         		targetLibDir = new java.io.File(directory, "utilities");
 				break;
-			case "containeraccess":
-			{
-				libdir = "plugins/containeraccess";
-				targetLibDir = new java.io.File(new java.io.File(directory, "plugins"), "containeraccess");
-				builddir = new java.io.File(AntUtil.getPropertyAsString(propertyHelper, "plugins.builddir"));
-				java.io.File pluginDir = new java.io.File(new java.io.File(new java.io.File(builddir, debug ? "debug" : "release"), "plugins"), "containeraccess");
-				_libraries = new ArrayList<>();
-				if(pluginDir.isDirectory()) {
-					for(String f : pluginDir.list()) {
-						switch(osInfo.crossOS()) {
-						case Windows:
-							if(!debug && !forceDebugInfo && f.endsWith(".dll") && !f.endsWith("d.dll")) {
-								_libraries.add(f);
-							}else if(debug && f.endsWith("d.dll")) {
-								_libraries.add(f);
-							}
-							break;
-						case MacOS:
-							if(f.endsWith(".dylib")) {
-								_libraries.add(f);
-							}
-							break;
-						case Android:
-							String suffix = ".so";
-							switch(osInfo.crossArch()) {
-				        	case arm:
-				        		targetLibDir = new java.io.File(new java.io.File(directory, "lib"), "arm32");
-				        		suffix = "_armeabi-v7a.so"; break;
-				        	case arm64:
-				        		targetLibDir = new java.io.File(new java.io.File(directory, "lib"), "arm64");
-				        		suffix = "_arm64-v8a.so"; break;
-				        	case x86:
-				        		targetLibDir = new java.io.File(new java.io.File(directory, "lib"), "x86");
-				        		suffix = "_x86.so"; break;
-				        	case x86_64:
-				        		targetLibDir = new java.io.File(new java.io.File(directory, "lib"), "x86_64");
-				        		suffix = "_x86_64.so"; break;
-			        		default: break;
-				        	}
-							if(f.endsWith(suffix)) {
-								_libraries.add(f);
-							}
-							break;
-						default:
-							if(osInfo.crossOS().isUnixLike()) {
-								if(f.endsWith(".so")) {
-									_libraries.add(f);
-								}
-							}
-							break;
-						}
-					}
-				}else {
-					System.out.println("directory missing: "+pluginDir);
-				}
-				break;
-			}
 			default:
 				if(this.libraries!=null && !this.libraries.isEmpty()) {
 					_libraries = new ArrayList<>();
@@ -333,11 +281,6 @@ public class CreateNativeDeploymentTask extends Task {
 				String _libdir = libdir;
 				String jarpath = libdir;
 				switch(moduleName) {
-				case "containeraccess":
-					_libdir = debug ? "debug/plugins/containeraccess" : "release/plugins/containeraccess";
-					jarpath = "plugins/containeraccess";
-					libName = name;
-					break;
 				case "qtjambi.deployer":
 					jarpath = "utilities";
 					if("QtJambiLauncher".equals(name)) {
@@ -366,6 +309,18 @@ public class CreateNativeDeploymentTask extends Task {
 								if(!f.equals(".") && !f.equals("..")) {
 									Element libraryElement = doc.createElement("library");
 									libraryElement.setAttribute("name", "plugins/"+name+"/"+f);
+									doc.getDocumentElement().appendChild(libraryElement);
+								}
+							}
+						}
+						// QML module (qml.xml): the files the deployer wrote to qml/<module path>,
+						// except debug information which does not belong into the runtime bundle
+						java.io.File qmlDir = new java.io.File(new java.io.File(directory, "qml"), name);
+						if(qmlDir.isDirectory()) {
+							for(java.io.File f : qmlDir.listFiles()) {
+								if(f.isFile() && !f.getName().endsWith(".pdb") && !f.getName().endsWith(".debug")) {
+									Element libraryElement = doc.createElement("library");
+									libraryElement.setAttribute("name", "qml/"+name+"/"+f.getName());
 									doc.getDocumentElement().appendChild(libraryElement);
 								}
 							}
@@ -529,8 +484,8 @@ public class CreateNativeDeploymentTask extends Task {
 						}
 						switch(moduleName) {
 						case "qtjambi.generator":
-						{
-							java.io.File qtjambiLibFile = new java.io.File(new java.io.File(builddir, "lib"), (debug ? "QtJambid" : "QtJambi")+qtMajorVersion+".lib");
+						for(String lib : new String[] {"", "Core", "Gui", "Widgets"}){
+							java.io.File qtjambiLibFile = new java.io.File(new java.io.File(builddir, "lib"), "QtJambi"+lib+(debug ? "d" : "")+qtMajorVersion+".lib");
 							if(qtjambiLibFile.exists()) {
 								java.io.File targetLibdir = new java.io.File(directory, "lib");
 								targetLibdir.mkdirs();
@@ -610,9 +565,6 @@ public class CreateNativeDeploymentTask extends Task {
 					_libdir = libdir;
 					boolean noSymlinks = false;
 		        	switch(moduleName) {
-					case "containeraccess":
-						noSymlinks = true;
-						break;
 					case "qtjambi.deployer":
 						_libdir = "utilities";
 						noSymlinks = true;
@@ -712,11 +664,12 @@ public class CreateNativeDeploymentTask extends Task {
 							if(create) {
 								try{
 									Files.deleteIfExists(link);
-									getProject().log(this, "create symbolic link " + link + " -> " + libName, Project.MSG_INFO);
+									AntUtil.log(this, "create symbolic link " + link + " -> " + libName, Project.MSG_INFO);
 									Files.createSymbolicLink(link, Path.of(target.getName()));
 								}catch(java.nio.file.FileAlreadyExistsException ex) {
 								} catch (Exception ex) {
-									ex.printStackTrace();
+									// e.g. Windows without the right to create symbolic links: the link is only listed in qtjambi-deployment.xml
+									AntUtil.log(this, "unable to create symbolic link " + link + ": " + ex.getMessage(), ex, Project.MSG_VERBOSE);
 								}
 	    					}
 							symlinkElement = doc.createElement("symlink");
@@ -740,11 +693,12 @@ public class CreateNativeDeploymentTask extends Task {
 							if(create) {
 								try{
 									Files.deleteIfExists(link);
-									getProject().log(this, "create symbolic link " + link + " -> " + libName, Project.MSG_INFO);
+									AntUtil.log(this, "create symbolic link " + link + " -> " + libName, Project.MSG_INFO);
 									Files.createSymbolicLink(link, Path.of(target.getName()));
 								}catch(java.nio.file.FileAlreadyExistsException ex) {
 								} catch (Exception ex) {
-									ex.printStackTrace();
+									// e.g. Windows without the right to create symbolic links: the link is only listed in qtjambi-deployment.xml
+									AntUtil.log(this, "unable to create symbolic link " + link + ": " + ex.getMessage(), ex, Project.MSG_VERBOSE);
 								}
 	    					}
 							symlinkElement = doc.createElement("symlink");
@@ -768,11 +722,12 @@ public class CreateNativeDeploymentTask extends Task {
 							if(create) {
 								try{
 									Files.deleteIfExists(link);
-									getProject().log(this, "create symbolic link " + link + " -> " + libName, Project.MSG_INFO);
+									AntUtil.log(this, "create symbolic link " + link + " -> " + libName, Project.MSG_INFO);
 									Files.createSymbolicLink(link, Path.of(target.getName()));
 								}catch(java.nio.file.FileAlreadyExistsException ex) {
 								} catch (Exception ex) {
-									ex.printStackTrace();
+									// e.g. Windows without the right to create symbolic links: the link is only listed in qtjambi-deployment.xml
+									AntUtil.log(this, "unable to create symbolic link " + link + ": " + ex.getMessage(), ex, Project.MSG_VERBOSE);
 								}
 	    					}
 							break;
@@ -782,7 +737,7 @@ public class CreateNativeDeploymentTask extends Task {
 			}
 			
 			java.io.File metainfFile = new java.io.File(tempDirectory!=null ? new java.io.File(tempDirectory) : directory, "META-INF");
-			System.out.println("make directory: "+metainfFile);
+			AntUtil.log(this, "make directory: "+metainfFile, Project.MSG_INFO);
 			metainfFile.mkdirs();
 			java.io.File deploymentFile = new java.io.File(metainfFile, "qtjambi-deployment.xml");
         	deploymentFile.delete();
@@ -804,19 +759,28 @@ public class CreateNativeDeploymentTask extends Task {
 				default:
 					if(doc.getDocumentElement().hasChildNodes()) {
 						if(!AntUtil.getPropertyAsString(propertyHelper, Constants.OSNAME).startsWith("android") || isUtilities) {
-							System.out.println("write file: "+deploymentFile);
+							AntUtil.log(this, "write file: "+deploymentFile, Project.MSG_INFO);
 							try(FileOutputStream fos = new FileOutputStream(deploymentFile)){
-								StreamResult result = new StreamResult(fos);
-								transformer.transform(new DOMSource(doc), result);
+								// kept in memory to compare it with the descriptor of an existing jar (isUpToDate)
+								java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+								transformer.transform(new DOMSource(doc), new StreamResult(buffer));
+								deploymentContent = buffer.toByteArray();
+								deploymentEntry = "META-INF/" + deploymentFile.getName();
+								fos.write(deploymentContent);
 							}
 						}else if(!isUtilities){
-							System.out.println("Skipping META-INF/qtjambi-deployment.xml for android bundle.");
+							AntUtil.log(this, "Skipping META-INF/qtjambi-deployment.xml for android bundle.", Project.MSG_INFO);
 						}
 					}else {
-						System.out.println("Skipping META-INF/qtjambi-deployment.xml: no entries.");
+						AntUtil.log(this, "Skipping META-INF/qtjambi-deployment.xml: no entries.", Project.MSG_INFO);
 					}
         	}
 			if(!"true".equalsIgnoreCase(getProject().getProperty("qtjambi.force.native-jar-creation"))) {
+				// an existing jar is only kept when it is up to date: e.g. cmake relinked a library since
+				if(skipNativeJar && !isUpToDate(new File(jarFile), directory, libraryIncludes, deploymentEntry, deploymentContent)) {
+					AntUtil.log(this, "Rebuilding " + jarFile + ": content changed.", Project.MSG_INFO);
+					skipNativeJar = false;
+				}
 				if(skipNativeJar) {
 					libraryIncludes = sourcesIncludes = "";
 					sourcesPaths.clear();
@@ -842,7 +806,62 @@ public class CreateNativeDeploymentTask extends Task {
 	private boolean debug = false;
 	private boolean forceDebugInfo = false;
 	private boolean plugin = false;
-	
+
+	/** Deployment descriptor written by this execution (entry name in the jar and content), null if none. */
+	private String deploymentEntry;
+	private byte[] deploymentContent;
+
+	/**
+	 * Whether the existing jar is up to date: no file to include (patterns relative to directory) is newer than the jar
+	 * and the deployment descriptor in the jar equals the one just generated. The copied files keep the time stamps of the
+	 * build output (copyFiles), so only libraries rebuilt since the jar was packed make it outdated.
+	 */
+	private boolean isUpToDate(File jar, File directory, String includes, String descriptorEntry, byte[] descriptor) {
+		long jarTime = jar.lastModified();
+		if(jarTime==0)
+			return false;
+		if(includes!=null && !includes.isEmpty()) {
+			org.apache.tools.ant.DirectoryScanner scanner = new org.apache.tools.ant.DirectoryScanner();
+			scanner.setBasedir(directory);
+			scanner.setIncludes(includes.split(","));
+			scanner.setFollowSymlinks(false);
+			scanner.scan();
+			for(String file : scanner.getIncludedFiles()) {
+				File f = new File(directory, file);
+				// symbolic links: time of the link target (File.lastModified follows links)
+				if(f.lastModified() > jarTime)
+					return false;
+			}
+		}
+		if(descriptorEntry!=null && descriptor!=null) {
+			try(java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)){
+				java.util.zip.ZipEntry entry = zip.getEntry(descriptorEntry);
+				if(entry==null)
+					return false;
+				try(java.io.InputStream in = zip.getInputStream(entry)){
+					java.io.ByteArrayOutputStream existing = new java.io.ByteArrayOutputStream();
+					byte[] b = new byte[8192];
+					for(int n; (n = in.read(b))>0;)
+						existing.write(b, 0, n);
+					if(!Arrays.equals(existing.toByteArray(), descriptor))
+						return false;
+				}
+			} catch (IOException e) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether a native jar contains its deployment descriptor (META-INF/qtjambi-deployment.xml or qtjambi-utilities.xml). */
+	private static boolean hasDeploymentDescriptor(File jar) {
+		try(java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)){
+			return zip.getEntry("META-INF/qtjambi-deployment.xml")!=null || zip.getEntry("META-INF/qtjambi-utilities.xml")!=null;
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
 	private void copyFiles(java.io.File sourceFile, java.io.File targetFile) throws IOException {
 		Path sourceFilePath = sourceFile.toPath();
 		Path targetFilePath = targetFile.toPath();
@@ -879,7 +898,7 @@ public class CreateNativeDeploymentTask extends Task {
 	    		}
 	    	}
     	}else {
-    		System.err.println("cannot copy directory "+srcDir);
+    		AntUtil.log(this, "cannot copy directory "+srcDir, Project.MSG_WARN);
     	}
     }
     
@@ -898,13 +917,13 @@ public class CreateNativeDeploymentTask extends Task {
 	    						target = srcDir.toPath().relativize(target);
 	    					if(!Files.exists(destFile.toPath())) {
 	    						try{
-	    							getProject().log(this, "create symbolic link " + destFile + " -> " + content, Project.MSG_INFO);
+	    							AntUtil.log(this, "create symbolic link " + destFile + " -> " + content, Project.MSG_INFO);
 	    							Files.createSymbolicLink(destFile.toPath(), target);
 	    						}catch(java.nio.file.FileAlreadyExistsException e) {}
 	    					}else if(!Files.isSymbolicLink(destFile.toPath())){
 	    						destFile.delete();
 	    						try{
-	    							getProject().log(this, "create symbolic link " + destFile + " -> " + content, Project.MSG_INFO);
+	    							AntUtil.log(this, "create symbolic link " + destFile + " -> " + content, Project.MSG_INFO);
 		    						Files.createSymbolicLink(destFile.toPath(), target);
 								}catch(java.nio.file.FileAlreadyExistsException e) {}
 	    					}
@@ -912,10 +931,7 @@ public class CreateNativeDeploymentTask extends Task {
 	    						target = srcDir.toPath().resolve(target);
 							symlinks.add(new SimpleEntry<>(root.toPath().relativize(content.toPath()).toString(), root.toPath().relativize(target).toString()));
 						} catch (Exception e) {
-							System.out.println("root: "+root.toPath());
-							System.out.println("link: "+content.toPath());
-							System.out.println("target: "+target);
-							e.printStackTrace();
+							AntUtil.log(this, "unable to symlink: root: "+root.toPath()+", link: "+content.toPath()+", target: "+target, e, Project.MSG_WARN);
 						}
 	    			}else if(content.isDirectory()) {
 						symlinkSubdirs(root, new File(srcDir, content.getName()), new File(destDir, content.getName()), debug, symlinks);
@@ -930,11 +946,7 @@ public class CreateNativeDeploymentTask extends Task {
             switch(osInfo.crossOS()) {
             case Windows: return name + "d.dll";
             case MacOS:
-                if(qtMajorVersion==5 && qtMinorVersion<14){
-                    return "lib" + name + "_debug.dylib";
-                }else{
-                    return "lib" + name + ".dylib";
-                }
+                return "lib" + name + ".dylib";
             case Android:
             	if(osInfo.crossArch()==null) {
             		return "lib" + name + "_x86_64.so";
@@ -999,10 +1011,8 @@ public class CreateNativeDeploymentTask extends Task {
         if (debug) {
             switch (osInfo.crossOS()) {
             case Windows: return name + "d.dll";
-            case MacOS: 
-                if(qtMajorVersion==5 && qtMinorVersion<14)
-                    return "lib" + name + "_debug.dylib";
-                else return "lib" + name + ".dylib";
+            case MacOS:
+                return "lib" + name + ".dylib";
             case Android:
             	if(osInfo.crossArch()==null) {
             		return "lib" + name + "_x86_64.so";
@@ -1064,10 +1074,6 @@ public class CreateNativeDeploymentTask extends Task {
         if(qtMajorVersion==6) {
         	result = name + ".framework/Versions/A/" + name;
         }
-        if(qtMajorVersion==5 && qtMinorVersion<14){
-            if(debug)
-                result += "_debug";
-        }
         return result;
     }
     
@@ -1117,11 +1123,7 @@ public class CreateNativeDeploymentTask extends Task {
             case Windows:
                 return name + infix + "d" + tmpVersionString + ".dll";
             case MacOS:
-                if(qtMajorVersion==5 && qtMinorVersion<14){
-                    return libPrefix + name + infix + "_debug" + tmpDotVersionString + ".dylib";
-                }else{
-                    return libPrefix + name + infix + tmpDotVersionString + ".dylib";
-                }
+                return libPrefix + name + infix + tmpDotVersionString + ".dylib";
             case Android:
             	if(infix==null || infix.isEmpty()) {
                 	if(osInfo.crossArch()==null) {
@@ -1231,9 +1233,7 @@ public class CreateNativeDeploymentTask extends Task {
                 return name + infix + "d" + ".prl";
             case MacOS:
             case IOS:
-                if(qtMajorVersion==5 && qtMinorVersion<14)
-                    return "lib" + name + infix + ".prl";
-                else return "lib" + name + infix + tmpDebugSuffix + ".prl";
+                return "lib" + name + infix + tmpDebugSuffix + ".prl";
             case Android:
             	if(osInfo.crossArch()==null) {
             		return "lib" + name + infix + "_x86_64.so";
@@ -1298,9 +1298,7 @@ public class CreateNativeDeploymentTask extends Task {
             case Windows:
                 return name + "d.dll";
             case MacOS:
-                if(qtMajorVersion==5 && qtMinorVersion<14)
-                    return "lib" + name + tmpDebugSuffix + ".dylib";
-                else return "lib" + name + ".dylib";
+                return "lib" + name + ".dylib";
             case Android:
             	if(osInfo.crossArch()==null) {
             		return "lib" + name + "_x86_64.so";

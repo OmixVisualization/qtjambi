@@ -34,6 +34,8 @@ DESTDIR = ../lib
 DLLDESTDIR = ../bin
 
 include(../QtJambi/configure.pri)
+LIBS += $$libraryName(QtJambiGui)
+LIBS += $$libraryName(QtJambiWidgets)
 
 GENERATOR_PRI = $$clean_path($$PWD/../../../$$VERSION/generate/tests/cpp/$$QTJAMBI_PROJECT/generated.pri)
 exists($$GENERATOR_PRI): include($$GENERATOR_PRI)
@@ -43,37 +45,37 @@ QT = core gui concurrent widgets sql qml network xml quick
 INCLUDEPATH += ../
 
 HEADERS += \
+    abstractclass.h \
     bindableowner.h \
     containerconverter.h \
     containerfactory.h \
     containerreferences.h \
     containers.h \
-    enums.h\
-    abstractclass.h \
     destruction.h \
+    enums.h \
     exceptiontest.h \
+    flagsandenumtest.h \
+    general.h \
     global.h \
     injectedcode.h \
     interfaces.h \
     internal.h \
     mapfactory.h \
+    memorymanagement.h \
     messagehandler.h \
     metaobjectqtmetacast.h \
+    multisignaltest.h \
     namespace.h \
     nativepointertester.h \
     paintengine.h \
     performancetests.h \
+    propertyandmethodcalltest.h \
+    settingstest.h \
     signalsandslots.h \
     smartpointertest.h \
     testdialog.h \
     threadfactory.h \
-    variants.h \
-    general.h \
-    memorymanagement.h \
-    flagsandenumtest.h \
-    propertyandmethodcalltest.h \
-    settingstest.h \
-    multisignaltest.h
+    variants.h
 
 
 SOURCES += \
@@ -86,24 +88,24 @@ SOURCES += \
     containerfactory.cpp \
     containerreferences.cpp \
     containers.cpp \
+    debugtools.cpp \
     destruction.cpp \
     exceptiontest.cpp \
+    flagsandenumtest.cpp \
     global.cpp \
     injectedcode.cpp \
     interfaces.cpp \
     mapfactory.cpp \
+    memorymanagement.cpp \
+    multisignaltest.cpp \
     performancetests.cpp \
     polymorphictype.cpp \
-    smartpointertest.cpp \
-    testdialog.cpp \
-    memorymanagement.cpp \
-    flagsandenumtest.cpp \
     propertyandmethodcalltest.cpp \
     settingstest.cpp \
-    multisignaltest.cpp \
+    smartpointertest.cpp \
+    testdialog.cpp \
     threadfactory.cpp \
-    variants.cpp \
-    debugtools.cpp
+    variants.cpp
 
 win32-g++* {
     CONFIG(debug, debug|release) {

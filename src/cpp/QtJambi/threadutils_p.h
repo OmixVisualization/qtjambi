@@ -169,71 +169,10 @@ private:
 
 bool threadRequiresCoreApplication(QThread* thread);
 
-struct JNIInvokablePrivate;
-
 namespace ThreadPrivate{
-class JNIInvokable{
-    typedef void(*Deleter)(void*);
-    typedef void(*Invoker)(void*, JNIEnv *);
-public:
-    typedef void(*FunctionPointer)(JNIEnv *);
-
-private:
-    explicit JNIInvokable(void* data, Invoker invoker, Deleter deleter) noexcept;
-public:
-    JNIInvokable() noexcept;
-    ~JNIInvokable() noexcept;
-    JNIInvokable(const JNIInvokable& other) noexcept;
-    JNIInvokable(JNIInvokable&& other) noexcept;
-    JNIInvokable(FunctionPointer functor) noexcept;
-    inline JNIInvokable(std::nullptr_t) noexcept : JNIInvokable(FunctionPointer(nullptr)) {}
-
-    JNIInvokable& operator=(const JNIInvokable& other) noexcept;
-    JNIInvokable& operator=(JNIInvokable&& other) noexcept;
-
-    template<typename Functor, std::enable_if_t<!std::is_pointer_v<Functor>, bool> = true
-             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, JNIInvokable>, bool> = true
-             , std::enable_if_t<!std::is_null_pointer_v<std::remove_cv_t<std::remove_reference_t<Functor>>>, bool> = true
-             , std::enable_if_t<!std::is_same_v<std::remove_cv_t<std::remove_reference_t<Functor>>, FunctionPointer>, bool> = true
-             , std::enable_if_t<std::is_invocable_v<Functor, JNIEnv *>, bool> = true
-             >
-    JNIInvokable(Functor&& functor) noexcept
-        : JNIInvokable(
-              new std::remove_cv_t<std::remove_reference_t<Functor>>(std::move(functor)),
-              [](void* data, JNIEnv *env){
-                  std::remove_cv_t<std::remove_reference_t<Functor>>* fct = reinterpret_cast<std::remove_cv_t<std::remove_reference_t<Functor>>*>(data);
-                  (*fct)(env);
-              },
-              [](void* data){
-                  delete reinterpret_cast<std::remove_cv_t<std::remove_reference_t<Functor>>*>(data);
-              }
-              ){}
-    bool operator==(const JNIInvokable& other) const noexcept;
-    void operator()(JNIEnv * env) const;
-    operator bool() const noexcept;
-    bool operator !() const noexcept;
-    template<typename T>
-    static JNIInvokable deleter(T* t){
-        return JNIInvokable(
-            reinterpret_cast<void*>(t),
-            [](void* data){
-                T* ptr = reinterpret_cast<T*>(data);
-                delete ptr;
-            }, nullptr);
-    }
-    template<typename T>
-    static JNIInvokable arrayDeleter(T* t){
-        return JNIInvokable(
-            reinterpret_cast<void*>(t),
-            [](void* data){
-                T* ptr = reinterpret_cast<T*>(data);
-                delete[] ptr;
-            }, nullptr);
-    }
-private:
-    friend JNIInvokablePrivate;
-    QExplicitlySharedDataPointer<JNIInvokablePrivate> d;
-};
+// Task that needs a JNIEnv. std::function stores small functors (all current captures)
+// without heap allocation; an empty instance must not be invoked.
+typedef std::function<void(JNIEnv *)> JNIInvokable;
 
 QThread* currentThread();
 jobject fromQThread(JNIEnv * env, jobject java_qthread, QThread *thread, const QSharedPointer<QtJambiLink>& link);

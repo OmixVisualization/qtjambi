@@ -41,6 +41,6 @@ SOURCES += \
     construction.cpp \
     impl.cpp
 
-macx : greaterThan(QT_MAJOR_VERSION, 5) : {
+macx : {
     INCLUDEPATH += $(QTDIR)/include
 }

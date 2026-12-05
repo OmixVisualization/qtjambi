@@ -285,13 +285,14 @@ jobject QtJambiAPI::convertQVariantToJavaVariantAndInvalidateAfterUse(JNIEnv *en
     for(const QSharedPointer<QtJambiLink>& link : QtJambiLink::findLinksForPointer(variant)){
         if(link){
             jobject o = link->getJavaObjectLocalRef(env);
-            if(Java::QtCore::QVariant::isInstanceOf(env, o)){
+            if(o && Java::QtCore::QVariant::isInstanceOf(env, o)){
+                scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.data())));
                 return o;
             }
         }
     }
-    jobject returned = Java::QtCore::QString::newInstance(env, nullptr);
-    if (!QtJambiLink::createLinkForNativeObject(
+    jobject returned = Java::QtCore::QVariant::newInstance(env, nullptr);
+    if (QSharedPointer<QtJambiLink> link = QtJambiLink::createLinkForNativeObject(
             env,
             returned,
             variant,
@@ -299,9 +300,9 @@ jobject QtJambiAPI::convertQVariantToJavaVariantAndInvalidateAfterUse(JNIEnv *en
             false/*created_in_java*/,
             false/*is_shell*/,
             [](void * ptr,bool){delete reinterpret_cast<QVariant*>(ptr);}, QtJambiLink::Ownership::Cpp)) {
-        returned = nullptr;
+        scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.get())));
     }else{
-        scope.addObjectInvalidation(env, returned);
+        returned = nullptr;
     }
     return returned;
 }
@@ -360,22 +361,23 @@ jobject QtJambiAPI::convertQStringToJavaObjectAndInvalidateAfterUse(JNIEnv *env,
     for(const QSharedPointer<QtJambiLink>& link : QtJambiLink::findLinksForPointer(strg)){
         if(link){
             jobject o = link->getJavaObjectLocalRef(env);
-            if(Java::QtCore::QString::isInstanceOf(env, o)){
+            if(o && Java::QtCore::QString::isInstanceOf(env, o)){
+                scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.data())));
                 return o;
             }
         }
     }
     jobject returned = Java::QtCore::QString::newInstance(env, nullptr);
-    if (!QtJambiLink::createLinkForNativeObject(
+    if (QSharedPointer<QtJambiLink> link = QtJambiLink::createLinkForNativeObject(
                 env,
                 returned,
                 strg,
                 LINK_NAME_ARG("QString")
                 false,
                 false, [](void * ptr,bool){delete reinterpret_cast<QString*>(ptr);}, QtJambiLink::Ownership::Cpp)) {
-        returned = nullptr;
+        scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.get())));
     }else{
-        scope.addObjectInvalidation(env, returned);
+        returned = nullptr;
     }
     return returned;
 }
@@ -1112,7 +1114,7 @@ void registerConverterVariant(JNIEnv *env, const QMetaType& metaType, QByteArray
                         }
                     }else{
                         QSharedPointer<QtJambiLink> (*findLinkForJavaObject)(JNIEnv*,jobject)
-                            = Java::QtJambi::NativeUtility$Object::isAssignableFrom(env, clazz) ? QtJambiLink::findLinkForJavaObject : QtJambiLink::findLinkForJavaInterface;
+                            = Java::QtJambi::NativeUtility$Object::isAssignableFrom(env, clazz) ? &QtJambiLink::findLinkForJavaObject : +[](JNIEnv* env, jobject java){ return QtJambiLink::findLinkForJavaInterface(env, java); };
                         QMetaType::registerConverterFunction([findLinkForJavaObject](const void *src, void *target) -> bool {
                             const JObjectWrapper* wrapper = reinterpret_cast<const JObjectWrapper*>(src);
                             if(JniEnvironment env{200}){
@@ -1159,7 +1161,7 @@ void registerConverterVariant(JNIEnv *env, const QMetaType& metaType, QByteArray
                         || isJObjectWrappedMetaType(metaType)){
                         superClass = getGlobalClassRef(env, superClass);
                         QSharedPointer<QtJambiLink> (*findLinkForJavaObject)(JNIEnv*,jobject)
-                            = Java::QtJambi::NativeUtility$Object::isAssignableFrom(env, superClass) ? QtJambiLink::findLinkForJavaObject : QtJambiLink::findLinkForJavaInterface;
+                            = Java::QtJambi::NativeUtility$Object::isAssignableFrom(env, superClass) ? &QtJambiLink::findLinkForJavaObject : +[](JNIEnv* env, jobject java){ return QtJambiLink::findLinkForJavaInterface(env, java); };
                         if(_qtName.endsWith("*")){
                             QMetaType::registerConverterFunction([superClass, superTypeId, findLinkForJavaObject](const void *src, void *target) -> bool {
                                 if(JniEnvironment env{200}){
@@ -2673,6 +2675,10 @@ jobject convertNativeToJavaObjectOfClass(JNIEnv *env, const void *qt_object, con
     return convertNativeToJavaObjectOfClass(env, qt_object, className, clazz, interfaceOffsets, metaType, mode, ok);
 }
 
+// defined in scope.cpp
+jobject findScheduledJavaObjectForPointer(JNIEnv *env, const void* pointer, jclass clazz);
+void addLinkInvalidationForPointer(QtJambiScope& scope, JNIEnv *env, const QSharedPointer<QtJambiLink>& link, const void* pointer);
+
 jobject QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(JNIEnv *env, QtJambiScope& scope, const void *qt_object, const std::type_info& typeId, const char *qtName){
     if (!qt_object)
         return nullptr;
@@ -2683,16 +2689,26 @@ jobject QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(JNIE
         if(offset!=0){
             qt_object = reinterpret_cast<const char*>(qt_object)-offset;
         }
+        // wrapper created by an enclosing override for the same pointer: already scheduled for invalidation there
+        if(jobject o = findScheduledJavaObjectForPointer(env, qt_object, typeEntry->javaClass()))
+            return o;
         for(const QSharedPointer<QtJambiLink>& link : QtJambiLink::findLinksForPointer(qt_object)){
             if(link){
                 jobject o = link->getJavaObjectLocalRef(env);
-                if(env->IsInstanceOf(o, typeEntry->javaClass())){
+                if(o && env->IsInstanceOf(o, typeEntry->javaClass())){
+                    scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.data())));
                     return o;
                 }
             }
         }
-        if(typeEntry->convertToJava(env, qt_object, NativeToJavaConversionMode::None, result)){
-            scope.addObjectInvalidation(env, result);
+        if(QtJambiTypeEntry::NativeToJavaResult conversion = typeEntry->convertToJava(env, qt_object, NativeToJavaConversionMode::None, result)){
+            if(const QSharedPointer<QtJambiLink>& link = conversion.link()){
+                // link known from the conversion: register it directly, avoiding the round trip through Java,
+                // and make it findable for nested overrides converting the same pointer
+                addLinkInvalidationForPointer(scope, env, link, qt_object);
+            }else{
+                scope.addObjectInvalidation(env, result);
+            }
             return result;
         }else{
             return nullptr;
@@ -2717,10 +2733,13 @@ jobject QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(JNIE
                         && className!="io/qt/core/QAssociativeConstIterator"
                         && className!="io/qt/core/QPair"))){
             jclass clazz = resolveClass(env, className);
+            if(jobject o = findScheduledJavaObjectForPointer(env, qt_object, clazz))
+                return o;
             for(const QSharedPointer<QtJambiLink>& link : QtJambiLink::findLinksForPointer(qt_object)){
                 if(link){
                     jobject o = link->getJavaObjectLocalRef(env);
                     if(o && env->IsInstanceOf(o, clazz)){
+                        scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.data())));
                         return o;
                     }
                 }
@@ -2967,6 +2986,7 @@ jobject QtJambiAPI::convertNativeToJavaObjectAsWrapperAndInvalidateAfterUse(JNIE
         if(link){
             jobject o = link->getJavaObjectLocalRef(env);
             if(o && env->IsInstanceOf(o, clazz)){
+                scope.addObjectInvalidation(env, QtJambiNativeID(qintptr(link.data())));
                 return o;
             }
         }

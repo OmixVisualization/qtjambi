@@ -30,21 +30,11 @@
 #include <QtCore/qcompilerdetection.h>
 QT_WARNING_DISABLE_DEPRECATED
 #include "pch_p.h"
-#include <QtCore/QByteArrayList>
-#include <QtCore/QQueue>
-#include <QtCore/QQueue>
-#include <QtCore/QStringList>
-#include <QtCore/QVariant>
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
-#include <QtCore/QSpan>
-#endif
-
 #include <QtJambi/QtJambiAPI>
 #include <QtJambi/ContainerAPI>
 #include <QtJambi/CoreAPI>
 #include <QtJambi/JavaAPI>
-#include <QtJambi/Cast>
+#include "qtjambi_cast.h"
 
 // emitting (writeExtraFunctions)
 // emitting (writeToStringFunction)
@@ -59,7 +49,7 @@ QT_WARNING_DISABLE_DEPRECATED
 #define QTJAMBI_ASSOCIATIVE_CONST_ITERATOR_CAST(target, source) \
     QTJAMBI_CONTAINER_CAST(AssociativeConstIterator, target, source);
 
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_initialize__Lio_qt_core_AbstractIterator_2Lio_qt_core_AbstractIterator_2Z
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_initialize
     (JNIEnv * env, jclass, jobject _this, jobject other, jboolean targetConst)
 {
     QTJAMBI_TRY{
@@ -71,7 +61,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_initialize__L
 }
 
 // Iterator::operator*() const
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QAssociativeConstIterator_key__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QAssociativeConstIterator_key
 (JNIEnv *__jni_env,
  jclass,
  QtJambiNativeID __this_nativeId)
@@ -88,7 +78,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QAssociativeConstIterator_k
     }QTJAMBI_TRY_END
     return result;
 }
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QAssociativeConstIterator_keyType__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QAssociativeConstIterator_keyType
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -105,7 +95,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_QAssociativeConstIterator_k
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_setValue__JLjava_lang_Object_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_setValue
 (JNIEnv *__jni_env,
  jclass,
  QtJambiNativeID __this_nativeId,
@@ -129,7 +119,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_setValue_
     return result;
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_AbstractIterator_valueType__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_AbstractIterator_valueType
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -146,7 +136,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_AbstractIterator_valueType_
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isAssociative__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isAssociative
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -164,7 +154,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isAssocia
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isEnd__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isEnd
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -182,7 +172,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isEnd__J
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isBegin__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isBegin
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -200,7 +190,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isBegin__
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isValid__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isValid
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -219,7 +209,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isValid__
         return result;
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_AbstractIterator_value__J
+extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_AbstractIterator_value
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -238,7 +228,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_io_qt_core_AbstractIterator_value__J
 }
 
 // Iterator::operator++()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_increment__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_increment
 (JNIEnv *__jni_env,
  jclass,
  QtJambiNativeID __this_nativeId)
@@ -255,7 +245,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_increment__J
 }
 
 // Iterator::advance()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_advance__JJ
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_advance
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId, jlong n)
@@ -272,7 +262,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_advance__JJ
 }
 
 // Iterator::operator--()
-extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_decrement__J
+extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_decrement
 (JNIEnv *__jni_env,
  jclass,
  QtJambiNativeID __this_nativeId)
@@ -289,7 +279,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_qt_core_AbstractIterator_decrement__J
 }
 
 // Iterator::operator--()
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isBidirectionalIterator__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isBidirectionalIterator
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -323,7 +313,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_isContigu
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_canLess__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_canLess
     (JNIEnv *env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -339,7 +329,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_canLess__
         return result;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_canCopy__J
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_canCopy
     (JNIEnv *env,
      jclass,
      QtJambiNativeID __this_nativeId)
@@ -356,7 +346,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_canCopy__
 }
 
 // Iterator::operator<(const Iterator & other) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_lessThan__JJ
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_lessThan
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId,
@@ -378,7 +368,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_lessThan_
 }
 
 // Iterator::operator==(const Iterator & o) const
-extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_equals__JJLio_qt_core_AbstractIterator_2
+extern "C" JNIEXPORT jboolean JNICALL Java_io_qt_core_AbstractIterator_equals
     (JNIEnv *__jni_env,
      jclass,
      QtJambiNativeID __this_nativeId,
@@ -438,15 +428,8 @@ extern "C" JNIEXPORT jint JNICALL Java_io_qt_core_AbstractIterator_hashCode
             bool isConst = !container.second->isSequentialIterator()
                            && !container.second->isAssociativeIterator();
             bool isAssociative = container.second->isAssociativeConstIterator();
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-            QtPrivate::QHashCombine hash;
-#else
-            QtPrivate::QHashCombine hash(0);
-#endif
             size_t hashValue = 0;
-            hashValue = hash(hashValue, container.first);
-            hashValue = hash(hashValue, isConst);
-            hashValue = hash(hashValue, isAssociative);
+            hashValue = qHashMulti(hashValue, container.first, isConst, isAssociative);
             result = jint(quint64(hashValue) ^ quint64(hashValue) >> 32);
         }
     }QTJAMBI_CATCH(const JavaException& exn){

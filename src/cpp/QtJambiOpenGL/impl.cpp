@@ -35,7 +35,7 @@
 #include <QtOpenGL/QOpenGLFunctions_ES2>
 #endif
 
-#include <QtJambi/Cast>
+#include <QtJambiGui/Cast>
 
 QAbstractOpenGLFunctions* qtjambi_QOpenGLVersionFunctionsFactory_get(JNIEnv *__jni_env, jclass type, QOpenGLContext* context){
     //QAbstractOpenGLFunctions* __qt_return_value = nullptr;

@@ -93,6 +93,11 @@ private:
         void writeCppFile();
         void buildSkipList();
         void writeContainerAccess();
+        // true if the type system is the sub type system of a NativeLibrary
+        bool isSubTypeSystem(const QString& typeSystem) const;
+        // the sub type systems (NativeLibrary) of the type system having generated code
+        QList<const TS::TypeSystemTypeEntry*> generatedSubTypeSystems(const TS::TypeSystemTypeEntry* typeSystem) const;
+        void writeSubTypeSystemInitializer(const QString& directory, const QString& package, const TS::TypeSystemTypeEntry* subTypeSystem);
 
         QMap<QString, quint8> m_packageGenerationPolicies;
         QMap<QString, QString> m_typeSystemByPackage;

@@ -31,7 +31,6 @@ package io.qt;
 
 import java.io.Serializable;
 import java.lang.invoke.MethodType;
-import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -255,7 +254,29 @@ public interface InternalAccess {
     
     void setQmlClassInfoGeneratorFunction(Function<Class<?>, Map<String, String>> qmlClassInfogeneratorFunction);
     
-    SerializedLambda serializeLambdaExpression(Serializable slotObject);
+    /**
+     * Description of a lambda expression or method reference with the content of
+     * {@code java.lang.invoke.SerializedLambda}: class names in internal form (with '/'),
+     * signatures as method descriptors, method kinds as in {@code java.lang.invoke.MethodHandleInfo}.
+     * On Java SE it comes from the serialization of the lambda, on Android (whose d8 compiler desugars
+     * lambdas into classes without serialization support) from the dex code of the lambda class.
+     * @hidden
+     */
+    interface LambdaDescriptor {
+    	String getCapturingClass();
+    	String getFunctionalInterfaceClass();
+    	String getFunctionalInterfaceMethodName();
+    	String getFunctionalInterfaceMethodSignature();
+    	String getImplClass();
+    	String getImplMethodName();
+    	String getImplMethodSignature();
+    	int getImplMethodKind();
+    	String getInstantiatedMethodType();
+    	int getCapturedArgCount();
+    	Object getCapturedArg(int i);
+    }
+
+    LambdaDescriptor serializeLambdaExpression(Serializable slotObject);
     
     boolean useAnnotatedType();
 

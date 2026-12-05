@@ -34,9 +34,74 @@
             <istrue value="${qtjambi.testbuild}"/>
             <then>
                 <property name="destdir" value="${deploymentdir}" />
-                <subant target="build" inheritall="true" verbose="true">
-                    <filelist dir="${basedir}/src/java/plugins" files="customwidgets,multimediawidgets,helpwidgets"/>
-                </subant>
+                <!-- Batch mode: instead of starting one deployer JVM per plugin, every plugin build appends its job to a job file
+                     and a single deployer call processes all of them afterwards. Only used where nothing in the plugin build
+                     depends on the deployer's output (no Android, no plugin build from source). Disable with -Dqtjambi.deployer.batch=false. -->
+                <condition property="deployer.batch" value="true" else="false">
+                    <and>
+                        <istrue value="${qtjambi.plugin.bundle}"/>
+                        <not><equals arg1="${qtjambi.osplatform}" arg2="android"/></not>
+                        <not><istrue value="${qtjambi.pluginloader.build.from.source}"/></not>
+                        <not><equals arg1="${qtjambi.deployer.batch}" arg2="false" casesensitive="false"/></not>
+                    </and>
+                </condition>
+                <!-- Plugins built from source (optional, -Dqtjambi.pluginloader.build.from.source=true) need the generated sources before qmake/make in the same plugin build.
+                     Batch mode then runs in two passes: "collect" only writes the jobs, then one deployer call generates all sources,
+                     then "finish" runs the plugin builds again without deployer call. -->
+                <condition property="deployer.batch.source" value="true" else="false">
+                    <and>
+                        <istrue value="${qtjambi.plugin.bundle}"/>
+                        <not><equals arg1="${qtjambi.osplatform}" arg2="android"/></not>
+                        <istrue value="${qtjambi.pluginloader.build.from.source}"/>
+                        <not><equals arg1="${qtjambi.deployer.batch}" arg2="false" casesensitive="false"/></not>
+                    </and>
+                </condition>
+                <property name="deployer.batch.file" location="${outputDir}/${qtjambi.osname}/deployer-jobs-plugins.txt"/>
+                <if>
+                    <or>
+                        <istrue value="${deployer.batch}"/>
+                        <istrue value="${deployer.batch.source}"/>
+                    </or>
+                    <then>
+                        <delete file="${deployer.batch.file}" quiet="true"/>
+                    </then>
+                </if>
+                <if>
+                    <istrue value="${deployer.batch.source}"/>
+                    <then>
+                        <subant target="build" inheritall="true" verbose="true">
+                            <property name="deployer.batch.phase" value="collect"/>
+                            <property name="qtjambi-maven-stage" value="false"/>
+                            <filelist dir="${basedir}/src/java/plugins" files="customwidgets,multimediawidgets,helpwidgets"/>
+                        </subant>
+                        <if>
+                            <available file="${deployer.batch.file}" type="file"/>
+                            <then>
+                                <antcall inheritrefs="true" target="-deployer.batch"/>
+                                <delete file="${deployer.batch.file}" quiet="true"/>
+                            </then>
+                        </if>
+                        <subant target="build" inheritall="true" verbose="true">
+                            <property name="deployer.batch.phase" value="finish"/>
+                            <filelist dir="${basedir}/src/java/plugins" files="customwidgets,multimediawidgets,helpwidgets"/>
+                        </subant>
+                    </then>
+                    <else>
+                        <subant target="build" inheritall="true" verbose="true">
+                            <filelist dir="${basedir}/src/java/plugins" files="customwidgets,multimediawidgets,helpwidgets"/>
+                        </subant>
+                        <if>
+                            <and>
+                                <istrue value="${deployer.batch}"/>
+                                <available file="${deployer.batch.file}" type="file"/>
+                            </and>
+                            <then>
+                                <antcall inheritrefs="true" target="-deployer.batch"/>
+                                <delete file="${deployer.batch.file}" quiet="true"/>
+                            </then>
+                        </if>
+                    </else>
+                </if>
             </then>
             <else>
                 <property name="destdir" value="${deploymentdir}" />
@@ -46,11 +111,11 @@
             </else>
         </if>
     </target>
-    <target name="bundle-plugin">
+    <target name="-plugin.bundle">
 		<if>
 			<istrue value="${platformjar.debug}" />
 			<then>
-				<antcall target="bundle-plugin-impl">
+				<antcall target="-plugin.bundle.configuration">
 					<param name="isdebug" value="true"/>
 					<param name="debug.conf" value="debug"/>
 					<param name="platformjar.debug.suffix" value="-debug"/>
@@ -58,7 +123,7 @@
 				</antcall>
 			</then>
 			<else>
-				<antcall target="bundle-plugin-impl">
+				<antcall target="-plugin.bundle.configuration">
 					<param name="debug.conf" value="release"/>
 					<param name="platformjar.debug.suffix" value=""/>
 					<param name="plugindestdir" value="${platformBuildDir}/release"/>
@@ -66,7 +131,7 @@
 			</else>
 		</if>
     </target>
-    <target name="bundle-plugin-impl">
+    <target name="-plugin.bundle.configuration">
 		<condition property="plugindeploymentdir" value="${plugins.commondir}" else="${plugins.commondir}">
 			<istrue value="${qtjambi.testbuild}"/>
 		</condition>
@@ -74,21 +139,6 @@
 			<available file="${plugins.commondir}/${module}.jar" type="file"/>
 			<then>
 				<mkdir dir="${plugindestdir}/plugins/${plugin-subdir}"/>
-				<if>
-					<os family="mac"/>
-					<then>
-						<property name="XstartOnFirstThread" value="-XstartOnFirstThread" />
-					</then>
-					<else>
-						<property name="XstartOnFirstThread" value="-Dx" />
-					</else>
-				</if>
-				<pathconvert property="librarypath">
-					<path>
-						<pathelement location="${tools.qt.bindir}"/>
-						<pathelement location="${tools.qt.libdir}"/>
-					</path>
-				</pathconvert>
 				<property name="moduledot" value="qtjambi.plugin.${module}"/>
 				<stringreplace property="moduledot" target="-" replacement="."/>
 				<property name="moduledash" value="qtjambi-plugin-${module}"/>
@@ -96,25 +146,25 @@
 				<if>
 					<equals arg1="${qtjambi.osname}" arg2="android"/>
 					<then>
-						<antcall inheritrefs="true" target="create-native-plugin-deployment-impl">
+						<antcall inheritrefs="true" target="-plugin.native.jar">
 							<param name="targetdirname" value="android"/>
 							<param name="qtjambi.osname" value="android-arm"/>
 						</antcall>
-						<antcall inheritrefs="true" target="create-native-plugin-deployment-impl">
+						<antcall inheritrefs="true" target="-plugin.native.jar">
 							<param name="targetdirname" value="android"/>
 							<param name="qtjambi.osname" value="android-arm64"/>
 						</antcall>
-						<antcall inheritrefs="true" target="create-native-plugin-deployment-impl">
+						<antcall inheritrefs="true" target="-plugin.native.jar">
 							<param name="targetdirname" value="android"/>
 							<param name="qtjambi.osname" value="android-x86"/>
 						</antcall>
-						<antcall inheritrefs="true" target="create-native-plugin-deployment-impl">
+						<antcall inheritrefs="true" target="-plugin.native.jar">
 							<param name="targetdirname" value="android"/>
 							<param name="qtjambi.osname" value="android-x64"/>
 						</antcall>
 					</then>
 					<else>
-						<antcall inheritrefs="true" target="create-native-plugin-deployment-impl">
+						<antcall inheritrefs="true" target="-plugin.native.jar">
 							<param name="targetdirname" value="${qtjambi.osname}"/>
 						</antcall>
 					</else>
@@ -125,73 +175,40 @@
 			</else>
 		</if>
     </target>
-    <target name="create-native-plugin-deployment-impl">
-        <condition property="JVMArg.enable.native.access" value="-Dx" else="--enable-native-access=qtjambi,ALL-UNNAMED">
-			<less arg1="${target.java.version}" arg2="21"/>
-        </condition>
+    <target name="-plugin.native.jar">
 		<if>
 			<istrue value="${qtjambi.pluginloader.build.from.source}"/>
 			<then>
-				<trycatch>
-					<try>
-						<delete dir="${outputDir}/${qtjambi.osname}/tmp" failonerror="false"/>
-						<if>
-							<istrue value="${java.module.based}"/>
-							<then>
-								<java fork="true" jvm="${tools.jvm}" module="qtjambi.deployer" failonerror="true">
-									<jvmarg value="-Djava.library.path=${librarypath}"/>
-									<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
-									<jvmarg value="${XstartOnFirstThread}"/>
-									<jvmarg value="${JVMArg.enable.native.access}"/>
-									<!--jvmarg value="-Xint"/>
-									<jvmarg value="-Xrs"/>
-									<jvmarg value="-Xcheck:jni"/-->
-									<jvmarg value="-Dio.qt.log-messages=ALL"/>
-									<jvmarg value="-Djava.util.logging.config.file=${basedir}/logging.properties"/>
-									<arg value="plugin" />
-									<arg value="--source" />
-									<arg value="--configuration=${debug.conf}" />
-									<arg value="--dir=${plugins.builddir}" />
-									<arg value="--subdir=${plugin-subdir}" />
-									<arg value="--class-path=${plugins.commondir}/${module}.jar" />
-									<arg value="--platform=${qtjambi.osname}" />
-									<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
-									<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
-									<modulepath>
-										<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar,${qtjambi-libfiles}"/>
-									</modulepath>
-								</java>
-							</then>
-							<else>
-								<java fork="true" jvm="${tools.jvm}" classname="io.qt.qtjambi.deployer.Main" failonerror="true">
-									<jvmarg value="-Djava.library.path=${librarypath}"/>
-									<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
-									<jvmarg value="${XstartOnFirstThread}"/>
-									<!--jvmarg value="-Xint"/>
-									<jvmarg value="-Xrs"/>
-									<jvmarg value="-Xcheck:jni"/-->
-									<jvmarg value="-Dio.qt.log-messages=ALL"/>
-									<jvmarg value="-Djava.util.logging.config.file=${basedir}/logging.properties"/>
-									<arg value="plugin" />
-									<arg value="--source" />
-									<arg value="--configuration=${debug.conf}" />
-									<arg value="--dir=${plugins.builddir}" />
-									<arg value="--subdir=${plugin-subdir}" />
-									<arg value="--class-path=${plugins.commondir}/${module}.jar" />
-									<arg value="--platform=${qtjambi.osname}" />
-									<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
-									<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
-									<classpath>
-										<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar,${qtjambi-libfiles}"/>
-									</classpath>
-								</java>
-							</else>
-						</if>
-					</try>
-					<finally>
-						<delete dir="${outputDir}/${qtjambi.osname}/tmp" failonerror="false"/>
-					</finally>
-				</trycatch>
+				<if>
+					<equals arg1="${deployer.batch.phase}" arg2="collect"/>
+					<then>
+						<!-- batch mode, pass "collect": only write the job -->
+						<qtjambi-deployer command="plugin" batch="true" batchfile="${deployer.batch.file}">
+							<arg value="--source" />
+							<arg value="--configuration=${debug.conf}" />
+							<arg value="--dir=${plugins.builddir}" />
+							<arg value="--subdir=${plugin-subdir}" />
+							<arg value="--class-path=${plugins.commondir}/${module}.jar" />
+							<arg value="--platform=${qtjambi.osname}" />
+							<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
+						</qtjambi-deployer>
+					</then>
+					<else>
+				<if>
+					<!-- batch mode, pass "finish": the sources have already been generated by -deployer.batch -->
+					<not><equals arg1="${deployer.batch.phase}" arg2="finish"/></not>
+					<then>
+						<qtjambi-deployer command="plugin">
+							<arg value="--source" />
+							<arg value="--configuration=${debug.conf}" />
+							<arg value="--dir=${plugins.builddir}" />
+							<arg value="--subdir=${plugin-subdir}" />
+							<arg value="--class-path=${plugins.commondir}/${module}.jar" />
+							<arg value="--platform=${qtjambi.osname}" />
+							<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
+						</qtjambi-deployer>
+					</then>
+				</if>
 				<qmake recursive="true"
 					  dir="${plugins.builddir}/${module}"
 					  pro="${plugins.builddir}/${module}/plugin.pro"
@@ -232,70 +249,21 @@
 						</if>
 					</then>
 				</if>
-				<move file="${plugins.commondir}/${module}.jar" 
+				<move file="${plugins.commondir}/${module}.jar"
 					  todir="${plugindestdir}/plugins/${plugin-subdir}"/>
+					</else>
+				</if>
 			</then>
 			<else>
-				<trycatch>
-					<try>
-						<delete dir="${outputDir}/${qtjambi.osname}/tmp" failonerror="false"/>
-						<if>
-							<istrue value="${java.module.based}"/>
-							<then>
-								<java fork="true" jvm="${tools.jvm}" module="qtjambi.deployer" failonerror="true">
-									<jvmarg value="-Djava.library.path=${librarypath}"/>
-									<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
-									<jvmarg value="${XstartOnFirstThread}"/>
-									<jvmarg value="${JVMArg.enable.native.access}"/>
-									<!--jvmarg value="-Dqtjambi.log-level=ALL"/-->
-									<!--jvmarg value="-Xint"/>
-									<jvmarg value="-Xrs"/>
-									<jvmarg value="-Xcheck:jni"/-->
-									<jvmarg value="-Dio.qt.log-messages=ALL"/>
-									<jvmarg value="-Djava.util.logging.config.file=${basedir}/logging.properties"/>
-									<arg value="plugin" />
-									<arg value="--configuration=${debug.conf}" />
-									<arg value="--dir=${plugindestdir}" />
-									<arg value="--subdir=${plugin-subdir}" />
-									<arg value="--class-path=${plugins.commondir}/${module}.jar" />
-									<arg value="--platform=${qtjambi.osname}" />
-									<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
-									<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
-									<modulepath>
-										<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar,${qtjambi-libfiles}"/>
-									</modulepath>
-								</java>
-							</then>
-							<else>
-								<java fork="true" jvm="${tools.jvm}" classname="io.qt.qtjambi.deployer.Main" failonerror="true">
-									<jvmarg value="-Djava.library.path=${librarypath}"/>
-									<jvmarg value="-Dio.qt.deploymentdir=${outputDir}/${qtjambi.osname}/tmp"/>
-									<jvmarg value="${XstartOnFirstThread}"/>
-									<!--jvmarg value="-Dqtjambi.log-level=ALL"/-->
-									<!--jvmarg value="-Xint"/>
-									<jvmarg value="-Xrs"/>
-									<jvmarg value="-Xcheck:jni"/-->
-									<jvmarg value="-Dio.qt.log-messages=ALL"/>
-									<jvmarg value="-Djava.util.logging.config.file=${basedir}/logging.properties"/>
-									<arg value="plugin" />
-									<arg value="--configuration=${debug.conf}" />
-									<arg value="--dir=${plugindestdir}" />
-									<arg value="--subdir=${plugin-subdir}" />
-									<arg value="--class-path=${plugins.commondir}/${module}.jar" />
-									<arg value="--platform=${qtjambi.osname}" />
-									<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
-									<env key="DYLD_FRAMEWORK_PATH" value="${librarypath}" />
-									<classpath>
-										<fileset dir="${deploymentdir}" includes="qtjambi-${qtjambi.jar.version}.jar,qtjambi-deployer-${qtjambi.jar.version}.jar,${qtjambi-libfiles}"/>
-									</classpath>
-								</java>
-							</else>
-						</if>
-					</try>
-					<finally>
-						<delete dir="${outputDir}/${qtjambi.osname}/tmp" failonerror="false"/>
-					</finally>
-				</trycatch>
+				<!-- batch mode (deployer.batch): the job is processed by -deployer.batch -->
+				<qtjambi-deployer command="plugin" batch="${deployer.batch}" batchfile="${deployer.batch.file}">
+					<arg value="--configuration=${debug.conf}" />
+					<arg value="--dir=${plugindestdir}" />
+					<arg value="--subdir=${plugin-subdir}" />
+					<arg value="--class-path=${plugins.commondir}/${module}.jar" />
+					<arg value="--platform=${qtjambi.osname}" />
+					<arg value="--plugin-library-location=${qtjambi.builddir}/lib/" />
+				</qtjambi-deployer>
 			</else>
 		</if>
 		<if>
@@ -325,81 +293,36 @@
 				<equals arg1="${qtjambi.osplatform}" arg2="android"/>
 			</or>
 			<then>
-				<mkdir dir="${plugindestdir}/${moduledash}"/>
-				<if>
-					<equals arg1="${qtjambi.osname}" arg2="android-arm"/>
-					<then>
-						<property name="jar-includes" value="lib/armeabi-v7a/libplugins_${plugin-subdir}_${module}_armeabi-v7a.so"/>
-					</then>
-					<else>
-						<if>
-							<equals arg1="${qtjambi.osname}" arg2="android-arm64"/>
-							<then>
-								<property name="jar-includes" value="lib/arm64-v8a/libplugins_${plugin-subdir}_${module}_arm64-v8a.so"/>
-							</then>
-							<else>
-								<if>
-									<equals arg1="${qtjambi.osname}" arg2="android-x64"/>
-									<then>
-										<property name="jar-includes" value="lib/x86_64/libplugins_${plugin-subdir}_${module}_x86_64.so"/>
-									</then>
-									<else>
-										<if>
-											<equals arg1="${qtjambi.osname}" arg2="android-x86"/>
-											<then>
-												<property name="jar-includes" value="lib/x86/libplugins_${plugin-subdir}_${module}_x86.so"/>
-											</then>
-											<else>
-												<property name="jar-includes" value="plugins/${plugin-subdir}/*,META-INF/qtjambi-deployment.xml"/>
-												<create-native-deployment outputDirectory="${plugindestdir}" 
-																			tempDirectory="${plugindestdir}/${moduledash}"
-																			debug="${isdebug}" 
-																			module="${moduledot}" 
-																			libraries="${plugin-subdir}" 
-																			plugin="true" 
-																			jarFile=""
-																			forcedebuginfo="${qtjambi.force.debug.info}"/>
-											</else>
-										</if>
-									</else>
-								</if>
-							</else>
-						</if>
-					</else>
-				</if>
-				<if>
-					<and>
-						<or>
-							<isfalse value="${platformjar.debug}"/>
-							<istrue value="${qtjambi.debug.bundles}"/>
-						</or>
-						<not>
-							<equals arg1="${jar-includes}" arg2=""/>
-						</not>
-					</and>
-					<then>
-						<condition property="plugintargetdir" value="${deploymentdir}/native" else="${deploymentdir}/native">
-							<istrue value="${qtjambi.testbuild}"/>
-						</condition>
-						<jar destfile="${plugintargetdir}/${moduledash}-native-${qtjambi.osname}${platformjar.debug.suffix}-${qtjambi.jar.version}.jar">
-							<manifest>
-								<attribute name="Built-By" value="${qtjambi.user.name} &lt;${qtjambi.user.email}> - ${TODAY}"/>
-								<attribute name="Bundle-Name"      value="QtJambi ${module} plugin platform bundle"/>
-								<attribute name="Bundle-Description"      value="QtJambi ${module} plugin platform bundle"/>
-								<attribute name="Bundle-License"         value="GNU LESSER GENERAL PUBLIC LICENSE Version 2.1 February 1999"/>
-								<attribute name="Bundle-Version"         value="${qtjambi.jar.version}"/>
-								<attribute name="Bundle-ManifestVersion" value="2"/>
-							</manifest>
-							<fileset dir="${plugindestdir}" includes="${jar-includes}"/>
-							<fileset dir="${plugindestdir}/${moduledash}" includes="META-INF/*"/>
-						</jar>
-					</then>
-				</if>
-				<delete dir="${plugindestdir}/${moduledash}" failonerror="false"/>
+				<!-- debug bundles only with qtjambi.debug.bundles -->
+				<condition property="plugin.native.bundle.createjar" value="true" else="false">
+					<or>
+						<isfalse value="${platformjar.debug}"/>
+						<istrue value="${qtjambi.debug.bundles}"/>
+					</or>
+				</condition>
+				<qtjambi-native-plugin-bundle osname="${qtjambi.osname}"
+											  srcdir="${plugindestdir}"
+											  tempdir="${plugindestdir}/${moduledash}"
+											  destfile="${deploymentdir}/native/${moduledash}-native-${qtjambi.osname}${platformjar.debug.suffix}-${qtjambi.jar.version}.jar"
+											  title="QtJambi ${module} plugin platform bundle"
+											  androidname="libplugins_${plugin-subdir}_${module}"
+											  desktopincludes="plugins/${plugin-subdir}/*"
+											  deploymentdir="${plugindestdir}"
+											  deploymentmodule="${moduledot}"
+											  deploymentlibraries="${plugin-subdir}"
+											  debug="${isdebug}"
+											  forcedebuginfo="${qtjambi.force.debug.info}"
+											  createjar="${plugin.native.bundle.createjar}"/>
 			</then>
 		</if>
     </target>
-    <target name="jar_init">
+    <!-- Runs all plugin jobs collected in ${deployer.batch.file} in a single deployer JVM (see target build). -->
+    <target name="-deployer.batch">
+		<qtjambi-deployer command="batch">
+			<arg value="--jobs=${deployer.batch.file}" />
+		</qtjambi-deployer>
+    </target>
+    <target name="-check.module">
         <fail message="'module' is not set!">
             <condition>
                 <not>
@@ -409,7 +332,7 @@
         </fail>
     </target>
     
-    <target name="compile-plugin" depends="jar_init">
+    <target name="-plugin.compile" depends="-check.module">
         <dependencies-to-classpath property="qtjambi.dependencies" jarversion="${qtjambi.jar.version}" dependencies="${qtjambi.required.modules}" module="${module}"/>
         <echo message="Compiling java classes: ${java.srcdir}/${module} excludes: ${module.excludes}"/>
         <pathconvert pathsep=","
@@ -513,97 +436,41 @@
 		<register-finished-module module="${module}"/>
     </target>
 
-    <target name="build-plugin">
+    <target name="-plugin.build">
+        <if>
+            <istrue value="${qtjambi-ide}"/>
+            <then>
+                <!-- IDE project (targets "idea" and "eclipse"): same sources, excludes and dependencies as -plugin.compile -->
+                <pathconvert pathsep="," property="ide.plugin.basedirs">
+                    <path refid="sourcedirs"/>
+                </pathconvert>
+                <ide-module dir="${qtjambi.ide.dir}" module="plugin.${module}"
+                             sourcedirs="${ide.plugin.basedirs}"
+                             dependencies="${qtjambi.required.modules}"
+                             excludes="${module.excludes}"
+                             modular="${java.module.based}"/>
+            </then>
+        </if>
         <if>
             <istrue value="${qtjambi-build}"/>
             <then>
                 <if>
                     <istrue value="${qtjambi.plugin.bundle}"/>
                     <then>
-                        <antcall inheritrefs="true" target="bundle-plugin"/>
+                        <antcall inheritrefs="true" target="-plugin.bundle"/>
                     </then>
                     <else>
-                        <antcall inheritrefs="true" target="compile-plugin"/>
+                        <antcall inheritrefs="true" target="-plugin.compile"/>
                     </else>
                 </if>
             </then>
         </if>
         <if>
-            <istrue value="${qtjambi-deploy}"/>
+            <istrue value="${qtjambi-maven-stage}"/>
             <then>
-                <create-pom outputDirectory="${deploymentdir}" description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="qtjambi-plugin-${module}"/>
-                <antcall inheritrefs="true" target="deploy-impl"/>
+                <!-- maven.upload: the native artifacts of the plugin with their POM files (see MavenStageTask) -->
+                <maven-stage description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="qtjambi-plugin-${module}"/>
             </then>
         </if>
-        <if>
-            <istrue value="${qtjambi-deploy-bundle}"/>
-            <then>
-                <antcall inheritrefs="true" target="deploy-impl-bundle"/>
-            </then>
-        </if>
-    </target>
-    
-    <target name="deploy-impl-bundle">
-        <mkdir dir="${deploymentdir}/bundles"/>
-        <condition property="snap" value="-SNAPSHOT" else="">
-            <istrue value="${qtjambi-deploy-snapshot}"/>
-        </condition>
-        <property name="moduledash" value="qtjambi-plugin-${module}"/>
-        <stringreplace property="moduledash" target="." replacement="-"/>
-        <foreach-native dir="${deploymentdir}/native" module="${moduledash}" version="${qtjambi.jar.version}" target="deploy-plugin-impl-bundle-native"/>
-        <!--delete file="${deploymentdir}/pom.xml"/-->
-    </target>
-    <target name="deploy-plugin-impl-bundle-native">
-        <if>
-            <not>
-                <available file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}.pom"/>
-            </not>
-            <then>
-                <create-pom outputDirectory="${deploymentdir}" description="${qtjambi.module.description}" dependencies="${qtjambi.required.modules}" libraries="${qtjambi.bundle.libraries}" module="qtjambi-plugin-${module}"/>
-            </then>
-        </if>
-        <if>
-            <and>
-                <istrue value="${qtjambi-deploy-snapshot}"/>
-                <not>
-                    <available file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-                </not>
-            </and>
-            <then>
-                <copy file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}.jar"/>
-            </then>
-        </if>
-        <gpg bundle="${deploymentdir}/bundles/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip">
-            <fileset dir="${deploymentdir}/native/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false"/>
-            <fileset dir="${deploymentdir}/native/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*.pom" followsymlinks="false"/>
-            <fileset dir="${deploymentdir}/sources/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false" erroronmissingdir="false"/>
-            <fileset dir="${deploymentdir}/javadocs/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*.jar" followsymlinks="false" erroronmissingdir="false"/>
-        </gpg>
-		<if>
-			<available file="${deploymentdir}/bundles/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip"/>
-			<then>
-				<echo>Leaving ${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip unchanged.</echo>
-			</then>
-			<else>
-				<zip destfile="${deploymentdir}/bundles/${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}-bundle.zip">
-					<zipfileset dir="${deploymentdir}/native/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-native-${native-spec}/${qtjambi.jar.version}${snap}"/>
-					<zipfileset dir="${deploymentdir}/sources/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-native-${native-spec}/${qtjambi.jar.version}${snap}" erroronmissingdir="false"/>
-					<zipfileset dir="${deploymentdir}/javadocs/" includes="${moduledash}-native-${native-spec}-${qtjambi.jar.version}${snap}*" followsymlinks="false" prefix="io/qtjambi/${moduledash}-native-${native-spec}/${qtjambi.jar.version}${snap}" erroronmissingdir="false"/>
-				</zip>
-			</else>
-		</if>
-    </target>
-    <target name="deploy-impl">
-        <if>
-            <istrue value="${qtjambi-deploy-snapshot}"/>
-            <then>
-                <property name="moduledash" value="qtjambi-plugin-${module}"/>
-                <stringreplace property="moduledash" target="." replacement="-"/>
-                <foreach-native dir="${deploymentdir}/native" module="${moduledash}" version="${qtjambi.jar.version}" target="qtjambi-deploy-plugins-snapshot-native"/>
-            </then>
-        </if>
-    </target>
-    <target name="qtjambi-deploy-plugins-snapshot-native">
-        <copy file="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}.jar" tofile="${deploymentdir}/native/${moduledash}-native-${native-spec}-${qtjambi.jar.version}-SNAPSHOT.jar"/>
     </target>
 </project>

@@ -354,10 +354,6 @@ TypeSystem{
     }
     
     ObjectType{
-        name: "Qt3DAnimation::QClipBlendNodeCreatedChangeBase"
-    }
-    
-    ObjectType{
         name: "Qt3DAnimation::QClipBlendValue"
         ModifyFunction{
             signature: "setClip(Qt3DAnimation::QAbstractAnimationClip*)"

@@ -4,7 +4,7 @@ import static io.qt.autotests.generated.ContainerFactory.*;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
 
 import io.qt.autotests.generated.*;
 import io.qt.core.*;
@@ -13,13 +13,13 @@ public class TestReferenceCountingQSetNested extends ApplicationInitializer {
 	
 	public static final int COUNT = 10;
     
-    @Test
+    @org.junit.jupiter.api.Test
     public void test_java_QSet_QList_QEasingCurve_EasingFunction() throws InterruptedException {
     	AtomicInteger counter = new AtomicInteger();
     	TreeMap<Integer,Double> calls = new TreeMap<>();
     	{
 	    	QSet<QList<QEasingCurve.EasingFunction>> container = new QSet<>(QMetaType.fromType(QList.class, QMetaType.fromType(QEasingCurve.EasingFunction.class)));
-	    	Assert.assertTrue(container!=null);
+	    	Assertions.assertNotNull(container);
 	    	for(int i=0; i<COUNT; ++i) {
 	    		int _i = i;
 	    		QEasingCurve.EasingFunction object = progress -> {
@@ -34,9 +34,9 @@ public class TestReferenceCountingQSetNested extends ApplicationInitializer {
 	    	for(QList<QEasingCurve.EasingFunction> list : container) {
 		    	testEasingFunctions(list);
 	    	}
-	        Assert.assertEquals(COUNT, calls.size());
+	        Assertions.assertEquals(COUNT, calls.size());
 	        for (int i = 0; i < calls.size(); i++) {
-	        	Assert.assertEquals(0, calls.get(i).intValue());
+	        	Assertions.assertEquals(0, calls.get(i).intValue());
 			}
 	        for (int i = 0; i < 20 && counter.get()==0; i++) {
 	            ApplicationInitializer.runGC();
@@ -47,7 +47,7 @@ public class TestReferenceCountingQSetNested extends ApplicationInitializer {
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        General.internalAccess.registerCleaner(container, counter::incrementAndGet);
 	        container = null;
     	}
@@ -60,6 +60,6 @@ public class TestReferenceCountingQSetNested extends ApplicationInitializer {
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
     }
 }

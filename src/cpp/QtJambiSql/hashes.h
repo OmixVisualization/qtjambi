@@ -30,61 +30,30 @@
 #ifndef QTJAMBISQL_HASHES_H
 #define QTJAMBISQL_HASHES_H
 
-#include <QtSql/QtSql>
+#include <QtSql/QSqlError>
+#include <QtSql/QSqlField>
+#include <QtSql/QSqlRecord>
 #include <QtJambi/Global>
 
 inline size_t qHash(const QSqlError &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, int(value.type()));
-    seed = hash(seed, value.driverText());
-    seed = hash(seed, value.databaseText());
-    seed = hash(seed, value.nativeErrorCode());
-    seed = hash(seed, value.text());
-    seed = hash(seed, value.isValid());
-    return seed;
+    return qHashMulti(seed, int(value.type()), value.driverText(), value.databaseText(), value.nativeErrorCode(), value.text(), value.isValid());
 }
 
 inline size_t qHash(const QSqlField &value, size_t seed = 0)
 {
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombine hash;
-#else
-    QtPrivate::QHashCombine hash(seed);
-#endif
-    seed = hash(seed, value.metaType().name());
-    seed = hash(seed, int(value.requiredStatus()));
-    seed = hash(seed, value.name());
-    seed = hash(seed, value.tableName());
-    seed = hash(seed, value.isReadOnly());
-    seed = hash(seed, value.isAutoValue());
-    seed = hash(seed, value.isValid());
-    seed = hash(seed, value.length());
-    seed = hash(seed, value.precision());
+    return qHashMulti(seed, value.metaType().name(), int(value.requiredStatus()), value.name(), value.tableName(), value.isReadOnly(),
+                      value.isAutoValue(), value.isValid(), value.length(), value.precision(),
 #if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
-    seed = hash(seed, value.typeID());
+                      value.typeID(),
 #endif
-    seed = hash(seed, value.isGenerated());
-    seed = hash(seed, value.isValid());
-    return seed;
+                      value.isGenerated(), value.isValid());
 }
 
-inline size_t qHash(const QSqlRecord &value, size_t seed = 0)
-{
-#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
-    QtPrivate::QHashCombineCommutative hash;
-#else
-    QtPrivate::QHashCombineCommutative hash(seed);
-#endif
-    seed = hash(seed, value.count());
-    for(int i=0; i<value.count(); ++i){
-        seed = hash(seed, value.field(i));
-    }
-    return seed;
-}
+size_t qHash(const QSqlRecord &value, size_t seed = 0);
+
+// interface ID of the plugin class, used by its static type entry (QtJambiPrivate::interfaceIID<T>())
+#include <QtSql/qsqldriverplugin.h>
+template <> constexpr const char *qobject_interface_iid<QSqlDriverPlugin *>() { return QSqlDriverFactoryInterface_iid; }
 
 #endif // QTJAMBISQL_HASHES_H

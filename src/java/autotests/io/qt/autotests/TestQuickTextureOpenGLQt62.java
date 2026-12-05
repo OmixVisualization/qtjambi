@@ -29,10 +29,11 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.core.QCoreApplication;
 import io.qt.core.QEventLoop;
@@ -52,20 +53,20 @@ import io.qt.quick.nativeinterface.QSGOpenGLTexture;
 
 public class TestQuickTextureOpenGLQt62 extends ApplicationInitializer {
 	
-	@BeforeClass
-	public static void testInitialize() throws Exception {
+	@BeforeAll
+	public static void initializeTestApplication(TestInfo testInfo) throws Exception {
     	QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts);
 		ApplicationInitializer.testInitializeWithGui();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
 		io.qt.QtUtilities.loadQtLibrary("OpenGL");
 	}
 	
 	@Test
     public void testOpenGLTecture() {
 		QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL);
-		Assume.assumeTrue(QQuickWindow.graphicsApi()==QSGRendererInterface.GraphicsApi.OpenGL);
+		Assumptions.assumeTrue(QQuickWindow.graphicsApi()==QSGRendererInterface.GraphicsApi.OpenGL);
 		QQuickWindow window = new QQuickWindow();
-		Assume.assumeTrue(window.surfaceType()==QSurface.SurfaceType.OpenGLSurface);
+		Assumptions.assumeTrue(window.surfaceType()==QSurface.SurfaceType.OpenGLSurface);
 		try {
 			QEventLoop loop = new QEventLoop();
 			QSGTexture[] texture = {null};
@@ -85,11 +86,11 @@ public class TestQuickTextureOpenGLQt62 extends ApplicationInitializer {
 		    QTimer.singleShot(20000, loop::quit);
 		    loop.exec();
 		    item.isDisposed();
-			Assert.assertTrue(texture[0]!=null);
+			Assertions.assertNotNull(texture[0]);
 			QSGOpenGLTexture openglTexture = texture[0].nativeInterface(QSGOpenGLTexture.class);
-			Assert.assertTrue(openglTexture!=null);
+			Assertions.assertNotNull(openglTexture);
 			QQuickRenderTarget target = QQuickRenderTarget.fromOpenGLTexture(openglTexture.nativeTexture(), new QSize(100, 100));
-			Assert.assertTrue(target!=null);
+			Assertions.assertNotNull(target);
 		}finally {
 		    window.close();
 			window.dispose();

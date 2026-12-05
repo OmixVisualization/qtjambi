@@ -29,9 +29,9 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.ref.PhantomReference;
 import java.lang.ref.Reference;
@@ -42,10 +42,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import io.qt.QtUtilities;
 import io.qt.autotests.generated.MoccedObject;
@@ -77,7 +77,7 @@ public class TestQObject extends ApplicationInitializer {
     private QFile file1, file2;
     private TestObject test1, test2, child11, child12, child21, child22;
 
-    @Before
+    @BeforeEach
     public void setUp() {
     	System.out.println("Start test "+testClassName()+"."+testMethodName());
 
@@ -109,7 +109,7 @@ public class TestQObject extends ApplicationInitializer {
         child22.setObjectName("child");
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         root = null;
         file1 = null;
@@ -367,14 +367,14 @@ public class TestQObject extends ApplicationInitializer {
     private void threadExecutor(Runnable r, boolean qthread) {
     	if(qthread) {
     		QThread t = QThread.create(r);
-    		t.setObjectName("threadExecutor-"+testRule.getMethodName());
+    		t.setObjectName("threadExecutor-"+testMethodName());
             t.start();
             try {
                 t.join(1000);
             } catch (Exception e) { e.printStackTrace(); }
     	}else {
     		Thread t = new Thread(r);
-    		t.setName("threadExecutor-"+testRule.getMethodName());
+    		t.setName("threadExecutor-"+testMethodName());
             t.start();
             try {
                 t.join(1000);
@@ -410,10 +410,17 @@ public class TestQObject extends ApplicationInitializer {
         synchronized(counter){
         	try {
         		QApplication.postEvent(execObject, new QEvent(QEvent.Type.resolve(eventype)));
-        		counter.wait(1000);
+        		// until the event is handled (counter 2), at most 10 seconds: slow or busy machines need more than one
+        		long deadline = System.currentTimeMillis() + 10000;
+        		while(counter[0]<2) {
+        			long remaining = deadline - System.currentTimeMillis();
+        			if(remaining<=0)
+        				break;
+        			counter.wait(remaining);
+        		}
 			} catch (Exception e) {
 				e.printStackTrace();
-				Assert.fail(e.getMessage());
+				Assertions.fail(e.getMessage());
 			}
         }
         synchronized(counter){
@@ -431,7 +438,7 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
         System.out.println("TestQObject.disposal_oneObject() END");
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -443,7 +450,7 @@ public class TestQObject extends ApplicationInitializer {
         counter.waitForEmpty(TIMEOUT);
 
         QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -455,7 +462,7 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
 
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -463,15 +470,15 @@ public class TestQObject extends ApplicationInitializer {
     	DyingObjectCounter counter = new DyingObjectCounter();
         threadExecutor(counter.runnable_disposeInThread, false);
         counter.waitForEmpty(TIMEOUT);
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
 
         threadExecutor(counter.runnable_disposeInThread, true);
         counter.waitForEmpty(TIMEOUT);
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
         
         QThread nativeThread = indirectThreadExecutor(counter.runnable_disposeInThread, "disposal_disposeInThread");
         counter.waitForEmpty(TIMEOUT);
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
         nativeThread.quit();
     }
 
@@ -480,7 +487,7 @@ public class TestQObject extends ApplicationInitializer {
     	DyingObjectCounter counter = new DyingObjectCounter();
         threadExecutor(counter.runnable_oneObject, true);
         counter.waitForEmpty(TIMEOUT);
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -491,7 +498,7 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
 
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -502,7 +509,7 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
 
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
     
     @Test
@@ -546,7 +553,7 @@ public class TestQObject extends ApplicationInitializer {
         DyingObjectCounter counter = new DyingObjectCounter();
         QThread nativeThread = indirectThreadExecutor(counter.runnable_oneObject, "disposal_gcInEventQThread_oneObject");
         counter.waitForEmpty(TIMEOUT);
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
         nativeThread.quit();
     }
 
@@ -558,7 +565,7 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
         
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
         
         nativeThread.quit();
     }
@@ -571,7 +578,7 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
 
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
         nativeThread.quit();
     }
 
@@ -581,7 +588,7 @@ public class TestQObject extends ApplicationInitializer {
         DyingObjectCounter counter = new DyingObjectCounter();
         threadExecutor(counter.runnable_oneObject, false);
         counter.waitForEmpty(TIMEOUT);
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -595,7 +602,7 @@ public class TestQObject extends ApplicationInitializer {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
 
     @Test
@@ -607,45 +614,41 @@ public class TestQObject extends ApplicationInitializer {
         // we need to wait for gc to collect the parent.
         counter.waitForEmpty(TIMEOUT);
 
-        assertEquals("alive and under test", 0, counter.getSize());
+        assertEquals(0, counter.getSize(), "alive and under test");
     }
     
     @Test
     public void testUnMocced() {
     	QObject object = UnMoccedObject.create(1);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(MoccedObject.class, object.getClass());
     	object = UnMoccedObject.create(2);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(MoccedSub1Object.class, object.getClass());
     	object = UnMoccedObject.create(3);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(MoccedSub2Object.class, object.getClass());
     	object = UnMoccedObject.create(4);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(MoccedSub1Object.class, object.getClass());
     	object = UnMoccedObject.create(5);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(MoccedSub2Object.class, object.getClass());
     	
     	object = UnMoccedObject.create(-1);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(UnMoccedObject.class, object.getClass());
     	object = UnMoccedObject.create(-2);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(UnMoccedSub1Object.class, object.getClass());
     	object = UnMoccedObject.create(-3);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(UnMoccedSub2Object.class, object.getClass());
     	object = UnMoccedObject.create(-4);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(UnMoccedSub1Object.class, object.getClass());
     	object = UnMoccedObject.create(-5);
-    	assertTrue(object!=null);
+    	assertNotNull(object);
     	assertEquals(UnMoccedSub2Object.class, object.getClass());
-    }
-    
-    public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main(TestQObject.class.getName());
     }
 }

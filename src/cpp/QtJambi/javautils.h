@@ -912,8 +912,6 @@ QTJAMBI_REPOSITORY_DECLARE_STATIC_PRIMITIVETYPE_WRITABLE_FIELD(jchar,Char,field)
         return jclass(env->NewLocalRef(_this.__##cls));\
     }
 
-#define QRecursiveMutexLocker QMutexLocker<QRecursiveMutex>
-
 #define QTJAMBI_REPOSITORY_DEFINE_CLASS(package, type_name, content)\
 const type_name& type_name::__qt_get_this(JNIEnv *env){\
     static const type_name _this = type_name(env);\

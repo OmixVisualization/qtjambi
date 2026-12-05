@@ -38,21 +38,42 @@ TypeSystem{
     description: "<b>QtJambi's User Interface Compiler</b> - Usage: <code>java --module qtjambi.uic -o &lt;output-directory> -p &lt;package> &lt;ui-file></code>"
     noExports: true
 
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.Position1
-        Text{content: "void initialize_meta_info_UIC();"}
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_DomWidget"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_DomSpacer"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_DomLayout"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_DomActionGroup"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_DomButtonGroup"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_DomAction"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_QString_bool"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
+    }
+    InjectStaticTypeEntry{
+        name: "static_meta_info_impl_UIC_QString_DomProperty"
+        ppCondition: "!defined(__GLIBCXX__) || !defined(Q_OS_WIN)"
     }
 
     InjectCode{
         target: CodeClass.ModuleInfo
         Text{content: "requires java.logging;"}
-    }
-    
-    InjectCode{
-        target: CodeClass.MetaInfo
-        position: Position.End
-        Text{content: "initialize_meta_info_UIC();"}
     }
     
     RequiredLibrary{

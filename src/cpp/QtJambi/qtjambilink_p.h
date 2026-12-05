@@ -30,11 +30,13 @@
 #ifndef QTJAMBILINK_P_H
 #define QTJAMBILINK_P_H
 
+#include <atomic>
 #include <QtCore/QMutex>
 #include <QtCore/QPointer>
 #include <QtCore/QObject>
 #include <QtCore/QEvent>
 #include <QtCore/QList>
+#include <QtCore/QVarLengthArray>
 #include <QtCore/QRunnable>
 #include "utils_p.h"
 #include "registryutil_p.h"
@@ -103,6 +105,7 @@ struct DependencyManagerObjectData : public QtJambiObjectData
     void clear(QObject* obj);
     void addDependentObject(const QSharedPointer<QtJambiLink>& dependent);
     void removeDependentObject(const QSharedPointer<QtJambiLink>& dependent);
+    QList<QSharedPointer<QtJambiLink>> takeDependentObjects(const void* pointer);
     static DependencyManagerObjectData* instance(const QObject* object, bool forceConstruction = true);
 private:
     void addConDestroyedObject(const QSharedPointer<QtJambiLink>& dependent);
@@ -185,7 +188,31 @@ private:
     Q_DISABLE_COPY_MOVE(MetaObjectThreadLinkObjectData)
 };
 
-class QtJambiLink{
+/*
+ * Primary base of QtJambiLink. Its only member m_fastPointer is part of the
+ * ABI contract of QtJambiNativeID (see QtJambiPrivate::fastPointerFromNativeId
+ * in qtjambiapi_nativeid.h): it is the second pointer-sized word after the vptr.
+ * It is either nullptr or a pointer equal to typedPointer(any type),
+ * i.e. not null, without interface offset and without dangling pointer check.
+ * It is set once after construction and only ever reset to nullptr.
+ */
+class QtJambiLinkHead{
+public:
+    inline void* fastPointer() const noexcept { return m_fastPointer.load(std::memory_order_acquire); }
+protected:
+    inline QtJambiLinkHead() noexcept {
+        // layout required by QtJambiPrivate::fastPointerFromNativeId
+        Q_ASSERT(reinterpret_cast<const std::atomic<void*>*>(this)+1 == &m_fastPointer);
+    }
+    virtual ~QtJambiLinkHead() = default;
+    inline void setFastPointer(void* ptr) noexcept { m_fastPointer.store(ptr, std::memory_order_release); }
+    inline void clearFastPointer() noexcept { m_fastPointer.store(nullptr, std::memory_order_release); }
+private:
+    std::atomic<void*> m_fastPointer{nullptr};
+    Q_DISABLE_COPY_MOVE(QtJambiLinkHead)
+};
+
+class QtJambiLink : public QtJambiLinkHead{
 public:
     enum class Ownership : quint8 {
         None =                      0x00000000,
@@ -196,14 +223,14 @@ public:
 
     enum class Flag : quint32{
         None = 0,
-        JavaOwnership = quint32(Ownership::Java),   // Weak ref to java object, deleteNativeObject deletes c++ object
-        CppOwnership = quint32(Ownership::Cpp),    // Strong ref to java object until c++ object is deleted, deleteNativeObject does *not* delete c++ obj.
-        SplitOwnership = quint32(Ownership::Split),  // Weak ref to java object, deleteNativeObject does *not* delete c++ object. Only for objects not created by Java.
-        OwnershipMask = JavaOwnership | CppOwnership | SplitOwnership,
+        // the ownership is kept separately in m_ownership
+        IsDeletionReporting =       0x00000001, // the object reports its deletion (CoreAPI::reportDeletion)
+        // 0x00000002 and 0x00000004 are free
         IsInitialized =             0x00000008,
         JavaObjectIsReleased =      0x00000010,
         IsOffsetsUnregistered =     0x00000020,
         CreatedByJava =             0x00000040,
+        IsScheduledForInvalidation = 0x00000080, // an enclosing scope already invalidates this link after use
         IsShell =                   0x00000100,
         IsJavaLinkDetached =        0x00000200,
         HasBeenCleaned =            0x00000400,
@@ -861,12 +888,16 @@ public:
                                                                         PtrDeleterFunction destructor_function,
                                                                         PtrOwnerFunction ownerFunction,
                                                                         JavaException& ocurredException);
-    static QSharedPointer<QtJambiLink> fromNativeId(QtJambiNativeID native_id);
+    static QSharedPointer<QtJambiLink> fromNativeId(QtJambiNativeID native_id) noexcept;
     static QSharedPointer<QtJambiLink> findLinkForQObject(const QObject *qobject);
-    static QList<QSharedPointer<QtJambiLink>> findLinksForPointer(const void *ptr);
+    // Usually zero or one link per pointer: kept on the stack, no heap allocation.
+    typedef QVarLengthArray<QSharedPointer<QtJambiLink>,4> LinksForPointer;
+    static LinksForPointer findLinksForPointer(const void *ptr);
+    static QSharedPointer<QtJambiLink> findFirstLinkForPointer(const void *ptr);
     static jobject findObjectForPointer(JNIEnv* env, jclass clazz, const void *ptr);
+    static jobject findObjectForPointer(JNIEnv* env, jclass clazz, const void *ptr, QSharedPointer<QtJambiLink>& link);
     static QSharedPointer<QtJambiLink> findLinkForJavaObject(JNIEnv *env, jobject java);
-    static QSharedPointer<QtJambiLink> findLinkForJavaInterface(JNIEnv *env, jobject java);
+    static QSharedPointer<QtJambiLink> findLinkForJavaInterface(JNIEnv *env, jobject java, bool forceCreation = true, bool initialize = true);
     static void* findPointerForJavaObject(JNIEnv *env, jobject java);
     static void* findPointerForJavaInterface(JNIEnv *env, jobject java, const std::type_info& typeId);
     static jobject getNativeLink(JNIEnv *env, jobject java);
@@ -997,6 +1028,9 @@ public:
     jobject getJavaObjectLocalRef(JNIEnv *env) const;
     bool createdByJava() const;
     bool isShell() const;
+    // the native object reported its deletion when the link was created (CoreAPI::registerDeletionReportingObject)
+    inline bool isDeletionReporting() const { return m_flags.testFlag(Flag::IsDeletionReporting); }
+    inline void clearDeletionReporting() { m_flags.setFlag(Flag::IsDeletionReporting, false); }
     bool needsReferenceCounting() const;
     void setNeedsReferenceCounting(bool);
     bool isDebugMessagingDisabled()const;
@@ -1088,6 +1122,15 @@ public:
     bool isInitialized() const;
     bool isDeleteLater() const;
     bool isCleanedUp() const;
+    // Marks the link as scheduled for invalidation after use.
+    // Returns false if it is already scheduled, i.e. an enclosing scope invalidates it.
+    bool scheduleInvalidation();
+    void unscheduleInvalidation();
+    bool isScheduledForInvalidation() const;
+    // Invalidates a wrapper created for an argument that is invalidated after use.
+    // Detaching first also releases the strong Java reference, so that neither
+    // invalidate() nor the destructor needs a further Java call.
+    void invalidateBorrowed(JNIEnv *env);
     QSharedPointer<QtJambiLink> getStrongPointer() const;
     inline QWeakPointer<QtJambiLink> getWeakPointer() const { return getStrongPointer(); }
     inline operator QSharedPointer<QtJambiLink>() const { return getStrongPointer(); }
@@ -1113,10 +1156,21 @@ private:
         void operator()(QtJambiLink*);
     };
     typedef QtSharedPointer::ExternalRefCountWithCustomDeleter<QtJambiLink, LinkDeleter> ExternalRefCountData;
+    // The reference counter is placed in front of the link in the same allocation (see operator new).
+    static QtSharedPointer::ExternalRefCountData* createRefCount(QtJambiLink* link);
+    bool hasEmbeddedRefCount() const;
     QtSharedPointer::ExternalRefCountData *const m_refCount;
+public:
+    // Links are allocated together with their reference counter: [counter][link].
+    // The block is released when the last weak reference to the counter is gone.
+    static void* operator new(std::size_t size);
+    static void operator delete(void* ptr);
+private:
 protected:
     jobject m_nativeLink;
     Flags m_flags;
+    // fits into the padding behind m_flags
+    Ownership m_ownership = Ownership::None;
 #if defined(QTJAMBI_DEBUG_TOOLS) || defined(QTJAMBI_LINK_NAME) || !defined(QT_NO_DEBUG)
     const char* m_qtTypeName;
 #endif

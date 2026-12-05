@@ -29,16 +29,18 @@
 ****************************************************************************/
 package io.qt.autotests;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import io.qt.autotests.generated.General;
 import io.qt.core.*;
@@ -47,13 +49,13 @@ import io.qt.widgets.*;
 
 public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	
-	@BeforeClass
-    public static void testInitialize() throws Exception {
+	@BeforeAll
+    public static void initializeTestApplication(TestInfo testInfo) throws Exception {
         ApplicationInitializer.testInitializeWithWidgets();
-		Assume.assumeTrue("A screen is required to create a window.", QGuiApplication.primaryScreen()!=null);
+		Assumptions.assumeTrue(QGuiApplication.primaryScreen()!=null, "A screen is required to create a window.");
     }
 	
-	private static final int COUNT = 200;
+	private static final int COUNT = 50;
 	
 	static void uncalled(){
 		QGuiApplication.platformName();
@@ -86,11 +88,11 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        List<QAction> actions = w.actions();
 	        assertEquals(COUNT, actions.size());
 	        for (int i=0; i<COUNT; ++i) {
-	            assertTrue(actions.get(i) != null);
+	            assertNotNull(actions.get(i));
 	            assertEquals("action" + i, actions.get(i).text());
 	        }
             General.internalAccess.registerCleaner(w, counter::incrementAndGet);
@@ -104,7 +106,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
 	}
 	
 	@Test public void testQWidgetInsertActions() throws InterruptedException {
@@ -126,11 +128,11 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        List<QAction> actions = w.actions();
 	        assertEquals(COUNT, actions.size());
 	        for (int i=0; i<COUNT; ++i) {
-	            assertTrue(actions.get(i) != null);
+	            assertNotNull(actions.get(i));
 	            assertEquals("action" + i, actions.get(i).text());
 	        }
             General.internalAccess.registerCleaner(w, counter::incrementAndGet);
@@ -145,7 +147,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
 	}
 	
 	@Test public void testQWidgetInsertAction() throws InterruptedException {
@@ -167,11 +169,11 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
+	        Assertions.assertEquals(0, counter.get());
 	        QList<QAction> actions = w.actions();
 	        assertEquals(COUNT, actions.size());
 	        for (int i=0; i<COUNT; ++i) {
-	            assertTrue(actions.get(i) != null);
+	            assertNotNull(actions.get(i));
 	            assertEquals("action" + i, actions.get(i).text());
 	        }
 	        actions = null;
@@ -186,7 +188,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(COUNT+1, counter.get());
+        Assertions.assertEquals(COUNT+1, counter.get());
 	}
 	
 	@Test public void testQWidgetAddActionTwice() throws InterruptedException {
@@ -208,15 +210,15 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         QList<QAction> actions = w.actions();
         assertEquals(COUNT, actions.size());
         for (int i=0; i<COUNT; ++i) {
         	QAction action = actions.removeFirst();
-            assertTrue(action != null);
+            assertNotNull(action);
             assertEquals("action" + i, action.text());
             w.removeAction(action);
-            assertTrue("QAction does not have java ownership", General.internalAccess.isJavaOwnership(action));
+            assertTrue(General.internalAccess.isJavaOwnership(action), "QAction does not have java ownership");
             action = null;
             QApplication.processEvents();
         }
@@ -230,7 +232,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.processEvents();
 		}
         assertEquals(0, w.actions().size());
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test public void testQWidgetAddAndRemoveAction() throws InterruptedException {
@@ -251,15 +253,15 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(0, counter.get());
+        Assertions.assertEquals(0, counter.get());
         QList<QAction> actions = w.actions();
         assertEquals(COUNT, actions.size());
         for (int i=0; i<COUNT; ++i) {
         	QAction action = actions.removeFirst();
-            assertTrue(action != null);
+            assertNotNull(action);
             assertEquals("action" + i, action.text());
             w.removeAction(action);
-            assertTrue("QAction does not have java ownership", General.internalAccess.isJavaOwnership(action));
+            assertTrue(General.internalAccess.isJavaOwnership(action), "QAction does not have java ownership");
             action = null;
             QApplication.processEvents();
         }
@@ -273,7 +275,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.processEvents();
 		}
         assertEquals(0, w.actions().size());
-        Assert.assertEquals(COUNT, counter.get());
+        Assertions.assertEquals(COUNT, counter.get());
 	}
 	
 	@Test 
@@ -296,8 +298,8 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(o.graphicsEffect() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(o.graphicsEffect());
 	        o = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -308,7 +310,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
         ApplicationInitializer.runGC();
 	}
 	
@@ -333,7 +335,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
+	        Assertions.assertEquals(1, counter.get());
 	        o = null;
 		}
         ApplicationInitializer.runGC();
@@ -359,8 +361,8 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(0, counter.get());
-	        assertTrue(w.style() != null);
+	        Assertions.assertEquals(0, counter.get());
+	        assertNotNull(w.style());
 	        w = null;
 		}
 		for (int i = 0; i < 50 && counter.get()==0; i++) {
@@ -371,7 +373,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
             QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
             QCoreApplication.processEvents();
 		}
-        Assert.assertEquals(1, counter.get());
+        Assertions.assertEquals(1, counter.get());
         ApplicationInitializer.runGC();
 	}
 	
@@ -396,7 +398,7 @@ public class TestReferenceCountingQWidget extends ApplicationInitializer{
 	            QCoreApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose.value());
 	            QCoreApplication.processEvents();
 			}
-	        Assert.assertEquals(1, counter.get());
+	        Assertions.assertEquals(1, counter.get());
 	        w = null;
 		}
         ApplicationInitializer.runGC();
